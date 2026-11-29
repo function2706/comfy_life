@@ -4248,6 +4248,24 @@
   ],
   "leave.timeup_flat": [
    "じゃあ、ここで"
+  ],
+  "_wear.default": [
+   "わかった。{item}、着た"
+  ],
+  "_wear.wear_off": [
+   "脱ぐのね。{item}は持っておく"
+  ],
+  "_wear.wear_cold": [
+   "いま脱いだら寒い。このままにする"
+  ],
+  "_wear.wear_hot": [
+   "暑いから、あとで"
+  ],
+  "_wear.wear_none": [
+   "上着は持ってきてない"
+  ],
+  "_wear.wear_mood": [
+   "……いまは、そういう気分じゃない"
   ]
  }
 }
