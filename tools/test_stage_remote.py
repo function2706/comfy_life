@@ -27,6 +27,9 @@ def main():
     assert "S.view.log.find((x) => x.id === j.entry) || {}).t) setImage" not in poll, "時刻だけで差し替える古い判定が残っている"
     assert "j.kind && j.kind !== 'entry'" in poll and "j.shown === false" in poll, "pollJobsOnce の見逃しが崩れた"
     assert "S.current.id === j.entry" in poll, "いま舞台に出している記録の絵は差し替える"
+    # 猫のポーズを見せてきて, 絵が出来る前に褒めると, 絵の無い返事の記録が新しくなり, ポーズの絵が出なかった (11/29)
+    assert "follows(S.current)" in poll and "!c.image && !c.job" in poll, "絵の無い記録のあとに出来た直前の絵を出していない"
+    assert "x.id !== le.id" in poll and "(x.image || x.job)" in poll, "あいだに絵のある記録があっても古い絵で上書きしてしまう"
     act = body_of(js, "handleActResult")
     assert "!onStage(r.entry)" in act, "行動の結果の判定が onStage を通っていない"
     print("OK")

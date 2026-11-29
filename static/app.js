@@ -1746,8 +1746,11 @@ async function pollJobsOnce() {
       else if (S.current && S.current.id === j.entry) { S.current.image = j.image; setImage(j.image); }
       else {
         // 新しい記録の絵だけ差し替える. ただし離れている人の記録 (デート中に別の人から届いた自撮り・写メ など) は舞台に出さない
+        // いま出している記録に絵が無い (見せてくれたポーズへの感想の返事など) なら, あいだに絵のある記録が無いかぎり直前の絵の続きとして出す
         const le = S.view.log.find((x) => x.id === j.entry);
-        if (le && onStage(le) && (!S.current || S.current.t <= le.t)) setImage(j.image);
+        const follows = (c) => !c.image && !c.job && c.t > le.t
+          && !S.view.log.some((x) => x.id !== le.id && x.t > le.t && x.t <= c.t && onStage(x) && (x.image || x.job));
+        if (le && onStage(le) && (!S.current || S.current.t <= le.t || follows(S.current))) setImage(j.image);
       }
       refresh();
     } else if (['error', 'unknown', 'cancelled'].includes(j.status)) {
