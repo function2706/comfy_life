@@ -4252,6 +4252,15 @@
   ],
   "shop.give_return": [
    "この前のお返し！ {item}、どうぞ"
+  ],
+  "ap.leave_time.call": [
+   "あ、もうこんな時間だ。そろそろ帰る？"
+  ],
+  "leave.timeup": [
+   "今日楽しかったー！ また遊ぼうね"
+  ],
+  "leave.timeup_flat": [
+   "じゃあ、帰るね。またね"
   ]
  }
 }

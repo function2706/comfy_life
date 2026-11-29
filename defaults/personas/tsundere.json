@@ -4238,6 +4238,15 @@
   ],
   "shop.give_return": [
    "この前のお返しよ。{item}、もらっときなさい"
+  ],
+  "ap.leave_time.call": [
+   "そろそろ時間でしょ。帰るわよ"
+  ],
+  "leave.timeup": [
+   "……今日は、まあ楽しかったわ。またね"
+  ],
+  "leave.timeup_flat": [
+   "じゃあ、今日はここまでね"
   ]
  }
 }
