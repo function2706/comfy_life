@@ -86,7 +86,7 @@
   "ignore": {"text": "（{name}は窓の外を眺めて、小さくため息をついた）", "effects": {"mood": -2, "boredom": 3}}
  },
  {
-  "id": "sleepy", "label": "眠そうにしている", "icon": "😪", "when": "sleepiness>=70, phase=night|midnight, outing=false", "weight": 2, "cooldown_h": 6,
+  "id": "sleepy", "label": "眠そうにしている", "icon": "😪", "when": "sleepiness>=70, phase=night|midnight, outing=false, with_mode=home|guest, guest_day=false", "weight": 2, "cooldown_h": 6,
   "text": "ふぁ……。なんだか、眠くなってきちゃいました……。", "pos": "yawning, rubbing eyes, pajamas, sleepy", "neg": "",
   "accept": {"label": "寝かしつける", "action": "tuck_in", "text": "……おやすみなさい、{call}。", "effects": {"mood": 3}},
   "later": {"label": "もう少し起きてて", "text": "もうちょっとだけ……がんばります……。", "effects": {"sleepiness": 3}},

@@ -54,6 +54,33 @@ class Stay:
         w = self.rec(cid)
         return bool(w and w.get("stay"))
 
+    def guest_day(self, cid):
+        """あなたの家に招いていて, 泊まっていかない (いずれ帰る来客)."""
+        w = self.rec(cid)
+        return bool(w and w["mode"] == "guest" and not w.get("stay"))
+
+    def fix_tucked(self, now=None):
+        """遡及 (11/29): 泊まっていない来客を寝かしつけられた不具合で, 寝ている場面が残ったセーブを直す.
+        まだ招いている最中なら起こして「遊びに来ている」に戻す. もう帰ったあと (同居でない) なら寝ている場面を外し,
+        相手の家でのふだんの過ごし方に戻す. 直せば当てはまらなくなるので, 何度通っても効くのは一度だけ."""
+        app = self.app
+        now = now or time.time()
+        fixed = []
+        for cid in list(app.chars):
+            st = app.state(cid)
+            ov = st.get("override") or {}
+            if ov.get("from_action") != "tuck_in" or ov.get("until", 0) <= now or app.bonds.living() == cid or self.staying(cid):
+                continue
+            w = self.rec(cid)
+            if w and w["mode"] == "visit":
+                continue                                   # 相手の家では寝かしつけられない (来ていない状態の名残ではない)
+            st["override"] = app._guest_override("invite_home", now) if w else None
+            app.save_state(cid)
+            fixed.append(cid)
+            app.logq.put("%s [INFO] 泊まっていない来客の寝かしつけを戻した: %s (%s)"
+                         % (time.strftime("%m-%d %H:%M:%S"), cid, "起こした" if w else "帰ったあと"))
+        return fixed
+
     def chance(self, char, st, w, now):
         """受ける見込み (0〜0.9)."""
         app = self.app
@@ -239,7 +266,10 @@ class Stay:
                     location=where, away=False, busy=False, asleep=False, outing=False, pos="indoors, at home, relaxed", neg="")
 
     def allows(self, a, cid):
-        """添い寝は, 泊まっていて親密なときだけ (相手の家・招いたとき. 同居はこれまでどおり)."""
+        """添い寝は, 泊まっていて親密なときだけ (相手の家・招いたとき. 同居はこれまでどおり).
+        寝かしつけは, あなたの家に招いて泊まっているときだけ (泊まらない来客は帰る人. 相手の家ではお客なのでしない: core/visit.py)."""
+        if a["id"] == "tuck_in":
+            return "泊まっていかないので、寝かしつけはしません" if self.guest_day(cid) else None
         if a["id"] != "sleep_together" or not self.rec(cid):
             return None
         if not self.staying(cid):

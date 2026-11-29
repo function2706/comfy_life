@@ -2807,7 +2807,8 @@
   "name": "寝かしつける",
   "icon": "🌙",
   "category": "お世話",
-  "when": "free=true, phase=night|midnight",
+  "when": "free=true, phase=night|midnight, with_mode=home|guest",
+  "home_only": true,
   "cooldown": 60,
   "replace_scene": true,
   "effects": {

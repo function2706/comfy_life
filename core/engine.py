@@ -284,6 +284,7 @@ class App:
         self.lonely_comp()                             # 寂しさだけで好感度が下がり続けていた分のお詫び (一度だけ)
         self.favor_redo_comp()                         # 手伝いを切り上げた分のお詫びと頼み直し (一度だけ)
         self.stay.restore_lost()                       # 一緒に外へ出て消えていた, 今夜の泊まる約束を戻す (一度だけ)
+        self.stay.fix_tucked()                         # 泊まっていない来客を寝かしつけて, 寝ている場面が残った分 (一度だけ)
         self.appt_travel_comp()                        # 約束の場所で会ったのに, 家からの移動が入っていた分 (運賃を返す・解散したデートを戻す. 一度だけ)
         self.favor_office_comp()                       # 手伝いが職場になっていた件 (最中なら相手の家へ・切り上げ・同僚の印. 一度だけ)
         self.appoint_favor_comp()                      # 応じて決まった約束にお礼の心当たりが無かった分 (2 日のうち. 一度だけ)

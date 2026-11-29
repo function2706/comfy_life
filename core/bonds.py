@@ -258,7 +258,8 @@ class Bonds:
             self.app.home.guest_left()          # 来客のあとは少し散らかる
             if w.get("cid") in self.app.chars:  # 帰った: 「あなたの家に遊びに来ている」を終える
                 st = self.app.state(w["cid"])
-                if (st.get("override") or {}).get("activity") == "guest":
+                ov = st.get("override") or {}
+                if ov.get("activity") == "guest" or ov.get("from_action") == "tuck_in":     # 寝かしつけていても, 起きて帰った
                     st["override"] = None
                     self.app.save_state(w["cid"])
         self._drop_base(w, time.time())
@@ -391,6 +392,7 @@ class Bonds:
         now = time.time()
         char = self.app.chars.get(cid) or {"id": cid}
         return {"stage": self.stage(cid), "apart": m is None, "with_mode": m or "none", "company": len(self.company(t)),
+                "guest_day": bool(hasattr(self.app, "stay") and self.app.stay.guest_day(cid)),     # 招いていて泊まっていかない
                 "living_other": bool(live and live != cid), "rivals": len(rv),
                 "rivals_known": sum(1 for o in rv if o in known),
                 # 現実的な深まり方: 最近の交流日数 / ご無沙汰の日数 / 提案を受ける気持ち / 贈り物・お金の受け止め方

@@ -130,6 +130,64 @@ def main():
         B.sync(cid, st, B.with_rec()["until"] + 1)
         assert not B.with_rec()
         print("朝になって帰った: OK")
+
+        # ---- 8. 寝かしつけ: 招いて泊まっているときだけ. 泊まらない来客・相手の家ではしない (画面で押せる = 本当にできる)
+        from core import cond
+        tk = app.action_by_id("tuck_in") if hasattr(app, "action_by_id") else next(a for a in app.actions if a["id"] == "tuck_in")
+        sleepy = next(x for x in app.approaches if x["id"] == "sleepy")
+        dt = datetime.fromtimestamp(night)
+        st["params"]["sleepiness"] = 80
+        app.phase_at = lambda d: {"id": "night", "label": "夜", "pos": "", "neg": ""}      # (時計は昼に固めてある. ここだけ夜)
+
+        def check(label, can, reason=True):
+            st["override"] = app._guest_override("invite_home", night) if B.with_rec()["mode"] == "guest" and not S.staying(cid) else None
+            ok = app.available(char, st, dt)["tuck_in"]["ok"]
+            ng = app.guest_ng(tk, cid)
+            ctx = app.context(char, st, dt)
+            ap = cond.check(sleepy["when"], ctx)
+            print("  %s: 押せる %s / 理由 %s / 眠そうの言い出し %s" % (label, ok, ng, ap))
+            assert ok == can and ap == can and (ng is None) == (can or not reason), label
+            return ng
+
+        g = fresh("guest")
+        ng = check("招いて泊まらない", False)
+        assert "泊まって" in ng
+        g["stay"] = {"t": night}
+        check("招いて泊まっている", True)
+        fresh("visit")
+        check("相手の家 (泊まらない)", False)
+        B.with_rec()["stay"] = {"t": night}
+        check("相手の家 (泊まっている)", False)
+        B.end(go_home=False)
+        B.start(cid, "meet", night - 3600)
+        check("外で会っている", False, reason=False)          # (家の中でのこと: 条件で押せない)
+        B.end(go_home=False)
+        print("寝かしつけは, 招いて泊まっているときだけ: OK")
+        del app.phase_at
+
+        # ---- 9. 遡及: 泊まらない来客を寝かしつけて, 寝ている場面が残っていたセーブ
+        def tucked():
+            ov = dict(tk["override"], until=night + 7 * 3600, from_action="tuck_in")
+            st["override"] = ov
+
+        fresh("guest")
+        tucked()
+        assert S.fix_tucked(night) == [cid]
+        assert st["override"]["activity"] == "guest" and B.with_rec()["mode"] == "guest"
+        assert S.fix_tucked(night) == [], "一度だけ"
+        print("遡及 (招いている最中): 起こして遊びに来ているに戻した: OK")
+        B.end(go_home=False)
+        tucked()                                    # 帰ったあとも寝ている場面が残っていた
+        assert S.fix_tucked(night) == [cid] and st["override"] is None
+        print("遡及 (帰ったあと): 寝ている場面を外した: OK")
+        g = fresh("guest")
+        g["stay"] = {"t": night}
+        tucked()
+        assert S.fix_tucked(night) == [] and st["override"]["from_action"] == "tuck_in", "泊まっているなら触らない"
+        print("遡及 (泊まっている): 触らない: OK")
+        B.sync(cid, st, B.with_rec()["until"] + 1)       # 遅くに寝かしつけて, 寝ているうちに朝の別れの時刻
+        assert not B.with_rec() and st["override"] is None, st["override"]
+        print("泊まって寝かしつけた相手も, 朝になれば起きて帰る (寝ている場面を残さない): OK")
         print("ALL OK")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
