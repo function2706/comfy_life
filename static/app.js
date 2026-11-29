@@ -488,7 +488,7 @@ function moodFace(p, sc) {
   if (sc && sc.away) return '🚶';
   if ((p.health ?? 100) < 50) return '🤒';
   if ((p.shyness ?? 0) >= 60) return '😳';
-  if ((p.heart ?? 0) >= 60) return '🥰';
+  if ((p.heart ?? 0) >= 60 && seesExact()) return '🥰';     // ドキドキは見ただけではわからない (正確な数値の設定のときだけ)
   const m = p.mood ?? 50;
   if (m >= 75) return '😊';
   if (m >= 50) return '🙂';
@@ -601,7 +601,8 @@ const isSoloAction = (a) => a.category === 'あなたの予定' || a.id === 'sid
 const isMoneyAction = (a) => a.category === 'お金' && a.id !== 'side_job';     // 相手とのお金のやりとり (「誰かと」の「お金のこと」)
 function cmdButton(a) {
   const st = T().available[a.id];
-  const tip = [a.when ? '条件: ' + a.when : '', S.ui.deltas !== false && a.effects && Object.keys(a.effects).length ?
+  // 条件・効果は相手の値そのもの (affection>=50 など): 正確な数値の設定のときだけ
+  const tip = [a.when && seesExact() ? '条件: ' + a.when : '', S.ui.deltas !== false && seesExact() && a.effects && Object.keys(a.effects).length ?
     '効果: ' + Object.entries(a.effects).map(([k, v]) => `${pname(k)}${v > 0 ? '+' : ''}${v}`).join(' ') : '',
     st.cooldown ? `連続実行で効果減 (あと${Math.ceil(st.cooldown / 60)}分)` : ''].filter(Boolean).join('\n');
   const od = (S.view.outdoor || {}).places || {};
@@ -1078,7 +1079,7 @@ function renderWith() {
         t.dress && t.dress.wearing ? h('span', { class: 'tag dress' }, '👗' + t.dress.wearing) : '',
         t.life && t.life.hint ? h('span', { class: 'tag hint', title: '「何かあった？」で聞いてみよう' },
           t.life.hint_mood === 'good' ? '✨うれしそう' : '💭何かあったみたい') : '',
-        ...t.tags.map((x) => h('span', { class: 'tag' }, x.label))))));
+        ...seenTags(t).map((x) => h('span', { class: 'tag' }, x.label))))));
   if (t.trip) {             // 一緒に移動中 (行き・帰り): 一人の移動と同じ区間の表示. 着いたら現地で過ごす (デート)
     const tv = t.trip;
     $('#with-card').append(h('div', { class: 'pgroup trip-box', style: 'margin-top:6px;padding:6px 8px' },
@@ -1700,7 +1701,8 @@ function showEntry(e, animate) {
   setDialogue(e.text || `（${e.action_name}）`, animate, e.who_name || cname(e.who));
   $('#dtime').textContent = `${fmtTime(e.t)}・${e.icon || ''}${e.action_name}${e.text_src === 'llm' ? '・LLM' : ''}`
     + (e.reused ? `・既存${e.same_prompt || ''}枚から表示${e.job ? '（新規生成中）' : e.busy_skip ? '（生成中のため新規生成なし）' : ''}` : '');
-  $('#deltas').replaceChildren(...Object.entries(S.ui.deltas === false ? {} : (e.deltas || {})).map(([k, v]) => {
+  // 相手の値の変化 (好感度 +3 など) は, 正確な数値の設定のときだけ. お金・スキルはあなたのものなので出す
+  $('#deltas').replaceChildren(...Object.entries(S.ui.deltas === false || !seesExact() ? {} : (e.deltas || {})).map(([k, v]) => {
     const p = S.boot.params.find((x) => x.id === k) || {};
     const cls = p.neutral ? '' : ((v > 0) !== !!p.invert ? 'up' : 'down');
     return h('span', { class: 'delta ' + cls }, `${pname(k)} ${v > 0 ? '+' : ''}${v}`);
@@ -4049,17 +4051,37 @@ const LOOK = {
   shyness: ['平然としてる', 'いつもどおり', 'ほんのり赤い', '照れてる', '真っ赤'],
 };
 const LOOK_FUZZ = { stress: 18, loneliness: 18 };       // 外からは読みにくいものは, ずれが大きい
+// 見た感じの値: 同じ時間帯のうちは同じ印象になるよう, ずれは param と時刻 (1時間単位) で決める
+function lookVal(p, val) {
+  const seed = [...(p.id + Math.floor(Date.now() / 3600000))].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+  const care = ((S.view || {}).you || {}).care || 0;      // 気配りがあるほど, 印象のずれが小さい
+  return val + ((seed % 1000) / 1000 - 0.5) * 2 * (LOOK_FUZZ[p.id] || 10) * (1 - 0.5 * care);
+}
 function lookWord(p, val) {
   const words = LOOK[p.id];
   if (!words) return null;                                // 好感度・信頼など, 見ただけではわからない
-  // 同じ時間帯のうちは同じ印象になるよう, ずれは param と時刻 (1時間単位) で決める
-  const seed = [...(p.id + Math.floor(Date.now() / 3600000))].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
-  const care = ((S.view || {}).you || {}).care || 0;      // 気配りがあるほど, 印象のずれが小さい
-  const fuzz = ((seed % 1000) / 1000 - 0.5) * 2 * (LOOK_FUZZ[p.id] || 10) * (1 - 0.5 * care);
-  const n = Math.max(0, Math.min(99.9, ((val + fuzz) - (p.min ?? 0)) / ((p.max ?? 100) - (p.min ?? 0)) * 100));
+  const n = Math.max(0, Math.min(99.9, (lookVal(p, val) - (p.min ?? 0)) / ((p.max ?? 100) - (p.min ?? 0)) * 100));
   return words[Math.floor(n / 20)];
 }
 function statMode() { return S.peek ? 'exact' : (S.ui.stats || 'exact'); }
+const seesExact = () => statMode() === 'exact';
+// 相手の様子のタグ: 正確な数値の設定のとき以外は, 見えない値 (好感度・信頼・ドキドキ) のタグを出さず,
+// 見える値のタグも, ステータスタブの「見た感じ」と同じずれを通した値でその値の条件を満たすときだけ出す
+function seenTags(t) {
+  if (seesExact()) return t.tags;
+  return t.tags.filter((x) => {
+    const p = S.boot.params.find((q) => q.id === x.param);
+    if (!p || !LOOK[p.id]) return false;
+    const tag = (p.tags || []).find((g) => g.label === x.label);
+    const v = lookVal(p, t.params[p.id] ?? 0);
+    return !tag || String(tag.when || '').split(',').every((c) => {
+      const m = c.trim().match(/^(\w+)\s*(>=|<=|>|<)\s*(-?[\d.]+)$/);
+      if (!m || m[1] !== p.id) return true;
+      const n = +m[3];
+      return m[2] === '>=' ? v >= n : m[2] === '<=' ? v <= n : m[2] === '>' ? v > n : v < n;
+    });
+  });
+}
 
 // 「誰かと」の「ようす」: 相手のからだ・こころ (表示設定に従う: 数値 / 見た感じ / 隠す) と, いまの気分の理由
 function paramRows(params, mode, flash) {
@@ -5645,9 +5667,9 @@ SEC.display = () => {
       radio('pos', 'below', '画像の下に分ける（重ならない）')),
     h('div', { class: 'sect' }, 'キャラクターのステータス'),
     h('div', { class: 'row' }, radio('stats', 'exact', '正確な数値'), radio('stats', 'look', '見た目でわかることだけ'), radio('stats', 'hidden', '隠す')),
-    h('p', { class: 'hint' }, '「見た目でわかることだけ」は、眠そう・お腹すいてそう のような様子だけを出します（数値は出さず、少しずれることもあります。好感度や信頼など見えないものは「？」）。どちらの場合も、ステータスタブの「数値を見る」で1分だけ正確な数値を見られます。'),
+    h('p', { class: 'hint' }, '「見た目でわかることだけ」は、眠そう・お腹すいてそう のような様子だけを出します（数値は出さず、少しずれることもあります。好感度や信頼など見えないものは「？」）。相手の名前の下のタグ・表情の絵文字も見た感じだけになり、パラメータの変化とコマンドの条件・効果は出しません。どちらの場合も、ステータスタブの「数値を見る」で1分だけ正確な数値を見られます。'),
     h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: u.deltas !== false, onchange: (ev) => set('deltas', ev.target.checked) }),
-      'パラメータの変化（機嫌 +3 など）を会話欄とコマンドの説明に出す'),
+      'パラメータの変化（機嫌 +3 など）を会話欄とコマンドの説明に出す（ステータスが「正確な数値」のときだけ）'),
     h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!u.showApart, onchange: (ev) => set('showApart', ev.target.checked) }),
       '離れている相手の様子も見る（いまの場面・ステータス・表情・機嫌の理由）'),
     h('p', { class: 'hint' }, '既定では、一緒に暮らしていない・会っていない相手の様子は見えません（本人から聞いた機嫌の理由だけ）。'),
