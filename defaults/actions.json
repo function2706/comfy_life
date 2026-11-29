@@ -3400,6 +3400,13 @@
     "neg": ""
    },
    {
+    "text": "外、降ってますね……。傘さして、近くを少しだけ歩きましょうか。",
+    "when": "wx=rain|snow",
+    "priority": 1,
+    "pos": "holding umbrella",
+    "neg": "sunset, sunlight"
+   },
+   {
     "text": "うーん、今日は家でのんびりしたいかも……",
     "when": "energy<25",
     "priority": 2,

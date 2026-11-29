@@ -79,7 +79,7 @@
   "ignore": {"text": "（{name}は一人でゲームを始めた）", "effects": {"mood": -2, "boredom": 2}}
  },
  {
-  "id": "walk_invite", "label": "散歩に誘ってきた", "icon": "🚶", "when": "mood>=50, energy>=25, phase=morning|noon|evening, outing=false", "weight": 1, "cooldown_h": 6,
+  "id": "walk_invite", "label": "散歩に誘ってきた", "icon": "🚶", "when": "mood>=50, energy>=25, phase=morning|noon|evening, outing=false, wx=sunny, overriding=false", "weight": 1, "cooldown_h": 6,
   "text": "天気いいですし、ちょっと散歩でも行きません？", "pos": "standing by window, sunlight, smile, looking at viewer", "neg": "",
   "accept": {"label": "行こう", "action": "walk", "text": "やった、行きましょう！", "effects": {"mood": 4}},
   "later": {"label": "また今度", "text": "そうですか……。また今度、ですね。", "effects": {"mood": -1}},
