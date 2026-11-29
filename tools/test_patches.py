@@ -87,24 +87,37 @@ def main():
             assert store.load(gp("wb2"))["veh"] == {"bicycle": "station"}, "ほかの所に置いた自転車は触らない"
             assert patches.run() == [], "二度は当てない"
             print("11/28 のパッチ: OK | モール前の自転車だけ家に戻す・一度だけ")
-        if os.path.exists(real) and "20261128_back_to_work" in open(real, encoding="utf-8").read():
+        if os.path.exists(real) and "20261129_nue_affection_blur" in open(real, encoding="utf-8").read():
+            # 11/29: ぬえの好感度を一度だけ揺らす (70〜90 と いまの値 ±14 の重なりから乱数. 80 をまたぐ幅に)
             for f in os.listdir(PDIR):
                 os.remove(os.path.join(PDIR, f))
             shutil.copy(real, os.path.join(PDIR, "patch.py"))
-            pp = lambda w: store.dpath("worlds", w, "player.json")  # noqa: E731
-            T = 1795844002.4177353
-            home = {"mode": "none", "pos": "home:me", "beat": T + 3000, "last_left": {"t": T, "mode": "gone", "back": T + 504}}
-            for w, pr in (("wk1", dict(home)), ("wk2", dict(home, last_left={"t": T - 9000, "mode": "gone"})),
-                          ("wk3", dict(home, mode="out", pos="mall"))):
-                os.makedirs(os.path.dirname(pp(w)), exist_ok=True)
-                store.save(pp(w), {"money": 1, "presence": pr})
-            assert patches.run() == [("20261128_back_to_work", "職場にいる形に戻した（14:33 から）")]
-            p1 = store.load(pp("wk1"))["presence"]
-            assert p1["mode"] == "work" and p1["pos"] == "office" and p1["arrived"] == T and "left" not in p1, p1
-            assert store.load(pp("wk2"))["presence"]["mode"] == "none", "ほかの時刻に途切れたものは触らない"
-            assert store.load(pp("wk3"))["presence"]["mode"] == "out", "また出かけていたら触らない"
+            cp = lambda c: store.dpath("characters", c + ".json")  # noqa: E731
+            os.makedirs(os.path.dirname(cp("x")), exist_ok=True)
+            store.save(cp("hina"), {"id": "hina", "name": "ぬえ"})
+            store.save(cp("other"), {"id": "other", "name": "ほか"})
+            sp = lambda w, c: store.dpath("worlds", w, "state", c + ".json")  # noqa: E731
+            for w, c, a in (("wn1", "hina", 92.0), ("wn1", "other", 85.0), ("wn2", "hina", 100.0), ("wn3", "hina", 40.0)):
+                os.makedirs(os.path.dirname(sp(w, c)), exist_ok=True)
+                store.save(sp(w, c), {"params": {"affection": a, "mood": 60.0}})
+            assert patches.run() == [("20261129_nue_affection_blur", "揺らした（2 件）")]
+            a1 = store.load(sp("wn1", "hina"))["params"]
+            assert 78 <= a1["affection"] <= 90 and a1["mood"] == 60.0, a1
+            assert 86 <= store.load(sp("wn2", "hina"))["params"]["affection"] <= 90
+            assert store.load(sp("wn1", "other"))["params"]["affection"] == 85.0, "ほかの人は触らない"
+            assert store.load(sp("wn3", "hina"))["params"]["affection"] == 40.0, "離れすぎた値は動かさない (大きく変えない)"
             assert patches.run() == [], "二度は当てない"
-            print("11/28 のパッチ: OK | 14:33 に途切れた仕事だけ職場に戻す・一度だけ")
+            # 80 をまたぐ: いまの値が 80 前後なら, 上にも下にも落ちうる
+            import random
+            random.seed(1)
+            got = set()
+            for _ in range(200):
+                store.save(sp("wn1", "hina"), {"params": {"affection": 85.0}})
+                patches.store.save(patches.store.dpath(patches.RECORD), {})
+                patches.run()
+                got.add(store.load(sp("wn1", "hina"))["params"]["affection"] >= 80)
+            assert got == {True, False}, "80 をまたがない (べた惚れかどうかが分かってしまう)"
+            print("11/29 のパッチ: OK | ぬえだけ・80 をまたぐ幅で揺らす・大きくは変えない・一度だけ")
 
         # ---------------------------------------------------------------- 更新での扱い (本物の git で)
         # 以前は git の出力全体を strip していて, status の 1 行目 " D patches/…" の行頭の空白が消え,

@@ -1,20 +1,25 @@
-ID = "20261128_back_to_work"
-DESC = "11/28 14:33 に画面が途切れて職場から帰った扱いを、職場にいたままに戻す"
-UNTIL = 1795874400
-T = 1795844002.4177353
+import random
+
+ID = "20261129_nue_affection_blur"
+DESC = "ぬえの好感度を一度だけ少し揺らす"
 
 
 def apply(ctx):
+    cids = [n[:-5] for n in __import__("os").listdir(ctx.store.dpath("characters")) if n.endswith(".json")
+            and (ctx.store.load(ctx.store.dpath("characters", n), None) or {}).get("name") == "ぬえ"]
+    found = done = 0
     for w in ctx.worlds():
-        path = ctx.store.dpath("worlds", w, "player.json")
-        ps = ctx.store.load(path, None) or {}
-        p = ps.get("presence") or {}
-        ll = p.get("last_left") or {}
-        if p.get("mode") != "none" or p.get("pos") != "home:me" or ll.get("mode") != "gone" or abs(ll.get("t", 0) - T) > 2:
-            continue
-        for k in ("solo", "place", "job", "task", "travel", "left", "work_contacts", "with"):
-            p.pop(k, None)
-        p.update({"mode": "work", "since": 1795830423.1973794, "pos": "office", "arrived": T})
-        ctx.store.save(path, ps)
-        return "職場にいる形に戻した（14:33 から）"
-    return None
+        for cid in cids:
+            path = ctx.store.dpath("worlds", w, "state", cid + ".json")
+            st = ctx.store.load(path, None)
+            if not st or "affection" not in (st.get("params") or {}):
+                continue
+            found += 1
+            cur = float(st["params"]["affection"])
+            lo, hi = max(70.0, cur - 14), min(90.0, cur + 14)
+            if lo > hi:
+                continue
+            st["params"]["affection"] = round(random.uniform(lo, hi), 1)
+            ctx.store.save(path, st)
+            done += 1
+    return "揺らした（%d 件）" % done if found else None
