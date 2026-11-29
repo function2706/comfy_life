@@ -205,13 +205,13 @@ f.onload = () => setTimeout(async () => {
       out.push('sell-colors' + (sc2.querySelectorAll('button.swatch.off').length === 1 && sc2.textContent.includes('13 色') ? ':OK' : ':NG'));
     }
     closeModal();
-    // 4h2. 設定の服の一覧 (S54): 一式の靴の欄 (外にいるときだけ描く). 既定のデニムは sneakers が pos から分けてある
-    S.cz = Object.assign(S.cz || {}, { olist: { tab: 'set', sel: 'denim', q: '', style: '', season: false } });
+    // 4h2. 設定の服の一覧 (S54): 一式の靴の欄 (外にいるときだけ描く). 既定のチャイナドレスは high heels が pos から分けてある
+    S.cz = Object.assign(S.cz || {}, { olist: { tab: 'dress', sel: 'china', q: '', style: '', season: false } });
     await w.openSettings('outfits');
     {
       const se = d.querySelector('#sbody .card input[placeholder="sneakers"]');
       if (!se) out.push('outfit-shoes:NONE');
-      else if (se.value !== 'sneakers') out.push('outfit-shoes:NG(' + se.value + ')');
+      else if (se.value !== 'high heels') out.push('outfit-shoes:NG(' + se.value + ')');
       else await keep(se, 'outfit-shoes');
     }
     closeModal();

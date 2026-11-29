@@ -310,6 +310,7 @@ class App:
             self.showoff = showoff_mod.Showoff(self)       # 見せたくなる場面 (A44 段 2)
         self.posing.load()                     # ポーズ・見せての一覧 (全体で 1 つ)
         self.wardrobe.migrate()                # 以前のキャラごとの wardrobe を一覧へ (済んでいれば何もしない)
+        self.wardrobe.migrate_presets()        # 上下の部品で表せる一式を組み合わせのプリセットへ (S62 段 2. 一度だけ)
         # 既定に増えた項目 (economy など) も使えるよう, 既定の上に data を重ねる
         self.world = store.deep_merge(store.load(os.path.join(store.DEFAULTS, "world.json"), {}),
                                       store.load(store.wpath("world.json"), {}))
@@ -355,7 +356,7 @@ class App:
                     store.save_character(c)
             if "clothes" not in c:                # 持っている服 (以前の形式は wardrobe.migrate で移してある)
                 d = store.load(os.path.join(store.DEFAULTS, "characters", c["id"] + ".json")) or {}
-                c["clothes"] = d.get("clothes") or [{"id": i, "from": "default"} for i in wardrobe_mod.STARTER]
+                c["clothes"] = d.get("clothes") or wardrobe_mod.starter_entries()
                 store.save_character(c)
             self.wardrobe.seed_usual(c)           # いつもの服・お出かけ着の文の部品を, その色で持たせる (文ごとに一度だけ. S30)
 
@@ -982,7 +983,7 @@ class App:
             else:
                 s = self._norm_scene(char.get("default_activity") or {}, char, "default")
         s["plain_outfit"] = not s["outfit"]       # 予定に服の指定が無い (普段着): 本人が選ぶことがある
-        s["outfit"] = s["outfit"] or char.get("outfit_default", "") or (self.wardrobe.get("casual") or {}).get("pos", "")
+        s["outfit"] = s["outfit"] or char.get("outfit_default", "") or wardrobe_mod.DEFAULT_OUTFIT
         return s
 
     def scene_at(self, char, st, dt):
@@ -4333,7 +4334,8 @@ class App:
                           if o["kind"] != wardrobe_mod.OUTER},
                 "coord": (st.get("dress") or {}).get("coord") or {},
                 # 「部品で合わせる」の下書きの始まり (S62): いま着ている服を組み合わせの形で (頼んだ服か, 本人が選んだ服). 表せなければ {}
-                "base": self._dress_base(char, st, scene)}
+                "base": self._dress_base(char, st, scene),
+                "presets": self.wardrobe.presets_view(char)}      # 組み合わせのプリセット (部品を全部持っているもの. S62 段 2)
 
     @staticmethod
     def _outfit_id(st):
@@ -5155,7 +5157,7 @@ class App:
                  # 予定: 写す元を選んだときだけ写す. 選ばなければ, 生活の型をくじで決めて作る (save_character → lifetype.ensure)
                  "schedule": copy.deepcopy(src.get("schedule", [])) if copy_from else [],
                  "default_activity": copy.deepcopy(src.get("default_activity", {})),
-                 "clothes": [{"id": i, "from": "default"} for i in wardrobe_mod.STARTER], "age": 20,
+                 "clothes": wardrobe_mod.starter_entries(), "age": 20,
                  "prompt_history": [], "origin": {"type": "manual", "t": time.time(), "world": store.WORLD}}
             if stage == "random":
                 ec = self.encounters.cfg()
@@ -5345,6 +5347,7 @@ class App:
         with self.lock:
             r = transfer.import_world(data, name)
             lifetype_mod.migrate_defs()        # 以前の版のセーブ: 一緒に入ってきた定義に生活の型を付ける (ワールドの側は開いたときに)
+            self.wardrobe.migrate_presets()    # 以前の版のセーブ: 上下の部品で表せる一式を, 組み合わせのプリセットの部品に (S62 段 2)
             self._load_index()                 # 足した画像を, 同じプロンプトの再利用に入れる
             r["worlds"] = self.worlds_view()
             return r

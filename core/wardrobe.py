@@ -124,7 +124,34 @@ def bold_need(b):
 STAGE_BONUS = {"known": -10, "contact": 0, "visit": 8, "live": 15}
 HOME_KINDS = ("casual", "lounge")     # 家で本人が選ぶ服
 OUT_KINDS = ("casual", "formal")      # 出かけるときに本人が選ぶ服
-STARTER = ("casual", "lounge", "pajamas")     # 新しい人が最初から持っている服
+# 組み合わせのプリセット (S62 段 2. defaults/coord_presets.json): 上下の部品で表せる服 (以前の一式 14 着) の, 部品の組み合わせのひな形.
+# {id, name, icon, kind, seasons, tags, coord: {区分: 部品の id}, outer?}. 服ではない (持つのは部品). 部品を全部持っていれば選べ,
+# 選ぶと部品が枠に入る (あとは部品ごとに差し替えられる). 本人が選ぶ服では, 以前の一式と同じく種類 kind で候補になる
+PRESETS_FILE = "coord_presets.json"
+STARTER = ("casual", "lounge", "pajamas")     # 新しい人が最初から持っている組み合わせ (その部品を持つ)
+DEFAULT_OUTFIT = "casual clothes, knit sweater, long skirt"     # いつもの服が空のときの服装 (以前は一式 casual の pos)
+_PRESETS = []
+
+
+def presets():
+    if not _PRESETS:
+        _PRESETS.extend(p for p in store.load(os.path.join(store.DEFAULTS, PRESETS_FILE), []) or [] if p.get("coord"))
+    return _PRESETS
+
+
+def preset(pid):
+    return next((p for p in presets() if p["id"] == pid), None)
+
+
+def starter_entries():
+    """新しい人の持っている服: 最初の組み合わせ (STARTER) の部品 (色は付けない = その人の毎回同じ色)."""
+    out, seen = [], set()
+    for pid in STARTER:
+        for x in ((preset(pid) or {}).get("coord") or {}).values():
+            if x not in seen:
+                seen.add(x)
+                out.append({"id": x, "from": "default"})
+    return out
 # サンプル画像のプロンプト. {outfit} がその服の服装のプロンプトに置き換わる (設定 images.sample_prompt で変えられる)
 SAMPLE_PROMPT = ("{outfit}, black hair, straight hair, medium hair, black eyes, looking at viewer, expressionless, full body, "
                  "contrapposto, simple background, 1girl, solo, masterpiece, best quality, amazing quality")
@@ -556,10 +583,16 @@ class Wardrobe:
                     "otags": o["tags"], "seasons": o["seasons"]}      # 服の棚の絞り込み (S37)
 
     # ------------------------------------------------------------------ 持っている服
-    @staticmethod
-    def owned_ids(char):
-        """持っている服の鍵 (色違いの部品は "<id>:<色>")."""
-        return [key_of(x.get("id"), x.get("color")) for x in char.get("clothes") or []]
+    def owned_ids(self, char):
+        """持っている服の鍵 (色違いの部品は "<id>:<色>". 色の無い持ち物 (最初の服・移した部品) は, その人の毎回同じ色. S62 段 2)."""
+        out = []
+        for x in char.get("clothes") or []:
+            c = x.get("color")
+            if not c:
+                o = self.get(x.get("id"))
+                c = self._color(char, o) if o else None
+            out.append(key_of(x.get("id"), c))
+        return out
 
     def owned(self, char):
         """その人が持っている服 (一覧の中身に, その人用の上書きを重ねたもの. 色違いの部品は色を付けて. key が鍵)."""
@@ -764,6 +797,39 @@ class Wardrobe:
             return dict(o["coord"])
         return {"set": o["key"]} if o.get("slot") == "set" and o.get("group") else {}
 
+    def preset_coord(self, char, p):
+        """組み合わせのプリセット p を, その人の持っている部品の鍵で (足りない部品があれば None)."""
+        out = {}
+        for sl, pid in (p.get("coord") or {}).items():
+            o = self.item(char, pid)
+            if not o or o["slot"] != key_slot(sl):
+                return None
+            out[sl] = o["key"]
+        return out
+
+    def presets_view(self, char):
+        """その人が選べる組み合わせのプリセット (部品を全部持っているもの): [{id, name, icon, coord}]."""
+        out = []
+        for p in presets():
+            co = self.preset_coord(char, p)
+            if co:
+                out.append({"id": p["id"], "name": p["name"], "icon": p.get("icon") or "👚", "coord": co})
+        return out
+
+    def _preset_cands(self, char, outing):
+        """本人が選ぶ服の候補になる組み合わせのプリセット (以前の一式と同じ形: 種類・季節・系統. 名前はプリセットの名前)."""
+        out = []
+        for p in presets():
+            co = self.preset_coord(char, p)
+            if not co:
+                continue
+            v = self.coord_view(char, co, outing)
+            own = [self.item(char, k) for k in co.values()]
+            out.append(dict(v, id="preset:" + p["id"], name=p["name"], kind=p.get("kind") or "casual", seasons=p.get("seasons") or [],
+                            tags=p.get("tags") or [], when="",
+                            owned_from="player" if all(o.get("owned_from") == "player" for o in own) else "default"))
+        return out
+
     def worn(self, char, st, outing=False):
         """いま着せている服 (st.dress. 一式なら持っている 1 着, コーデなら coord_view). 無ければ None."""
         d = st.get("dress") or {}
@@ -804,6 +870,89 @@ class Wardrobe:
             store.save_character(c)
         self.save_all(items)
         return len(todo)
+
+    PRESETS_MARK = "outfits.json.presets"
+
+    def migrate_presets(self):
+        """上下の部品で表せる一式 (以前の既定の 14 着) を, 組み合わせのプリセットに移す (S62 段 2. 一度だけ. 当てたら印を残す).
+        - 服の一覧: 以前の既定の服装のままの 14 着を消す (自分で変えた服は一式のまま残し, 持ち主も移さない)
+        - キャラの持っている服: 消した服を, そのプリセットの部品 (持っていないものだけ. 贈った記録・時刻を引き継ぐ) とアウターに
+        - 各ワールド: いま着ている服を部品の組み合わせに, 持ち物・買うものリストの品を部品の品 (最初の色) に
+        一覧から消すのは一度だけ (印). 持ち主と各ワールドの移しは, 一覧に無いプリセットの id を持つ人がいれば毎回当てる
+        (印のあとに古い書き出しを読み込んだときも移る). 移した数 (キャラの数) を返す."""
+        mark = store.dpath(self.PRESETS_MARK)
+        first = not os.path.exists(mark)
+        items = self.all()
+        drop = []
+        if first:
+            prev = store.load(os.path.join(store.DEFAULTS, PREV_POS_FILE), {}) or {}
+            drop = [o["id"] for o in items if o["slot"] == "set" and preset(o["id"]) and o["id"] in prev
+                    and split_shoes(o.get("pos") or "")[0] == split_shoes(prev[o["id"]])[0]]
+        have_ids = {o["id"] for o in items if o["id"] not in drop}
+        gone = [p["id"] for p in presets() if p["id"] not in have_ids]       # 一覧に無いプリセットの id (自分で変えて残した服は除く)
+        defs = store.all_characters()
+        todo = [c for c in defs.values() if any(x.get("id") in gone for x in c.get("clothes") or [])]
+        if drop or todo:
+            store.backup("一式を組み合わせのプリセットに移す")
+        if drop:
+            self.save_all([o for o in items if o["id"] not in drop])
+        for c in todo:
+            cl, have = [], {x.get("id") for x in c.get("clothes") or [] if x.get("id") not in gone}
+            for x in c.get("clothes") or []:
+                if x.get("id") not in gone:
+                    cl.append(x)
+                    continue
+                p = preset(x["id"])
+                for pid in list(p["coord"].values()) + ([p["outer"]] if p.get("outer") else []):
+                    if pid in have or not self.get(pid):
+                        continue
+                    have.add(pid)
+                    y = {"id": pid, "from": x.get("from", "default")}
+                    if x.get("t"):
+                        y["t"] = x["t"]
+                    cl.append(y)
+            c["clothes"] = cl
+            store.save_character(c)
+            if self.app is not None and getattr(self.app, "chars", None) and c["id"] in self.app.chars:
+                self.app.chars[c["id"]]["clothes"] = cl
+        if first or todo:
+            self._migrate_worlds(gone, defs)
+        if first:
+            store.save(mark, {"t": time.time(), "gone": drop, "chars": len(todo)})
+        return len(todo)
+
+    def _migrate_worlds(self, gone, defs):
+        """各ワールドの, 着ている服・持ち物・買うものリストの消した一式を部品に."""
+        for w in (store.load_worlds() or {}).get("worlds") or []:
+            for cid, c in defs.items():
+                f = store.dpath("worlds", w["id"], "state", cid + ".json")
+                st = store.load(f)
+                d = (st or {}).get("dress") or {}
+                if d.get("id") in gone:
+                    co = self.preset_coord(store.all_characters().get(cid) or c, preset(d["id"])) or dict(preset(d["id"])["coord"])
+                    st["dress"] = {"coord": co, "t": d.get("t") or time.time()}
+                    store.save(f, st)
+            f = store.dpath("worlds", w["id"], "player.json")
+            ps = store.load(f)
+            if not ps:
+                continue
+            hit = False
+            for k in ("items", "shop_list"):
+                box = ps.get(k)
+                if not isinstance(box, dict):
+                    continue
+                for oid in gone:
+                    n = box.pop("outfit:" + oid, None)
+                    if n is None:
+                        continue
+                    hit = True
+                    for pid in preset(oid)["coord"].values():
+                        o = self.get(pid)
+                        if o:
+                            iid = "outfit:" + key_of(pid, (sell_colors(o) or [None])[0])
+                            box[iid] = box.get(iid, 0) + n if isinstance(n, int) else n
+            if hit:
+                store.save(f, ps)
 
     @staticmethod
     def _rename_dress(cid, old, new):
@@ -910,7 +1059,7 @@ class Wardrobe:
         cap = self.comfort(char, st)
         day0 = dt.replace(hour=0, minute=0, second=0, microsecond=0).timestamp()     # 好みの薄れはその日の 0 時で (見るたびに変えない)
         cands, weights = [], []
-        for o in self.owned(char):
+        for o in self.owned(char) + self._preset_cands(char, outing):     # 持っている服と, 組み合わせのプリセット (S62 段 2)
             if o["kind"] not in (OUT_KINDS if outing else HOME_KINDS) or (outing and not o["outing_ok"]):
                 continue
             if o["seasons"] and season not in o["seasons"]:
@@ -1090,5 +1239,5 @@ class Wardrobe:
     # ------------------------------------------------------------------ 画面
     def catalog_view(self):
         return {"items": self.all(), "kinds": KINDS, "seasons": SEASONS, "bold": BOLD_LABEL,
-                "sample_prompt": SAMPLE_PROMPT, "slots": SLOTS, "groups": GROUPS, "styles": STYLES, "types": TYPES, "fuss": FUSS_LABEL, "colors": {k: {"name": v[0], "tag": v[1], "hex": HEX[k]} for k, v in COLORS.items()}}
+                "sample_prompt": SAMPLE_PROMPT, "slots": SLOTS, "groups": GROUPS, "presets": presets(), "styles": STYLES, "types": TYPES, "fuss": FUSS_LABEL, "colors": {k: {"name": v[0], "tag": v[1], "hex": HEX[k]} for k, v in COLORS.items()}}
 

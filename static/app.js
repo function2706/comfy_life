@@ -1475,6 +1475,25 @@ function coordPut(t, d, o, on) {
   if (o.slot === 'set' && on) S.coordOff[t.character] = [];
   renderDress();
 }
+// 組み合わせのプリセット (S62 段 2): その部品を枠に入れる (ドレス類・コスプレは外れる. ほかの枠はそのまま. あとは部品ごとに差し替えられる)
+function presetPut(t, d, pr) {
+  const cd = coordDraft(t, d);
+  delete cd.set;
+  S.coordOff[t.character] = [];
+  Object.entries(pr.coord).forEach(([sl, k]) => {
+    if (sl === 'acc') {
+      const accs = ACC_KEYS.map((x) => cd[x]).filter((x) => x && x !== k);
+      accs.unshift(k);
+      ACC_KEYS.forEach((x, i) => { if (accs[i]) cd[x] = accs[i]; else delete cd[x]; });
+      return;
+    }
+    cd[sl] = k;
+    if (sl === 'onepiece') { delete cd.top; delete cd.bottom; }
+    if (sl === 'top' || sl === 'bottom') delete cd.onepiece;
+  });
+  S.presetOpen = false;
+  renderDress();
+}
 // 下書きの上下が欠けているときの注意 (頼むことはできる)
 function coordGap(cd) {
   const has = (...ks) => ks.some((k) => cd[k]);
@@ -1513,12 +1532,17 @@ function coordComposer(t, d, parts) {
     let body;
     if (row === 'set') {
       const o = ownItem(t, cd.set);
-      body = cd.set ? [chip('set', GROUP_NAME[o.group] + ' '),
-        (o.deco || []).length ? h('div', { class: 'coord-deco' }, h('span', { class: 'muted small' }, '装飾'),
+      const pres = d.presets || [];
+      const adds = [pres.length ? h('button', { type: 'button', class: 'btn ghost small' + (S.presetOpen ? ' on' : ''), title: '部品の組み合わせのひな形。選ぶと部品が枠に入ります',
+        onclick: () => { S.presetOpen = !S.presetOpen; renderDress(); } }, '＋ 組み合わせ') : '',
+        ...['dress', 'costume'].filter((g) => parts.some((p) => p.slot === 'set' && p.group === g)).map((g) => plus(g, `＋ ${GROUP_NAME[g]}`))];
+      body = [cd.set ? chip('set', GROUP_NAME[o.group] + ' ') : '', ...adds,
+        S.presetOpen && pres.length ? h('div', { class: 'coord-deco' }, h('span', { class: 'muted small' }, '組み合わせ'),
+          pres.map((pr) => h('button', { type: 'button', class: 'btn small', title: '部品を枠に入れる', onclick: () => presetPut(t, d, pr) }, `${pr.icon} ${pr.name}`))) : '',
+        cd.set && (o.deco || []).length ? h('div', { class: 'coord-deco' }, h('span', { class: 'muted small' }, '装飾'),
           o.deco.map((x) => h('button', { type: 'button', class: 'btn small ' + (off.includes(x.pos) ? 'ghost deco-off' : ''), title: off.includes(x.pos) ? '付ける' : '外す',
-            onclick: () => { S.coordOff[t.character] = off.includes(x.pos) ? off.filter((y) => y !== x.pos) : [...off, x.pos]; renderDress(); } }, x.name))) : '']
-        : ['dress', 'costume'].filter((g) => parts.some((p) => p.slot === 'set' && p.group === g)).map((g) => plus(g, `＋ ${GROUP_NAME[g]}`));
-      if (!cd.set && !body.length) body = [h('span', { class: 'muted small' }, '持っていない')];
+            onclick: () => { S.coordOff[t.character] = off.includes(x.pos) ? off.filter((y) => y !== x.pos) : [...off, x.pos]; renderDress(); } }, x.name))) : ''];
+      if (!cd.set && !adds.some(Boolean)) body = [h('span', { class: 'muted small' }, '持っていない')];
     } else if (why) body = [h('span', { class: 'muted small' }, `（${why}）`)];
     else if (row === 'acc') {
       const n = ACC_KEYS.filter((k) => cd[k]).length;

@@ -1,0 +1,16 @@
+[
+ {"id": "casual", "name": "普段着", "icon": "👚", "kind": "casual", "seasons": [], "tags": ["casual", "natural", "skirt", "long"], "coord": {"top": "p_knit", "bottom": "p_long_skirt"}},
+ {"id": "lounge", "name": "部屋着", "icon": "🧸", "kind": "lounge", "seasons": [], "tags": ["casual", "pants", "mini"], "coord": {"top": "p_hoodie", "bottom": "p_shorts"}},
+ {"id": "apron", "name": "エプロン", "icon": "🍳", "kind": "work", "seasons": [], "tags": [], "coord": {"top": "p_tshirt", "bottom": "p_long_skirt", "acc": "p_apron"}},
+ {"id": "pajamas", "name": "パジャマ", "icon": "🌙", "kind": "pajamas", "seasons": [], "tags": [], "coord": {"top": "p_pajama_top", "bottom": "p_pajama_pants"}},
+ {"id": "winter_coat", "name": "ニットとコート", "icon": "🧥", "kind": "casual", "seasons": ["autumn", "winter"], "tags": ["elegant", "casual", "pants"], "coord": {"top": "p_turtleneck", "bottom": "p_jeans", "acc": "p_scarf"}, "outer": "long_coat"},
+ {"id": "denim", "name": "デニムとシャツ", "icon": "👖", "kind": "casual", "seasons": [], "tags": ["casual", "street", "pants", "sneakers"], "coord": {"top": "p_striped", "bottom": "p_jeans", "shoes": "p_sneakers"}, "outer": "jean_jacket"},
+ {"id": "cardigan_skirt", "name": "カーディガンとスカート", "icon": "🧶", "kind": "formal", "seasons": ["spring", "autumn"], "tags": ["girly", "elegant", "skirt"], "coord": {"top": "p_cardigan", "bottom": "p_pleated", "shoes": "p_loafers"}},
+ {"id": "miniskirt", "name": "ミニスカート", "icon": "🩳", "kind": "casual", "seasons": ["spring", "summer", "autumn"], "tags": ["street", "girly", "skirt", "mini"], "coord": {"top": "p_crop_top", "bottom": "p_miniskirt", "legwear": "p_thighhighs"}},
+ {"id": "offshoulder", "name": "オフショルダー", "icon": "🌺", "kind": "casual", "seasons": ["summer"], "tags": ["girly"], "coord": {"top": "p_offshoulder", "bottom": "p_denim_shorts"}},
+ {"id": "athleisure", "name": "スポーツウェア", "icon": "🏃", "kind": "casual", "seasons": [], "tags": ["sporty", "pants"], "coord": {"top": "p_crop_top", "bottom": "p_leggings", "shoes": "p_sneakers", "lingerie": "p_sports_bra"}},
+ {"id": "fleece_lounge", "name": "もこもこルームウェア", "icon": "🧸", "kind": "lounge", "seasons": ["autumn", "winter"], "tags": ["girly", "casual", "pants", "long"], "coord": {"top": "p_fleece_hoodie", "bottom": "p_fleece_pants"}},
+ {"id": "cool_lounge", "name": "夏の部屋着", "icon": "🧸", "kind": "lounge", "seasons": ["summer"], "tags": ["casual", "pants", "mini"], "coord": {"top": "p_tank", "bottom": "p_shorts"}},
+ {"id": "jersey", "name": "ジャージ", "icon": "🏃", "kind": "lounge", "seasons": [], "tags": ["sporty", "pants", "long"], "coord": {"top": "p_track_jacket", "bottom": "p_track_pants"}},
+ {"id": "lingerie", "name": "ランジェリー", "icon": "🎀", "kind": "pajamas", "seasons": [], "tags": [], "coord": {"lingerie": "p_garter_set"}}
+]

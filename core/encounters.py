@@ -212,11 +212,10 @@ class Encounters:
 
     def _starter_clothes(self):
         """新しく作る人の持っている服: 普段着・部屋着・パジャマと, 一覧のふつうの服からいくつか."""
-        ids = list(wardrobe_mod.STARTER)
-        more = [o["id"] for o in self.app.wardrobe.all() if o["bold"] == 0 and o["id"] not in ids
+        out = wardrobe_mod.starter_entries()     # 最初の組み合わせの部品 (S62 段 2)
+        more = [o["id"] for o in self.app.wardrobe.all() if o["bold"] == 0 and o["slot"] == "set"
                 and o["kind"] in ("casual", "formal", "work") and not o.get("when")]
-        ids += random.sample(more, min(len(more), random.randint(1, 3)))
-        return [{"id": i, "from": "default"} for i in ids]
+        return out + [{"id": i, "from": "default"} for i in random.sample(more, min(len(more), random.randint(1, 3)))]
 
     def meet_stranger(self, kind, with_cid, where, now):
         c, src = self.pick_new_face(self.candidates())     # すでにある定義の人 (このワールドでは初対面) か, 新しく作る人

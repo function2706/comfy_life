@@ -245,7 +245,7 @@ def main():
         st["dress"] = {"coord": {"top": "p_camisole:white", "bottom": "p_miniskirt:black"}, "t": time.time()}
         assert P.clothes_bold(char, st) == 1.5, P.clothes_bold(char, st)
         assert app.person_view(cid)["posing"]["clothes_bold"] == 1.5
-        st["dress"] = {"id": "lingerie", "t": time.time()} if W.item(char, "lingerie") else None
+        st["dress"] = {"id": "negligee", "t": time.time()} if W.item(char, "negligee") else None
         assert P.clothes_bold(char, st) == (3 if st["dress"] else 0)
         st["dress"] = None
         from core import wardrobe as WM
@@ -313,7 +313,7 @@ def main():
         app.posing.load()
         assert not P.get("v_sign"), "消したものは戻さない"
         n = len(app.wardrobe.all())
-        assert n >= 46 and app.wardrobe.get("lingerie")["bold"] == 3 and app.wardrobe.get("street_casual")
+        assert n >= 46 and app.wardrobe.get("negligee")["bold"] == 3 and app.wardrobe.get("street_casual")
         print("ALL OK")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

@@ -35,10 +35,10 @@ def main():
         # ---- 1. 区分の補い (データは書き換えない) と, 色ごとの品
         allo = W.all()
         slots = {o["id"]: o["slot"] for o in allo}
-        assert slots["casual"] == "set" and slots["trench"] == "outer" and slots["bikini"] == "set", slots
-        assert sum(1 for o in allo if o["slot"] == "outer") == 14 and sum(1 for o in allo if o["slot"] == "set") == 69
+        assert slots["yukata"] == "set" and slots["trench"] == "outer" and slots["bikini"] == "set", slots
+        assert sum(1 for o in allo if o["slot"] == "outer") == 14 and sum(1 for o in allo if o["slot"] == "set") == 55
         parts = [o for o in allo if o["slot"] not in ("set", "outer")]
-        assert len(parts) == 115 and all(o["kind"] == "part" for o in parts)
+        assert len(parts) == 122 and all(o["kind"] == "part" for o in parts)
         # 既定の服の形 (S37): 区分・タグ・色・季節が正しい. 色付きの部品は {color} を持つ. id は重ならない
         raw_def = store.load(os.path.join(store.DEFAULTS, "outfits.json"))
         assert len({o["id"] for o in raw_def}) == len(raw_def), "既定の id が重なっている"
@@ -55,7 +55,7 @@ def main():
                 hit = W.find_parts(t)[0][1]
                 assert hit and hit["id"] == o["id"], ("名前の横取り", t, o["id"], hit and hit["id"])
         raw = store.load(store.dpath("outfits.json"))
-        assert "slot" not in next(o for o in raw if o["id"] == "casual"), "以前の服のデータは書き換えない"
+        assert "slot" not in next(o for o in raw if o["id"] == "yukata"), "以前の服のデータは書き換えない"
         assert "outfit:p_pleated:navy" in items_mod.CATALOG and "outfit:p_pleated" not in items_mod.CATALOG
         it = items_mod.CATALOG["outfit:p_pleated:navy"]
         assert it["name"] == "プリーツスカート（紺）" and it["variant_of"] == "outfit:p_pleated" and it["giftable"], it
@@ -63,7 +63,7 @@ def main():
         jeans = [k for k in items_mod.CATALOG if k.startswith("outfit:p_jeans:")]
         assert len(jeans) == 6 and "outfit:p_jeans:pink" not in items_mod.CATALOG, "売る色を絞れる"
         assert len({items_mod.CATALOG[k]["price"] for k in items_mod.CATALOG if k.startswith("outfit:p_knit:")}) == 1, "値段は色で変えない"
-        assert "outfit:casual" in items_mod.CATALOG and "outfit:trench" in items_mod.CATALOG
+        assert "outfit:yukata" in items_mod.CATALOG and "outfit:trench" in items_mod.CATALOG and "outfit:casual" not in items_mod.CATALOG
         assert W.get("p_pleated:gold") is None and W.get("casual:navy") is None
         print("区分と色の品: OK", len(parts), "部品 /", sum(1 for k in items_mod.CATALOG if k.startswith("outfit:")), "品")
 
@@ -91,7 +91,9 @@ def main():
         c = store.all_characters()[cid]
         own = {x["id"]: x.get("color") for x in c["clothes"]}
         for pid in ("p_knit", "p_long_skirt", "p_blouse", "p_cardigan", "p_shoulder_bag"):
-            assert pid in own and own[pid] in W_mod.COLORS, (pid, own)
+            # ニット・ロングスカートは既定のひなが最初から持っている (普段着の部品. 色は付けない = 毎回同じ色. S62 段 2)
+            assert pid in own and (own[pid] in W_mod.COLORS or pid in ("p_knit", "p_long_skirt")), (pid, own)
+        assert [x["id"] for x in c["clothes"]].count("p_knit") == 1, "持っている部品は足さない"
         assert own["p_blouse"] == "white", "文に色があればその色"
         n = len(c["clothes"])
         assert W.seed_usual(c) == 0 and len(store.all_characters()[cid]["clothes"]) == n, "二度は足さない"
@@ -101,7 +103,8 @@ def main():
         W = app.wardrobe
         char = app.char(cid)
         # 持っている色が, 文の色になる
-        assert W.resolve(char, "long skirt") == "%s long skirt" % W_mod.COLORS[own["p_long_skirt"]][1]
+        assert W.resolve(char, "long skirt") == "%s long skirt" % W_mod.COLORS[W.item(char, "p_long_skirt")["color"]][1], "色の無い持ち物も, 着せたときと同じ色"
+        assert W.resolve(char, "blouse") == "white blouse"
         sc = app.scene_at(char, app.state(cid), datetime(2026, 1, 6, 12))
         print("いつもの服の部品: OK", sorted(own))
 
@@ -112,10 +115,10 @@ def main():
         W.give_to(char, "p_miniskirt:black", "default")
         char = app.char(cid)
         top = "p_blouse:white"
-        skirt = "p_long_skirt:" + own["p_long_skirt"]
+        skirt = W.item(char, "p_long_skirt")["key"]
         co = W.norm_coord(char, {"top": top, "bottom": skirt, "shoes": "p_sneakers:white", "lingerie": "p_lingerie:black"})
         for bad, err in (({"top": "p_pleated:navy"}, KeyError), ({"bottom": top}, KeyError), ({"outer": "trench"}, ValueError),
-                         ({}, ValueError), ({"top": "casual"}, KeyError)):
+                         ({}, ValueError), ({"top": "yukata"}, KeyError)):
             try:
                 W.norm_coord(char, bad)
                 raise AssertionError("通ってしまった: %s" % bad)
@@ -171,8 +174,8 @@ def main():
         except ValueError:
             pass
         # 一式は今までどおり
-        app.act("_dress", cid, dress="pajamas")
-        assert st["dress"] == {"id": "pajamas", "t": st["dress"]["t"]}
+        app.act("_dress", cid, dress="yukata")
+        assert st["dress"] == {"id": "yukata", "t": st["dress"]["t"]}
         # 下着だけの組み合わせは大胆 (仲が浅いと断られ, 着替えない)
         app.set_params({"affection": 20, "trust": 20, "mood": 50}, cid)
         st["dress"], st["dress_asks"], st["cooldowns"] = None, [], {}
@@ -280,7 +283,7 @@ def main():
         keep = c.get("outfit_default")
         char = dict(app.char(cid), outfit_default="", schedule=[], default_activity={})
         s = app._base_scene(char, datetime(2026, 1, 6, 15))
-        assert s["outfit"] == W.get("casual")["pos"], s
+        assert s["outfit"] == W_mod.DEFAULT_OUTFIT, s
         assert keep
         print("いつもの服が空: OK", s["outfit"])
 

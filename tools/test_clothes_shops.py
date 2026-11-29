@@ -127,7 +127,7 @@ def main():
         app = engine.App()
         W = app.wardrobe
         got = {o["id"]: o for o in W.all()}
-        for k in ("maid", "kimono", "p_knit", "casual", "furisode"):
+        for k in ("maid", "kimono", "p_knit", "onepiece", "furisode"):
             assert got[k]["places"] == by[k]["places"], (k, got[k]["places"])
         assert got["p_tshirt"]["places"] == ["bookstore"] and got["p_jeans"]["places"] == ["mall", "shopping_street", "drugstore"]
         assert got["mine1"]["places"] == ["mall"]

@@ -12,14 +12,18 @@
  "outfit_outing": "white blouse, cardigan, long skirt, shoulder bag",
  "dress_reset_on_sleep": true,
  "clothes": [
-  {"id": "casual", "from": "default"},
-  {"id": "lounge", "from": "default"},
+  {"id": "p_knit", "from": "default"},
+  {"id": "p_long_skirt", "from": "default"},
+  {"id": "p_hoodie", "from": "default"},
+  {"id": "p_shorts", "from": "default"},
   {"id": "onepiece", "from": "default"},
-  {"id": "apron", "from": "default"},
+  {"id": "p_tshirt", "from": "default"},
+  {"id": "p_apron", "from": "default"},
   {"id": "yukata", "from": "default"},
   {"id": "maid", "from": "default"},
   {"id": "swimsuit", "from": "default"},
-  {"id": "pajamas", "from": "default"}
+  {"id": "p_pajama_top", "from": "default"},
+  {"id": "p_pajama_pants", "from": "default"}
  ],
 
  "prompt_history": [],

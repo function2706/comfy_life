@@ -45,8 +45,7 @@
 | まとまり | 項目 | 重さ | 設計 | 順・前提 | 触る所の目安 |
 |---|---|---|---|---|---|
 | S60 季節の行事 | A42 段 2 の 6) | 重 | 要（行事の一覧・誘いと出来事の形・本人の服選び） | 前提なし。S37 の衣装（浴衣・振袖・サンタなど）が受け皿。見せたくなる場面（S43 で済。`core/showoff.py` の `scene` と `posing.dress_show` / `showoff.send_photo`）に、行事の衣装を着て見せる・写メを足す。新しいセリフが多いので別のコミット | `defaults/events.json`・記念日の仕組み・`core/appoint.py` の `_maybe_invite`・`core/wardrobe.py` の `self_pick`・`core/keys.py` |
-| S46 書き出し・読み込みで全部を復元できる | A50 | 中 | 不要（書き出す設定の範囲を着手前に聞く。丸ごと書き出しは入れる） | 前提なし。S30（服の部品）は済（服の一覧の `slot`・`colors`・`match`、持っている服の `color` をそのまま書き出す。`slot` は読むときに補うので古い zip の移行は不要）。S62 段 1（一式の分け方）は済（服の一覧の `group`・`deco` はそのまま書き出す。`group` は読むときに既定の同じ id から補う。着せ替えの記録の外した装飾 `st.dress.off` も状態ごと）。S44（ポーズの部位）は済（ポーズの一覧の `slot`・`group`・`with`・`silly`・`hand_ok` は読むときに既定の同じ id から補うので、古い zip の移行は不要。好みの鍵 `pose:<id>` / `show:<id>` は変えていない） | `core/transfer.py`・`core/wardrobe.py`・`core/posing.py`・`core/store.py`・`static/app.js` の「設定 → データ」・`tools/test_transfer.py` |
-| S62 段 2 一式を組み合わせのプリセットにする | A59 | 中〜重 | 済（項目に書いてある） | 段 1 は済（11/29）。S46 より先なら、書き出しも新しい形で | `defaults/outfits.json`・`core/wardrobe.py`（`_norm`・`migrate`・`self_pick`・`STARTER`）・`core/engine.py`（予定の服装 `pajamas` など）・`core/showoff.py`・`core/encounters.py`・`static/app.js`（`coordComposer`）・`tools/test_dress_groups.py` |
+| S46 書き出し・読み込みで全部を復元できる | A50 | 中 | 不要（書き出す設定の範囲を着手前に聞く。丸ごと書き出しは入れる） | 前提なし。S30（服の部品）は済（服の一覧の `slot`・`colors`・`match`、持っている服の `color` をそのまま書き出す。`slot` は読むときに補うので古い zip の移行は不要）。S62（一式の分け方・組み合わせのプリセット）は済（服の一覧の `group`・`deco` はそのまま書き出す。`group` は読むときに既定の同じ id から補う。着せ替えの記録の外した装飾 `st.dress.off` も状態ごと。組み合わせのプリセットは既定のファイル `defaults/coord_presets.json` だけで、書き出す中身は無い。上下の部品で表せる一式 14 着を持っている古い zip も、読み込んだときに部品に移る（`import_world` のあとに `migrate_presets`。一覧に無いプリセットの id を持つ人がいれば毎回移す）。S44（ポーズの部位）は済（ポーズの一覧の `slot`・`group`・`with`・`silly`・`hand_ok` は読むときに既定の同じ id から補うので、古い zip の移行は不要。好みの鍵 `pose:<id>` / `show:<id>` は変えていない） | `core/transfer.py`・`core/wardrobe.py`・`core/posing.py`・`core/store.py`・`static/app.js` の「設定 → データ」・`tools/test_transfer.py` |
 
 ### 群 4 出先・約束・誘い・引っ越し
 
@@ -204,14 +203,6 @@
 | 未着手 | 11/27 | — | **いま（11/27 にコードで確かめた）**: 肯定・否定（「そうだね」「それはちょっと」）は**もうある**（`core/stance.py`、A21）。ただし相手が好き・苦手・意見を口にした切れ目（言い分 `stance` のある切れ目）にだけ並ぶ。言い分の無い話に肯定・否定を並べないのは決めてあること（変えない）。 |
 | 未着手 | 11/27 | 軽〜中 | **足すもの（11/27 ユーザー）**: 相手が落ち込んだ話・疲れた話・失敗の話・悩みを口にした切れ目に「励ます」「共感する（大変だったね）」を並べる（言い分と同じく、その切れ目にだけ）。合うかは性格（励まされたい / 聞いてほしいだけ）・機嫌・仲・その話の重さで揺れる（励ましが空回りすることもある）。合えば機嫌の理由が軽くなる・信頼が少し上がる。切れ目に「気持ちの向き」（沈んだ話か）を持たせるのは `phonetalk._topic` / `_pick_beat` の所で。 |
 | 未着手 | 11/27 | — | **着手メモ**: 設計: 要（A55 と一緒に書く。どの切れ目に並べるか・性格の受け止め方の値）。触る所: `core/phonetalk.py` の `RETURNS` / `CAT` / `BASE` / `FIT` / `judge`・`core/facetalk.py`・`core/stance.py`（並べ方を揃える）・性格プリセット（受け止め方）。テスト: 沈んだ話の切れ目にだけ並ぶ・性格で合う / 外すが分かれる・必ず効かない。**遡及**: しない。**セリフ**: 励まされた / 共感された受けを全性格ぶん（別コミット） |
-
-### A59 一式を「組み合わせのプリセット」にする（S62 段 2）— 中〜重
-| 状態 | 追加 | 重さ | 内容 |
-|---|---|---|---|
-| 未着手 | 11/29 | — | **いま（11/29 段 1 で済んだこと）**: 服に `group`（`dress` ドレス類 / `costume` コスプレ / 空 = 一式）。ドレス類・コスプレはプリセットとして組み合わせの鍵 `set` に入り（`wardrobe.layer_ok`）、コスプレは本体と装飾 `deco` に分けた。着せ替えは「🧩 コーデを組む」（`static/app.js` の `coordComposer`）。残る一式は上下の部品で表せる 14 着（casual 普段着・lounge 部屋着・pajamas パジャマ・offshoulder・miniskirt・denim・cardigan_skirt・winter_coat・jersey・cool_lounge・fleece_lounge・athleisure・apron・lingerie）で、組み合わせられず「これを着てもらう」だけ |
-| 未着手 | 11/29 | 中〜重 | **足すもの（11/29 ユーザー）**: 14 着を「組み合わせのプリセット」（ひな形）にする: 選ぶとその部品が枠に一度に入り、あとは部品ごとに差し替えられる。服としての一式はなくす。プリセットが 3 種類（組み合わせ・ドレス類・コスプレ）そろって画面が完成する |
-| 未着手 | 11/29 | — | **設計**: ①データ: 14 着の `pos` を部品に対応づける（例: casual = `p_knit` + `p_long_skirt`。無い部品は新しく作る。`winter_coat` のコート・マフラーはアウター / アクセサリーへ、`athleisure` のスポーツブラはランジェリーへ、`lingerie` は部品のランジェリーと重複なので消す）。組み合わせのプリセットは服の一覧の別の種類（`slot: preset`・`parts: [部品の id]`・色は持っている色か既定）にし、店では「組み合わせで買う」（部品をまとめて贈る）にする ②持っている服の移行（遡及: する。一度だけ・印で二重にしない）: 持っている 14 着は、その部品（色は `_color` の毎回同じ色）に置き換え、`from`（贈ったか）と時刻を引き継ぐ。いま着ている `st.dress.id` が 14 着なら `coord` に直す。好みの鍵 `outfit:<id>` は部品の鍵へ分ける ③参照の付け替え: 新しい人が最初から持つ服 `STARTER`（casual・lounge・pajamas → その部品）、予定の服装の `pajamas`（`lifetype` / `DEFAULT_SLEEP_SCENE`。文の服装なので `pos` の文のままでよいか確かめる）、`engine` の既定の服装 `wardrobe.get("casual")`、本人が選ぶ服（`HOME_KINDS`・`OUT_KINDS` は一式の種類で選んでいる → 組み合わせで選ぶ `_pick_coord` に寄せる）、見せたくなる服 `showoff.NEW_KINDS`、出会いの服 `encounters`、反応の条件 `outfit=pajamas` などがあるか（`defaults/*.json` を検索） ④画面: プリセットの枠に「＋ 組み合わせ」を足し、選ぶと部品を枠に入れる（プリセットの枠には残さない）。「これを着てもらう」をなくす |
-| 未着手 | 11/29 | — | **着手メモ**: 触る所は上の ③。テスト: `test_dress_groups` に移行（持っている 14 着 → 部品・二重にしない・贈った記録・着ている服）と、参照の総当たり（どの予定・既定でも服装が空にならない）を足す。`test_parts`・`test_wardrobe`・`test_season`（暖かさ `BY_ID` の `winter_coat`）・`test_showoff`・`test_encounters` も。セリフ: 新しい場面は無い見込み |
 
 ### 保留
 | 状態 | 追加 | 重さ | 内容 |

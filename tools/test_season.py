@@ -83,7 +83,10 @@ def main():
 
         # ---- 3. 服の暖かさ: 夏服 < 冬服・重ね着は足し算
         g = lambda oid: season.warmth(W.get(oid))      # noqa: E731
-        assert g("bikini") < g("offshoulder") < g("casual") < g("winter_coat"), [g(x) for x in ("bikini", "offshoulder", "casual", "winter_coat")]
+        # 組み合わせのプリセット (S62 段 2) は部品の暖かさの足し算
+        gp = lambda pid: season.total([W.get(x) for x in W_mod.preset(pid)["coord"].values()])      # noqa: E731
+        assert g("bikini") < gp("offshoulder") < gp("casual") < gp("winter_coat"), [g("bikini")] + [gp(x) for x in ("offshoulder", "casual", "winter_coat")]
+        assert gp("cool_lounge") < gp("lounge") < gp("fleece_lounge"), "夏の部屋着 < 部屋着 < もこもこ"
         assert g("trench") < g("long_coat") <= g("down_jacket"), [g(x) for x in ("trench", "long_coat", "down_jacket")]
         assert g("p_tank") < g("p_tshirt") < g("p_knit") <= g("p_turtleneck"), [g(x) for x in ("p_tank", "p_tshirt", "p_knit", "p_turtleneck")]
         assert g("p_denim_shorts") <= g("p_miniskirt") < g("p_pleated") < g("p_long_skirt") < g("p_jeans")
@@ -158,7 +161,8 @@ def main():
         fixed(1)
         cold = {c["id"]: sum(W.temp_feel(c, bik, datetime.now()) == "cold" for _ in range(400)) / 400.0 for c in (weak, strong)}
         assert 0.2 < cold[strong["id"]] < cold[weak["id"]] <= 0.85, cold
-        assert not any(W.temp_feel(weak, W.get("fleece_lounge"), datetime.now()) for _ in range(50))
+        fleece = {"slot": "coord", "warmth": season.total([W.get("p_fleece_hoodie"), W.get("p_fleece_pants")])}     # もこもこ部屋着 (S62 段 2)
+        assert not any(W.temp_feel(weak, fleece, datetime.now()) for _ in range(50))
         fixed(30)
         assert not any(W.temp_feel(weak, bik, datetime.now()) for _ in range(50))
         real()

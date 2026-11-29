@@ -39,5 +39,19 @@
  "latex_red": "red latex strapless bra, red latex panties, red latex elbow gloves, garter belt, shiny clothes",
  "catsuit": "black latex catsuit, cat ears, cat tail, shiny clothes",
  "latex_nurse": "nurse, white latex dress, nurse cap, white latex gloves, white thighhighs, shiny clothes",
- "latex_bunny": "playboy bunny, black latex leotard, rabbit ears, fishnet pantyhose, shiny clothes"
+ "latex_bunny": "playboy bunny, black latex leotard, rabbit ears, fishnet pantyhose, shiny clothes",
+ "casual": "casual clothes, knit sweater, long skirt",
+ "lounge": "oversized hoodie, short shorts, loungewear, bare legs",
+ "apron": "apron, casual clothes, hair tied",
+ "pajamas": "pajamas",
+ "winter_coat": "turtleneck sweater, long coat, scarf, jeans",
+ "denim": "denim jacket, striped shirt, jeans",
+ "cardigan_skirt": "cardigan, blouse, pleated skirt",
+ "miniskirt": "crop top, miniskirt, thighhighs",
+ "offshoulder": "off-shoulder blouse, bare shoulders, denim shorts",
+ "athleisure": "sports bra, crop top, high-waist leggings, zip-up hoodie",
+ "fleece_lounge": "fluffy fleece loungewear, hooded jacket, long pants",
+ "cool_lounge": "tank top, dolphin shorts, loungewear, bare legs",
+ "jersey": "track suit, track jacket, track pants",
+ "lingerie": "lingerie, lace bra, lace panties, garter belt"
 }

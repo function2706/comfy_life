@@ -65,7 +65,9 @@ def main():
         st["override"] = None
         app.set_params({"affection": 80, "mood": 70, "energy": 90, "sleepiness": 0})
         app.reload()
-        st["dress"] = {"id": "pajamas"}
+        from core import wardrobe as wmod          # パジャマは組み合わせのプリセット (部品は外に着ていけない. S62 段 2)
+        st["dress"] = {"coord": app.wardrobe.preset_coord(app.char(), wmod.preset("pajamas"))}
+        assert st["dress"]["coord"] and app.wardrobe.worn(app.char(), st)["outing_ok"] is False
         st["override"] = {"activity": "relax", "label": "テスト", "location": "リビング", "until": 9e12}
         st["override"] = None
         import datetime as _dt
@@ -75,7 +77,7 @@ def main():
         ov["until"] = now.timestamp() + 3600
         st["override"] = ov
         s = app.scene_at(app.char(), st, now)
-        assert "pajamas" not in s["outfit"] and s["outfit"] == app.wardrobe.resolve(app.char(), app.char()["outfit_outing"]), s["outfit"]
+        assert "pajama" not in s["outfit"] and s["outfit"] == app.wardrobe.resolve(app.char(), app.char()["outfit_outing"]), s["outfit"]
         st["dress"] = {"id": "onepiece"}
         s = app.scene_at(app.char(), st, now)
         assert "one-piece" in s["outfit"], s["outfit"]

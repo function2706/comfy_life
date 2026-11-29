@@ -55,10 +55,13 @@ def main():
         c = store.all_characters()["hina"]
         assert "wardrobe" not in c
         ids = [x["id"] for x in c["clothes"]]
-        assert ids[:8] == ["casual", "lounge", "onepiece", "apron", "yukata", "maid", "swimsuit", "pajamas"], ids
-        red = app.wardrobe.get(ids[8])
-        assert red["name"] == "自作の赤いドレス" and ids[8] != "casual" and red["price"] == 0, red
-        assert sum(1 for o in app.wardrobe.all() if o["id"] == "casual") == 1, "中身が同じものは 1 つに"
+        # 普段着・部屋着・エプロン・パジャマは, そのあと組み合わせのプリセットの部品になる (S62 段 2)
+        assert ids[:12] == ["p_knit", "p_long_skirt", "p_hoodie", "p_shorts", "onepiece", "p_tshirt", "p_apron", "yukata", "maid",
+                            "swimsuit", "p_pajama_top", "p_pajama_pants"], ids
+        red = app.wardrobe.get(ids[12])
+        assert red["name"] == "自作の赤いドレス" and ids[12] != "casual" and red["price"] == 0, red
+        assert not any(o["id"] in ("casual", "lounge", "apron", "pajamas") for o in app.wardrobe.all()), "以前の既定の一式は残らない"
+        assert sum(1 for o in app.wardrobe.all() if o["id"] == "yukata") == 1, "中身が同じものは 1 つに"
         assert os.path.exists(store.dpath("outfits.json"))
         app2 = engine.App()                      # 2 回目は何もしない
         assert [x["id"] for x in store.all_characters()["hina"]["clothes"]] == ids
@@ -77,9 +80,9 @@ def main():
         except KeyError:
             pass
         c = store.all_characters()[cid]
-        c["clothes"][0]["pos"] = "casual clothes, plus size"
+        next(x for x in c["clothes"] if x["id"] == "onepiece")["pos"] = "white one-piece dress, plus size"
         app.save_character(c)
-        assert app.wardrobe_item(app.char(cid), "casual")["pos"] == "casual clothes, plus size"
+        assert app.wardrobe_item(app.char(cid), "onepiece")["pos"] == "white one-piece dress, plus size"
         print("持っている服だけ / 上書き: OK")
 
         # ---- 3. 大胆な服の受け入れ: 仲・機嫌・性格・場所しだい (仲が深くても断られることがある), しつこいと怒る
@@ -100,7 +103,7 @@ def main():
         bik = W.get("bikini")
         hb = ok_rate(85, 85, bold_o=bik)
         assert hb < high, "大胆なほど断られやすい"
-        assert W.accept(char, st, W.get("casual"), time.time()) == "ok"
+        assert W.accept(char, st, W.get("yukata"), time.time()) == "ok"
         # 恥じらいの強い性格ほど断る (控えめな差)
         char["persona_id"] = "itazura"
         bold_p = ok_rate(70, 70)
@@ -132,18 +135,18 @@ def main():
 
         # ---- 4. 服のプレゼント: 店で買って贈る → 持っている服に. 大胆すぎると受け取らず手元に残る
         st["dress_asks"], st["gifts"], st["cooldowns"] = [], [], {}
-        assert "outfit:winter_coat" in items_mod.CATALOG and items_mod.CATALOG["outfit:winter_coat"]["giftable"]
-        app.items.add("outfit:winter_coat")
+        assert "outfit:kimono" in items_mod.CATALOG and items_mod.CATALOG["outfit:kimono"]["giftable"]
+        app.items.add("outfit:kimono")
         app.set_params({"affection": 70, "trust": 70, "mood": 70}, cid)
-        r = app.give_item("outfit:winter_coat", cid)
-        assert "winter_coat" in W.owned_ids(store.all_characters()[cid]), r["entry"]["text"]
-        assert next(x for x in store.all_characters()[cid]["clothes"] if x["id"] == "winter_coat")["from"] == "player"
+        r = app.give_item("outfit:kimono", cid)
+        assert "kimono" in W.owned_ids(store.all_characters()[cid]), r["entry"]["text"]
+        assert next(x for x in store.all_characters()[cid]["clothes"] if x["id"] == "kimono")["from"] == "player"
         try:
-            app.items.add("outfit:winter_coat")
-            app.give_item("outfit:winter_coat", cid)
+            app.items.add("outfit:kimono")
+            app.give_item("outfit:kimono", cid)
             raise AssertionError("持っている服を贈れた")
         except ValueError:
-            app.items.add("outfit:winter_coat", -1)
+            app.items.add("outfit:kimono", -1)
         app.items.add("outfit:negligee")
         app.set_params({"affection": 25, "trust": 25, "mood": 50}, cid)
         st["gifts"], st["cooldowns"] = [], {}
@@ -187,7 +190,7 @@ def main():
         pos = app.jobs[jid]["pos"]
         assert pos.index("bikini") < pos.index("black hair") and "full body" in pos, pos
         app.save_settings({"images": {"sample_prompt": "{outfit}, 1boy, solo"}})
-        assert W.sample_prompt(W.get("casual"))[0].endswith("1boy, solo")
+        assert W.sample_prompt(W.get("yukata"))[0].endswith("1boy, solo")
         # 一覧を画面から保存しても, サンプル画像は消えない
         items = [{k: v for k, v in o.items() if k != "sample"} for o in W.all()]
         W.save_all(items)
@@ -199,20 +202,20 @@ def main():
         dflt = store.load(os.path.join(store.DEFAULTS, "outfits.json"))
         bad = [o["id"] for o in dflt if wmod._norm(o)["slot"] == "set" and wmod.SHOE_RE.search(o["pos"])]
         assert not bad, "既定の一式の pos に靴の語が残っている: %s" % bad
-        assert sum(1 for o in dflt if o.get("shoes")) == 26
+        assert sum(1 for o in dflt if o.get("shoes")) == 23          # S62 段 2 でデニムとシャツ・カーディガンとスカート・スポーツウェアが組み合わせに
         raw = store.load(store.dpath("outfits.json"))
         for o in raw:
-            if o["id"] == "denim":                        # 以前の一覧 (shoes の欄が無い) の形に戻す
+            if o["id"] == "china":                        # 以前の一覧 (shoes の欄が無い) の形に戻す
                 o.pop("shoes", None)
-                o["pos"] = "denim jacket, striped shirt, jeans, sneakers"
+                o["pos"] = "red china dress, high heels"
         raw.append({"id": "my_set", "name": "自作", "slot": "set", "kind": "casual", "outing_ok": True,
                     "pos": "red dress, Black Ankle Boots, ribbon"})
         raw.append({"id": "my_plain", "name": "自作 2", "slot": "set", "kind": "casual", "pos": "white dress, ribbon"})
         raw.append({"id": "my_part", "name": "部品", "slot": "shoes", "kind": "part", "pos": "{color} sneakers", "shoes": "x"})
         store.save(store.dpath("outfits.json"), raw)
         W.load()
-        dn = W.get("denim")
-        assert dn["pos"] == "denim jacket, striped shirt, jeans" and dn["shoes"] == "sneakers", dn
+        dn = W.get("china")
+        assert dn["pos"] == "red china dress" and dn["shoes"] == "high heels", dn
         assert W.get("my_set")["pos"] == "red dress, ribbon" and W.get("my_set")["shoes"] == "Black Ankle Boots"
         assert W.get("my_plain")["pos"] == "white dress, ribbon" and W.get("my_plain")["shoes"] == ""
         assert W.get("my_part")["pos"] == "{color} sneakers" and "shoes" not in W.get("my_part"), "部品の靴はそのまま"
@@ -226,23 +229,23 @@ def main():
         assert W.get("my_set")["pos"] == "red dress, ribbon, rain boots" and W.get("my_set")["shoes"] == "Black Ankle Boots"
         # 着せた一式: 家の中は靴なし, 外は靴あり (部品の靴と同じ決まり). 描く場面 (_apply_dress) でも
         char = app.char(cid)
-        W.give_to(char, "denim", "player")
+        W.give_to(char, "china", "player")
         char = app.char(cid)
-        st["dress"] = {"id": "denim"}
-        assert "sneakers" not in W.worn(char, st, outing=False)["pos"]
-        assert W.worn(char, st, outing=True)["pos"] == "denim jacket, striped shirt, jeans, sneakers"
+        st["dress"] = {"id": "china"}
+        assert "heels" not in W.worn(char, st, outing=False)["pos"]
+        assert W.worn(char, st, outing=True)["pos"] == "red china dress, high heels"
         for outing in (False, True):
             s = {"outing": outing, "fixed_outfit": False, "asleep": False, "plain_outfit": False, "outfit": "casual clothes",
                  "outfit_neg": ""}
             s = app._apply_dress(char, st, s)
-            assert ("sneakers" in s["outfit"]) == outing and "jeans" in s["outfit"], (outing, s["outfit"])
+            assert ("heels" in s["outfit"]) == outing and "china dress" in s["outfit"], (outing, s["outfit"])
         # その人用の上書きの pos も, 靴の語を分ける
         c = store.all_characters()[cid]
-        next(x for x in c["clothes"] if x["id"] == "denim")["pos"] = "denim jacket, jeans, white sneakers"
+        next(x for x in c["clothes"] if x["id"] == "china")["pos"] = "red china dress, slit, white sneakers"
         app.save_character(c)
         char = app.char(cid)
-        assert W.worn(char, st, outing=False)["pos"] == "denim jacket, jeans"
-        assert W.worn(char, st, outing=True)["pos"] == "denim jacket, jeans, white sneakers"
+        assert W.worn(char, st, outing=False)["pos"] == "red china dress, slit"
+        assert W.worn(char, st, outing=True)["pos"] == "red china dress, slit, white sneakers"
         # 本人が選んだ一式も同じ (家の中で選んだ一式に靴の語が無い / 外で選んだ靴のある一式は靴を履く)
         st["dress"] = None
         for d in days:
@@ -251,7 +254,7 @@ def main():
                 if p and p["slot"] == "set":
                     assert bool(wmod.SHOE_RE.search(p["pos"])) == bool(outing and p["shoes"]), (d, outing, p["id"], p["pos"])
         # サンプル画像は外の形 (靴も描く)
-        assert "sneakers" in W.sample_prompt(W.get("denim"))[0]
+        assert "heels" in W.sample_prompt(W.get("china"))[0]
         print("一式の靴: OK")
         print("ALL OK")
     finally:

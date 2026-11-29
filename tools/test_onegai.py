@@ -78,7 +78,7 @@ def main():
             assert app.bonds.mode(cid) == mode, (mode, app.bonds.mode(cid))
             v = app.person_view(cid)["dress"]
             assert v["can"] == ok and v["place_ok"] == ok, (mode, v)
-            done = not fails(lambda: app.act("_dress", cid, dress="casual"), "外では着替えられません")
+            done = not fails(lambda: app.act("_dress", cid, dress="onepiece"), "外では着替えられません")
             assert done == ok, (mode, done)
             st["dress"] = st["override"] = None
             if mode != "home":
@@ -90,7 +90,7 @@ def main():
         assert pv["outside"] and any(not o["here"] for o in pv["items"]), "外では頼めないものがある"
         v = app.person_view(cid)["dress"]
         assert not v["can"] and not v["place_ok"] and "外では" in v["why"], v
-        assert fails(lambda: app.act("_dress", cid, dress="casual"), "外では着替えられません")
+        assert fails(lambda: app.act("_dress", cid, dress="onepiece"), "外では着替えられません")
         assert fails(lambda: app.act("_dress", cid, dress=""), "外では着替えられません"), "おまかせに戻すのも着替え"
         print("着替えられる場所: OK")
 
@@ -99,7 +99,8 @@ def main():
         assert sg and sg["place"] == "mall", sg
         ids = [x["id"] for x in sg["items"]]
         assert all(items_mod.CATALOG[i]["giftable"] and "mall" in items_mod.CATALOG[i]["places"] for i in ids)
-        assert "outfit:trench" in ids and "outfit:casual" not in ids, "持っている服は並ばない"
+        knit = "outfit:" + app.wardrobe.item(app.char(cid), "p_knit")["key"]        # 最初から持っている (色の無い持ち物. S62 段 2)
+        assert "outfit:trench" in ids and knit not in ids and "outfit:yukata" not in ids, "持っている服は並ばない"
         assert "flowers" not in ids, "ここで売っていないものは並ばない"
         m0 = ps["money"]
         r = app.buy_for("cookies", cid)
@@ -109,7 +110,7 @@ def main():
         # ここで売っていない・もう持っている・お金が足りない・借金中: 買えず, 何も変わらない
         m0, inv = ps["money"], dict(app.items.ps()["items"])
         assert fails(lambda: app.buy_for("flowers", cid), "売っていない")
-        assert fails(lambda: app.buy_for("outfit:casual", cid), "もう持っています")
+        assert fails(lambda: app.buy_for(knit, cid), "もう持っています")
         ps["money"] = 100
         assert fails(lambda: app.buy_for("plush", cid), "お金が足りません")
         ps["money"] = m0
