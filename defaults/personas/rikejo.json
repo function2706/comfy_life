@@ -4177,6 +4177,30 @@
   ],
   "ap.tv_serial.ignore": [
    "（{name}は一人でドラマを観ていた）"
+  ],
+  "shop.want_item": [
+   "条件がないなら、{item}。さっきから気になってた"
+  ],
+  "shop.want_none": [
+   "特にない。見て回るだけで、十分に面白い"
+  ],
+  "shop.want_nofit": [
+   "この店の品揃えだと、{fp}の欲しいものはないね。ありがとう"
+  ],
+  "shop.want_mood": [
+   "いまは、いい"
+  ],
+  "shop.want_again": [
+   "さっきも同じことを聞かれた。答えは変わらないよ"
+  ],
+  "shop.want_again_item": [
+   "{item}は観察してただけ。無理に買う必要はない"
+  ],
+  "shop.give": [
+   "これ、{call}に。{item}、使う場面はあると思う"
+  ],
+  "shop.give_return": [
+   "この前もらったぶんの、お返し。{item}、受け取って"
   ]
  }
 }

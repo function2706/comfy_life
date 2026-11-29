@@ -4521,6 +4521,30 @@
   ],
   "ap.tv_serial.ignore": [
    "（{name}は一人でドラマを観ていた）"
+  ],
+  "shop.want_item": [
+   "え、いいの？ じゃあ{item}。前から欲しかったんだよね"
+  ],
+  "shop.want_none": [
+   "いいって、そういうの。一緒に見てるだけで十分"
+  ],
+  "shop.want_nofit": [
+   "ここには、別に欲しいものないかな。ありがと"
+  ],
+  "shop.want_mood": [
+   "いまは、いい"
+  ],
+  "shop.want_again": [
+   "さっきも聞いたでしょ。大丈夫だって"
+  ],
+  "shop.want_again_item": [
+   "さっきの{item}は見てただけ。無理しなくていいから"
+  ],
+  "shop.give": [
+   "はい、これ。{item}、{call}好きでしょ"
+  ],
+  "shop.give_return": [
+   "この前のお返し。{item}、もらっといて"
   ]
  }
 }

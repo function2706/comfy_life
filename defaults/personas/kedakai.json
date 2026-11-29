@@ -4213,6 +4213,30 @@
   ],
   "ap.tv_serial.ignore": [
    "（{name}は一人でドラマを観ていた）"
+  ],
+  "shop.want_item": [
+   "あら、{fp}に何か下さるの？ それなら、{item}が少し気になっていたわ"
+  ],
+  "shop.want_none": [
+   "結構よ。こうして見て回るだけで、十分に楽しいもの"
+  ],
+  "shop.want_nofit": [
+   "この店には、{fp}の欲しいものはないわね。お気持ちだけいただくわ"
+  ],
+  "shop.want_mood": [
+   "……いまは、結構よ"
+  ],
+  "shop.want_again": [
+   "先ほども伺ったでしょう。結構だと申し上げたわ"
+  ],
+  "shop.want_again_item": [
+   "{item}は眺めていただけよ。無理をなさらないで"
+  ],
+  "shop.give": [
+   "これを、{call}に。{item}、受け取ってくださる？"
+  ],
+  "shop.give_return": [
+   "先日のお返しよ。{item}、遠慮なく受け取って"
   ]
  }
 }

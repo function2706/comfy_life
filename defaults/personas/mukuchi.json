@@ -4227,6 +4227,30 @@
   ],
   "ap.tv_serial.ignore": [
    "（{name}は一人でドラマを観ていた）"
+  ],
+  "shop.want_item": [
+   "……{item}。ちょっと、気になってた"
+  ],
+  "shop.want_none": [
+   "いい。見てるだけで、楽しい"
+  ],
+  "shop.want_nofit": [
+   "ここには、ない。ありがとう"
+  ],
+  "shop.want_mood": [
+   "……いまは、いい"
+  ],
+  "shop.want_again": [
+   "さっきも聞いた。大丈夫"
+  ],
+  "shop.want_again_item": [
+   "{item}は、見てただけ。無理しないで"
+  ],
+  "shop.give": [
+   "これ。{item}、{call}に"
+  ],
+  "shop.give_return": [
+   "この前の、お返し。{item}"
   ]
  }
 }
