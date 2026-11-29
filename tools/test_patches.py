@@ -87,28 +87,40 @@ def main():
             assert store.load(gp("wb2"))["veh"] == {"bicycle": "station"}, "ほかの所に置いた自転車は触らない"
             assert patches.run() == [], "二度は当てない"
             print("11/28 のパッチ: OK | モール前の自転車だけ家に戻す・一度だけ")
-        if os.path.exists(real) and "20261129_shop_refund" in open(real, encoding="utf-8").read():
-            # 11/29: 店で買ってから断られたブーツ 2 足 (11:52) の代金を戻し, 品物を消す (買う前に断る形に直したので)
+        if os.path.exists(real) and "20261129_nue_outing_back" in open(real, encoding="utf-8").read():
+            # 11/29: 13:21 に黙って解散したぬえとの買い物を, ブティックで一緒にいる形に戻す (歩いて帰る途中 / もう家に着いた)
             for f in os.listdir(PDIR):
                 os.remove(os.path.join(PDIR, f))
             shutil.copy(real, os.path.join(PDIR, "patch.py"))
             pp = lambda w: store.dpath("worlds", w, "player.json")  # noqa: E731
-            boots = {"outfit:p_thigh_boots:black": 1, "outfit:p_knee_boots:brown": 1, "cookies": 2}
-            raw = [{"t": 1795900000.0, "a": -500, "c": "food", "n": "x"},
-                   {"t": 1795920721.8033288, "a": -14000, "c": "social", "n": "サイハイブーツ（黒）（ぬえに）"},
-                   {"t": 1795920756.3953307, "a": -12000, "c": "social", "n": "ロングブーツ（茶）（ぬえに）", "w": 1}]
-            for w, r in (("wr1", raw), ("wr2", raw[:1])):
-                os.makedirs(os.path.dirname(pp(w)), exist_ok=True)
-                store.save(pp(w), {"money": 100000, "items": dict(boots), "ledger": {"raw": [dict(x) for x in r], "book": []}})
-            assert patches.run() == [("20261129_shop_refund", "26,000 円を戻した")]
-            p1 = store.load(pp("wr1"))
-            assert p1["money"] == 126000 and p1["items"] == {"cookies": 2}, p1
-            rw = p1["ledger"]["raw"]
-            assert [x["a"] for x in rw[:2]] == [-500, -12000] and rw[2]["a"] == 12000 and "返金" in rw[2]["n"], \
-                "家計簿に書く前の分は消し, 書いた分は返金を足す"
-            assert store.load(pp("wr2"))["money"] == 100000, "対象の無いワールドは触らない"
+            sp = lambda w: store.dpath("worlds", w, "state", "hina.json")  # noqa: E731
+            solo = {"kind": "out", "skill": None, "t": 1795926070.8847373, "parted": True}
+            cases = {"wo1": ({"mode": "out", "solo": dict(solo), "place": "town", "pos": "town", "with": None,
+                              "travel": {"from": "town", "to": "home:me"}, "beat": 1}, 1795925256.716205),
+                     "wo2": ({"mode": "none", "last_left": {"solo": dict(solo)}, "with": None, "beat": 1}, 1795925256.716205),
+                     "wo3": ({"mode": "out", "solo": dict(solo), "with": None}, 1795926500.0),          # あのあと話した: 触らない
+                     "wo4": ({"mode": "none", "last_left": {"solo": dict(solo, t=1795000000.0)}, "with": None}, 1795925256.716205)}
+            for w, (pr, li) in cases.items():
+                os.makedirs(os.path.dirname(sp(w)), exist_ok=True)
+                store.save(pp(w), {"presence": pr})
+                store.save(sp(w), {"params": {}, "override": None, "last_interaction": li})
+            t0 = time.time()
+            assert patches.run() == [("20261129_nue_outing_back", "ブティックで一緒にいる形に戻した（あと 30 分）")]
+            p1, s1 = store.load(pp("wo1"))["presence"], store.load(sp("wo1"))
+            assert p1["mode"] == "none" and p1["with"]["cid"] == "hina" and p1["with"]["mode"] == "meet" and p1["beat"] >= t0, p1
+            assert not any(k in p1 for k in ("travel", "solo", "place", "pos")), p1
+            ov = s1["override"]
+            assert ov["place"] == "boutique" and ov["outing"] and 1790 < ov["until"] - t0 < 1810, ov
+            assert all(store.load(pp(w))["presence"].get("with") is None for w in ("wo2", "wo3", "wo4")), "一つのワールドだけ"
+            os.remove(store.dpath("patches.json"))
+            for f in os.listdir(PDIR):
+                os.remove(os.path.join(PDIR, f))
+            shutil.copy(real, os.path.join(PDIR, "patch.py"))
+            store.save(pp("wo1"), {"presence": {"mode": "none", "with": None}})
+            assert patches.run() and store.load(pp("wo2"))["presence"]["with"]["cid"] == "hina", "家に着いたあとでも戻す"
+            assert store.load(pp("wo3"))["presence"].get("with") is None and store.load(pp("wo4"))["presence"].get("with") is None,                 "あとで話した / 別の解散は触らない"
             assert patches.run() == [], "二度は当てない"
-            print("11/29 のパッチ: OK | ブーツ 2 足の代金を戻し品物を消す・ほかは触らない・一度だけ")
+            print("11/29 のパッチ: OK | 帰り道でも家でもブティックに戻す（あと 30 分）・あとで話していたら触らない・一度だけ")
 
         # ---------------------------------------------------------------- 更新での扱い (本物の git で)
         # 以前は git の出力全体を strip していて, status の 1 行目 " D patches/…" の行頭の空白が消え,
