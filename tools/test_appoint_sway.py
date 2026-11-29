@@ -48,7 +48,7 @@ def main():
             st.pop("msg_pending", None)
             st["her_moves"], st["cuts"] = [], []
             st.pop("her_moved", None)
-            app.set_params(dict({"affection": 60, "mood": 60, "trust": 60, "energy": 80, "health": 90, "stress": 20}, **params), cid)
+            app.set_params(dict({"affection": 60, "mood": 60, "trust": 60, "energy": 80, "health": 90, "stress": 20, "sleepiness": 20}, **params), cid)
 
         def make(t, place="cafe", do=None, **plan):
             for y in A.all():
@@ -219,6 +219,12 @@ def main():
         print("相手からの変えたい (受ける / 断る): OK |", res, "|", last("appoint_chg_keep")["text"] if last("appoint_chg_keep") else "")
 
         # ---- 6. 相手からの切り上げ
+        def cut_at(t0):
+            """会ったときには決めず, 45 分たって考えたときに決まる (CUT_FIXED = 1 なら必ず当たる)."""
+            assert app.parting.cut_live(char, st, t0) is None and not st["cut"].get("at")
+            app.parting.cut_live(char, st, st["cut"]["next"] + 1)
+            return st["cut"]["at"]
+
         reset()
         parting.CUT_FIXED = 1.0
         app.life.player_state()["money"] = 1000000
@@ -230,12 +236,11 @@ def main():
             st.pop("override", None)
             st["approach"] = None
             st.pop("part_her", None)
-            reset(energy=30 if i % 2 else 80)
+            reset(energy=30 if i % 3 == 1 else 80, sleepiness=85 if i % 3 == 2 else 20)
             app.act("cafe", opts=APPT)
             assert app.bonds.mode(cid) == "meet"
             now = time.time()
-            app.parting.cut_live(char, st, now)          # 会ったときに決まる
-            at = st["cut"]["at"]
+            at = cut_at(now)
             assert app.parting.cut_live(char, st, at - 60) is None
             e = app.parting.cut_live(char, st, at + 1)
             assert e and st["approach"]["id"].startswith("leave_"), st.get("approach")
@@ -249,7 +254,7 @@ def main():
                 got[k] = got.get(k, 0) + 1
             got[st["cut"]["why"]] = got.get(st["cut"]["why"], 0) + 1
         parting.CUT_FIXED = None
-        assert got.get("accept") and got.get("stay") and got.get("go") and got.get("tired"), got
+        assert got.get("accept") and got.get("stay") and got.get("go") and got.get("tired") and got.get("sleepy"), got
         print("相手からの切り上げ: OK |", got)
         # ひと休みの直後は言い出さない
         if app.bonds.mode(cid):
@@ -259,12 +264,54 @@ def main():
         st["approach"] = None
         parting.CUT_FIXED = 1.0
         app.act("cafe", opts=APPT)
-        app.parting.cut_live(char, st, time.time())
-        at = st["cut"]["at"]
+        at = cut_at(time.time())
         st["override"]["rests"] = [at - 600]
         assert app.parting.cut_live(char, st, at + 1) is None and st["cut"]["at"] > at
         parting.CUT_FIXED = None
         print("ひと休みの直後は切り上げを延ばす: OK")
+
+        # ---- 7. 会っている間, 30 分ごとに考え直す (あとで眠くなれば言い出しやすくなる). 状態が同じなら, 合わせた見込みは前と同じ
+        if app.bonds.mode(cid):
+            app.act("go_home")
+        app.presence.back()
+        st.pop("override", None)
+        st["approach"] = None
+        reset(sleepiness=20, energy=80)
+        app.act("cafe", opts=APPT)
+        t0 = time.time()
+        fine = app.parting.cut_chance(char, st, t0)
+        st["params"]["sleepiness"] = 85
+        sleepy = app.parting.cut_chance(char, st, t0)
+        assert sleepy > fine * 2, (fine, sleepy)
+        st["params"]["sleepiness"] = 20
+        app.parting.cut_live(char, st, t0)
+        n, t = 0, st["cut"]["next"] + 1
+        while not st["cut"].get("at") and n < 40:
+            app.parting.cut_live(char, st, t)
+            n += 1
+            t += parting.CUT_EVERY + 1
+        print("  元気なまま %d 回考えた (当たり: %s)" % (n, bool(st["cut"].get("at"))))
+        assert n >= 2, "一度で終わらず考え続ける"
+        hits, N = 0, 4000
+        random.seed(7)
+        for _ in range(N):
+            st["cut"] = {"since": "x", "next": 0}
+            for k in range(parting.CUT_ROLLS):
+                c = st["cut"]
+                pr = app.parting.cut_chance(char, st, t0)
+                if random.random() < 1.0 - (1.0 - pr) ** (1.0 / parting.CUT_ROLLS):
+                    hits += 1
+                    break
+        print("  状態が同じなら 45〜150 分のうちの見込み: %.3f (一度で決めていたときは %.3f)" % (hits / N, fine))
+        assert abs(hits / N - fine) < 0.02
+        # 11/29 までの形 (会ったときに一度だけ決めて「言い出さない」) の最中のセーブ: 今から考え直す
+        since = app.parting.since(cid, st)
+        st["cut"] = {"since": since}
+        parting.CUT_FIXED = 1.0
+        app.parting.cut_live(char, st, t0 + 3600)
+        assert st["cut"].get("at") and st["cut"]["next"] > t0 + 3600, st["cut"]
+        parting.CUT_FIXED = None
+        print("30 分ごとに考え直す・眠いと上がる・合わせた見込みは同じ・前の形のセーブも考え直す: OK")
         print("ALL OK")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

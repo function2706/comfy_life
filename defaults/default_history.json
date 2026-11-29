@@ -425,9 +425,9 @@
    "682409f84dd949634dbdf0da0baf9054"
   ],
   "tuck_in": [
+   "989e8025b7bc6c7167abc9815142692f",
    "a504e0dbda45df2339493435090378a1",
-   "ed9b2ea09e413091b57b7d45896336f1",
-   "989e8025b7bc6c7167abc9815142692f"
+   "ed9b2ea09e413091b57b7d45896336f1"
   ],
   "tv": [
    "c89de3a62774a628255a1f4cdfe7cf32"
@@ -568,6 +568,9 @@
   "leave_sick": [
    "6fcffb8217a416b9c31ef4853e9a70e2"
   ],
+  "leave_sleepy": [
+   "e80c38112e3d17ab5808b0fcb6834664"
+  ],
   "leave_time": [
    "e5c8af30228070d598fa1c7a623a46dd"
   ],
@@ -630,9 +633,9 @@
    "84b3475efb2a680730fa5a3b7e0d998b"
   ],
   "sleepy": [
+   "9990c2f2de1f8de71836016aace5d2f7",
    "7e639183d2515d1e753f48251405034a",
-   "28a11b1f694344278f48dfa3620a8cf1",
-   "9990c2f2de1f8de71836016aace5d2f7"
+   "28a11b1f694344278f48dfa3620a8cf1"
   ],
   "sulk": [
    "9f46d370da0e3610fc460bcf96d5d6b4"

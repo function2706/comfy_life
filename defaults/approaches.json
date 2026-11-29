@@ -374,6 +374,13 @@
   "ignore": {"effects": {"mood": -2}}
  },
  {
+  "id": "leave_sleepy", "forced": true, "leave": true, "label": "早めに帰りたいみたい（眠い）", "icon": "😪", "when": "", "weight": 1, "cooldown_h": 3,
+  "text": "ふぁ……ごめんなさい、なんだか眠くなってきちゃって。今日はこのへんにしませんか？", "pos": "sleepy, yawning, half-closed eyes, apologetic smile, looking at viewer", "neg": "",
+  "accept": {"label": "うん、帰ろう", "action": "go_home", "text": ""},
+  "later": {"label": "もう少しだけいない？", "text": ""},
+  "ignore": {"effects": {"mood": -2}}
+ },
+ {
   "id": "leave_sick", "forced": true, "leave": true, "label": "早めに帰りたいみたい（体調）", "icon": "🤒", "when": "", "weight": 1, "cooldown_h": 3,
   "text": "あの……少し具合がよくなくて。今日は先に帰らせてもらってもいいですか？", "pos": "pale, unwell, apologetic, looking at viewer", "neg": "",
   "accept": {"label": "うん、帰ろう", "action": "go_home", "text": ""},

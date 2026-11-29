@@ -10,9 +10,12 @@
 - いたいと思っていなければ, ふつうに応じる (part=ok)
 反応の条件 part (ok / reluctant / hold / insist). 画面のボタンは, 引き止められている間は確かめてから (available の confirm).
 
-相手からの切り上げ (A41・S34): 会っている間に, 相手から早めに帰ると言い出す (疲れ・体調・明日が早い・急な連絡・気分).
-- 会うたびに一度だけ, 起きるかと時刻 (会ってから 45〜150 分) を決める (cut_chance. ふつう 1 割未満. 疲れ・体調・機嫌・ストレス・
-  明日が早いで上がり, 仲がいいほど・最近切り上げたばかりほど下がる). 理由は言い出すときの相手の状態から (cut_why).
+相手からの切り上げ (A41・S34): 会っている間に, 相手から早めに帰ると言い出す (疲れ・眠い・体調・明日が早い・急な連絡・気分).
+- 会って CUT_FIRST (45 分) から CUT_EVERY (30 分) ごとに, その時の相手の状態で考え直す (cut_chance. ふつう 1 割未満. 疲れ・眠気・
+  体調・機嫌・ストレス・明日が早いで上がり, 仲がいいほど・最近切り上げたばかりほど下がる). 1 回の見込みは, 状態が変わらなければ
+  会って 45〜150 分のうち (CUT_ROLLS 回) で合わせて cut_chance になるように割る (11/29 まで: 会ったときに一度だけ決めていて,
+  あとで疲れても・眠くなっても考え直さなかった). 当たれば, その 30 分のうちに言い出す. 言い出すのは会っている間に一度.
+  理由は言い出すときの相手の状態から (cut_why). 眠い (sleepy) は眠気 70 以上 (起きているときの体力より先に来る).
 - 働きかけ leave_<理由> (defaults/approaches.json. 決めた時刻にだけ出る forced) で言う: 「うん, 帰ろう」= 別れる (解散 / 送っていく /
   あなたが帰る), 「もう少しだけいない？」= 引き止める (cut_hold: 理由の重さと仲で, 応じる / それでも帰る).
 - あなたが「ひと休みする」を選んだ直後 (1 時間) は言い出さない (少しあとに延ばす). 返事がなければ, 一度だけ言い直す.
@@ -36,7 +39,11 @@ CONFIRM = {"go_home": "%sはもう少し一緒にいたそうでした。それ�
 CUT_FIXED = None      # テスト用: 切り上げの起きやすさを決めた値に
 CUT_SPAN = 30 * 86400
 CUT_LEAVE = {"guest": "see_off", "visit": "leave_visit"}        # 相手から帰ると言われて「うん」: 会っている形ごとの別れ (外なら go_home)
-CUT_STAY = {"call": 0.1, "sick": 0.15, "early": 0.4, "tired": 0.4, "mood": 0.3}     # 引き止めに応じる見込みのもと (理由の重さ)
+CUT_STAY = {"call": 0.1, "sick": 0.15, "early": 0.4, "tired": 0.4, "sleepy": 0.4, "mood": 0.3}
+CUT_FIRST = 45 * 60   # 会ってから, 切り上げを考え始めるまで
+CUT_EVERY = 30 * 60   # 考え直す間
+CUT_ROLLS = 4         # 会って 45〜150 分に考える回数 (1 回の見込みを割る数)
+SLEEPY = 70           # 眠い (切り上げの理由になる眠気)     # 引き止めに応じる見込みのもと (理由の重さ)
 END_WARN = 15 * 60    # お出かけの時間が来る, この長さ前に「そろそろ帰る？」
 END_MORE = 45 * 60    # 引き止めて応じたら, この長さ延びる
 LINES = {
@@ -148,7 +155,7 @@ class Parting:
         if CUT_FIXED is not None:
             return CUT_FIXED
         p = st["params"]
-        c = 0.03 + (0.08 if p.get("energy", 60) < 35 else 0.0) + (0.1 if p.get("health", 90) < 50 else 0.0) \
+        c = 0.03 + (0.08 if p.get("energy", 60) < 35 or p.get("sleepiness", 0) >= SLEEPY else 0.0) + (0.1 if p.get("health", 90) < 50 else 0.0) \
             + (0.05 if p.get("mood", 50) < 40 else 0.0) + (0.03 if p.get("stress", 0) > 65 else 0.0)
         if datetime.fromtimestamp(now).hour >= 17 and self.early_tomorrow(char, now):
             c += 0.03
@@ -156,11 +163,13 @@ class Parting:
         return c
 
     def cut_why(self, char, st, now):
-        """言い出すときの理由 (その時の相手の状態から): tired / sick / early / mood / call."""
+        """言い出すときの理由 (その時の相手の状態から): tired / sleepy / sick / early / mood / call."""
         p = st["params"]
         w = {"call": 1.0}
         if p.get("energy", 60) < 40:
             w["tired"] = 3.0
+        if p.get("sleepiness", 0) >= SLEEPY:
+            w["sleepy"] = 3.0
         if p.get("health", 90) < 50:
             w["sick"] = 3.0
         if p.get("mood", 50) < 40 or p.get("stress", 0) > 65:
@@ -170,7 +179,8 @@ class Parting:
         return random.choices(list(w), list(w.values()))[0]
 
     def cut_live(self, char, st, now):
-        """会っている間 (state_view のたび): 会うたびに一度, 切り上げるかを決め, その時刻になれば言い出す. 言い出したら記録を返す."""
+        """会っている間 (state_view のたび): 会って 45 分から 30 分ごとに, その時の状態で切り上げるかを考え, 当たれば
+        その 30 分のうちに言い出す. 言い出したら記録を返す."""
         app = self.app
         cid = char["id"]
         if app.bonds.mode(cid) not in ("meet", "visit", "guest") or app.bonds.stage(cid) == "live" or app.stay.staying(cid):
@@ -180,12 +190,20 @@ class Parting:
             return None
         c = st.get("cut") or {}
         if c.get("since") != since:
-            pr = self.cut_chance(char, st, now)
-            c = {"since": since}
-            if random.random() < pr:
-                c["at"] = float(since) + random.uniform(45, 150) * 60
+            c = {"since": since, "next": float(since) + CUT_FIRST}
             st["cut"] = c
-            app.trace.add("parting", "切り上げの見込み", cid, now, chance=round(pr, 3), at=c.get("at"))
+            app.save_state(cid)
+        if not c.get("at") and not c.get("why"):
+            if "next" not in c:
+                c["next"] = now                   # 11/29 までの形 (会ったときに一度だけ決めて「言い出さない」): 今から考え直す
+            if now < c["next"]:
+                return None
+            pr = self.cut_chance(char, st, now)
+            one = 1.0 - (1.0 - min(1.0, pr)) ** (1.0 / CUT_ROLLS)
+            if random.random() < one:
+                c["at"] = now + random.uniform(0, CUT_EVERY)
+            c["next"] = now + CUT_EVERY
+            app.trace.add("parting", "切り上げの見込み", cid, now, chance=round(pr, 3), once=round(one, 3), at=c.get("at"))
             app.save_state(cid)
             return None
         if not c.get("at") or now < c["at"] or st.get("approach") or st.get("game") or app.phonetalk.rec():
@@ -242,7 +260,7 @@ class Parting:
             if why == "time" and ov.get("outing"):
                 ov["until"] = max(float(ov.get("until", now)), now) + END_MORE
                 ov["more"] = int(ov.get("more", 0)) + 1
-            deltas = app.apply_effects(st, app.trait_effects(char, {"mood": -1, "stress": 2} if why in ("tired", "sick", "mood") else {"mood": -1}))
+            deltas = app.apply_effects(st, app.trait_effects(char, {"mood": -1, "stress": 2} if why in ("tired", "sleepy", "sick", "mood") else {"mood": -1}))
             e = app.presence._entry(char, st, now, a, "stay", self.cut_line(char, "leave.stay"), deltas, None, gen=False)
             app.save_state(cid)
             return e, None
