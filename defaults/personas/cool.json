@@ -4269,6 +4269,15 @@
   ],
   "walk.wx_rain_or_snow": [
    "降ってるけど。……まあいい。近くだけね"
+  ],
+  "home.wait_back": [
+   "おかえり"
+  ],
+  "home.wait_back_long": [
+   "……遅い。待ってた"
+  ],
+  "home.wait_gone": [
+   "帰る。待ってたけど、戻ってこなかったから"
   ]
  }
 }
