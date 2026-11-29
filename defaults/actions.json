@@ -3490,7 +3490,7 @@
   "name": "デートに誘う",
   "icon": "💐",
   "category": "移動",
-  "when": "free=true, affection>=50, phase!=midnight",
+  "when": "free=true, phase!=midnight",
   "cooldown": 720,
   "effects": {
    "heart": 20,
@@ -3544,6 +3544,18 @@
     "pos": "smile, holding wallet",
     "neg": "",
     "priority": 1
+   },
+   {
+    "text": "えっと……ごめんなさい。二人で出かけるのは、まだちょっと……。",
+    "when": "ready<30",
+    "key": "ready_low",
+    "priority": 3,
+    "override": true,
+    "effects": {
+     "shyness": 2
+    },
+    "pos": "embarrassed, apologetic smile, looking away",
+    "neg": "outdoors"
    }
   ],
   "cost": 8000,
@@ -3764,7 +3776,7 @@
   "name": "遊園地",
   "icon": "🎡",
   "category": "移動",
-  "when": "free=true, affection>=40, phase=morning|noon",
+  "when": "free=true, phase=morning|noon",
   "cooldown": 720,
   "effects": {
    "boredom": -40,
@@ -3811,6 +3823,18 @@
     "priority": 2,
     "override": true,
     "effects": {}
+   },
+   {
+    "text": "遊園地……ですか。二人で一日出かけるのは、まだちょっと……。ごめんなさい。",
+    "when": "ready<20",
+    "key": "ready_low",
+    "priority": 3,
+    "override": true,
+    "effects": {
+     "shyness": 2
+    },
+    "pos": "embarrassed, apologetic smile, looking away",
+    "neg": "outdoors"
    }
   ],
   "cost": 7000,
@@ -4554,7 +4578,7 @@
   "name": "家に行ってもいい？",
   "icon": "🔑",
   "category": "会う",
-  "when": "stage=contact, affection>=55, trust>=45, asleep=false, busy=false",
+  "when": "stage=contact, asleep=false, busy=false",
   "cooldown": 720,
   "apart": true,
   "bond": "to_visit",
@@ -4892,7 +4916,7 @@
   "name": "一緒に住まない？",
   "icon": "🏡",
   "category": "会う",
-  "when": "stage=visit, apart=false, living_other=false, affection>=75, trust>=65, asleep=false, busy=false",
+  "when": "stage=visit, apart=false, living_other=false, asleep=false, busy=false",
   "cooldown": 1440,
   "bond": "to_live",
   "effects": {

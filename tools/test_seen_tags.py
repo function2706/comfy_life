@@ -39,6 +39,16 @@ def main():
             for c in mine:
                 assert CLAUSE.match(c), "%s のタグの条件 %r を seenTags が読めない" % (p["id"], c)
 
+    # あなたが押すコマンドは, 見えない値で押せる・押せないを分けない (押せるようになった瞬間に値が分かる).
+    # 仲が浅いときは, 押せたうえで断られる (受ける気持ち ready は好感度・信頼・最近の交流・揺らぎで決まる)
+    acts = json.load(open(os.path.join(ROOT, "defaults", "actions.json"), encoding="utf-8"))
+    for a in acts:
+        bad = [c.strip() for c in a.get("when", "").split(",") if c.strip().split("<")[0].split(">")[0].split("=")[0] in hidden]
+        assert not bad, "%s が見えない値で押せる・押せないを分けている: %s" % (a["id"], bad)
+    by = {a["id"]: a for a in acts}
+    for aid in ("date", "amusement", "ask_visit", "ask_live"):
+        assert any(r.get("override") and "ready<" in r.get("when", "") for r in by[aid]["reactions"]), "%s に断る反応が無い" % aid
+
     st = body_of(js, "seenTags")
     assert "if (seesExact()) return t.tags" in st, "正確な数値の設定ではタグをそのまま"
     assert "!LOOK[p.id]) return false" in st, "見えない値のタグを出してしまう"

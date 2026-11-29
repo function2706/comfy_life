@@ -44,7 +44,7 @@ def main():
         av = app.person_view()["available"]
         assert not av["talk"]["ok"] and not av["hug"]["ok"] and not av["cook"]["ok"], "離れていると話しかけ・ふれあいはできない"
         assert av["message"]["ok"] and av["call"]["ok"] and not av["cafe"]["ok"], "連絡はできる. お出かけは約束してから"
-        assert not av["visit_home"]["ok"] and not av["ask_visit"]["ok"]
+        assert not av["visit_home"]["ok"] and av["ask_visit"]["ok"], "家に行っていいかは, 仲が浅くても聞ける (受けるかは受ける気持ち ready しだい)"
         try:
             app.act("talk")
             raise AssertionError("離れているのに話しかけられた")
@@ -141,6 +141,12 @@ def main():
 
         # ---- 4. 家に行ってもいい？ → 遊びに行く → 帰る / 時間切れ
         free()
+        B.readiness = lambda *a: 10.0          # 受ける気持ちが低い: 聞けるが, 断られる (間柄は変わらない)
+        app.set_params({"affection": 30, "trust": 30})
+        app.act("ask_visit")
+        assert B.stage("hina") == "contact", "受ける気持ちが低いのに家に行ける仲になった"
+        B.readiness = lambda *a: 90.0
+        st["cooldowns"] = {}
         app.set_params({"affection": 60, "trust": 60})
         app.act("ask_visit")
         assert B.stage("hina") == "visit"
@@ -161,6 +167,21 @@ def main():
         app.set_params({"affection": 85, "trust": 85, "mood": 70})
         app.act("ask_live")
         assert B.stage("hina") == "live" and B.mode("hina") == "home" and B.living() == "hina"
+        # デート: 仲が浅くても誘える. 受ける気持ちが低ければ断られ, お出かけにならず, お金も動かない
+        st["cooldowns"] = {}
+        free()
+        B.readiness = lambda *a: 10.0
+        app.set_params({"affection": 20, "trust": 20, "energy": 80})
+        if app.phase_at(__import__("datetime").datetime.now())["id"] != "midnight":
+            assert app.person_view()["available"]["date"]["ok"], "仲が浅いとデートに誘えない (押せないことで好感度が分かってしまう)"
+            m0 = app.life.player_state()["money"]
+            r = app.act("date")
+            assert (st.get("override") or {}).get("activity") != "date" and B.mode("hina") == "home", st.get("override")
+            assert app.life.player_state()["money"] == m0 and "heart" not in r["entry"]["deltas"], r["entry"]
+            print("date refused: OK")
+        B.readiness = lambda *a: 90.0
+        app.set_params({"affection": 85, "trust": 85, "mood": 70})
+        st["cooldowns"] = {}
         mio = app.new_character("みお")
         app.select_character("hina")
         B.set_stage(mio["id"], "visit")

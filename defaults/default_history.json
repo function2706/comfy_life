@@ -41,7 +41,8 @@
    "b50b3f154bb1bc8b1aa5f33a7f9e5ffb",
    "05f8ae926119fae53c6336354b669958",
    "633c551e6f6b4afaa8caa80a331d972e",
-   "73058d9d5490ac546249c9bef4fed3d6"
+   "73058d9d5490ac546249c9bef4fed3d6",
+   "52ace4a62ee096ba3b3dfd2feea19eec"
   ],
   "apologize": [
    "99a4041e4560c4ca9509929b44adffdb",
@@ -66,7 +67,8 @@
   ],
   "ask_live": [
    "6bc70dbf61559fe845e687815b709f6b",
-   "504e81ff85c693a225249c4d76cea6bd"
+   "504e81ff85c693a225249c4d76cea6bd",
+   "65ff4b2ab6a3b09bee8056f1a968a0ab"
   ],
   "ask_mood": [
    "e2b1cfefe69429417361810fbf14dd27",
@@ -78,7 +80,8 @@
   ],
   "ask_visit": [
    "37df30dfe646749dad4d80303db21b8f",
-   "06b8f50f56b2c8f8d7de4a07b19f2a3d"
+   "06b8f50f56b2c8f8d7de4a07b19f2a3d",
+   "d4b2c92e040c3f46bfdba0144361e87f"
   ],
   "back_rub": [
    "a6008ae3e4f6a14e7b201e49eaa85ba8"
@@ -152,7 +155,8 @@
    "100c50df52db211e97ca9e9c508369de",
    "64c82437fd00882fe13c81d7889a40cd",
    "8b698762e11f50a7e5df23472b7811cc",
-   "8648f7e249ebdd61b86fe6835d5ca2fd"
+   "8648f7e249ebdd61b86fe6835d5ca2fd",
+   "7461e11ec3d49fcfed37f9b5498009b8"
   ],
   "eat_out": [
    "292bfd3d369a965ba8dcef1094a2fc1f",
@@ -421,6 +425,9 @@
    "a504e0dbda45df2339493435090378a1",
    "ed9b2ea09e413091b57b7d45896336f1"
   ],
+  "tv": [
+   "c89de3a62774a628255a1f4cdfe7cf32"
+  ],
   "visit_home": [
    "b571f0d3b8042eef10fc80928e6c9369"
   ],
@@ -564,8 +571,8 @@
    "98325b9b80648caedcbd31ea8261eb21"
   ],
   "movie_invite": [
-   "994fbe11876818af3246fb255bfa448a",
-   "3ba827952309741282e3098e2fd93e46"
+   "3ba827952309741282e3098e2fd93e46",
+   "994fbe11876818af3246fb255bfa448a"
   ],
   "msg_chat": [
    "7e6cbae056ac84f5d0c40f4a64b7f54c",
@@ -586,6 +593,9 @@
    "46fdec769b44f0f83e2305289e9b480e",
    "e03222ee1d1b7a959e68ef0f04aaefd2",
    "3e13de355a08607a92f39e895fb40edd"
+  ],
+  "msg_tv": [
+   "874afdf33ebe4efc52b55bc9c05299f7"
   ],
   "msg_where": [
    "69ffddd3b60baac1acc11de24943d6fe"
@@ -621,6 +631,9 @@
   "tea": [
    "f79a0603daf1ba94c2fda986e5bcb58e",
    "eee7b401544aa3234ac901faf3c00567"
+  ],
+  "tv_serial": [
+   "33aca8817b22be48ba7b1ea85361cea7"
   ],
   "umbrella": [
    "398d197097101ab488775ec6246fc82c"
