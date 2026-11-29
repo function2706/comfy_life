@@ -150,10 +150,12 @@ def main():
         for _ in range(40):                       # 着てくれるまで (断られたら, もう聞けない → 聞ける状態に戻して繰り返す)
             st["tryon"] = {"id": "trench", "t": time.time(), "place": "mall"}
             st.pop("outer", None)
+            if st.get("carry"):
+                st["carry"]["on"] = []
             r = app.act("_tryon", cid)
             assert not app.person_view(cid)["tryon"], "聞けるのは一度だけ"
             assert fails(lambda: app.act("_tryon", cid), "いまは頼めません")
-            if st.get("outer"):
+            if "trench" in ((st.get("carry") or {}).get("on") or []):     # 羽織ってくれた (外で着けた物. A59 段 2)
                 got = r
                 break
         assert got, "仲がよく機嫌もよければ, たいてい着てくれる"
@@ -174,7 +176,7 @@ def main():
             app._step(app.char(cid), st, datetime.now(), 0.1)
         finally:
             app.scene_at = orig
-        assert "outer" not in st and "tryon" not in st
+        assert "outer" not in st and "tryon" not in st and "carry" not in st
 
         # ---- 4. 着てくれるか: 季節・機嫌・仲しだい (必ずではない)
         char = app.char(cid)

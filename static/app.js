@@ -1412,9 +1412,17 @@ function renderDress() {
     ty ? h('div', { class: 'cat' }, h('div', { class: 'cat-title' }, '買ってあげたアウター'),
       h('div', { class: 'cmds' }, h('button', { class: 'cmd', disabled: S.busy, title: '聞けるのは一度だけ。その場で着てくれるかは、季節・気分・仲しだい',
         onclick: () => doAct('_tryon') }, h('span', { class: 'ic' }, ty.icon || '🧥'), h('span', {}, `${ty.name}、いま着てみて`)))) : '',
+    // 外・遊びに来ているとき: 着てきた物・外で手に入れた物の着脱だけ (A59 段 2)
+    d.wear ? h('div', { class: 'cat' }, h('div', { class: 'cat-title' }, '脱いで・着て（着てきた物と、外で手に入れた物）'),
+      h('div', { class: 'cmds' },
+        ...d.wear.off.map((x) => h('button', { class: 'cmd', disabled: S.busy, title: '寒いと嫌がることも',
+          onclick: () => doAct('_wear', undefined, undefined, `off:${x.slot}`) }, h('span', { class: 'ic' }, WEAR_ICON[x.slot]), h('span', {}, `${x.name}を脱いで`))),
+        ...d.wear.on.map((x) => h('button', { class: 'cmd', disabled: S.busy, title: x.none ? '持ってきていなければ着られない' : '暑いと嫌がることも',
+          onclick: () => doAct('_wear', undefined, undefined, `on:${x.slot}${x.key ? `:${x.key}` : ''}`) },
+          h('span', { class: 'ic' }, WEAR_ICON[x.slot]), h('span', {}, x.none ? '上着を着て' : `${x.name}を着て`))))) : '',
     h('div', { class: 'sect', style: 'margin-top:0' }, '👗 着替えて'),
     h('div', { class: 'dress-now' },
-      h('div', {}, h('b', {}, 'いまの服 '), d.wearing || 'おまかせ（スケジュール通り）', d.outer ? `＋${d.outer}` : '', d.self ? h('span', { class: 'muted small' }, '（本人が選んだ服）') : ''),
+      h('div', {}, h('b', {}, 'いまの服 '), d.wearing || 'おまかせ（スケジュール通り）', d.outer ? `＋${d.outer}` : '', d.outer_hand ? h('span', { class: 'muted small' }, `（${d.outer_hand}は脱いで手に持っている）`) : '', d.self ? h('span', { class: 'muted small' }, '（本人が選んだ服）') : ''),
       d.current === 'coord' ? coordNow(t, d.coord) : '',
       h('div', {}, h('code', {}, d.outfit || '—')),
       d.fixed ? h('div', { class: 'muted small' }, '※ 今の場面は服装固定（就寝中など）なので、着せ替えは場面が変わってから反映されます') : '',
@@ -1700,6 +1708,7 @@ async function gameAct(path, body) {
   }
 }
 
+const WEAR_ICON = { outer: '🧥', hat: '👒', acc: '💍' };
 async function doAct(aid, outfit, place, pick) {
   if (S.busy) return;
   S.busy = true;

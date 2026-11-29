@@ -929,10 +929,199 @@ class App:
             o = self.wardrobe.self_pick(char, st, dt, outing=s["outing"])
             s["self_picked"] = bool(o)
             s["self_coord"] = self.wardrobe.as_coord(o)        # 着せ替えの下書きを, 本人が選んだ服から始める (S62)
+        carry = self._carry(char, st, s, dt)
+        extra = []
+        if carry is not None and not s["fixed_outfit"]:
+            o, extra = self._carry_coord(char, st, o, carry, s)     # 外で脱いだ帽子・アクセサリー, 外で着けた物 (A59 段 2)
         if o and not s["fixed_outfit"]:
             s["outfit"], s["outfit_neg"], s["dress"] = o.get("pos", ""), o.get("neg", ""), o.get("name", o["id"])
         s["outfit"] = self.wardrobe.resolve(char, s["outfit"])   # 文の服装の部品に, その人の色を付ける (毎回同じ色)
+        if extra:
+            s["outfit"] = join_tags([s["outfit"]] + [x.get("pos", "") for x in extra])
         return self._apply_outer(char, st, s, dt)
+
+    # ------------------------------------------------------------------ 持ち出した服 (A59 段 2)
+    # 外にいる間 (とあなたの家のお客の間) は, 着てきた服と, その外出で手に入れた服だけ. 着脱できるのはアウター・ハット・アクセサリー.
+    # st["carry"] = {since, off: [脱いだ区分], on: [頼んで着けた服の鍵], got: [手に入れた服の鍵]}. 家に戻る・寝ると消える.
+    def guest_here(self, cid):
+        """同居でない相手が, あなたの家に来ている (お泊りも). 着替えは持ってきていない."""
+        w = self.bonds.with_rec()
+        return bool(w and w.get("cid") == cid and w.get("mode") == "guest") and self.bonds.living() != cid
+
+    def carrying(self, char, s):
+        return bool(s.get("outing")) or self.guest_here(char["id"])
+
+    def _carry(self, char, st, s, dt):
+        """持ち出しの記録 (外・お客でなければ None). いまの場面を作るときだけ, 作る・消す (先や過去の場面では読むだけ)."""
+        now = time.time()
+        current = dt is None or abs(dt.timestamp() - now) < 300
+        if s["asleep"] or not hasattr(self, "bonds") or not self.carrying(char, s):
+            if current and "carry" in st:
+                st.pop("carry", None)
+            return None
+        c = st.get("carry")
+        if c is None and current:
+            c = st["carry"] = {"since": now, "off": [], "on": [], "got": []}
+            if st.get("outer"):                  # 以前の試着 (寝るまで羽織る) は, 外で着けた物へ (遡及. 一度だけ)
+                oid = (st.pop("outer") or {}).get("id")
+                if oid:
+                    c["on"].append(oid)
+                    c["got"].append(oid)
+        return c
+
+    def _carry_coord(self, char, st, o, carry, s):
+        """組み合わせで着ていれば, 脱いだ帽子・アクセサリーを外し, 外で着けた帽子・アクセサリーを足す.
+        文の服装 (組み合わせで表せない) なら外せないので, 着けた物だけを返して文に足す."""
+        on = [x for x in (self.wardrobe_item(char, k) for k in carry.get("on") or []) if x and x["slot"] in ("hat", "acc")]
+        coord = self.wardrobe.as_coord(o) if o else {}
+        s["carry_base"] = dict(coord)
+        if not coord:
+            s["carry_coord"] = {}
+            return o, on
+        c = dict(coord)
+        off = set(carry.get("off") or [])
+        if "hat" in off:
+            c.pop("hat", None)
+        if "acc" in off:
+            for k in wardrobe_mod.ACC_KEYS:
+                c.pop(k, None)
+        for x in on:
+            if x["slot"] == "hat":
+                c["hat"] = x["key"]
+            elif x["key"] not in c.values():
+                free = next((k for k in wardrobe_mod.ACC_KEYS if not c.get(k)), None)
+                if free:
+                    c[free] = x["key"]
+        s["carry_coord"] = dict(c)
+        if c == coord:
+            return o, []
+        v = self.wardrobe.coord_view(char, c, s["outing"], (st.get("dress") or {}).get("off") or ())
+        return (v if v["pos"] else o), []
+
+    def _inside(self, st, scene):
+        """屋内にいるか (家のお客・屋外でない行き先). 行き先の分からない外は屋外とみなす."""
+        if not scene.get("outing"):
+            return True
+        pl = places_mod.PLACES.get((st.get("override") or {}).get("place") or "")
+        return bool(pl and not pl.get("outdoor"))
+
+    def _warm_inside(self, char, st, s, o, dt):
+        """店の中 (屋外でない行き先) で, アウターを着ていると暑い: 本人が脱いで手に持つ (1 時間ごとのくじ. 見るたびには変わらない)."""
+        if dt is None or not self._inside(st, s):
+            return False
+        base = self.wardrobe.text_warmth(s["outfit"])
+        w = (wardrobe_mod.BASE_WARMTH if base is None else base) + season_mod.warmth(o)
+        if season_mod.gap(self, char, w, season_mod.temp(dt), inside=True) <= 0.8:
+            return False
+        return random.Random("%s|%s|outer_off" % (char["id"], dt.strftime("%Y%m%d%H"))).random() < 0.85
+
+    def wear_view(self, char, st, scene):
+        """外 (とお客) で頼める着脱: {off: [{slot, name}], on: [{slot, key, name, none?}]}. 頼めなければ None."""
+        if scene.get("fixed_outfit") or scene.get("asleep") or not self.carrying(char, scene):
+            return None
+        c = st.get("carry") or {}
+        offs, ons = [], []
+        if scene.get("outing"):
+            if scene.get("outer"):
+                offs.append({"slot": "outer", "name": scene["outer"]})
+            else:
+                seen = set()
+                for k in ([scene["outer_hand_key"]] if scene.get("outer_hand_key") else []) + list(c.get("got") or []):
+                    x = self.wardrobe_item(char, k)
+                    if x and x["kind"] == wardrobe_mod.OUTER and x["key"] not in seen:
+                        seen.add(x["key"])
+                        ons.append({"slot": "outer", "key": x["key"], "name": x["name"]})
+                if not ons:
+                    ons.append({"slot": "outer", "key": None, "name": "上着", "none": True})     # 持ってきていない
+
+        def names(keys):
+            return "・".join(x["name"] for x in (self.wardrobe_item(char, k) for k in keys) if x)
+        cc, base = scene.get("carry_coord") or {}, scene.get("carry_base") or {}
+        off = c.get("off") or []
+        if cc.get("hat"):
+            offs.append({"slot": "hat", "name": names([cc["hat"]])})
+        elif base.get("hat") and "hat" in off:
+            ons.append({"slot": "hat", "key": None, "name": names([base["hat"]])})
+        acc = [cc[k] for k in wardrobe_mod.ACC_KEYS if cc.get(k)]
+        if acc:
+            offs.append({"slot": "acc", "name": names(acc)})
+        elif "acc" in off and any(base.get(k) for k in wardrobe_mod.ACC_KEYS):
+            ons.append({"slot": "acc", "key": None, "name": names([base[k] for k in wardrobe_mod.ACC_KEYS if base.get(k)])})
+        worn = set(cc.values()) | set(c.get("on") or [])
+        for k in c.get("got") or []:
+            x = self.wardrobe_item(char, k)
+            if x and x["slot"] in ("hat", "acc") and x["key"] not in worn:
+                ons.append({"slot": x["slot"], "key": x["key"], "name": x["name"]})
+        return {"off": offs, "on": ons} if offs or ons else None
+
+    def _wear_req(self, char, st, pick, dt):
+        """「脱いで」「着て」の頼み (pick = off:<区分> / on:<区分>[:<服の鍵>]) を確かめて, 返事を決める."""
+        parts = str(pick or "").split(":", 2)
+        if len(parts) < 2 or parts[0] not in ("on", "off") or parts[1] not in ("outer", "hat", "acc"):
+            raise ValueError("脱ぐか着るかと、どれかを選んでください")
+        on, slot, key = parts[0] == "on", parts[1], (parts[2] if len(parts) > 2 and parts[2] else None)
+        scene = self.scene_at(char, st, dt)
+        wv = self.wear_view(char, st, scene)
+        if not wv:
+            raise ValueError("いまは頼めません（外にいるときか、遊びに来ているときに）")
+        hit = next((x for x in wv["on" if on else "off"] if x["slot"] == slot and x.get("key") == key), None)
+        if not hit:
+            raise ValueError("いまは頼めません（着てきた物か、外で手に入れた物だけ）")
+        item = None
+        if slot == "outer":
+            item = self.wardrobe_item(char, key) if on and key else \
+                (self.wardrobe.outer_pick(char, st, dt, base=self.wardrobe.text_warmth(scene["outfit"])) if not on else None)
+            if not on and not item:
+                item = next((x for x in (self.wardrobe_item(char, k) for k in (st.get("carry") or {}).get("on") or [])
+                             if x and x["kind"] == wardrobe_mod.OUTER), None)
+        elif key:
+            item = self.wardrobe_item(char, key)
+        feel = self.wear_feel(char, st, scene, on, item if slot == "outer" or key else None, dt) \
+            if not hit.get("none") else "none"
+        if feel == "none" and not hit.get("none"):
+            feel = "on"
+        return {"on": on, "slot": slot, "key": key, "feel": feel, "name": hit["name"]}
+
+    def wear_feel(self, char, st, scene, on, item, dt):
+        """外で着て / 脱いで と頼まれたときの返事: on / off (受ける) / cold (寒いから脱ぎたくない) / hot (暑いから着たくない) /
+        mood. 暑さ寒さは, いまの服の暖かさとその品の暖かさから (必ず受ける, にはしない)."""
+        if st["params"].get("mood", 50) < 25 and random.random() < 0.7:
+            return "mood"
+        if item is not None:
+            base = self.wardrobe.text_warmth(scene.get("outfit") or "")
+            w0 = wardrobe_mod.BASE_WARMTH if base is None else base
+            dw = season_mod.warmth(item)
+            g = season_mod.gap(self, char, w0 + (dw if on else -dw), season_mod.temp(dt), inside=self._inside(st, scene))
+            if not on and g < -1.0 and random.random() < 0.75:
+                return "cold"
+            if on and g > 1.0 and random.random() < 0.75:
+                return "hot"
+        return "on" if on else "off"
+
+    def _wear_apply(self, char, st, wear, now):
+        c = st.setdefault("carry", {"since": now, "off": [], "on": [], "got": []})
+        slot, key = wear["slot"], wear["key"]
+
+        def same(k):
+            x = self.wardrobe_item(char, k) or {}
+            return (x.get("kind") == wardrobe_mod.OUTER) if slot == "outer" else x.get("slot") == slot
+        if wear["on"]:
+            c["off"] = [x for x in c.get("off") or [] if x != slot]
+            if slot == "outer":
+                c["on"] = [k for k in c.get("on") or [] if not same(k)]
+                hand = key
+                if not hand:
+                    raise ValueError("羽織る物がありません")
+                c["on"].append(hand)
+            elif key:
+                if slot == "hat":
+                    c["on"] = [k for k in c.get("on") or [] if not same(k)]
+                if key not in c["on"]:
+                    c["on"].append(key)
+        else:
+            c["on"] = [k for k in c.get("on") or [] if not same(k)]
+            if slot not in c.setdefault("off", []):
+                c["off"].append(slot)
 
     def _apply_outer(self, char, st, s, dt):
         """外にいるとき, いまの服の上にアウターを羽織る: その場で着てくれたもの (st["outer"]. 寝るまで) か,
@@ -941,11 +1130,19 @@ class App:
         if s["fixed_outfit"] or s["asleep"] or not hasattr(self, "bonds"):
             return s
         o = None
-        if st.get("outer"):
+        s["outer_hand"] = s["outer_hand_key"] = None
+        c = st.get("carry") if s["outing"] else None
+        mine = [x for x in (self.wardrobe_item(char, k) for k in (c or {}).get("on") or []) if x and x["kind"] == wardrobe_mod.OUTER]
+        if mine:                                  # 頼んで羽織ってもらった物 (手に持っていた物・外で手に入れた物. A59 段 2)
+            o = mine[-1]
+        elif st.get("outer"):
             if s["outing"]:
                 o = self.wardrobe_item(char, st["outer"].get("id"))
         elif dt is not None and s["outing"]:
             o = self.wardrobe.outer_pick(char, st, dt, base=self.wardrobe.text_warmth(s["outfit"]))   # いまの服の暖かさで (S38)
+        if o and c is not None and ("outer" in (c.get("off") or []) or (not mine and self._warm_inside(char, st, s, o, dt))):
+            s["outer_hand"], s["outer_hand_key"] = o.get("name", o["id"]), o.get("key", o["id"])     # 脱いで手に持っている
+            o = None
         if o:
             s["outfit"] = join_tags([o.get("pos", ""), s["outfit"]])
             s["outfit_neg"] = join_tags([s["outfit_neg"], o.get("neg", "")])
@@ -1093,9 +1290,10 @@ class App:
         scene = self.scene_at(char, st, dt)
         if scene["asleep"] and st.get("dress") and char.get("dress_reset_on_sleep", True):
             st["dress"] = None   # 寝たら翌日はスケジュール通りの服に戻る
-        if scene["asleep"] and (st.get("outer") or st.get("tryon")):
+        if scene["asleep"] and (st.get("outer") or st.get("tryon") or st.get("carry")):
             st.pop("outer", None)    # その場で羽織ってくれたアウターも, その日かぎり
             st.pop("tryon", None)
+            st.pop("carry", None)
         ctx = self.context(char, st, dt, scene, view=False)     # 本人の過ごし方で動く (あなたから見えるかとは別)
         vals = st["params"]
         floor = float(self.bonds.cfg()["cool_floor"])
@@ -1651,6 +1849,8 @@ class App:
                 if self.outside_with(cid, now):
                     # 着替えられるのは家の中 (あなたの家・相手の家) だけ. 外にいる間は, 着替える場所も服もない
                     raise ValueError("外では着替えられません（家か、%sの家にいるときに）" % char.get("name", "相手"))
+                if self.guest_here(cid):        # 遊びに来ているだけ: 着替えは持ってきていない (A59 段 2)
+                    raise ValueError("%sは着替えを持ってきていません（帽子・アクセサリーの着脱だけ）" % char.get("name", "相手"))
             if not replay and not cond.check(when, ctx):
                 raise ValueError("今は「%s」できません（%s）" % (a.get("name", aid), when))
             ovp = (a.get("override") or {})
@@ -1772,6 +1972,11 @@ class App:
             if not apart and aid == "tv":             # 一緒に観るテレビ: いまの番組と受け止め (S61 段 2)
                 self.tv.together(char, st, opts, ctx, now)
             self.learn_request(char, st, a, opts, apart, now)     # 頼んだこと = あなたの好み (A44 段 1. core/prefs.py)
+            wear = None
+            if aid == "_wear":                        # 外で, 着てきた物・手に入れた物を脱いで / 着て (A59 段 2)
+                wear = self._wear_req(char, st, opts.get("pick"), dt)
+                ctx["wear"] = wear["feel"]
+                opts.setdefault("extra", {})["item"] = wear["name"]
             tryon = None
             if aid == "_tryon":                       # 買ってあげたアウターを, その場で着てみてもらう (聞けるのは一度だけ)
                 tv = self.tryon_view(char, st, now)
@@ -1949,12 +2154,16 @@ class App:
                 self.items.add(gift_item, -1)        # 受け取ってもらえた (はっきり断られたら手元に残る)
                 if gift_item.startswith("outfit:"):  # 服: その人の持っている服になる (着るかは本人しだい)
                     self.wardrobe.give_to(char, gift_item.split(":", 1)[1], "player", now)
+                    if st.get("carry") is not None:  # 外・お客の間にもらった服は, 持って帰るまで手元に (A59 段 2)
+                        got = st["carry"].setdefault("got", [])
+                        if gift_item.split(":", 1)[1] not in got:
+                            got.append(gift_item.split(":", 1)[1])
             if not r.get("override") and not narrate and (a.get("override") or {}).get("outing"):
                 spl = opts.get("place") if opts.get("place") in (a.get("places") or []) else (a.get("override") or {}).get("place")
                 sf = season_mod.place_fun(spl, datetime.fromtimestamp(now)) if spl else 0.0
                 if sf:                                 # 行き先の季節の向き不向き (海は夏・星は冬・公園は春秋. S39)
                     eff["mood"] = eff.get("mood", 0) + sf
-            social = a.get("category") not in ("system", "あなたの予定") or a.get("request_answer") or aid in ("_pose", "_show", "_tryon")
+            social = a.get("category") not in ("system", "あなたの予定") or a.get("request_answer") or aid in ("_pose", "_show", "_tryon", "_wear")
             if social and not narrate:
                 # 現実的に: 好感度・信頼の上がり方は揺らぎ, 鈍り, 繰り返せばうんざりされる. 交流した日も記録する
                 if opts.get("auto_weak"):          # 自動で過ごした (画面を閉じていた間の約束など): 良い影響が出にくい
@@ -2026,8 +2235,12 @@ class App:
                 st["dress"] = ({"coord": coord, "t": now} if coord else {"id": dress, "t": now}) if dress else None
                 if st["dress"] and off:
                     st["dress"]["off"] = off
-            if tryon and not r.get("override"):
-                st["outer"] = {"id": tryon["id"], "t": now}       # 羽織ってくれた (寝るまで. 外にいる間の服装に重なる)
+            if tryon and not r.get("override"):           # 羽織ってくれた (家に帰る・寝るまで. 外にいる間の服装に重なる)
+                self._wear_apply(char, st, {"on": True, "slot": "outer", "key": tryon["key"]}, now)
+                if tryon["key"] not in st["carry"].setdefault("got", []):
+                    st["carry"]["got"].append(tryon["key"])
+            if wear and not r.get("override") and wear["feel"] in ("on", "off"):
+                self._wear_apply(char, st, wear, now)
             home_note = None
             at_home = self.bonds.mode(cid) in ("home", "guest")
             if at_home and a.get("home_dirty") and (not r.get("override") or r.get("taken")):
@@ -4326,12 +4539,14 @@ class App:
             can, why = cond.check(da.get("when", ""), ctx), da.get("when", "")
         except KeyError:
             can, why = False, "着せ替え用のコマンド (_dress) がありません"
-        place_ok = self.bonds.together(char["id"]) and not self.outside_with(char["id"])
+        place_ok = self.bonds.together(char["id"]) and not self.outside_with(char["id"]) and not self.guest_here(char["id"])
         if not place_ok:                    # 着替えられるのは家の中だけ (act と同じ判定)
-            can, why = False, "外では着替えられません。家か、%sの家にいるときに" % char.get("name", "相手")
+            can, why = False, ("%sは着替えを持ってきていません。帽子・アクセサリーの着脱だけ" % char.get("name", "相手")
+                               if self.guest_here(char["id"]) else "外では着替えられません。家か、%sの家にいるときに" % char.get("name", "相手"))
         return {"current": (st.get("dress") or {}).get("id", "") or ("coord" if (st.get("dress") or {}).get("coord") else ""), "wearing": scene["dress"], "self": bool(scene.get("self_picked")),
                 "off": list((st.get("dress") or {}).get("off") or []),
-                "outer": scene.get("outer"), "place_ok": place_ok,
+                "outer": scene.get("outer"), "outer_hand": scene.get("outer_hand"), "place_ok": place_ok,
+                "wear": self.wear_view(char, st, scene) if self.bonds.together(char["id"]) else None,     # 外での着脱 (A59 段 2)
                 "outfit": scene["outfit"], "fixed": scene["fixed_outfit"], "can": can, "why": why,
                 "items": {o["key"]: cond.check(o.get("when", ""), ctx) for o in self.wardrobe.owned(char)
                           if o["kind"] != wardrobe_mod.OUTER},

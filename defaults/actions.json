@@ -6152,6 +6152,68 @@
   ]
  },
  {
+  "id": "_wear",
+  "name": "脱いで / 着て",
+  "icon": "🧥",
+  "category": "system",
+  "when": "asleep=false, busy=false",
+  "cooldown": 0,
+  "effects": {},
+  "pos": "standing, looking at viewer, cowboy shot",
+  "neg": "",
+  "reactions": [
+   {
+    "text": "うん、着ますね。……{item}、これで",
+    "when": "",
+    "pos": "",
+    "neg": ""
+   },
+   {
+    "text": "はい、脱ぎますね。{item}は持っておきます",
+    "when": "wear=off",
+    "pos": "holding clothes",
+    "neg": "",
+    "priority": 1
+   },
+   {
+    "text": "えっ、いま脱いだら寒いですよ。……このままでいさせてください",
+    "when": "wear=cold",
+    "override": true,
+    "effects": {},
+    "pos": "hugging self, cold",
+    "neg": "",
+    "priority": 2
+   },
+   {
+    "text": "いまはちょっと暑くて……。着るのは、あとでにさせてください",
+    "when": "wear=hot",
+    "override": true,
+    "effects": {},
+    "pos": "fanning self, sweat",
+    "neg": "",
+    "priority": 2
+   },
+   {
+    "text": "上着、今日は持ってきてないんです",
+    "when": "wear=none",
+    "override": true,
+    "effects": {},
+    "pos": "shrug, wry smile",
+    "neg": "",
+    "priority": 2
+   },
+   {
+    "text": "……いまは、そういう気分じゃないです",
+    "when": "wear=mood",
+    "override": true,
+    "effects": {},
+    "pos": "looking away",
+    "neg": "",
+    "priority": 2
+   }
+  ]
+ },
+ {
   "id": "_return",
   "name": "おかえり",
   "icon": "🏠",
