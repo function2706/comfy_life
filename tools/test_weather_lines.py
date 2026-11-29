@@ -2,9 +2,10 @@
 
 - 働きかけ・出来事・コマンドの反応で「天気いい / 晴れ」を言うものは wx=sunny (か晴れだけに絞る条件) が付いていること,
   「雨」を言うものは雨・雪のときだけ出ること (傘の働きかけなど. 「雨上がり」のような言い方は対象外にしない: 見つかったら直す)
-- 散歩の誘い (walk_invite) は雨・雪・くもりでは出ず, 晴れなら出る. 映画などの最中 (overriding) にも出ない
+- 散歩の誘い (walk_invite) は雨・雪では出ず, 晴れ・くもりなら出る. 映画などの最中 (overriding) にも出ない
 - 雨・雪の日に散歩に行くと, 雨の反応になる (夕方でも夕焼けを言わない. 体力が無いときの断りは今までどおり)
-- 性格のセリフ (ap.walk_invite.call) も全部「天気いい」系なので, 既定の条件だけで足りることを確かめる
+- 散歩の誘いの文 (共通・性格) に, わざわざ天気を理由にする語が無いこと (11/29 の指摘. 不自然)
+- 編集した性格の写しに以前の既定の文 (「いい天気ね。…」) が残っていても, 新しい文として読む (store.LINE_REWRITES)
 
     python tools/test_weather_lines.py
 """
@@ -65,14 +66,16 @@ def main():
             check("散歩の反応", r.get("text", ""), r.get("when", ""))
         for pid, p in app.personas.items():
             for line in (p.get("lines") or {}).get("ap.walk_invite.call") or []:
-                if not SUNNY.search(line):
-                    fails.append("性格 %s の散歩の誘いが晴れ前提でない: 「%s」 (条件の見直しが要る)" % (pid, line))
+                if re.search(r"天気|天候|晴|日差し|日光", line):
+                    fails.append("性格 %s の散歩の誘いが天気を理由にしている: 「%s」" % (pid, line))
 
         # 2. 散歩の誘いの出る・出ない
         wi = next(a for a in app.approaches if a["id"] == "walk_invite")
         base = app.context(char, st, datetime.now())
         base.update({"mood": 70, "energy": 70, "phase": "noon", "outing": False, "overriding": False})
-        for wx, want in (("sunny", True), ("cloudy", False), ("rain", False), ("snow", False)):
+        if re.search(r"天気|天候|晴|日差し|日光", wi.get("text", "")) or "sunlight" in wi.get("pos", ""):
+            fails.append("散歩の誘いの共通の文・絵が天気を前提にしている")
+        for wx, want in (("sunny", True), ("cloudy", True), ("rain", False), ("snow", False)):
             got = cond.check(wi["when"], dict(base, wx=wx))
             if got != want:
                 fails.append("散歩の誘い: wx=%s で %s (期待 %s)" % (wx, got, want))
@@ -92,6 +95,15 @@ def main():
                 t = app.pick_reaction(walk, ctx).get("text", "")
                 if "のんびり" not in t:
                     fails.append("散歩の反応: 体力が無いときの断りが雨の反応に負けた (%s)「%s」" % (wx, t))
+        # 4. 編集した性格の写し: 以前の既定の文は新しい文に, 自分で書いた文はそのまま
+        os.makedirs(store.dpath("personas"), exist_ok=True)
+        store.save(store.dpath("personas", "kedakai.json"), {"id": "kedakai", "name": "気高き令嬢", "lines": {
+            "ap.walk_invite.call": ["いい天気ね。少し散歩に付き合いなさい。", "自分で書いた誘い"]}})
+        got = store.load_personas()["kedakai"]["lines"]["ap.walk_invite.call"]
+        if got != ["少し散歩に付き合いなさい。", "自分で書いた誘い"]:
+            fails.append("編集した写しの読み替え: %s" % got)
+        if store.rewrite_lines({"ap.walk_invite.call": list(got)})["ap.walk_invite.call"] != got:
+            fails.append("読み替えを二度当てると変わる")
         ctx = dict(base, wx="sunny", phase="evening")
         if not any("夕焼け" in app.pick_reaction(walk, ctx).get("text", "") for _ in range(40)):
             fails.append("散歩の反応: 晴れた夕方に夕焼けの反応が出ない")
