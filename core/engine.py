@@ -1198,6 +1198,8 @@ class App:
             self._outing_arrived(char, st, ov, now)       # 一緒に移動して行き先に着いた: そこでの反応と絵
             changed = True
         if ov and ov.get("until", 0) <= now and st.get("override") is ov:      # 着いて置き換わった (来客) なら, そちらは残す
+            if self.parting._meeting_out(char, st, now) is ov:
+                self.parting.timeup(char, st, ov, now)     # 外で会っていたお出かけの時間が来た: 別れの一言 (このあと sync で解散)
             st["override"] = None
             changed = True
         if self.athome.live(cid, now):          # 相手の家での手伝いの時間が来た
@@ -3767,6 +3769,7 @@ class App:
                         self.save_state(oid)
                     if oid in company:
                         self.parting.cut_live(self.chars[oid], ost, now)     # 相手から早めに帰ると言い出す (A41・S34)
+                        self.parting.end_live(self.chars[oid], ost, now)     # お出かけの時間が近い: 「そろそろ帰る？」
             company = self.bonds.company(now)
             tid = self.target(cid)
             dt = datetime.fromtimestamp(now)

@@ -257,6 +257,12 @@ class Bonds:
                     st["override"] = None
                     self.app.save_state(w["cid"])
         self._drop_base(w, time.time())
+        if w.get("cid") in self.app.chars:      # 相手からの「帰る？」に返事をしないまま別れた: 返事待ちは消す (あとで「もう一度こちらを見た」と出ない)
+            st = self.app.state(w["cid"])
+            ap = st.get("approach") or {}
+            if ap and (self.app.presence.find(ap.get("id")) or {}).get("leave"):
+                st["approach"] = None
+                self.app.save_state(w["cid"])
         if self.wrec().get("with"):
             self.wrec()["with"] = None
             self.save()

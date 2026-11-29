@@ -17,6 +17,11 @@
   あなたが帰る), 「もう少しだけいない？」= 引き止める (cut_hold: 理由の重さと仲で, 応じる / それでも帰る).
 - あなたが「ひと休みする」を選んだ直後 (1 時間) は言い出さない (少しあとに延ばす). 返事がなければ, 一度だけ言い直す.
 - 相手から言い出したあとの別れは, 引き止められない (decide が ok).
+
+お出かけの時間切れ (11/29): 外で会っていて, 出かけた先の時間 (一時シーンの until) が近づいたら, 相手から「そろそろ帰る？」と言う
+(leave_time. end_live. 終わる END_WARN 前に一度). 「もう少しだけいない？」で引き止めれば, 相手のいまの気持ち (いたい見込み) しだいで
+END_MORE 延びる (延ばすたびに応じにくくなる) か, それでも帰る. 返事がないまま時間が来たら, 別れの一言を残して解散する (timeup).
+以前は何も言わずに一時シーンが消え, そのまま一人で家へ歩き出していた.
 """
 import random
 import time
@@ -32,12 +37,18 @@ CUT_FIXED = None      # テスト用: 切り上げの起きやすさを決めた
 CUT_SPAN = 30 * 86400
 CUT_LEAVE = {"guest": "see_off", "visit": "leave_visit"}        # 相手から帰ると言われて「うん」: 会っている形ごとの別れ (外なら go_home)
 CUT_STAY = {"call": 0.1, "sick": 0.15, "early": 0.4, "tired": 0.4, "mood": 0.3}     # 引き止めに応じる見込みのもと (理由の重さ)
+END_WARN = 15 * 60    # お出かけの時間が来る, この長さ前に「そろそろ帰る？」
+END_MORE = 45 * 60    # 引き止めて応じたら, この長さ延びる
 LINES = {
     "leave.stay": "……じゃあ、もう少しだけ。",
     "leave.go": "ごめんなさい、やっぱり今日は帰ります。また今度、ゆっくり。",
+    "leave.timeup": "今日は楽しかったです。じゃあ、また。",
+    "leave.timeup_flat": "じゃあ、今日はこのへんで。",
 }
 SCENE = {"leave.stay": "相手から早めに帰ると言い出して, 引き止められて, 応じた",
-         "leave.go": "相手から早めに帰ると言い出して, 引き止められたが, それでも帰る"}
+         "leave.go": "相手から早めに帰ると言い出して, 引き止められたが, それでも帰る",
+         "leave.timeup": "お出かけの時間が来て, 解散する (機嫌がいい)",
+         "leave.timeup_flat": "お出かけの時間が来て, 解散する (機嫌はふつう以下)"}
 
 
 class Parting:
@@ -213,8 +224,13 @@ class Parting:
         app = self.app
         cid = char["id"]
         p = st["params"]
-        why = (st.get("cut") or {}).get("why") or a["id"].replace("leave_", "")
-        pr = CUT_STAY.get(why, 0.3) + (p.get("affection", 50) - 50) / 150.0 + 0.15 * app.attach.factor(char, st, "dependence")
+        ov = st.get("override") or {}
+        if a["id"] == "leave_time":     # お出かけの時間: いまの気持ち (いたい見込み) しだい. 延ばすたびに応じにくい
+            why = "time"
+            pr = self.want(char, st, "go_home", now) * 0.5 ** int(ov.get("more", 0))
+        else:
+            why = (st.get("cut") or {}).get("why") or a["id"].replace("leave_", "")
+            pr = CUT_STAY.get(why, 0.3) + (p.get("affection", 50) - 50) / 150.0 + 0.15 * app.attach.factor(char, st, "dependence")
         stay = random.random() < max(0.03, min(0.8, pr))
         st["approach"] = None
         app.presence.touch(now)
@@ -223,6 +239,9 @@ class Parting:
         app.trace.add("parting", "切り上げを引き止めた: %s" % ("応じた" if stay else "それでも帰る"), cid, now, why=why, chance=round(pr, 2))
         if stay:
             st.pop("part_her", None)
+            if why == "time" and ov.get("outing"):
+                ov["until"] = max(float(ov.get("until", now)), now) + END_MORE
+                ov["more"] = int(ov.get("more", 0)) + 1
             deltas = app.apply_effects(st, app.trait_effects(char, {"mood": -1, "stress": 2} if why in ("tired", "sick", "mood") else {"mood": -1}))
             e = app.presence._entry(char, st, now, a, "stay", self.cut_line(char, "leave.stay"), deltas, None, gen=False)
             app.save_state(cid)
@@ -234,3 +253,50 @@ class Parting:
     def cut_action(self, cid):
         """相手から帰ると言われて別れるときのコマンド (会っている形しだい)."""
         return CUT_LEAVE.get(self.app.bonds.mode(cid), "go_home")
+
+    # ------------------------------------------------------------------ お出かけの時間切れ (11/29)
+    def _meeting_out(self, char, st, now):
+        """外で会っていて, 出かけた先の時間が決まっている (泊まる約束・同居なら別れないので対象外). 一時シーンを返す."""
+        app = self.app
+        cid = char["id"]
+        ov = st.get("override") or {}
+        w = app.bonds.with_rec() or {}
+        if not ov.get("outing") or not ov.get("until") or w.get("cid") != cid or w.get("mode") != "meet":
+            return None
+        if app.bonds.stage(cid) == "live" or app.bonds.stay_back(cid, now):
+            return None
+        return ov
+
+    def end_live(self, char, st, now):
+        """お出かけの時間が近い: 相手から一度だけ「そろそろ帰る？」. 言い出したら記録を返す."""
+        app = self.app
+        ov = self._meeting_out(char, st, now)
+        if not ov or ov.get("arrive"):
+            return None
+        left = float(ov["until"]) - now
+        if left <= 0 or left > END_WARN or float(ov.get("warned", 0)) == float(ov["until"]):
+            return None
+        if st.get("approach") or st.get("game") or app.phonetalk.rec():
+            return None
+        d = datetime.fromtimestamp(now)
+        e = app.presence.fire(char, st, now, app.context(char, st, d, app.scene_at(char, st, d)), force="leave_time")
+        ov["warned"] = float(ov["until"])
+        if e:
+            st["part_her"] = now
+        app.trace.add("parting", "お出かけの時間が近い: そろそろ帰る？", char["id"], now, until=ov["until"], more=ov.get("more", 0))
+        app.save_state(char["id"])
+        return e
+
+    def timeup(self, char, st, ov, now):
+        """お出かけの時間が来た: 別れの一言を残す (このあと bonds.sync で解散して, 出かけた先から家へ). 記録を返す."""
+        app = self.app
+        if (st.get("approach") or {}).get("id") == "leave_time":
+            st["approach"] = None               # 「そろそろ帰る？」に返事がないまま時間が来た
+        w = app.bonds.with_rec()
+        if w and ov.get("place") and not w.get("place"):
+            w["place"] = ov["place"]            # 帰りは出かけた先から (以前は一時シーンを先に消して, 町から帰っていた)
+            app.bonds.save()
+        key = "leave.timeup" if st["params"].get("mood", 50) >= 55 else "leave.timeup_flat"
+        a = app.presence.find("leave_time") or {"id": "leave_time", "label": "お出かけの終わり", "icon": "🏠"}
+        app.trace.add("parting", "お出かけの時間が来て解散", char["id"], now, place=ov.get("place"), key=key)
+        return app.presence._entry(char, st, now, a, "timeup", self.cut_line(char, key), {}, None, gen=False)

@@ -400,5 +400,12 @@
   "accept": {"label": "うん、帰ろう", "action": "go_home", "text": ""},
   "later": {"label": "もう少しだけいない？", "text": ""},
   "ignore": {"effects": {"mood": -2}}
+ },
+ {
+  "id": "leave_time", "forced": true, "leave": true, "label": "そろそろ帰る時間みたい", "icon": "🕰", "when": "", "weight": 1, "cooldown_h": 0,
+  "text": "そろそろいい時間ですね。今日はこのへんで帰りましょうか？", "pos": "checking watch, smile, looking at viewer, outdoors", "neg": "",
+  "accept": {"label": "うん、帰ろう", "action": "go_home", "text": ""},
+  "later": {"label": "もう少しだけいない？", "text": ""},
+  "ignore": {"effects": {"mood": -1}}
  }
 ]
