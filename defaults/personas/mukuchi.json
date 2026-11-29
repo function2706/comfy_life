@@ -3925,6 +3925,9 @@
   "ap.leave_tired.call": [
    "……疲れた。今日は、もう帰りたい"
   ],
+  "ap.leave_sleepy.call": [
+   "……眠い。今日は、もうおしまいにしたい"
+  ],
   "ap.leave_sick.call": [
    "……少し、具合悪い。先に帰る"
   ],
