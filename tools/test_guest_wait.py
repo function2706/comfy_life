@@ -46,6 +46,9 @@ def main():
         st = app.state(cid)
         app.life.player_state()["money"] = 50000
         app.life.player_state()["stamina"] = 100
+        odds0 = H.out_odds
+        fix = {"ans": "ok"}           # 出る前のひと言の答えを固定 (None なら見込みどおり)
+        H.out_odds = lambda *a: ({k: 1.0 if k == fix["ans"] else 0.0 for k in ("ok", "no", "leave")} if fix["ans"] else odds0(*a))
 
         def invite(stay=False):
             if B.with_rec():
@@ -100,7 +103,7 @@ def main():
         r, new = back(120)
         assert [e["action"] for e in new] == ["_wait_back"], [e["action"] for e in new]
         assert st["params"]["mood"] < mood0 - 3, (mood0, st["params"]["mood"])
-        assert "待ちました" in new[0]["text"], new[0]["text"]
+        assert H.last_key == "home.wait_back_long", H.last_key
         print("2 時間待たせた: OK | 機嫌 %.1f → %.1f |" % (mood0, st["params"]["mood"]), new[0]["text"])
 
         # ---- 3. いられる時間を過ぎた: 先に帰る (出ている間に)
@@ -177,6 +180,90 @@ def main():
             print("二人で出かける: OK | meet")
         B.end(go_home=False)
         st["override"] = None
+
+        # ---- 9. 出る前のひと言: いってらっしゃい / 引き止める / 自分も帰る. 入浴中はドア越し. 寝ていれば言わない
+        def last_ask():
+            return next((e for e in reversed(app.log(cid)) if e["action"] == "_ask_out"), None)
+
+        invite()
+        fix["ans"] = "ok"
+        n0 = len(app.log(cid))
+        go_out()
+        e = last_ask()
+        assert e and app.log(cid).index(e) >= n0 and H.last_key == "home.out_ok", (e, H.last_key)
+        assert not any(x["action"] == "go_out" for x in app.log(cid)[n0:]), "ひと言のあとに「出かける」の反応を重ねない"
+        print("ひと言・いってらっしゃい: OK |", e["text"])
+        app.come_back()
+
+        invite()
+        fix["ans"] = "no"
+        r = app.solo.start("out", None, "park")
+        assert r.get("refused") and not r.get("started") and "引き止められて" in r["done"], r
+        assert app.presence.rec()["mode"] == "none" and B.mode(cid) == "guest" and not B.with_rec().get("left_t")
+        print("ひと言・引き止める: OK |", last_ask()["text"], "|", r["done"])
+        r = app.solo.start("walk", None, None)          # 以前の「一人で散歩」も同じ
+        assert r.get("refused"), r
+
+        fix["ans"] = "leave"
+        r = app.solo.start("out", None, "park")
+        assert r.get("started") == "out" and B.with_rec() is None, (r, B.with_rec())
+        assert (st.get("override") or {}).get("activity") != "guest"
+        print("ひと言・自分も帰る: OK |", last_ask()["text"])
+        app.come_back()
+
+        invite()
+        fix["ans"] = "ok"
+        st["override"] = dict(st["override"], activity="bath", label="入浴中", busy=True)
+        go_out()
+        assert "浴室のドア越し" in last_ask()["text"], last_ask()["text"]
+        print("ひと言・入浴中: OK |", last_ask()["text"])
+        app.come_back()
+
+        invite(stay=True)
+        sleeping["on"] = True
+        n0 = len(app.log(cid))
+        go_out()
+        assert not any(x["action"] == "_ask_out" for x in app.log(cid)[n0:])
+        sleeping["on"] = False
+        app.come_back()
+        print("ひと言・寝ている: OK | 声をかけずに出る")
+
+        # 見込み: 寂しい・離れるのが苦手 → 引き止めやすい. 機嫌が悪い → 帰りやすい. 泊まりは帰りにくい. 重ねて言うと帰るほうへ
+        fix["ans"] = None
+        invite()
+        w = B.with_rec()
+        char = app.char(cid)
+        base = H.out_odds(char, st, w, time.time())
+        app.set_params({"loneliness": 90, "affection": 95}, cid)
+        lonely = H.out_odds(char, st, w, time.time())
+        app.set_params({"loneliness": 20, "affection": 70, "mood": 15}, cid)
+        sour = H.out_odds(char, st, w, time.time())
+        w["stay"] = {"t": time.time()}
+        sour_stay = H.out_odds(char, st, w, time.time())
+        w.pop("stay")
+        app.set_params({"loneliness": 90, "affection": 95, "mood": 70}, cid)
+        calm = H.out_odds(char, st, w, time.time())
+        w["ask_out"] = {"t": time.time() - 60, "ans": "no"}
+        again = H.out_odds(char, st, w, time.time())
+        w.pop("ask_out")
+        assert lonely["no"] > base["no"] and sour["leave"] > base["leave"] and sour_stay["leave"] < sour["leave"], (base, lonely, sour, sour_stay)
+        assert again["leave"] > calm["leave"] and again["no"] < calm["no"], (calm, again)
+        assert all(abs(sum(o.values()) - 1) < 1e-9 and min(o.values()) >= 0 for o in (base, lonely, sour, sour_stay, again))
+        print("見込み: OK | ふつう %s / 寂しい %s / 機嫌が悪い %s / 泊まり %s / 重ねて %s" % tuple(
+            "%d:%d:%d" % tuple(round(o[k] * 100) for k in ("ok", "no", "leave")) for o in (base, lonely, sour, sour_stay, again)))
+        # 実際に答えが散らばる (くじ)
+        cnt = {"ok": 0, "no": 0, "leave": 0}
+        app.set_params({"loneliness": 70, "affection": 85, "mood": 35}, cid)
+        for _ in range(60):
+            invite()
+            app.set_params({"loneliness": 70, "affection": 85, "mood": 35}, cid)
+            r = app.solo.start("out", None, "park")
+            cnt["no" if r.get("refused") else "leave" if B.with_rec() is None else "ok"] += 1
+            if r.get("started"):
+                app.come_back()
+        assert all(cnt.values()), cnt
+        print("くじ 60 回: OK | %s" % cnt)
+        fix["ans"] = "ok"
 
         # ---- 8. 画面を閉じていた間に帰った / 時間が過ぎた
         # 閉じていた間の過ごし方 (オフライン) が無い: 閉じた所から家に帰った → いる時間のうちなら待っていた.

@@ -42,6 +42,9 @@ LINES = {
     "home.wait_back": "あ、おかえりなさい。",
     "home.wait_back_long": "……おかえりなさい。けっこう待ちましたよ。",
     "home.wait_gone": "待ってたんですけど、そろそろ帰らないといけないので、先に帰りますね。",
+    "home.out_ok": "はい、いってらっしゃい。待ってますね。",
+    "home.out_no": "えっ、今からですか？ ……せっかく来たのに。もう少し、ここにいてくれませんか。",
+    "home.out_leave": "じゃあ、{fp}もそろそろ帰りますね。",
 }
 SCENE_LABEL = {
     "home.guest_clean": "招いた相手 / 片付いていて好印象", "home.guest_messy_mind": "招いた相手 / 散らかっていて気にする",
@@ -51,6 +54,9 @@ SCENE_LABEL = {
     "home.wait_back": "留守番 / 招いた相手を家に残して出かけ、少しで帰った",
     "home.wait_back_long": "留守番 / 招いた相手を家に残して出かけ、長く待たせて帰った",
     "home.wait_gone": "留守番 / 待っていたが、帰ってこないので先に帰った（メッセージ）",
+    "home.out_ok": "留守番 / 出かけると告げられて、送り出す",
+    "home.out_no": "留守番 / 出かけると告げられて、引き止める（一緒にいたい・待ちたくない）",
+    "home.out_leave": "留守番 / 出かけると告げられて、自分も帰ると言う",
 }
 
 
@@ -290,6 +296,64 @@ class Home:
     WAIT_FREE_MIN = 30          # これくらいまでは待たせても気にしない
     WAIT_MOOD_PER_10MIN = 1.0   # それを超えた 10 分ごとの機嫌の下がり (性格の absence 倍)
     WAIT_MOOD_MAX = 15
+
+    # 出る前にひと言 (「ちょっと出かけてくるね」. 入浴中ならドア越しに). 答えは機嫌・寂しさ・好感度と性格 (absence) しだい:
+    # ok = いってらっしゃい (留守番) / no = 引き止める (一緒にいたい・待ちたくない. 出かけない) / leave = 自分も帰ると言う (相手は帰り, 一人で出かける).
+    # 引き止められてすぐ (ASK_AGAIN_MIN 以内) にまた言うと, 折れるか, 嫌になって帰るほうへ寄る. 寝ていれば言えない (黙って出る).
+    ASK_AGAIN_MIN = 30
+
+    def out_odds(self, char, st, w, now):
+        """出かけると言われたときの答えの見込み {ok, no, leave} (足して 1)."""
+        p = st["params"]
+        k = float(self.app.traits(char).get("absence", 1.0))
+        no = 0.06 + 0.2 * (k - 1) + max(0.0, float(p.get("loneliness", 0)) - 50) / 120 + max(0.0, float(p.get("affection", 0)) - 75) / 150
+        leave = 0.04 + max(0.0, 45 - float(p.get("mood", 50))) / 60
+        if not w.get("stay"):
+            leave += 0.1 if now - float(w.get("t", now)) >= 2 * 3600 else 0.0     # もう長くいる: 帰るきっかけに
+        else:
+            leave *= 0.4                                                           # 泊まりに来ている: 帰るとは言いにくい
+        last = w.get("ask_out") or {}
+        if last.get("ans") == "no" and now - float(last.get("t", 0)) < self.ASK_AGAIN_MIN * 60:
+            no, leave = no * 0.5, leave + 0.25                                     # 重ねて言われた
+        no, leave = min(0.5, max(0.0, no)), min(0.5, max(0.0, leave))
+        return {"ok": 1 - no - leave, "no": no, "leave": leave}
+
+    def ask_out(self, now=None):
+        """招いている相手に, 出かけるとひと言 (家にいて, 相手が起きているとき). 声をかけなければ None.
+        {ans: ok / no / leave, entry, text} を返す. leave なら相手はもう帰っている (別れた)."""
+        app = self.app
+        now = now or time.time()
+        w = app.bonds.with_rec()
+        if not w or w.get("mode") != "guest" or app.bonds.mode(w["cid"]) != "guest":
+            return None
+        cid = w["cid"]
+        char, st = app.chars[cid], app.state(cid)
+        scene = app.scene_at(char, st, datetime.fromtimestamp(now))
+        if scene["asleep"]:
+            return None                                  # 寝ている: 言えない (黙って出る)
+        last = w.get("ask_out") or {}
+        if last.get("ans") == "ok" and now - float(last.get("t", 0)) < 15 * 60:
+            return {"ans": "ok", "entry": None, "text": None}     # さっき「いってらっしゃい」と言われた
+        odds = self.out_odds(char, st, w, now)
+        ans = random.choices(list(odds), list(odds.values()))[0]
+        app.trace.add("guest", "出かけると告げた", cid, now, ans=ans, **{k: round(v, 3) for k, v in odds.items()})
+        w["ask_out"] = {"t": now, "ans": ans}
+        app.bonds.save()
+        eff = {}
+        if ans == "leave":
+            eff = {"mood": -random.uniform(0.5, 2)}
+            app.apply_effects(st, eff, now)
+        lead = "（浴室のドア越しに「ちょっと出かけてくるね」と声をかけた）" if scene.get("activity") == "bath" \
+            else "（「ちょっと出かけてくるね」と声をかけた）"
+        e = app.note_entry(char, st, now, "_ask_out", "出かけると告げた", "🚪",
+                           "%s「%s」" % (lead, self._line(char, "home.out_" + ans)), {k: round(v, 1) for k, v in eff.items()})
+        if ans == "leave":
+            app.bonds.end(go_home=False)
+        app.save_state(cid)
+        name = char.get("name", "")
+        text = {"ok": "（%sに声をかけて出かけた）" % name, "no": "（%sに引き止められて、出かけるのをやめた）" % name,
+                "leave": "（%sも帰ることになった）" % name}[ans]
+        return {"ans": ans, "entry": e, "text": text}
 
     def leave_guest(self, now):
         """招いている相手を家に残して出かけた (別れない). 出た時刻を残す (何度出ても, 最初の時刻のまま)."""

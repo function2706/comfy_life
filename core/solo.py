@@ -97,6 +97,10 @@ class Solo:
         return p.get("solo") if p.get("mode") in ("busy", "out") else None
 
     # ------------------------------------------------------------------ 始める
+    def tell_guest(self):
+        """家に招いている相手を残して出る前に, ひと言 (core/home.py ask_out). 声をかけなければ None."""
+        return self.app.home.ask_out(time.time())
+
     def near(self, cid=None):
         """告げる相手: いまそばにいる人 (家にいる同居相手 / 会っている / 来ている) のうち,「誰かと」で選んでいる相手.
         いなければ None (一人)."""
@@ -164,6 +168,9 @@ class Solo:
             self._place(kind, place)
             if app.places.with_why(place):
                 raise ValueError(app.places.with_why(place))
+            told = self.tell_guest()                              # 家に招いている相手に, 出る前にひと言 (core/home.py)
+            if told and told["ans"] == "no":
+                return {"started": None, "refused": True, "label": None, "act": None, "done": told["text"], "text": told["text"]}
             if frm != place:                                  # まず相手の家まで移動する (着いたら arrive_then)
                 now = time.time()
                 app.presence.declare("out", now)
@@ -289,9 +296,12 @@ class Solo:
         p = app.presence.rec()
         if p.get("mode") not in ("none",) and app.presence.at(time.time()) not in ("here", "idle"):
             raise ValueError("いまは始められません（%s）" % app.presence.view(time.time())["label"])
+        told = self.tell_guest() if k["mode"] == "out" else None     # 家に招いている相手に, 出る前にひと言 (core/home.py)
+        if told and told["ans"] == "no":
+            return {"started": None, "refused": True, "label": None, "act": None, "done": told["text"], "text": told["text"]}
         now = time.time()
         res = None
-        cid = self.near(cid)
+        cid = None if told else self.near(cid)
         if cid:
             # 一緒にいる相手には声をかけていく (既存の「ちょっと作業するね」「ちょっと出かけてくる」と同じ)
             try:

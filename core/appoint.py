@@ -1727,6 +1727,8 @@ class Appoint:
             if ll:
                 app.solo.finish(ll)
         r = app.solo.start("out", place=x["place"], frm=frm)
+        if r.get("refused"):                   # 家に招いている相手に引き止められた (core/home.py ask_out)
+            return r
         return dict(r, status="going", text="（%sへ出かけた。約束は%s）" % (app.places.label(x["place"]), fmt_when(x["t"], now)))
 
     def arrive_home_of(self, place, now=None):
