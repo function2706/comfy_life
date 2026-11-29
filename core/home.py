@@ -45,6 +45,11 @@ LINES = {
     "home.out_ok": "はい、いってらっしゃい。待ってますね。",
     "home.out_no": "えっ、今からですか？ ……せっかく来たのに。もう少し、ここにいてくれませんか。",
     "home.out_leave": "じゃあ、{fp}もそろそろ帰りますね。",
+    "home.busy_ok": "どうぞ、気にしないでください。{fp}はのんびりしてますから。",
+    "home.busy_no": "今ですか？ ……せっかく来てるのに。それ、あとにしてもらえませんか。",
+    "home.busy_leave": "あ、忙しいなら、{fp}はそろそろ帰りますね。",
+    "home.live_out_no": "えー、今から出かけるんですか？ もう少し一緒にいてくださいよ。",
+    "home.live_busy_no": "今はやめて、こっちにいてください。……ちょっとだけでいいので。",
 }
 SCENE_LABEL = {
     "home.guest_clean": "招いた相手 / 片付いていて好印象", "home.guest_messy_mind": "招いた相手 / 散らかっていて気にする",
@@ -57,6 +62,11 @@ SCENE_LABEL = {
     "home.out_ok": "留守番 / 出かけると告げられて、送り出す",
     "home.out_no": "留守番 / 出かけると告げられて、引き止める（一緒にいたい・待ちたくない）",
     "home.out_leave": "留守番 / 出かけると告げられて、自分も帰ると言う",
+    "home.busy_ok": "招いた相手 / 一人ですること（家事・読書など）を告げられて、どうぞと言う",
+    "home.busy_no": "招いた相手 / 一人ですることを告げられて、今はしないでと言う",
+    "home.busy_leave": "招いた相手 / 一人ですることを告げられて、それなら帰ると言う",
+    "home.live_out_no": "同居相手 / 出かけると告げられて、引き止める",
+    "home.live_busy_no": "同居相手 / 一人ですること（家事・読書・内職など）を告げられて、今はしないでと言う",
 }
 
 
@@ -297,63 +307,117 @@ class Home:
     WAIT_MOOD_PER_10MIN = 1.0   # それを超えた 10 分ごとの機嫌の下がり (性格の absence 倍)
     WAIT_MOOD_MAX = 15
 
-    # 出る前にひと言 (「ちょっと出かけてくるね」. 入浴中ならドア越しに). 答えは機嫌・寂しさ・好感度と性格 (absence) しだい:
-    # ok = いってらっしゃい (留守番) / no = 引き止める (一緒にいたい・待ちたくない. 出かけない) / leave = 自分も帰ると言う (相手は帰り, 一人で出かける).
-    # 引き止められてすぐ (ASK_AGAIN_MIN 以内) にまた言うと, 折れるか, 嫌になって帰るほうへ寄る. 寝ていれば言えない (黙って出る).
+    # 一人ですることを始める前にひと言 (そばにいる同居相手・家に招いている相手に. 入浴中ならドア越し. 寝ていれば言えない).
+    # group: out = 出かける (外出・ジョギング) / home = 家でする (家事・研鑽・読書・休む・映画・テレビ・内職).
+    # 答えは機嫌・寂しさ・好感度と性格 (absence) しだい: ok = どうぞ / no = 今はしないで (一緒にいたい・待ちたくない. 始めない) /
+    # leave = 招いた相手だけ, 自分も帰ると言う (相手は帰り, 一人で始める). 家ですることは出かけるより引き止めが弱い.
+    # 引き止められてすぐ (ASK_AGAIN_MIN 以内) にまた言うと, 折れるか (招いた相手なら) 嫌になって帰るほうへ寄る.
+    # 声をかけずに始めたら (solo.start の tell=False), その間, 相手の寂しさが少しずつ募る (UNTOLD_LONELY. engine の時間の進み).
     ASK_AGAIN_MIN = 30
+    HOME_F = 0.6                # 家ですることの見込みの弱め (引き止め・帰る)
+    UNTOLD_LONELY = 1.5         # 声をかけずに一人のことをしている間の, 寂しさの増え (1 時間あたり. 性格 absence × 好感度しだい)
 
-    def out_odds(self, char, st, w, now):
-        """出かけると言われたときの答えの見込み {ok, no, leave} (足して 1)."""
+    def out_odds(self, char, st, w, now, group="out", live=False):
+        """ひと言に対する答えの見込み {ok, no, leave} (足して 1). w: 招いている相手の with (同居相手なら None)."""
         p = st["params"]
         k = float(self.app.traits(char).get("absence", 1.0))
         no = 0.06 + 0.2 * (k - 1) + max(0.0, float(p.get("loneliness", 0)) - 50) / 120 + max(0.0, float(p.get("affection", 0)) - 75) / 150
-        leave = 0.04 + max(0.0, 45 - float(p.get("mood", 50))) / 60
-        if not w.get("stay"):
-            leave += 0.1 if now - float(w.get("t", now)) >= 2 * 3600 else 0.0     # もう長くいる: 帰るきっかけに
-        else:
-            leave *= 0.4                                                           # 泊まりに来ている: 帰るとは言いにくい
-        last = w.get("ask_out") or {}
+        leave = 0.0
+        if not live:
+            leave = 0.04 + max(0.0, 45 - float(p.get("mood", 50))) / 60
+            if not (w or {}).get("stay"):
+                leave += 0.1 if now - float((w or {}).get("t", now)) >= 2 * 3600 else 0.0     # もう長くいる: 帰るきっかけに
+            else:
+                leave *= 0.4                                                                  # 泊まりに来ている: 帰るとは言いにくい
+        if group == "home":
+            no, leave = no * self.HOME_F, leave * self.HOME_F
+        last = st.get("ask_out") or {}
+        if not live and float(last.get("t", 0)) < float((w or {}).get("t", 0)):
+            last = {}                                                                         # 前に来たときのこと
         if last.get("ans") == "no" and now - float(last.get("t", 0)) < self.ASK_AGAIN_MIN * 60:
-            no, leave = no * 0.5, leave + 0.25                                     # 重ねて言われた
+            no = no * 0.5                                                                     # 重ねて言われた
+            if not live:
+                leave += 0.25
         no, leave = min(0.5, max(0.0, no)), min(0.5, max(0.0, leave))
         return {"ok": 1 - no - leave, "no": no, "leave": leave}
 
-    def ask_out(self, now=None):
-        """招いている相手に, 出かけるとひと言 (家にいて, 相手が起きているとき). 声をかけなければ None.
-        {ans: ok / no / leave, entry, text} を返す. leave なら相手はもう帰っている (別れた)."""
+    def tell_target(self, cid=None):
+        """ひと言をかける相手: そばにいる人のうち, 同居相手 (家で一緒) か家に招いている相手. (cid, live) か (None, False)."""
+        app = self.app
+        c = app.solo.near(cid)
+        if not c:
+            return None, False
+        m = app.bonds.mode(c)
+        if m == "guest":
+            return c, False
+        if m == "home" and app.bonds.living() == c:
+            return c, True
+        return None, False
+
+    def ask(self, group, cid=None, now=None, say=None):
+        """一人のことを始める前のひと言. 声をかけられなければ None (相手がいない・寝ている).
+        {ans: ok / no / leave, cid, live, entry, text} を返す. leave なら相手はもう帰っている (別れた).
+        同居相手の ok は記録を書かない (呼ぶ側が, いつもの「ちょっと出かけてくる」「作業するね」の反応にする)."""
         app = self.app
         now = now or time.time()
-        w = app.bonds.with_rec()
-        if not w or w.get("mode") != "guest" or app.bonds.mode(w["cid"]) != "guest":
+        cid, live = self.tell_target(cid)
+        if not cid:
             return None
-        cid = w["cid"]
         char, st = app.chars[cid], app.state(cid)
         scene = app.scene_at(char, st, datetime.fromtimestamp(now))
         if scene["asleep"]:
-            return None                                  # 寝ている: 言えない (黙って出る)
-        last = w.get("ask_out") or {}
-        if last.get("ans") == "ok" and now - float(last.get("t", 0)) < 15 * 60:
-            return {"ans": "ok", "entry": None, "text": None}     # さっき「いってらっしゃい」と言われた
-        odds = self.out_odds(char, st, w, now)
+            return None                                  # 寝ている: 言えない (黙って始める)
+        last = st.get("ask_out") or {}
+        since = 0.0 if live else float((app.bonds.with_rec() or {}).get("t", 0))      # 招いた相手: 今回来てからのことだけ
+        if float(last.get("t", 0)) < since:
+            last = {}
+        if last.get("ans") == "ok" and last.get("group") == group and now - float(last.get("t", 0)) < 15 * 60:
+            return {"ans": "ok", "cid": cid, "live": live, "entry": None, "text": None, "again": True}     # さっき「どうぞ」と言われた
+        odds = self.out_odds(char, st, app.bonds.with_rec() if not live else None, now, group, live)
         ans = random.choices(list(odds), list(odds.values()))[0]
-        app.trace.add("guest", "出かけると告げた", cid, now, ans=ans, **{k: round(v, 3) for k, v in odds.items()})
-        w["ask_out"] = {"t": now, "ans": ans}
-        app.bonds.save()
+        app.trace.add("guest", "一人のことを告げた", cid, now, group=group, live=live, ans=ans, **{k: round(v, 3) for k, v in odds.items()})
+        st["ask_out"] = {"t": now, "ans": ans, "group": group}
+        name = char.get("name", "")
+        res = {"ans": ans, "cid": cid, "live": live, "entry": None,
+               "text": {"ok": "（%sに声をかけた）" % name,
+                        "no": "（%sに「今はしないで」と言われて、やめておいた）" % name if group == "home"
+                        else "（%sに引き止められて、出かけるのをやめた）" % name,
+                        "leave": "（%sは帰ることになった）" % name}[ans]}
+        if live and ans == "ok":
+            app.save_state(cid)
+            return res
         eff = {}
         if ans == "leave":
             eff = {"mood": -random.uniform(0.5, 2)}
             app.apply_effects(st, eff, now)
-        lead = "（浴室のドア越しに「ちょっと出かけてくるね」と声をかけた）" if scene.get("activity") == "bath" \
-            else "（「ちょっと出かけてくるね」と声をかけた）"
-        e = app.note_entry(char, st, now, "_ask_out", "出かけると告げた", "🚪",
-                           "%s「%s」" % (lead, self._line(char, "home.out_" + ans)), {k: round(v, 1) for k, v in eff.items()})
+        say = say or ("ちょっと出かけてくるね" if group == "out" else "ちょっとやることがあるから、少しいいかな")
+        lead = "（浴室のドア越しに「%s」と声をかけた）" % say if scene.get("activity") == "bath" else "（「%s」と声をかけた）" % say
+        key = {("out", False): "home.out_", ("home", False): "home.busy_", ("out", True): "home.live_out_", ("home", True): "home.live_busy_"}[(group, live)] + ans
+        res["entry"] = app.note_entry(char, st, now, "_ask_out", "一人のことを告げた", "🚪" if group == "out" else "💬",
+                                      "%s「%s」" % (lead, self._line(char, key)), {k: round(v, 1) for k, v in eff.items()})
         if ans == "leave":
             app.bonds.end(go_home=False)
         app.save_state(cid)
-        name = char.get("name", "")
-        text = {"ok": "（%sに声をかけて出かけた）" % name, "no": "（%sに引き止められて、出かけるのをやめた）" % name,
-                "leave": "（%sも帰ることになった）" % name}[ans]
-        return {"ans": ans, "entry": e, "text": text}
+        return res
+
+    def ask_out(self, now=None):
+        """出かける前のひと言 (招いている相手・同居相手). ask("out")."""
+        return self.ask("out", None, now)
+
+    def untold_lonely(self, char, st, t):
+        """声をかけずに一人のことを始めた相手の, いま (t) の寂しさの増え (1 時間あたり). 無ければ 0.
+        同居相手が家にいる / 招いた相手が家にいる (留守番も) 間だけ. 好感度が低ければほとんど募らない."""
+        app = self.app
+        p = app.presence.rec()
+        if p.get("untold") != char["id"] or app.presence.at(t) not in ("busy", "out"):
+            return 0.0
+        w = app.bonds.with_rec()
+        here = (w and w.get("cid") == char["id"] and w.get("mode") == "guest") or             (app.bonds.living() == char["id"] and not app.scene_at(char, st, datetime.fromtimestamp(t))["away"])
+        if not here:
+            return 0.0
+        k = float(app.traits(char).get("absence", 1.0))
+        close = min(1.4, max(0.3, float(st["params"].get("affection", 50)) / 70.0))
+        return self.UNTOLD_LONELY * k * close
 
     def leave_guest(self, now):
         """招いている相手を家に残して出かけた (別れない). 出た時刻を残す (何度出ても, 最初の時刻のまま)."""
@@ -362,8 +426,9 @@ class Home:
             w["left_t"] = now
             self.app.bonds.save()
 
-    def _wait_mood(self, char, mins):
-        over = max(0.0, mins - self.WAIT_FREE_MIN)
+    def _wait_mood(self, char, mins, untold=False):
+        """待たせた分の機嫌. 黙って出ていた (untold) なら, 待たせた時間が最初から響く."""
+        over = max(0.0, mins - (0 if untold else self.WAIT_FREE_MIN))
         if over <= 0:
             return 0.0
         k = float(self.app.traits(char).get("absence", 1.0))
@@ -393,17 +458,19 @@ class Home:
         w = app.bonds.with_rec()
         char = app.chars[cid]
         left = float(w.pop("left_t"))
+        untold = bool(w.pop("left_untold", None))
         app.bonds.save()
         mins = max(0.0, (now - left) / 60.0)
         dt = datetime.fromtimestamp(now)
         if app.scene_at(char, st, dt)["asleep"]:
             return None                                 # 寝ている: 出ていたことを知らない
-        mood = self._wait_mood(char, mins)
+        mood = self._wait_mood(char, mins, untold)
         key = "home.wait_back_long" if mood <= -3 else "home.wait_back"
         eff = {"mood": mood} if mood else {}
         if mood:
             app.apply_effects(st, eff, now)
-            app.life.add_reason(st, "player", "bad", "家で%d分ほど待たされた" % round(mins), now, told=key == "home.wait_back_long",
+            app.life.add_reason(st, "player", "bad", "家で%d分ほど待たされた%s" % (round(mins), "（黙って出かけていた）" if untold else ""), now,
+                                told=key == "home.wait_back_long",
                                 delta=mood, action="_wait")
         app.save_state(cid)
         if quiet:
@@ -417,7 +484,7 @@ class Home:
         w = app.bonds.with_rec()
         char = app.chars[cid]
         mins = max(0.0, (t - float(w.get("left_t", t))) / 60.0)
-        eff = {"mood": self._wait_mood(char, mins) - random.uniform(1, 3), "affection": -random.uniform(0.5, 2)}
+        eff = {"mood": self._wait_mood(char, mins, bool(w.get("left_untold"))) - random.uniform(1, 3), "affection": -random.uniform(0.5, 2)}
         app.apply_effects(st, eff, t)
         app.life.add_reason(st, "player", "bad", "家で待っていたのに帰ってこなかった", t, told=True, delta=eff["mood"], action="_wait")
         app.bonds.end(go_home=False)

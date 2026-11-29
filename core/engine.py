@@ -1305,9 +1305,10 @@ class App:
             pres = {k: v for k, v in pres.items() if not (k == "loneliness" and float(v) < 0)}
         tr = self.traits(char)
         t_rate, t_drift, t_speed = tr.get("rate") or {}, tr.get("drift") or {}, tr.get("drift_speed") or {}
-        if pres and self.presence.at(dt.timestamp()) == "gone":     # 黙っていなくなった: 性格しだいで堪える
-            ab = float(tr.get("absence", 1)) * (1 + 0.5 * self.attach.factor(char, st, "dependence"))     # 依存しているほど堪える
-            pres = {k: float(v) * ab for k, v in pres.items()}
+        ul = self.home.untold_lonely(char, st, t)
+        if ul:                                  # 声をかけずに一人のことを始めた: その間, 寂しさが少しずつ募る (性格・好感度しだい. core/home.py)
+            ul *= 1 + 0.5 * self.attach.factor(char, st, "dependence")     # 依存しているほど堪える
+            pres = dict(pres, loneliness=float(pres.get("loneliness", 0)) + ul)
         if pres.get("loneliness"):
             # あなたがいる・いないで寂しさが動くのは, あなたに気持ちがあるときだけ. 関係が冷えていれば, いなくても寂しくならず, いても紛れない
             pres = dict(pres, loneliness=float(pres["loneliness"]) * self.lonely_bond(st))
@@ -3666,27 +3667,15 @@ class App:
             self.tick(live)
             st = self.state(live)
             absent = (time.time() - st.get("last_interaction", time.time())) / 3600.0
-        pc = self.presence.ctx(time.time())
-        silent = pc["left_mode"] == "gone" and not pc["said"]
-        if absent < float(self.world.get("absent_greet_hours", 3)) and not (silent and absent >= 1):
+        # 黙って画面を閉じた (gone) ことへの罰 (機嫌・信頼・好感度の目減り・「急にいなくなるから…」) は, 11/29 になくした.
+        # 閉じている間はオフラインでふだんどおり暮らしている. 長く空けたときの「久しぶり」はそのまま (空けた時間しだい)
+        if absent < float(self.world.get("absent_greet_hours", 3)):
             return None
         try:
             self.action("_return")
         except KeyError:
             return None
-        return self.act("_return", char["id"], opts={"effects": self.silent_penalty(char, absent) if silent else {}})
-
-    def silent_penalty(self, char, hours):
-        """何も言わずにいなくなったぶんの機嫌・信頼の目減り (空けた時間・寂しさ・性格しだい)."""
-        st = self.state(char["id"])
-        k = float(self.traits(char).get("absence", 1)) * (0.4 + st["params"].get("loneliness", 30) / 100.0) \
-            * (1 + 0.5 * self.attach.factor(char, st, "dependence"))
-        eff = {"mood": -min(10.0, 2 + hours * 0.4) * k}
-        if hours >= 3:
-            eff["trust"] = -min(4.0, hours * 0.1) * k
-        if hours >= 24:
-            eff["affection"] = -min(3.0, hours / 24.0) * k
-        return {key: round(v, 1) for key, v in eff.items()}
+        return self.act("_return", char["id"])
 
     # ------------------------------------------------------------------ generation
     def snapshot(self, cid=None, pos=None, neg=None, seed=None, entry_id=None):
@@ -4911,8 +4900,10 @@ class App:
                 self.market.set_plan(asset, amount, day)
             return {"market": self.market.view()}
 
-    def task_start(self, kind, level="easy", cid=None):
-        """内職 (パズル) を始める. 休憩の縛りはない (続けるほど疲れやすい. side_job_tire). 盤面はサーバで作る."""
+    def task_start(self, kind, level="easy", cid=None, tell=True):
+        """内職 (パズル) を始める. 休憩の縛りはない (続けるほど疲れやすい. side_job_tire). 盤面はサーバで作る.
+        tell: そばにいる同居相手・家に招いている相手に, 始める前にひと言 (core/home.py ask. 「今はしないで」なら始めない).
+        声をかけずに始めたら, その間, 相手の寂しさが少しずつ募る."""
         with self.lock:
             now = time.time()
             why = self.task_ready(now)
@@ -4920,6 +4911,14 @@ class App:
                 raise ValueError(why["reason"])
             if self.task_active():
                 raise ValueError("やりかけの内職があります（続きから）")
+            told, silent = self.solo.tell("task", cid, tell)
+            if told and told["ans"] == "no":
+                return {"refused": True, "text": told["text"]}
+            if told and told["live"] and told["ans"] == "ok":
+                try:
+                    self.act("go_busy", told["cid"])     # 同居相手の「どうぞ」: いつもの「作業するね」の反応で
+                except ValueError:
+                    pass
         pz = puzzles.new(kind, level, extra=self.world.get("typing_extra"))      # 盤面づくり (スリザーリンクの難は数秒) の間は, ほかの操作を止めない
         with self.lock:
             if self.task_active():
@@ -4930,6 +4929,7 @@ class App:
             tasks[token] = {"t0": now, "kind": kind, "puzzle": pz}
             self._task_save()
             self.presence.declare("busy", now)
+            self.solo.untold(silent)
             return self._task_info(token)
 
     def _task_store(self):

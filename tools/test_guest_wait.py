@@ -36,7 +36,7 @@ def main():
         app = engine.App()
         app.save_settings({"auto_generate": False})
         app.create_world("留守番")
-        B, H = app.bonds, app.home
+        B = app.bonds
         ids = list(app.chars)
         cid = app.settings["active_character"]
         other = next((c for c in ids if c != cid), None) or app.new_character("ふたりめ")["id"]
@@ -46,9 +46,10 @@ def main():
         st = app.state(cid)
         app.life.player_state()["money"] = 50000
         app.life.player_state()["stamina"] = 100
-        odds0 = H.out_odds
-        fix = {"ans": "ok"}           # 出る前のひと言の答えを固定 (None なら見込みどおり)
-        H.out_odds = lambda *a: ({k: 1.0 if k == fix["ans"] else 0.0 for k in ("ok", "no", "leave")} if fix["ans"] else odds0(*a))
+        from core import home as home_mod
+        odds0 = home_mod.Home.out_odds
+        fix = {"ans": "ok"}           # ひと言の答えを固定 (None なら見込みどおり). app.home は作り直されることがあるので, クラスに当てる
+        home_mod.Home.out_odds = lambda self, *a: ({k: 1.0 if k == fix["ans"] else 0.0 for k in ("ok", "no", "leave")} if fix["ans"] else odds0(self, *a))
 
         def invite(stay=False):
             if B.with_rec():
@@ -103,7 +104,7 @@ def main():
         r, new = back(120)
         assert [e["action"] for e in new] == ["_wait_back"], [e["action"] for e in new]
         assert st["params"]["mood"] < mood0 - 3, (mood0, st["params"]["mood"])
-        assert H.last_key == "home.wait_back_long", H.last_key
+        assert app.home.last_key == "home.wait_back_long", app.home.last_key
         print("2 時間待たせた: OK | 機嫌 %.1f → %.1f |" % (mood0, st["params"]["mood"]), new[0]["text"])
 
         # ---- 3. いられる時間を過ぎた: 先に帰る (出ている間に)
@@ -190,7 +191,7 @@ def main():
         n0 = len(app.log(cid))
         go_out()
         e = last_ask()
-        assert e and app.log(cid).index(e) >= n0 and H.last_key == "home.out_ok", (e, H.last_key)
+        assert e and app.log(cid).index(e) >= n0 and app.home.last_key == "home.out_ok", (e, app.home.last_key)
         assert not any(x["action"] == "go_out" for x in app.log(cid)[n0:]), "ひと言のあとに「出かける」の反応を重ねない"
         print("ひと言・いってらっしゃい: OK |", e["text"])
         app.come_back()
@@ -233,19 +234,19 @@ def main():
         invite()
         w = B.with_rec()
         char = app.char(cid)
-        base = H.out_odds(char, st, w, time.time())
+        base = app.home.out_odds(char, st, w, time.time())
         app.set_params({"loneliness": 90, "affection": 95}, cid)
-        lonely = H.out_odds(char, st, w, time.time())
+        lonely = app.home.out_odds(char, st, w, time.time())
         app.set_params({"loneliness": 20, "affection": 70, "mood": 15}, cid)
-        sour = H.out_odds(char, st, w, time.time())
+        sour = app.home.out_odds(char, st, w, time.time())
         w["stay"] = {"t": time.time()}
-        sour_stay = H.out_odds(char, st, w, time.time())
+        sour_stay = app.home.out_odds(char, st, w, time.time())
         w.pop("stay")
         app.set_params({"loneliness": 90, "affection": 95, "mood": 70}, cid)
-        calm = H.out_odds(char, st, w, time.time())
-        w["ask_out"] = {"t": time.time() - 60, "ans": "no"}
-        again = H.out_odds(char, st, w, time.time())
-        w.pop("ask_out")
+        calm = app.home.out_odds(char, st, w, time.time())
+        st["ask_out"] = {"t": time.time(), "ans": "no", "group": "out"}
+        again = app.home.out_odds(char, st, w, time.time())
+        st.pop("ask_out")
         assert lonely["no"] > base["no"] and sour["leave"] > base["leave"] and sour_stay["leave"] < sour["leave"], (base, lonely, sour, sour_stay)
         assert again["leave"] > calm["leave"] and again["no"] < calm["no"], (calm, again)
         assert all(abs(sum(o.values()) - 1) < 1e-9 and min(o.values()) >= 0 for o in (base, lonely, sour, sour_stay, again))
@@ -264,6 +265,117 @@ def main():
         assert all(cnt.values()), cnt
         print("くじ 60 回: OK | %s" % cnt)
         fix["ans"] = "ok"
+
+        # ---- 10. 家でする一人のこと (家事など) も, 招いた相手にひと言: どうぞ / 今はしないで / 帰る
+        def chores(tell=True):
+            st.pop("ask_out", None)
+            return app.solo.start("chores", None, None, tell=tell)
+
+        for ans, key in (("ok", "home.busy_ok"), ("no", "home.busy_no"), ("leave", "home.busy_leave")):
+            invite()
+            fix["ans"] = ans
+            r = chores()
+            assert app.home.last_key == key, (ans, app.home.last_key)
+            assert "家事するね" in last_ask()["text"], last_ask()["text"]
+            if ans == "no":
+                assert r.get("refused") and "今はしないで" in r["done"] and app.presence.rec()["mode"] == "none", r
+            else:
+                assert r.get("started") == "chores", r
+                assert (B.with_rec() is None) == (ans == "leave"), (ans, B.with_rec())
+                app.come_back()
+            print("家事・招いた相手 %s: OK | %s" % (ans, last_ask()["text"]))
+        fix["ans"] = "ok"
+
+        # ---- 11. 声をかけずに始める: 記録もひと言もなく, その間だけ相手の寂しさが募る (好感度が低いほど弱い)
+        invite()
+        n0 = len(app.log(cid))
+        r = chores(tell=False)
+        assert r.get("started") == "chores" and not any(e["action"] in ("_ask_out", "go_busy") for e in app.log(cid)[n0:])
+        assert app.presence.rec().get("untold") == cid
+        char = app.char(cid)
+        app.set_params({"affection": 80, "loneliness": 30}, cid)
+        u_hi = app.home.untold_lonely(char, st, time.time())
+        app.set_params({"affection": 20}, cid)
+        u_lo = app.home.untold_lonely(char, st, time.time())
+        assert u_hi > u_lo > 0, (u_hi, u_lo)
+        app.set_params({"affection": 80, "loneliness": 30}, cid)
+        l0 = st["params"]["loneliness"]
+        app._step(char, st, engine.datetime.now(), 1.0)
+        l_untold = st["params"]["loneliness"] - l0
+        app.come_back()
+        assert not app.presence.rec().get("untold") and app.home.untold_lonely(char, st, time.time()) == 0
+        chores(tell=True)
+        app.set_params({"affection": 80, "loneliness": 30}, cid)
+        l0 = st["params"]["loneliness"]
+        app._step(char, st, engine.datetime.now(), 1.0)
+        l_told = st["params"]["loneliness"] - l0
+        app.come_back()
+        assert l_untold > l_told + 0.5, (l_untold, l_told)
+        print("黙って家事: OK | 寂しさ 1 時間で %+.1f（声をかけたら %+.1f）・好感度 80 で %.2f/時, 20 で %.2f/時" % (l_untold, l_told, u_hi, u_lo))
+
+        # 黙って出かけた留守番: 待たせた時間が最初から響く (20 分でも機嫌が下がる)
+        invite()
+        r = app.solo.start("out", None, "park", tell=False)
+        assert B.with_rec().get("left_untold") and B.with_rec().get("left_t")
+        mood0 = st["params"]["mood"]
+        r, new = back(20)
+        assert st["params"]["mood"] < mood0, (mood0, st["params"]["mood"])
+        print("黙って出かけた: OK | 20 分で機嫌 %.1f → %.1f" % (mood0, st["params"]["mood"]))
+
+        # ---- 12. 同居相手: どうぞ = いつもの「作業するね」の反応 / 今はしないで. 帰るとは言わない
+        if B.with_rec():
+            B.end(go_home=False)
+        st["override"] = None
+        app.presence.declare("none", time.time())
+        B.set_stage(cid, "live")
+        app.set_params({"affection": 80, "mood": 70, "loneliness": 30}, cid)
+        assert B.mode(cid) == "home", B.mode(cid)
+        fix["ans"] = "ok"
+        n0 = len(app.log(cid))
+        r = chores()
+        acts = [e["action"] for e in app.log(cid)[n0:]]
+        assert r.get("started") == "chores" and "go_busy" in acts and "_ask_out" not in acts, (r, acts)
+        app.come_back()
+        fix["ans"] = "no"
+        r = chores()
+        assert r.get("refused") and app.home.last_key == "home.live_busy_no", (r, app.home.last_key)
+        r = app.solo.start("out", None, "park")
+        assert r.get("refused") and app.home.last_key == "home.live_out_no", (r, app.home.last_key)
+        fix["ans"] = None
+        app.set_params({"mood": 5, "loneliness": 95, "affection": 99}, cid)
+        o = app.home.out_odds(app.char(cid), st, None, time.time(), "home", True)
+        assert o["leave"] == 0 and o["no"] > 0, o
+        fix["ans"] = "ok"
+        app.set_params({"mood": 70, "loneliness": 30}, cid)
+        print("同居相手: OK | どうぞは「作業するね」の反応・今はしないで（家事・外出）・帰るとは言わない")
+
+        # 内職も同じ: 今はしないで → 始めない. 黙って始めたら寂しさの印
+        fix["ans"] = "no"
+        st.pop("ask_out", None)
+        r = app.task_start("mines", "easy", tell=True)
+        assert r.get("refused") and not app.task_active(), r
+        r = app.task_start("mines", "easy", tell=False)
+        assert r.get("token") and app.presence.rec().get("untold") == cid, r
+        app.tasks.clear()
+        app._task_save()
+        app.presence.declare("none", time.time())
+        fix["ans"] = "ok"
+        print("内職: OK | 今はしないで → 始めない・黙って始めたら寂しさの印")
+
+        # ---- 13. 「またね」(席を外す) はなくした. 離れたままのセーブは戻る. 黙って閉じても寂しさは増えない
+        assert not any(p0["id"] == "leave" for p0 in app.solo.view()["plain"])
+        try:
+            app.solo.start("leave")
+            raise AssertionError("席を外すが始まった")
+        except (ValueError, KeyError):
+            pass
+        app.presence.rec()["mode"] = "left"
+        assert app.presence.rec()["mode"] == "none", "離れたままのセーブは戻る"
+        app.presence.rec()["beat"] = time.time() - 3 * 3600
+        assert app.presence.at(time.time()) == "gone" and app.presence.effects(time.time()) == {}
+        app.presence.rec()["beat"] = time.time()
+        B.set_stage(cid, "visit")
+        print("またね: OK | なくした・離れたままのセーブは戻る・黙って閉じても寂しさは増えない")
 
         # ---- 8. 画面を閉じていた間に帰った / 時間が過ぎた
         # 閉じていた間の過ごし方 (オフライン) が無い: 閉じた所から家に帰った → いる時間のうちなら待っていた.

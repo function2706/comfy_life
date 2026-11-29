@@ -44,7 +44,8 @@ def main():
         assert P.rec()["last_left"]["said"] is False
         r = app.visit()
         print("黙って閉じたあと:", r["entry"]["text"])
-        assert P.ctx(time.time())["said"] is False
+        assert P.ctx(time.time())["said"] is True       # 黙って閉じたことは咎めない (11/29. 閉じるのはふつうのこと)
+        assert "急にいなくなる" not in r["entry"]["text"] and "何も言わずに" not in r["entry"]["text"], r["entry"]["text"]
 
         # ---- 告げて離れる → 戻る
         st["cooldowns"] = {}
@@ -237,7 +238,8 @@ def main():
             raise AssertionError("お出かけ中に料理できてしまう")
         except ValueError:
             pass
-        # ---- 性格の傾向: 黙っていなくなると, 甘えたがりはクールよりずっと堪える
+        # ---- 性格の傾向: 8 時間空けると, 甘えたがりはクールより寂しくなる (性格の寂しさの動き).
+        # 黙って閉じたことへの罰 (機嫌・信頼の目減り・「急にいなくなるから…」) は 11/29 になくした
         char = app.char()
         res = {}
         for pid in ("amaenbo", "cool"):
@@ -253,24 +255,18 @@ def main():
             res[pid] = (round(lon, 1), r["entry"]["deltas"], r["entry"]["text"])
             print("黙って8時間 (%s): 寂しさ %s → %s | %s" % (pid, lon, r["entry"]["deltas"], r["entry"]["text"]))
         assert res["amaenbo"][0] > res["cool"][0] + 10
-        assert res["amaenbo"][1].get("mood", 0) < res["cool"][1].get("mood", 0)
-        # 告げて離れた場合はお咎めなし
+        assert all(v[1].get("mood", 0) >= 0 and "trust" not in v[1] for v in res.values()), res
+        assert not any("いなくな" in v[2] or "何も言わずに" in v[2] for v in res.values()), res
+        # 1.5 時間で開いても, 咎めるひと言は無い (「おかえり」は空けた時間が absent_greet_hours を超えたときだけ)
         char["persona_id"] = "amaenbo"
-        app.set_params({"loneliness": 40, "mood": 60, "trust": 50})
-        app.act("go_leave")
-        P.rec()["since"] -= 8 * 3600
-        r = app.visit()
-        print("告げて8時間 (amaenbo):", r["entry"]["deltas"], r["entry"]["text"])
-        assert r["entry"]["deltas"].get("mood", 0) >= 0 and "trust" not in r["entry"]["deltas"]
-        # 黙って 1 時間でも, ひと言ある
         st["override"] = None
         now = time.time()
         st["last_interaction"] = now - 1.5 * 3600
         P.rec().update(mode="none", beat=now - 1.5 * 3600)
         app.state_view(beat=True, idle=0)
         r = app.visit()
-        assert r and "いなくな" in r["entry"]["text"], r
-        print("黙って1.5時間 (amaenbo):", r["entry"]["text"])
+        assert not r or "いなくな" not in r["entry"]["text"], r
+        print("黙って1.5時間 (amaenbo): OK | 咎めない")
         print("OK")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

@@ -1,7 +1,7 @@
 """寂しさと好感度 (一時データ, 画像生成なし).
 - 寂しさが 85 以上でも, 連絡先の相手の好感度は時間だけでは下がらない. 家に行ける仲・同居は弱く下がる (下限で止まる)
 - あなたと関わらなくても, 本人の生活で寂しさ・退屈は紛れる. 一人でいて落ち着く寂しさは性格しだい
-- 同居していても, 関係が冷えていれば あなたがいる・いないで寂しさは動かない
+- 同居していても, 関係が冷えていれば あなたがそばにいる・声をかけずに一人のことをしている, で寂しさは動かない
 - 以前の決まり (間柄にかかわらず 1 時間に 0.3) が残っているワールドは, 起動したとき今の決まりに置き換わる
 - お詫び (一度だけ): 記録に残る出来事から見積もった値を下回る分を戻す (連絡先は全部・同居は 2/3)
 
@@ -78,7 +78,8 @@ def main():
         char["persona_id"] = "teinei"
         del app.scheduled_scene
 
-        # 関係: 同居していても, 冷えていれば あなたが黙っていなくなっても寂しくならず, そばにいても紛れない
+        # 関係: 同居していても, 冷えていれば あなたが声をかけずに一人のことをしていても寂しくならず, そばにいても紛れない
+        # (以前は「黙って画面を閉じた」(gone) で確かめていた. 閉じたときの寂しさは 11/29 になくした)
         app.bonds.set_stage(cid, "live")
         if app.bonds.mode(cid) != "home":
             app.bonds.start(cid, "home", time.time())
@@ -86,13 +87,19 @@ def main():
         def with_you(aff, mode):
             st["params"].update(affection=aff, loneliness=50)
             pr = app.presence.rec()
-            pr["mode"], pr["since"] = "here", 0
-            pr["beat"] = pr["input"] = time.time() if mode == "here" else 0
+            pr["mode"], pr["since"] = ("busy" if mode == "untold" else "here"), 0
+            pr["beat"] = pr["input"] = time.time()
+            if mode == "untold":
+                pr["untold"] = cid
+            else:
+                pr.pop("untold", None)
             app._step(char, st, datetime.now(), 3.0)
             return st["params"]["loneliness"] - 50
-        d = {(a, m): with_you(a, m) for a in (15, 70) for m in ("gone", "here")}
+        d = {(a, m): with_you(a, m) for a in (15, 70) for m in ("untold", "here")}
+        app.presence.rec().pop("untold", None)
+        app.presence.rec()["mode"] = "none"
         print("同居で 3 時間 (寂しさの変化):", {"%s/%s" % k: round(v, 1) for k, v in d.items()})
-        assert d[(70, "gone")] > d[(15, "gone")] + 2 and d[(70, "here")] < d[(15, "here")] - 4, d
+        assert d[(70, "untold")] > d[(15, "untold")] + 1 and d[(70, "here")] < d[(15, "here")] - 4, d
 
         # 以前の既定のままのワールド: 起動で今の決まりに追従する
         ps = store.load(store.wpath("params.json"))

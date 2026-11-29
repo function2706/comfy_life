@@ -221,7 +221,8 @@ def route(method, path, q, body):
         if path == "/api/approach":
             return a.answer_approach(b["answer"], cid, b.get("choice"))
         if path == "/api/solo/start":
-            return a.face_after(a.solo.start(b["kind"], b.get("skill"), b.get("place"), cid, how=b.get("how")))
+            return a.face_after(a.solo.start(b["kind"], b.get("skill"), b.get("place"), cid, how=b.get("how"),
+                                             tell=b.get("tell", True) is not False))
         if path == "/api/medicine":
             with a.lock:
                 return a.body.medicine()
@@ -394,7 +395,7 @@ def route(method, path, q, body):
         if path == "/api/market/plan":
             return a.market_plan(b.get("asset"), b.get("amount"), b.get("day"), b.get("drop"))
         if path == "/api/task/start":
-            return a.task_start(b.get("kind") or "mines", b.get("level") or "easy", cid)
+            return a.task_start(b.get("kind") or "mines", b.get("level") or "easy", cid, tell=b.get("tell", True) is not False)
         if path == "/api/task/resume":
             return a.task_resume(b.get("token"))
         if path == "/api/task/move":

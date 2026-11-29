@@ -74,6 +74,10 @@ class Presence:
         ps = self.app.life.player_state()
         p = ps.setdefault("presence", {})
         p.setdefault("mode", "none")
+        if p["mode"] == "left":
+            # 遡及 (一度だけ): 「またね」(席を外す) は 11/29 になくした. 離れたままのセーブは, ふつうに戻ったことにする
+            p["mode"] = "none"
+            p["input"] = p["beat"] = time.time()
         return p
 
     def save(self):
@@ -116,7 +120,7 @@ class Presence:
         ll = p.get("last_left") or {}
         recent = bool(ll) and t - ll.get("back", 0) < 900       # 戻ってきて 15 分は「どう離れていたか」を条件で使える
         return {"presence": self.at(t),
-                "said": bool(ll.get("said")) if recent else True,
+                "said": True,           # 黙って閉じたことを咎める条件 (said=false) は 11/29 になくした. 閉じるのはふつうのこと
                 "left_mode": ll.get("mode", "none") if recent else "none",
                 "left_h": ll.get("h", 0) if recent else 0}
 
@@ -137,6 +141,7 @@ class Presence:
         p.pop("travel", None)        # 移動 (core/geo.py) も. 出かけるなら, このあと geo.depart で
         p.pop("arrived", None)
         p.pop("left", None)
+        p.pop("untold", None)        # 黙って始めた相手 (core/home.py untold_lonely). 始めるなら, このあと solo.untold で
         p["street_log"], p["enc_check"] = [], now
         self.save()
 
@@ -159,14 +164,20 @@ class Presence:
             ll["arr"], ll["left"] = arr, min(now, left or now)
             ll["h_at"] = round(max(0.0, ll["left"] - arr) / 3600, 3)
         p["last_left"] = ll
+        p.pop("untold", None)
         p["mode"] = "none"
         p["input"] = p["beat"] = now
         self.save()
         return ll
 
     def effects(self, t):
-        """在席状態による, キャラのパラメータ変化 (1時間あたり)."""
-        return (self.cfg().get("effects") or {}).get(self.at(t)) or {}
+        """在席状態による, キャラのパラメータ変化 (1時間あたり).
+        黙って画面を閉じた (gone) ときの寂しさは, 11/29 になくした (閉じている間はオフラインでふだんどおり暮らしている. 罰にしない).
+        寂しさが募るのは, そばにいる人に声をかけずに一人のことを始めたとき (core/home.py untold_lonely)."""
+        st = self.at(t)
+        if st == "gone":
+            return {}
+        return (self.cfg().get("effects") or {}).get(st) or {}
 
     def view(self, now):
         p = self.rec()

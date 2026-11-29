@@ -83,16 +83,14 @@ def main():
         assert A.get(char, st, "dependence") < 50, A.rec(char, st)
         print("依存度の日ごとの動き: OK")
 
-        # ---- 4. 依存度の効き: 連絡が多くても平気 / 相手から送ってくる / 嫉妬 / 黙っていなくなると堪える
+        # ---- 4. 依存度の効き: 連絡が多くても平気 / 相手から送ってくる / 嫉妬 (黙って閉じたときの罰は 11/29 になくした)
         st["last_met"] = st["last_touch"] = time.time()
         setv(dependence=90.0)
         tol_hi, eag_hi, jea_hi = app.bonds.tolerance(char, cid, st), app.presence.eagerness_apart(app.context(char, st, datetime.now())), app.bonds.jealousy(char)
-        pen_hi = app.silent_penalty(char, 3)["mood"]
         setv(dependence=10.0)
         tol_lo, eag_lo, jea_lo = app.bonds.tolerance(char, cid, st), app.presence.eagerness_apart(app.context(char, st, datetime.now())), app.bonds.jealousy(char)
-        pen_lo = app.silent_penalty(char, 3)["mood"]
-        assert tol_hi > tol_lo + 2 and eag_hi > eag_lo * 1.5 and jea_hi > jea_lo * 1.5 and pen_hi < pen_lo, \
-            (tol_hi, tol_lo, eag_hi, eag_lo, jea_hi, jea_lo, pen_hi, pen_lo)
+        assert tol_hi > tol_lo + 2 and eag_hi > eag_lo * 1.5 and jea_hi > jea_lo * 1.5, \
+            (tol_hi, tol_lo, eag_hi, eag_lo, jea_hi, jea_lo)
         print("依存度の効き: OK | 連絡の余裕 %.1f / %.1f・送ってくる %.2f / %.2f" % (tol_hi, tol_lo, eag_hi, eag_lo))
 
         # ---- 5. 献身度の効き: 払ってくれる / 予定を動かして合わせてくれる / おねだりの種類

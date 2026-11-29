@@ -667,7 +667,11 @@ function renderSoloTab() {
     taskNow,
     bl && !busyNow ?h('div', { class: 'blocked-note' }, `⏸ ${bl}`) : null,
     h('div', { class: 'cat solo' },
-      h('div', { class: 'cat-title' }, near ? `一人で（${near.name}には告げてから）` : '一人で'),
+      h('div', { class: 'cat-title' }, '一人で'),
+      // そばにいる同居相手・招いた相手に, 始める前に声をかけるか (かければ「今はしないで」と言われることも. かけなければ, その間寂しさが募る)
+      near ? h('label', { class: 'small tell-near', title: '声をかけると、相手の気分しだいで「今はしないで」と言われることがあります。かけずに始めると、そのあいだ相手は少しずつ寂しくなります' },
+        h('input', { type: 'checkbox', id: 'tell-near', checked: S.ui.tellNear !== false, onchange: (e) => { S.ui.tellNear = e.target.checked; saveUi(); } }),
+        ` ${near.name}に声をかけてから始める`) : null,
       h('div', { class: 'cmds' }, ...kinds,
         h('button', { class: 'cmd', disabled: S.busy, title: '自炊・外食・買って食べる・買ってきたものを食べる', onclick: openMeal },
           h('span', { class: 'ic' }, '🍚'), h('span', {}, '食べる'), (v.meal || {}).satiety_low ? h('small', { class: 'muted' }, (v.meal || {}).hunger) : null),
@@ -903,8 +907,8 @@ async function soloStart(kind, skill, place, how) {
   if (S.busy) return;
   S.busy = true;
   try {
-    const r = await api('/api/solo/start', withT({ kind, skill, place, how: how && how !== 'auto' ? how : undefined }));
-    if (r.act) handleActResult(r.act); else toast(r.done || `${r.label}…`, 'ok');
+    const r = await api('/api/solo/start', withT({ kind, skill, place, how: how && how !== 'auto' ? how : undefined, tell: S.ui.tellNear !== false }));
+    if (r.act) handleActResult(r.act); else toast(r.done || `${r.label}…`, r.refused ? 'err' : 'ok');
   } catch (e) { toast(e.message, 'err'); }
   finally { S.busy = false; await refresh(); }
 }
@@ -1776,7 +1780,7 @@ function setImage(rel) {
 /* ---- 会話欄の表示設定 (ブラウザごとに保存) */
 const UI_KEY = 'kurashi.ui';
 const UI_DEFAULT = { pos: 'bottom', alpha: 0.82, font: 17, compact: false, autoHide: 0, deltas: true, stats: 'exact', showApart: false, callSound: true,
-  callRemind: true, vibrate: true, browserNotify: false };
+  callRemind: true, vibrate: true, browserNotify: false, tellNear: true };
 S.ui = (() => {
   try { return Object.assign({}, UI_DEFAULT, JSON.parse(localStorage.getItem(UI_KEY) || '{}')); } catch (e) { return Object.assign({}, UI_DEFAULT); }
 })();
@@ -4133,10 +4137,17 @@ async function resumeTask() {
 async function startTask(kind, level) {
   let tk;
   $('#task-body').replaceChildren(h('p', { class: 'muted' }, '盤面を作っています…'));      // スリザーリンクの難などは数秒かかる
-  try { tk = await api('/api/task/start', { kind, level }); } catch (e) {
+  try { tk = await api('/api/task/start', { kind, level, tell: S.ui.tellNear !== false }); } catch (e) {
     toast(e.message, 'err');
     await refresh();
     if ((S.view || {}).task_active) { S.task = null; openTask(); }      // やりかけがあった: その続きを開く
+    return;
+  }
+  if (tk.refused) {                // そばにいる相手に「今はしないで」と言われた (core/home.py ask)
+    toast(tk.text, 'err');
+    const d = $('#task-body').closest('dialog');
+    if (d) d.close();
+    await refresh();
     return;
   }
   beginTask(tk);

@@ -59,10 +59,14 @@ PLAIN = {
     "busy": {"label": "作業する", "icon": "🖥", "mode": "busy", "go": "go_busy", "text": "作業を始めた"},
     "work": {"label": "仕事に行く", "icon": "💼", "mode": "work", "go": "go_work", "text": "仕事に出かけた"},
     "sleep": {"label": "寝る", "icon": "🌙", "mode": "sleep", "go": "go_sleep", "text": "寝ることにした"},
-    "leave": {"label": "席を外す", "icon": "👋", "mode": "left", "go": "go_leave", "text": "席を外した"},
 }
-# 誰かと出かけている・相手の家にいる途中でもできる (寝る: 泊まっているとき. 席を外す: 少し離れるだけ)
-OUT_WITH_OK = ("sleep", "leave")
+# 誰かと出かけている・相手の家にいる途中でもできる (寝る: 泊まっているとき).
+# 「席を外す」(またね) は 11/29 になくした: 泊まっていない相手には解散と同じで, 同居相手には黙って閉じたときの罰を避けるためだけだった
+OUT_WITH_OK = ("sleep",)
+# 始める前のひと言 (core/home.py ask)
+SAY = {"rest": "ちょっと休むね", "chores": "ちょっと家事するね", "practice": "ちょっと勉強するね", "read": "ちょっと本読むね",
+       "movie": "ちょっと映画観るね", "tv": "ちょっとテレビ観るね", "out": "ちょっと出かけてくるね", "jog": "ちょっと走ってくるね",
+       "task": "ちょっと内職するね"}
 START_TEXT = {"rest": "ひと休みすることにした", "chores": "家事を始めた", "practice": "{skill}の練習を始めた",
               "walk": "一人で散歩に出た", "shopping": "一人で買い物に出た", "cafe": "一人でカフェに出かけた",
               "out": "{place}へ出かけた", "jog": "{place}へ走りに出た", "read": "本を読み始めた", "movie": "家で映画を観始めた",
@@ -97,9 +101,25 @@ class Solo:
         return p.get("solo") if p.get("mode") in ("busy", "out") else None
 
     # ------------------------------------------------------------------ 始める
-    def tell_guest(self):
-        """家に招いている相手を残して出る前に, ひと言 (core/home.py ask_out). 声をかけなければ None."""
-        return self.app.home.ask_out(time.time())
+    def tell(self, kind, cid=None, tell=True):
+        """一人のことを始める前に, そばにいる同居相手・家に招いている相手にひと言 (core/home.py ask).
+        (告げた結果 or None, 黙って始める相手 or None). tell=False なら声をかけない (その間, 相手の寂しさが募る)."""
+        group = "out" if ALL_KINDS.get(kind, {}).get("mode") == "out" or kind in LEGACY else "home"
+        if not tell:
+            return None, self.app.home.tell_target(cid)[0]
+        return self.app.home.ask(group, cid, time.time(), say=SAY.get(kind)), None
+
+    def untold(self, who):
+        """黙って始めた: 相手を覚えておく (その間の寂しさ. 次に在席が変わるまで). 招いた相手を残して出たなら, 留守番にも印."""
+        if not who:
+            return
+        app = self.app
+        p = app.presence.rec()
+        p["untold"] = who
+        w = app.bonds.with_rec()
+        if w and w.get("cid") == who and w.get("mode") == "guest" and w.get("left_t"):
+            w["left_untold"] = True
+        app.presence.save()
 
     def near(self, cid=None):
         """告げる相手: いまそばにいる人 (家にいる同居相手 / 会っている / 来ている) のうち,「誰かと」で選んでいる相手.
@@ -132,7 +152,7 @@ class Solo:
             raise ValueError("%sは閉まっています（%s）" % (self.app.places.label(place), o["note"]))
         return place
 
-    def start(self, kind, skill=None, place=None, cid=None, how=None, frm=None):
+    def start(self, kind, skill=None, place=None, cid=None, how=None, frm=None, tell=True):
         """cid: 告げる相手 (そばにいる人の中から. 無ければ「誰かと」で選んでいる相手).
         how: 行き方 (walk / transit. 無ければおまかせ). frm: 出るところ (出先から移るとき. 無ければいまいる場所)."""
         app = self.app
@@ -168,7 +188,7 @@ class Solo:
             self._place(kind, place)
             if app.places.with_why(place):
                 raise ValueError(app.places.with_why(place))
-            told = self.tell_guest()                              # 家に招いている相手に, 出る前にひと言 (core/home.py)
+            told, silent = self.tell("out", cid, tell)          # 家にいる相手に, 出る前にひと言 (core/home.py)
             if told and told["ans"] == "no":
                 return {"started": None, "refused": True, "label": None, "act": None, "done": told["text"], "text": told["text"]}
             if frm != place:                                  # まず相手の家まで移動する (着いたら arrive_then)
@@ -177,6 +197,7 @@ class Solo:
                 pr = app.presence.rec()
                 pr["solo"] = {"kind": "out", "skill": None, "t": now}
                 pr["place"] = place
+                self.untold(silent)
                 tr = app.geo.depart(place, how, now, then="visit", frm=frm)
                 if tr:
                     text = "%sへ向かった（%sで%d分ほど）" % (app.places.label(place), geo_mod.HOW_LABEL[tr["how"]],
@@ -185,7 +206,7 @@ class Solo:
                     return {"started": "out", "label": "%sへ移動中" % app.places.label(place), "act": None, "done": "（%s）" % text}
                 return self.arrive_then("visit", place, now)          # 移動がいらなかった (すぐ着いた)
             return self._at_home_of(place)
-        return self._start(kind, skill, place, cid, how, frm)
+        return self._start(kind, skill, place, cid, how, frm, tell)
 
     # ------------------------------------------------------------------ 出先に置いた乗り物を取りに行く (F14)
     FETCH_HOW = {"bicycle": "bike", "car": "car"}
@@ -277,7 +298,7 @@ class Solo:
                 return app.appoint.arrive_home_of(place, now)
             return app.drop_in(places_mod.home_of(place), now)
 
-    def _start(self, kind, skill, place, cid, how, frm):
+    def _start(self, kind, skill, place, cid, how, frm, tell=True):
         app = self.app
         k = KINDS.get(kind)
         if not k:
@@ -296,12 +317,13 @@ class Solo:
         p = app.presence.rec()
         if p.get("mode") not in ("none",) and app.presence.at(time.time()) not in ("here", "idle"):
             raise ValueError("いまは始められません（%s）" % app.presence.view(time.time())["label"])
-        told = self.tell_guest() if k["mode"] == "out" else None     # 家に招いている相手に, 出る前にひと言 (core/home.py)
+        told, silent = self.tell(kind, cid, tell)                    # そばにいる相手に, 始める前にひと言 (core/home.py)
         if told and told["ans"] == "no":
             return {"started": None, "refused": True, "label": None, "act": None, "done": told["text"], "text": told["text"]}
         now = time.time()
         res = None
-        cid = None if told else self.near(cid)
+        # 同居相手が「どうぞ」: いつもの「ちょっと出かけてくる」「作業するね」の反応で. 招いた相手の答え・黙って始めるなら, 反応は重ねない
+        cid = self.near(cid) if (told and told["live"] and told["ans"] == "ok") or (not told and tell) else None
         if cid:
             # 一緒にいる相手には声をかけていく (既存の「ちょっと作業するね」「ちょっと出かけてくる」と同じ)
             try:
@@ -317,17 +339,19 @@ class Solo:
             if not places_mod.is_home(place) and places_mod.solo_kind(place) == "shopping":    # 店: 品を選び終えるまでの時間
                 p["solo"]["shop_need"] = round(self.shop_minutes(place, now), 1)
         app.presence.save()
+        self.untold(silent)
         tr = app.geo.depart(place, "run" if kind == "jog" else how, now, frm=frm) if place else None
         if k["mode"] == "out":
             app.life.train("groom", 0.15)           # 出かける前に整える
         self.note(kind, ("資格の勉強を始めた" if str(skill or "").startswith("qual:") else START_TEXT[kind]).replace("{skill}", SKILL_LABEL.get(skill or "", ""))
                   .replace("{place}", app.places.label(place) if place else ""), now)
+        said = (told.get("entry") or {}).get("text") if told else None      # 招いた相手の答え (同居相手の「どうぞ」は act の反応で)
         if tr:
             mins = max(1, round((tr["arr"] - now) / 60))
             return {"started": kind, "label": "%sへ移動中" % app.places.label(place), "act": res, "travel": app.geo.view(now),
-                    "done": None if res else "（%sへ向かった。%sで%d分ほど%s）" % (
+                    "done": None if res else (said + "\n" if said else "") + "（%sへ向かった。%sで%d分ほど%s）" % (
                         app.places.label(place), geo_mod.HOW_LABEL[tr["how"]], mins, "・%s円" % format(tr["fare"], ",") if tr["fare"] else "")}
-        return {"started": kind, "label": k["doing"], "act": res}
+        return {"started": kind, "label": k["doing"], "act": res, "done": said}
 
     def kakeibo(self, now=None):
         """家事の「家計簿をつける」(15 分ほど. その場で済む): 前につけたときから今までの出入りを書き込む (日を空けるほど, うろ覚え)."""
@@ -523,8 +547,6 @@ class Solo:
         if kind == "work" and app.body.level() >= 3:
             raise ValueError("寝込むほどつらくて、仕事に行けそうにない（休むか、病院へ）")
         cid = self.near(cid)
-        if kind == "leave" and not cid:
-            raise ValueError("一人のときは「席を外す」はありません（そばにいる相手に告げて離れるためのものです。一人なら画面を閉じれば、オフライン時の過ごし方どおりに過ごします）")
         if cid:
             r = app.act(k["go"], cid)
             if place and app.presence.rec().get("mode") == "out":
@@ -883,8 +905,6 @@ class Solo:
         for kid, k in PLAIN.items():
             if kid == "busy" and not self.app.bonds.living():
                 continue              # 一人暮らしでは「作業する」はいらない (同居相手に遠慮してもらうためのもの)
-            if kid == "leave" and not near:
-                continue              # 「席を外す」はそばにいる相手に「またね」と告げて離れるためのもの. 一人なら画面を閉じればよい
             try:
                 go = self.app.action(k["go"])
             except KeyError:

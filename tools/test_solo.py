@@ -130,11 +130,11 @@ def main():
             raise AssertionError("一人暮らしで「作業する」ができてしまう")
         except ValueError:
             pass
-        assert not any(x["id"] == "leave" for x in v["plain"]), "一人のときに「席を外す」が出ている"
+        assert not any(x["id"] == "leave" for x in v["plain"]), "「席を外す」(またね) は 11/29 になくした"
         try:
             S.start("leave")
-            raise AssertionError("一人で「席を外す」ができてしまう")
-        except ValueError:
+            raise AssertionError("「席を外す」ができてしまう")
+        except (ValueError, KeyError):
             pass
         app.world["encounters"] = {"rate_out": 0}
         assert S.start("out", place="cafe")["act"] is None and app.presence.rec()["mode"] == "out"
