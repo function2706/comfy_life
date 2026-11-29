@@ -39,12 +39,18 @@ LINES = {
     "home.live_clean": "最近、お部屋がきれいで気持ちいいですね。",
     "home.live_messy": "{call}、ちょっと散らかってきましたよ？ そろそろ片付けましょう。",
     "home.live_messy_help": "散らかってたので、少し片付けておきました。",
+    "home.wait_back": "あ、おかえりなさい。",
+    "home.wait_back_long": "……おかえりなさい。けっこう待ちましたよ。",
+    "home.wait_gone": "待ってたんですけど、そろそろ帰らないといけないので、先に帰りますね。",
 }
 SCENE_LABEL = {
     "home.guest_clean": "招いた相手 / 片付いていて好印象", "home.guest_messy_mind": "招いた相手 / 散らかっていて気にする",
     "home.guest_messy_ok": "招いた相手 / 散らかっていても気にしない", "home.guest_messy_help": "招いた相手 / 散らかっていて片付けを手伝い出す",
     "home.live_clean": "同居相手 / 片付いていて気持ちいい", "home.live_messy": "同居相手 / 散らかっていて気にする",
     "home.live_messy_help": "同居相手 / 散らかっていたので片付けてくれた",
+    "home.wait_back": "留守番 / 招いた相手を家に残して出かけ、少しで帰った",
+    "home.wait_back_long": "留守番 / 招いた相手を家に残して出かけ、長く待たせて帰った",
+    "home.wait_gone": "留守番 / 待っていたが、帰ってこないので先に帰った（メッセージ）",
 }
 
 
@@ -274,6 +280,88 @@ class Home:
 
     def guest_left(self):
         self.add(mess=random.uniform(3, 8), dishes=random.uniform(3, 8))      # 来客のあとは少し散らかる
+
+    # ------------------------------------------------------------------ 留守番 (招いた相手を家に残して出かける)
+    # 家に招いている相手 (お泊りも) を残して一人で出かけても, 別れたことにはならない. 相手は家で待つ (with.left_t = 出た時刻).
+    # 出ている間は離れている (bonds.mode が None). 帰ったら相手が反応する: 少しなら「おかえり」, 待たせるほど機嫌が下がる
+    # (性格の absence = 離れていることへの敏感さ). 寝ている間に出て寝ている間に戻ったなら何も言わない (知らない).
+    # いられる時間 (with.until. 泊まりなら朝) を過ぎても帰らなければ, 待たずに帰る (メッセージを残す. 機嫌と少しの好感度).
+    # 出ている間に別の人と会った (bonds.start) ときも, 待ちきれずに帰る.
+    WAIT_FREE_MIN = 30          # これくらいまでは待たせても気にしない
+    WAIT_MOOD_PER_10MIN = 1.0   # それを超えた 10 分ごとの機嫌の下がり (性格の absence 倍)
+    WAIT_MOOD_MAX = 15
+
+    def leave_guest(self, now):
+        """招いている相手を家に残して出かけた (別れない). 出た時刻を残す (何度出ても, 最初の時刻のまま)."""
+        w = self.app.bonds.with_rec()
+        if w and w.get("mode") == "guest" and not w.get("left_t"):
+            w["left_t"] = now
+            self.app.bonds.save()
+
+    def _wait_mood(self, char, mins):
+        over = max(0.0, mins - self.WAIT_FREE_MIN)
+        if over <= 0:
+            return 0.0
+        k = float(self.app.traits(char).get("absence", 1.0))
+        return -min(self.WAIT_MOOD_MAX, over / 10.0 * self.WAIT_MOOD_PER_10MIN * k * random.uniform(0.7, 1.2))
+
+    def wait_check(self, cid, st, now, quiet=False):
+        """留守番の相手 (bonds.sync・帰ったとき come_back から). 帰ってきた → 反応, いられる時間を過ぎた → 帰る.
+        何かあれば, その記録 (書かなかったときは True). 何もなければ False."""
+        app = self.app
+        w = app.bonds.with_rec()
+        if not w or w.get("cid") != cid or w.get("mode") != "guest" or not w.get("left_t"):
+            return False
+        until = float(w.get("until", 0))                # 泊まりなら朝まで (stay で延びている)
+        if app.presence.at(now) not in ("out", "work"):
+            ll = app.presence.rec().get("last_left") or {}
+            back = float(ll["back"]) if float(ll.get("back", 0)) >= float(w["left_t"]) else now     # 家に着いた時刻
+            if back < until:
+                return self.wait_back(cid, st, now, quiet=quiet) or True
+            return self.wait_gone(cid, st, until, quiet=quiet) or True
+        if now >= until:
+            return self.wait_gone(cid, st, until, quiet=quiet) or True
+        return False
+
+    def wait_back(self, cid, st, now, quiet=False):
+        """留守番していた相手のところへ帰った."""
+        app = self.app
+        w = app.bonds.with_rec()
+        char = app.chars[cid]
+        left = float(w.pop("left_t"))
+        app.bonds.save()
+        mins = max(0.0, (now - left) / 60.0)
+        dt = datetime.fromtimestamp(now)
+        if app.scene_at(char, st, dt)["asleep"]:
+            return None                                 # 寝ている: 出ていたことを知らない
+        mood = self._wait_mood(char, mins)
+        key = "home.wait_back_long" if mood <= -3 else "home.wait_back"
+        eff = {"mood": mood} if mood else {}
+        if mood:
+            app.apply_effects(st, eff, now)
+            app.life.add_reason(st, "player", "bad", "家で%d分ほど待たされた" % round(mins), now, told=key == "home.wait_back_long",
+                                delta=mood, action="_wait")
+        app.save_state(cid)
+        if quiet:
+            return None
+        return app.note_entry(char, st, now, "_wait_back", "おかえり", "🏠", "「%s」" % self._line(char, key),
+                              {k: round(v, 1) for k, v in eff.items()})
+
+    def wait_gone(self, cid, st, t, quiet=False):
+        """留守番していた相手が, 待たずに帰った (いられる時間を過ぎた / 出先で別の人と会った)."""
+        app = self.app
+        w = app.bonds.with_rec()
+        char = app.chars[cid]
+        mins = max(0.0, (t - float(w.get("left_t", t))) / 60.0)
+        eff = {"mood": self._wait_mood(char, mins) - random.uniform(1, 3), "affection": -random.uniform(0.5, 2)}
+        app.apply_effects(st, eff, t)
+        app.life.add_reason(st, "player", "bad", "家で待っていたのに帰ってこなかった", t, told=True, delta=eff["mood"], action="_wait")
+        app.bonds.end(go_home=False)
+        app.save_state(cid)
+        if quiet:
+            return None
+        return app.note_entry(char, st, t, "_wait_gone", "先に帰った", "📱", "📱『%s』" % self._line(char, "home.wait_gone"),
+                              {k: round(v, 1) for k, v in eff.items()})
 
     # ------------------------------------------------------------------ 同居相手 (日々の家の様子)
     def live_check(self, char, st, now):

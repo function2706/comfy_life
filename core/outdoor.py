@@ -313,6 +313,21 @@ class Outdoor:
             res = app.come_back(at=t_out, quiet=True)
             msgs.append((res.get("text") or "") + ("。家に着いたのは%s" % datetime.fromtimestamp(home_at).strftime("%H:%M")
                                                    if home_at - t_out >= 300 or t_out != beat else ""))
+        w = app.bonds.with_rec()
+        if w and w.get("mode") == "guest" and w.get("left_t") and w.get("cid") in app.chars:
+            # 家に招いた相手を残して出ていた (留守番. core/home.py): 家に着いたときにまだいれば待っていて, 少しして帰った.
+            # いられる時間を過ぎていれば, 先に帰っていた
+            cid = w["cid"]
+            name = app.chars[cid].get("name", "")
+            st = app.state(cid)
+            if not start and home_at < float(w.get("until", 0)):        # start: 家に寄らずに出先から次の予定へ行った
+                app.home.wait_back(cid, st, home_at, quiet=True)
+                app.bonds.end(go_home=False)
+                msgs.append("家に帰ると%sが待っていて、少しして帰っていった" % name)
+            else:
+                app.home.wait_gone(cid, st, float(w.get("until", home_at)), quiet=True)
+                msgs.append("%sは待ちきれずに、先に帰っていた" % name)
+            app.save_state(cid)
         p["pos"] = places_mod.HOME_ME
         # オフラインモード: 閉じていた間は, 予定 (勤務時間) に沿って過ごした
         with app.items.located(home=True):        # 閉じていた間の家での行動は家の物で (いまの居場所ではなく. A59)

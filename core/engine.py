@@ -1339,7 +1339,7 @@ class App:
                 if pid == "mood":
                     target += self.waves.mood_shift(char, st)       # 落ち込んでいる時期は, 機嫌の落ち着く先が下がる
                     target += season_mod.winter_blue(self, char, dt)  # 冬の日の短さ: 気分の沈みやすい性格だけ (S39)
-                    if not scene["away"] and self.bonds.mode(char["id"], t) in ("home", "guest"):      # あなたの家の室温 (冷暖房しだい. S39)
+                    if not scene["away"] and (self.bonds.mode(char["id"], t) in ("home", "guest") or self.guest_here(char["id"])):      # あなたの家の室温 (冷暖房しだい. S39. 留守番の間も)
                         target += season_mod.room_mood(self, char, self.home.room_now(t)[0])
                 d += (target - v) * min(1.0, float(dr.get("rate", 0)) * float(t_speed.get(pid, 1)) * h)
             if d < 0 and pid in FLOORED:
@@ -2079,6 +2079,9 @@ class App:
             mine = (a.get("category") == "あなたの予定" or aid in bonds_mod.APART_TEXT) and not a.get("request_answer")
             # 同居していない相手と外で会っている / 相手の家にいるときに出かける・離れる = 別れて行く
             parting = mine and not apart and self.bonds.mode(cid) in ("meet", "visit", "guest") and not self.stay.staying(cid)                 and a.get("presence_set") in ("work", "out", "left", "sleep")
+            # 家に招いている相手を残して一人で出かける: 別れずに, 相手は家で待つ (留守番. core/home.py). 仕事・寝るは今までどおり別れる
+            if parting and self.bonds.mode(cid) == "guest" and a.get("presence_set") == "out":
+                parting = False
             if apart and mine and not parting:
                 # その場にいない相手にかかわらない, あなた一人の行動 (仕事から帰った・出かけた など): あなたの記録にだけ残す
                 # (以前は「選んでいるキャラ」のログに書いていた名残. キャラのログには, その人がその場にいて関わった出来事だけ)
@@ -4587,11 +4590,21 @@ class App:
             ll = self.presence.back(at)
             if not ll:
                 raise ValueError("いまは離れていません")
+            # 家に招いた相手を残して出ていた (留守番. core/home.py): 待っていた相手の「おかえり」(待たせた長さで) か, 先に帰っていた.
+            # 仕事から帰ったときは, 機嫌だけ動かして, 出迎えはいつもの「仕事から帰る」で
+            waited, wcid = None, None
+            w = self.bonds.with_rec()
+            if not quiet and not onward and w and w.get("mode") == "guest" and w.get("left_t"):
+                wcid = w["cid"]
+                waited = self.home.wait_check(wcid, self.state(wcid), at or time.time(), quiet=ll["mode"] == "work")
             near = None if quiet or onward else self.solo.near(cid)       # 戻った先にいる人 (家にいる同居相手・来ている人)
             if ll["mode"] != "work":
                 solo = self.solo.finish(ll)          # 一人の時間 (休む・家事・研鑽・散歩・買い物) の結果
                 if quiet:
                     return {"text": ((solo or {}).get("text") or "").strip("（）") or "出かけ先から帰った", "solo": solo}
+                if isinstance(waited, dict) and near == wcid:
+                    waited["solo"] = solo
+                    return waited
                 if not near:                         # 誰もいない: 出迎えはない. 一人の時間の結果だけ
                     r = self.my_entry("back", "戻る", "🏠", (solo or {}).get("text") or "（戻ってきた）")
                     r["solo"] = solo

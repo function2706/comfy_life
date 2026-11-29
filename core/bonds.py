@@ -138,6 +138,8 @@ class Bonds:
         t: その時刻での形 (時間経過のまとめ計算用. 間柄と with はいまのまま)."""
         w = self.with_rec()
         if w and w["cid"] == cid:
+            if w["mode"] == "guest" and self.app.presence.at(t or time.time()) in ("out", "work"):
+                return None                     # 招いた相手を家に残して出かけている (留守番. core/home.py): 離れている
             return w["mode"]
         if w and w["mode"] != "guest":         # 外で会っている・相手の家にいる: 同居相手は家
             return None
@@ -224,6 +226,9 @@ class Bonds:
     def start(self, cid, mode, now=None):
         now = now or time.time()
         prev = self.wrec().get("with") or {}
+        if prev.get("mode") == "guest" and prev.get("left_t") and prev.get("cid") != cid and prev.get("cid") in self.app.chars:
+            self.app.home.wait_gone(prev["cid"], self.app.state(prev["cid"]), now)     # 留守番の相手を待たせて, 出先で別の人と会った
+            prev = {}
         b = prev.get("base") if prev.get("mode") == "meet" and prev.get("cid") == cid else None
         w = {"cid": cid, "mode": mode, "t": now}
         if mode in ("visit", "guest"):
@@ -341,6 +346,8 @@ class Bonds:
             # 1.7.0 までのセーブ: 家から二人で出かけたのに「相手の家にいる / 招いている」のままだった. 外で会っているに直す
             self.go_out(cid, now)
             return False
+        if w["mode"] == "guest" and w.get("left_t"):    # 家に残して出かけている (留守番. core/home.py)
+            return bool(self.app.home.wait_check(cid, st, now)) and not self.with_rec()
         if w["mode"] in ("visit", "guest") and now >= w.get("until", 0):
             self.end()
             return True
@@ -418,8 +425,11 @@ class Bonds:
                  "guest": "あなたの家に来ている", None: "離れている"}[m]
         if m is None and self.living() == cid:
             label = "一緒に暮らしている（いまは離れている）"
+        waiting = m is None and bool(w and w.get("cid") == cid and w.get("mode") == "guest")
+        if waiting:
+            label = "あなたの家で待っている（留守番）"
         return {"stage": self.stage(cid), "stage_label": STAGE_LABEL[self.stage(cid)], "mode": m, "label": label,
-                "living": self.living(), "until": (w or {}).get("until") if m in ("visit", "guest") else None}
+                "living": self.living(), "until": (w or {}).get("until") if m in ("visit", "guest") else None, "waiting": waiting}
 
     def list_view(self):
         return {cid: {"stage": self.stage(cid), "mode": self.mode(cid)} for cid in self.app.chars}
