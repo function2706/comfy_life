@@ -306,6 +306,8 @@ def route(method, path, q, body):
             return a.give_item(b["item"], cid)
         if path == "/api/shop/gift":              # 一緒にいる店で, その場で買って渡す
             return a.buy_for(b["item"], cid)
+        if path == "/api/shop/want":              # 一緒にいる店で「何か欲しい？」と聞く
+            return a.shopwant.ask(cid)
         if path == "/api/quiz":                 # 謝る・お礼の理由を選ぶ問い (記憶で選ぶ. core/memquiz.py)
             with a.lock:
                 return memquiz.ask(a, b["id"], b["kind"], time.time())

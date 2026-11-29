@@ -61,6 +61,7 @@ from . import quals as quals_mod
 from . import chores as chores_mod
 from . import quarrel as quarrel_mod
 from . import moneytalk as moneytalk_mod
+from . import shopwant as shopwant_mod
 from . import aircon as aircon_mod
 from . import ambience as ambience_mod
 from . import tv as tv_mod
@@ -218,6 +219,7 @@ class App:
         self.life = life.Life(self)
         self.bonds = bonds_mod.Bonds(self)
         self.moneytalk = moneytalk_mod.MoneyTalk(self)  # お金の使い方への口出し・どっちが出すか
+        self.shopwant = shopwant_mod.ShopWant(self)     # 一緒にいる店で「何か欲しい？」・相手から買ってくれる
         self.aircon = aircon_mod.Aircon(self)           # 同居のエアコン争い (S58)
         self.ambience = ambience_mod.Ambience(self)     # 音楽・お香 / アロマ (部屋の設定. S61)
         self.tv = tv_mod.TV(self)                       # テレビの番組表と連続ドラマ (S61 段 2)
@@ -1184,6 +1186,8 @@ class App:
             self.ambience.tick(char, st, now)  # 音楽・香りの効きと反応・相手の家で流れている音楽 (S61)
         if self.bonds.stage(cid) in ("live", "visit"):
             self.moneytalk.tick(char, st, now)  # あなたのお金の使い方に気づいて口を出すか
+        if self.shopwant.tick(char, st, now):   # 一緒にいる店で, 相手からあなたに買ってくれる
+            changed = True
         if st.get("fight") or st.get("chores_fight"):
             self.quarrel.tick(char, st, now)   # 言い争い (始まる・収まる・相手から謝る)
             changed = True
@@ -1613,6 +1617,7 @@ class App:
             called = False
             uses = items_mod.USES.get(aid)          # 家での行動が使う持ち物 (料理=食材 など)
             gift_item = opts.get("gift_item")       # 持ち物からのプレゼント
+            declined = False                        # 店で買って渡す前に断られた (下で決める)
             if uses or gift_item:
                 a = dict(a, cost=0)                 # 品物はもう買ってある (その場では払わない)
             now = time.time()
@@ -1843,9 +1848,12 @@ class App:
             if feel:
                 sn = season_mod.sense(self, char)
                 rctx = dict(ctx, affection=ctx.get("affection", 0) + TOUCH_FEEL_AFF * (sn["cold"] if feel == "cold" else -sn["heat"]))
-            r = self.pick_reaction(a, rctx, invited=bool(opts.get("approach") or appt))
+            # asked: 一緒にいる店で「何か欲しい？」に言ってくれた品を買って渡す (欲しいと言ったので, 断らない. core/shopwant.py)
+            r = self.pick_reaction(a, rctx, invited=bool(opts.get("approach") or appt or opts.get("asked")))
             if part:
                 self.parting.settle(char, st, aid, part, now)
+            # 一緒にいる店で買って渡す (buy_for): 断るなら, 買う前に断る (払わない・品物も買わない). 払いは呼び出し側で戻す
+            declined = bool(opts.get("bought") and r.get("override") and not r.get("taken"))
             invite = apart and (a.get("override") or {}).get("outing")
             promised = st.get("date_promise", 0) > now          # メッセージで「会おう」に応じてくれていた
             if invite and not appt and not promised and ctx.get("affection", 0) < float(self.bonds.cfg()["meet_min_affection"]) and not r.get("override"):
@@ -1942,7 +1950,7 @@ class App:
                 if not defer:
                     eff, real_note = self.bonds.realize(char, st, eff, aid, now, gift=a.get("gift"))
                 self.bonds.touch(st, now)
-                if a.get("gift"):
+                if a.get("gift") and not declined:
                     st.setdefault("gifts", []).append(now)
                     st["gifts"] = [x for x in st["gifts"] if now - x < 30 * 86400]
             deltas = {} if defer else self.apply_effects(st, self.trait_effects(char, eff))
@@ -2029,7 +2037,7 @@ class App:
                     st.pop("date_promise", None)
             self.bonds.sync(cid, st, now)                   # 「家に帰る」で別れる など
             money = self._act_money(char, st, a, r, None if departing else plan, req, extra)
-            for k, v in (opts.get("money") or {}).items():
+            for k, v in ({} if declined else opts.get("money") or {}).items():
                 money[k] = money.get(k, 0) + v
             if not defer:
                 self._act_reasons(char, st, a, r, deltas, now)
@@ -2130,10 +2138,10 @@ class App:
         if selfie:
             text += "\n（📷 自撮りが添えられていた）"
         bt = opts.get("bought")              # 一緒にいる店で, その場で買って渡した (buy_for)
-        if bt:
+        if bt and declined:
+            text = "（%sで%sを手に取って、買ってあげようかと聞いた）\n%s\n（買わずに、棚に戻した）" % (bt["label"], bt["name"], text)
+        elif bt:
             text = "（%sで%sを買って、渡した）\n%s" % (bt["label"], bt["name"], text)
-            if r.get("override") and not r.get("taken"):
-                text += "\n（%sは、あなたの手元に残った）" % bt["name"]
         if real_note:
             text += "\n" + self.format_text(real_note, char, scene, dt)
         if item_note:
@@ -2197,6 +2205,8 @@ class App:
             self.chat.add(cid, "sys", "📞 電話で話した", kind="call", t=now)
             self.chat.add(cid, "her", text, kind="call", t=now + 0.001)
         out = {"entry": entry, "job": job, "llm_error": llm_error}
+        if opts.get("bought") and declined:
+            out["declined"] = True
         if hima in ("hit", "ok") and entry and not apart and not (r or {}).get("override") and not narrate \
                 and self.bonds.together(cid):                 # 弾んだ / ふつう: そのまま話が続く (A23 段 4. core/facetalk.py)
             with self.lock:
@@ -2395,7 +2405,9 @@ class App:
         if not items:
             return None
         items.sort(key=lambda x: (x["kind"] == "outfit", not x["outer"], x["price"]))
-        return {"place": pl, "label": places_mod.PLACES[pl]["label"], "items": items}
+        w = self.shopwant.wanted(char, st, pl, now)       # 「何か欲しい？」に言ってくれた品 (core/shopwant.py)
+        return {"place": pl, "label": places_mod.PLACES[pl]["label"], "items": items,
+                "want": w if any(x["id"] == w for x in items) else None}
 
     def tryon_view(self, char, st, now=None):
         """買ってあげたアウターを「いま着てみて」と頼めるか (買ってから TRYON_MIN 分・まだ外で一緒にいる間・一度だけ)."""
@@ -2410,7 +2422,8 @@ class App:
 
     def buy_for(self, iid, cid=None):
         """一緒にいる店で, その場で買って渡す. 払うのはあなた (値札どおり). 受け取るかは持ち物からのプレゼントと同じ判定で,
-        断られたら品物はあなたの手元に残る (買ったことは変わらない). アウターを受け取ってくれたら, その場で着てみてと聞ける."""
+        断るなら買う前に断る (払わない・品物も買わない. 2026-11-29. 以前は買ってから断られ, 品物が手元に残っていた).
+        「何か欲しい？」に言ってくれた品なら断らない. アウターを受け取ってくれたら, その場で着てみてと聞ける."""
         with self.lock:
             char = self.char(cid)
             cid = char["id"]
@@ -2436,15 +2449,25 @@ class App:
                 raise ValueError("お金が足りません（%s円必要）" % format(it["price"], ","))
             ps["money"] -= it["price"]
             self.items.add(iid)
+            asked = v.get("want") == iid
         try:
-            r = self.give_item(iid, cid, bought={"price": it["price"], "label": v["label"]})
+            r = self.give_item(iid, cid, bought={"price": it["price"], "label": v["label"]}, asked=asked)
         except Exception:
             with self.lock:                      # 渡せなかった: 買わなかったことにする
                 self.items.add(iid, -1)
                 self.life.player_state()["money"] += it["price"]
                 self.life.save_player()
             raise
+        if r.get("declined"):
+            with self.lock:                      # 買う前に断られた: 払わず, 品物も買わない
+                self.items.add(iid, -1)
+                self.life.player_state()["money"] += it["price"]
+                self.life.save_player()
+                r["bought"] = {"id": iid, "name": it["name"], "price": it["price"], "declined": True, "kept": False}
+            return r
         with self.lock:
+            if asked:
+                st.pop("want", None)             # 欲しいと言った品を買った
             self.life.ledger(now, -it["price"], "social", "%s（%sに）" % (it["name"], char.get("name", "")))
             self.life.save_player()
             oid = iid.split(":", 1)[1] if it["kind"] == "outfit" else None
@@ -2456,9 +2479,10 @@ class App:
             r["bought"] = {"id": iid, "name": it["name"], "price": it["price"], "kept": self.items.count(iid) > 0}
         return r
 
-    def give_item(self, iid, cid=None, bought=None):
+    def give_item(self, iid, cid=None, bought=None, asked=False):
         """持ち物からプレゼントする. 好き・苦手と値段で反応が変わる (高価なものは「重い」と断られることも).
-        bought: 一緒にいる店でその場で買ったもの {price, label} (buy_for)."""
+        bought: 一緒にいる店でその場で買ったもの {price, label} (buy_for).
+        asked: 「何か欲しい？」に言ってくれた品 (断らず, 困った受け取り方もしない. core/shopwant.py)."""
         it = items_mod.CATALOG.get(iid)
         if not it or not it["giftable"]:
             raise ValueError("プレゼントにできない品物です")
@@ -2476,6 +2500,11 @@ class App:
         opts = {"gift_item": iid, "ctx": feel, "extra": {"item": season_mod.fruit_name(now_dt) if iid == "fruit" else it["name"]}}
         if bought:
             opts.update(money={"p": -int(bought["price"])}, bought=dict(bought, name=it["name"]))
+        if asked:                      # 自分で欲しいと言った品: 喜んで受け取る
+            opts["asked"] = True
+            feel["gift_feel"] = max(60.0, float(feel.get("gift_feel") or 0))
+            if feel.get("gift_outfit") in ("meh", "fussy", "bold_no"):
+                feel["gift_outfit"] = "yes"
         r = self.act(aid, char["id"], opts=opts)
         if not (r.get("entry") or {}).get("override"):
             with self.lock:

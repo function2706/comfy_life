@@ -92,6 +92,9 @@ def all_keys(actions, minigames, approaches=()):
     from .moneytalk import LINES as MT_LINES, SCENE_LABEL as MT_SCENES     # お金の使い方への口出し・どっちが出すか
     for k, t in MT_LINES.items():
         out[k] = {"scene": "お金のこと / %s" % MT_SCENES[k.split(".", 1)[1]], "when": "", "text": t}
+    from .shopwant import LINES as SW_LINES, SCENE_LABEL as SW_SCENES     # 一緒にいる店で「何か欲しい？」・相手から買ってくれる
+    for k, t in SW_LINES.items():
+        out[k] = {"scene": "一緒に買い物 / %s" % SW_SCENES[k.split(".", 1)[1]], "when": "", "text": t}
     from .aircon import LINES as AC_LINES, SCENE_LABEL as AC_SCENES     # 同居のエアコン争い (S58)
     for k, t in AC_LINES.items():
         out[k] = {"scene": "冷暖房 / %s" % AC_SCENES[k.split(".", 1)[1]], "when": "", "text": t}

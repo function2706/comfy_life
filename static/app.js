@@ -1121,8 +1121,10 @@ function renderCommands() {
   if (t.stay && (t.stay.staying || t.stay.offered || t.stay.can_ask)) out.push(stayCard(t.stay));
   if (t.askhelp) out.push(askHelpCard(t.askhelp));
   if (t.shopgift) out.push(h('div', { class: 'cat' }, h('div', { class: 'cat-title' }, `${t.shopgift.label}で`),
-    h('div', { class: 'cmds' }, h('button', { class: 'cmd', disabled: S.busy, title: 'この店で売っているものを、その場で買って渡します（払うのはあなた。受け取るかは相手しだい）',
-      onclick: () => shopGiftPicker(t) }, h('span', { class: 'ic' }, '🛍'), h('span', {}, `${t.name}に買ってあげる`)))));
+    h('div', { class: 'cmds' }, h('button', { class: 'cmd', disabled: S.busy, title: 'この店で売っているものを、その場で買って渡します（払うのはあなた。いらなければ買う前に断られます）',
+      onclick: () => shopGiftPicker(t) }, h('span', { class: 'ic' }, '🛍'), h('span', {}, `${t.name}に買ってあげる`)),
+      h('button', { class: 'cmd', disabled: S.busy, title: 'この店で欲しいものがあるか聞きます（何もいらないと言われることもあります）',
+        onclick: () => shopWantAsk(t) }, h('span', { class: 'ic' }, '💭'), h('span', {}, '何か欲しい？')))));
   for (const [cat, list] of cats) {
     out.push(h('div', { class: 'cat' },
       h('div', { class: 'cat-title' }, cat || 'その他'),
@@ -1243,7 +1245,19 @@ function renderWMoney() {
 }
 
 /* ---------------------------------------------------------------- お願い tab (着替えて・ポーズを取って・見せて) */
-// 一緒にいる店で, その場で買って渡す (払うのはあなた. 断られたら品物は手元に残る)
+// 一緒にいる店で「何か欲しい？」と聞く (言ってくれた品は, 買ってあげるの一覧に印が付く)
+async function shopWantAsk(t) {
+  if (S.busy) return;
+  S.busy = true;
+  try {
+    const r = await api('/api/shop/want', { character: t.character });
+    handleActResult(r);
+    if (r.want) toast(`「${t.name}に買ってあげる」の一覧で、${r.want.name}に印が付きます`, 'ok');
+  } catch (e) { toast(e.message, 'err'); }
+  finally { S.busy = false; await refresh(); }
+}
+
+// 一緒にいる店で, その場で買って渡す (払うのはあなた. いらなければ買う前に断られる)
 function shopGiftPicker(t) {
   const sg = t.shopgift;
   if (!sg) return;
@@ -1257,21 +1271,24 @@ function shopGiftPicker(t) {
     try {
       const r = await api('/api/shop/gift', { item: it.id, character: t.character });
       handleActResult(r);
+      if ((r.bought || {}).declined) toast(`${r.bought.name}は買わずに済みました（お金は使っていません）`, 'ok');
       if (r.tryon) toast(`「お願い」から、${r.tryon.name}をいま着てみてもらえるか聞けます`, 'ok');
     } catch (e) { toast(e.message, 'err'); }
     finally { S.busy = false; await refresh(); }
   };
   const row = (it) => {
     const sel = it.variants ? colorDots(it.variants, draw) : null;
+    const wanted = sg.want && (it.id === sg.want || (it.variants || []).some((v) => v.id === sg.want));
     return h('div', { class: 'row item-row', style: 'flex-wrap:wrap' },
-      h('span', { style: 'flex:1;min-width:9em' }, `${it.icon} ${it.name}${boldMark(it.bold)}`),
+      h('span', { style: 'flex:1;min-width:9em' }, `${it.icon} ${it.name}${boldMark(it.bold)}`,
+        wanted ? h('span', { class: 'small', style: 'margin-left:6px;color:var(--accent,#c58)' }, '💭 欲しいと言っていた') : ''),
       sel || '',
       h('span', { class: 'muted small', style: 'margin:0 8px' }, yen(it.price)),
       h('button', { class: 'btn small primary', disabled: money < it.price,
         onclick: () => buy(sel ? it.variants.find((v) => v.id === sel.value) : it) }, '買って渡す'));
   };
   const draw = () => dlg.replaceChildren(h('div', { style: 'padding:16px' }, h('h3', {}, `${sg.label}で、${t.name}に買ってあげる`),
-    h('p', { class: 'muted small' }, `あなたの手元 ${yen(money)}。受け取ってくれるかは相手しだいで、断られたら品物はあなたの手元に残ります。色違いの服は色の丸から選んでください（相手が持っている色は出ません）。`),
+    h('p', { class: 'muted small' }, `あなたの手元 ${yen(money)}。受け取ってくれるかは相手しだいで、いらなければ買う前に断られます（お金は使いません）。色違いの服は色の丸から選んでください（相手が持っている色は出ません）。`),
     ...clothesTabs(groupVariants(sg.items), row, draw, 'shop-gift'),
     h('div', { class: 'row', style: 'justify-content:flex-end;margin-top:10px' }, h('button', { class: 'btn', onclick: close }, 'やめる'))));
   draw();

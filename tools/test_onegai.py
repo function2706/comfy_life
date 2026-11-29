@@ -1,7 +1,7 @@
 """「お願い」まわり: 着替えられる場所・一緒の買い物で買ってあげる・買ったアウターをその場で着てもらう (一時データ, 画像生成なし).
 - 着替えは家の中 (あなたの家・相手の家) だけ. 外で会っている間・お出かけ中はできない. 画面の「できる」と本当にできるかが一致する
 - アウター (kind = outer) は着せ替えの一式に並ばない・選べない. 出かけるとき, 季節が合えば本人が羽織ることがある (その日ごと)
-- 一緒にいる店で買ってあげる: 値札どおり払う・受け取れば相手のもの・断られたら手元に残る・足りない / 借金中 / 店にいないなら買えない
+- 一緒にいる店で買ってあげる: 値札どおり払う・受け取れば相手のもの・断るなら買う前に (払わず品物も増えない)・足りない / 借金中 / 店にいないなら買えない
 - 買ってあげたアウター: その場で「いま着てみて」と一度だけ聞ける. 着てくれれば, 外にいる間の服装に重なる (寝るまで). 開き直しても続く
 - 着てくれるかは季節・機嫌・仲しだい (必ずではない)
 
@@ -117,13 +117,15 @@ def main():
         assert fails(lambda: app.buy_for("plush", cid), "借金")
         ps["debt"] = 0
         assert ps["money"] == m0 and dict(app.items.ps()["items"]) == inv
-        # 大胆すぎる服は受け取らない: 払ったが, 品物は手元に残る
+        # 大胆すぎる服は受け取らない: 買う前に断る (払わない・品物も増えない・家計簿にも付かない. 2026-11-29)
         app.set_params({"affection": 25, "trust": 25, "mood": 50}, cid)
         fresh(app, cid)
+        nraw = len(app.kakeibo.rec()["raw"])
         r = app.buy_for("outfit:negligee", cid)
-        assert "negligee" not in W.owned_ids(app.char(cid)) and app.items.count("outfit:negligee") == 1, r["entry"]["text"]
-        assert ps["money"] == m0 - 7000 and r["bought"]["kept"] and "手元に残った" in r["entry"]["text"], r["entry"]["text"]
-        app.items.add("outfit:negligee", -1)
+        assert "negligee" not in W.owned_ids(app.char(cid)) and app.items.count("outfit:negligee") == 0, r["entry"]["text"]
+        assert ps["money"] == m0 and r["declined"] and r["bought"]["declined"] and not r["bought"]["kept"], r
+        assert "買わずに" in r["entry"]["text"] and "手元に残った" not in r["entry"]["text"] and not (r["entry"].get("money") or {}).get("p"), r["entry"]
+        assert len(app.kakeibo.rec()["raw"]) == nraw and not app.state(cid)["gifts"], "断られた分は家計簿にも贈り物の数にも入らない"
         print("買ってあげる: OK /", r["entry"]["text"].replace("\n", " "))
 
         # ---- 3. アウターを買ってあげる → その場で「いま着てみて」(一度だけ)
