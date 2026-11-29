@@ -121,6 +121,35 @@ def main():
             assert store.load(pp("wo3"))["presence"].get("with") is None and store.load(pp("wo4"))["presence"].get("with") is None,                 "あとで話した / 別の解散は触らない"
             assert patches.run() == [], "二度は当てない"
             print("11/29 のパッチ: OK | 帰り道でも家でもブティックに戻す（あと 30 分）・あとで話していたら触らない・一度だけ")
+        if os.path.exists(real) and "20261129_undo_leave_c036592b9" in open(real, encoding="utf-8").read():
+            # 11/29 19:44: 「またね」で解散したレミリアを, あなたの家に遊びに来ている形に戻す (残っていた時間ぶん). 家にいない・誰かといるなら待つ
+            for f in os.listdir(PDIR):
+                os.remove(os.path.join(PDIR, f))
+            if os.path.exists(store.dpath("patches.json")):
+                os.remove(store.dpath("patches.json"))
+            shutil.copy(real, os.path.join(PDIR, "patch.py"))
+            c = "c036592b9"
+            pp = lambda w: store.dpath("worlds", w, "player.json")  # noqa: E731
+            sp = lambda w: store.dpath("worlds", w, "state", c + ".json")  # noqa: E731
+            lp = lambda w: store.dpath("worlds", w, "log", c + ".json")  # noqa: E731
+            for w in (os.listdir(store.dpath("worlds")) if os.path.isdir(store.dpath("worlds")) else []):
+                shutil.rmtree(store.dpath("worlds", w))
+            os.makedirs(os.path.dirname(sp("wl")), exist_ok=True)
+            os.makedirs(os.path.dirname(lp("wl")), exist_ok=True)
+            store.save(pp("wl"), {"presence": {"mode": "out", "with": None}, "bonds": {c: {"stage": "visit"}}})
+            store.save(sp("wl"), {"params": {}, "override": None})
+            store.save(lp("wl"), [{"id": "x1", "action": "look"}, {"id": "b334456b1dd3", "action": "go_leave"}, {"id": "x2", "action": "_chat"}])
+            assert patches.run() == [], "出かけている: まだ当てない"
+            store.save(pp("wl"), {"presence": {"mode": "none", "with": None}, "bonds": {c: {"stage": "visit"}}})
+            t0 = time.time()
+            r = patches.run()
+            assert r and r[0][0] == "20261129_undo_leave_c036592b9", r
+            w1 = store.load(pp("wl"))["presence"]["with"]
+            assert w1["cid"] == c and w1["mode"] == "guest" and 7800 < w1["until"] - t0 < 7920, w1
+            assert store.load(sp("wl"))["override"]["activity"] == "guest"
+            assert [e["id"] for e in store.load(lp("wl"))] == ["x1", "x2"]
+            assert patches.run() == [], "二度は当てない"
+            print("11/29 19:44 のパッチ: OK | 遊びに来ている形に戻す（残り 2 時間 11 分）・解散の記録を外す・出かけている間は待つ・一度だけ")
 
         # ---------------------------------------------------------------- 更新での扱い (本物の git で)
         # 以前は git の出力全体を strip していて, status の 1 行目 " D patches/…" の行頭の空白が消え,
