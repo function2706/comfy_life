@@ -153,6 +153,8 @@ class Solo:
             if sk not in PRACTICE_BOOK or app.items.count(PRACTICE_BOOK[sk]) <= 0:
                 raise ValueError("その本を持っていません")
             kind, skill = "practice", sk
+        if kind == "read" and app.life.player_state().get("reading") and not app.items.reading_here():
+            raise ValueError("読みかけの本は家に置いてある（カバンに入れておけば外でも読めます）")
         if kind == "read" and app.items.count("novel") <= 0 and not app.life.player_state().get("reading"):
             raise ValueError("読む本がない（小説は本屋や駅前などで買えます）")
         if kind in LEGACY:              # 以前の「散歩・買い物・カフェ」: 外出 + 行き先

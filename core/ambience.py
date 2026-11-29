@@ -302,6 +302,10 @@ class Music(Reactor):
         return MUSIC_LABEL.get(v, "音楽")
 
     def decide(self, char, st, now):
+        with self.app.items.located("house"):
+            return self._decide(char, st, now)
+
+    def _decide(self, char, st, now):
         amb = self.amb
         if amb.watching(now):
             return None
@@ -397,6 +401,10 @@ class Scent(Reactor):
         return s["v"] if s else "off"
 
     def put(self, v, cid):
+        with self.app.items.located("house"):        # 焚くのは家の物 (A59)
+            self._put(v, cid)
+
+    def _put(self, v, cid):
         if v == "off":
             self.amb.stop_scent()
         else:
@@ -404,6 +412,10 @@ class Scent(Reactor):
             self.amb.light(v, how, by=cid)
 
     def decide(self, char, st, now):
+        with self.app.items.located("house"):
+            return self._decide(char, st, now)
+
+    def _decide(self, char, st, now):
         amb = self.amb
         s = amb.scent(now)
         if s:

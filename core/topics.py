@@ -206,12 +206,15 @@ class Topics:
         ps = self.app.life.player_state()
         b = ps.get("reading")
         back = 0.0
+        if b and not self.app.items.reading_here():       # 読みかけの本は家に置いてある (A59)
+            raise ValueError("読みかけの本は家に置いてある（カバンに入れておけば外でも読めます）")
         if not b:
             if self.app.items.count("novel") <= 0:
                 raise ValueError("読む本がない（小説は本屋や駅前などで買えます）")
+            home = self.app.items.home()
             self.app.items.add("novel", -1)
             title, tags = self.pick_genre(BOOK_GENRES, genre)
-            b = ps["reading"] = {"title": title, "tags": tags, "h": 0.0, "t": now}
+            b = ps["reading"] = {"title": title, "tags": tags, "h": 0.0, "t": now, "where": "home" if home else "bag"}
             head = "%sを読み始めた" % title
         else:
             back = min(0.5, 0.25 * max(0.0, (now - b["t"]) / 86400.0 - 1) / 7.0)      # 日を空けたぶん, 少し読み返す

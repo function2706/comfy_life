@@ -915,6 +915,8 @@ class Geo:
                 from .items import PRACTICE_BOOK
                 if app.items.count(PRACTICE_BOOK.get(w[5:], "")) <= 0:
                     raise ValueError("その本を持っていません")
+            elif w.startswith("read") and app.life.player_state().get("reading") and not app.items.reading_here():
+                raise ValueError("読みかけの本は家に置いてある（カバンに入れておけば外でも読めます）")
             elif w.startswith("read") and app.items.count("novel") <= 0 and not app.life.player_state().get("reading"):
                 raise ValueError("読む本がない（小説は本屋や駅前などで買えます）")
             elif not (w.startswith("read") or w.startswith("movie")):

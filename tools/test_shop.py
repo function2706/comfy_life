@@ -14,7 +14,7 @@ import tempfile
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from core import engine, store  # noqa: E402
+from core import items as items_mod, engine, store  # noqa: E402
 from testclock import fix_noon  # noqa: E402
 
 fix_noon(engine)
@@ -28,6 +28,9 @@ def main():
         app = engine.App()
         app.save_settings({"auto_generate": False})
         S, I, P = app.solo, app.items, app.presence
+
+        def held():                          # 置き場所 (家・カバン・外で買った物) を問わない数 (A59)
+            return {i: I.total(i) for i in items_mod.CATALOG if I.total(i)}
         P.rec()["beat"] = P.rec()["input"] = time.time()
         app.life.player_state()["money"] = 50000
 
@@ -41,19 +44,19 @@ def main():
         res = S.shop_tick()
         assert res and res["label"].startswith("スーパー（") and res["total"] == sum(b["price"] for b in res["bought"]), res
         assert P.view(time.time())["shop"]["text"] == res["text"] and S.shop_tick() is None, "一度だけ"
-        n = dict(I.ps()["items"])
+        n = held()
         S.shop_ack()
         assert P.view(time.time())["shop"]["seen"]
         r = app.come_back()["solo"]
-        assert dict(I.ps()["items"]) == n and "買い物をした" in r["text"], (r, n, I.ps()["items"])
+        assert held() == n and "買い物をした" in r["text"], (r, n, held())
         print("済んだ:", res["text"], "/ 合計", res["total"])
 
         # ---- 2. 済む前に店を出る
         I.set_list("detergent", 1)
         S.start("out", place="drugstore")
-        n = dict(I.ps()["items"])
+        n = held()
         r = app.come_back()["solo"]
-        assert r.get("shop_pending") and "途中" in r["text"] and dict(I.ps()["items"]) == n, r
+        assert r.get("shop_pending") and "途中" in r["text"] and held() == n, r
         print("途中:", r["text"])
 
         # ---- 3. ほかの店へ
@@ -116,9 +119,9 @@ def main():
         assert res2["total"] == sum(b["price"] for b in res2["bought"]) and res2["bought"][:len(res["bought"])] == res["bought"]
         assert (I.count("veggies") > n_veg) == bool(got)
         assert S.shop_tick() is None, "一度だけ"
-        n = dict(I.ps()["items"])
+        n = held()
         r = app.come_back()["solo"]
-        assert dict(I.ps()["items"]) == n and r["money"] == -res2["total"] and res2["round_text"] in r["text"], r
+        assert held() == n and r["money"] == -res2["total"] and res2["round_text"] in r["text"], r
         print("買い足し:", r["text"])
 
         # 買い足しの途中で帰る: 前の買い物だけ (何も足さない)
@@ -126,9 +129,9 @@ def main():
         res = at_shop_done()
         I.set_list("veggies", 1)
         S.shop_more()
-        n = dict(I.ps()["items"])
+        n = held()
         r = app.come_back()["solo"]
-        assert dict(I.ps()["items"]) == n and "買い足しは途中でやめた" in r["text"] and r["money"] == -res["total"], r
+        assert held() == n and "買い足しは途中でやめた" in r["text"] and r["money"] == -res["total"], r
         assert I.ps()["shop_list"].get("veggies") == 1, "リストに残る"
         print("買い足し途中:", r["text"])
 

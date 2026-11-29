@@ -550,15 +550,15 @@ class Earn:
         it = items_mod.CATALOG.get(iid)
         if not it or it["kind"] in FLEA_NG:
             raise ValueError("その品は出品できません（食べ物・消耗品は出せません）")
-        if self.app.items.count(iid) < 1:
-            raise ValueError("%sを持っていません" % it["name"])
+        if self.app.items.home_count(iid) < 1:
+            raise ValueError("%sは家にありません（出品するのは家の物から）" % it["name"])
         price = int(price)
         lo = int((self.ship(iid) + 100) / (1 - FLEA_FEE) / 10) * 10        # 送料と手数料で赤字にならない値段から
         if not lo <= price <= it["price"] * 2:
             raise ValueError("値段は %s円〜%s円で（送料と手数料を引いて手元に残るように）" % (format(lo, ","), format(it["price"] * 2, ",")))
         if len(self.flea()) >= 10:
             raise ValueError("出品は 10 個まで")
-        self.app.items.add(iid, -1)
+        self.app.items.home_add(iid, -1)
         x = {"id": "x%d" % int(now * 1000), "iid": iid, "name": it["name"], "icon": it["icon"], "price": price, "t": now,
              "until": now + 30 * 86400}
         self.flea().append(x)
@@ -571,7 +571,7 @@ class Earn:
         if not x:
             raise KeyError("出品が見つかりません")
         fl.remove(x)
-        self.app.items.add(x["iid"], 1)
+        self.app.items.home_add(x["iid"], 1)
         self.L.save_player()
         return x
 
@@ -606,7 +606,7 @@ class Earn:
                     x["name"], format(x["price"], ","), format(net, ",")), t, icon="📦", name="フリマ", money={"p": net})
             elif t >= x["until"]:
                 fl.remove(x)
-                self.app.items.add(x["iid"], 1)
+                self.app.items.home_add(x["iid"], 1)
                 self.app.solo.note("money", "フリマに出していた%sは、売れないまま期限が来たので取り下げた" % x["name"], t, icon="📦", name="フリマ")
 
     # ================================================================== 宝くじ

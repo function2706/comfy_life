@@ -403,6 +403,8 @@ python tools/minigame_lab.py --port 8792 --no-browser
 
 `core/items.py`。品物のカタログ（`CATALOG`: 値段・売っている行き先・種類・好みの印・プレゼント可否）、持ち物（`player.json` の `items`）と買うものリスト（`shop_list`）はワールドごと。
 
+- **家とカバン**（A59 段 1）: `items` = 家の物、`bag` = カバン（家で詰めた物。入れっぱなし。大きさ `items.size` の合計が `BAG_CAP` 10 まで: 1 小 / 3 中（食材・`goods`・服） / 6 お米。上限は詰めるときだけ）、`bag_bought` = 外で買った・もらった物（上限なし）。`Items.count` / `has_kind` / `count_nut` / `use_nut` / `visible` は、家（`activity.at_home`）なら 3 つ全部、外ならカバンと買った物だけを数える。`add` の負は 外: 買った物 → カバン / 家: 家 → 買った物 → カバン の順、正は 外: 買った物 / 家: 家 へ。乗り物・自分の服（`FREE_KINDS`）はいつも家の物で数える。`bag_bought` は家にいるときに `Items.ps()` を読んだ時点で `items` へ片付く。`with items.located(True)` でその間だけ家として数える（閉じていた間 `offline.simulate` を `outdoor` で囲む）、`located("house")` は家に置いてある物だけ（同居相手が焚くお香 `ambience.Scent`）。`home_count` / `home_add` は家の物を直接（フリマ）。`total` は置き場所を問わない数（常備数 `restock`）。読みかけの本 `ps.reading.where`（`home` / `bag`。無ければ `bag`）と `reading_here`。API: `POST /api/items/bag {id, n}`（家だけ）・`POST /api/items/reading {bag}`。`view()` に `at_home`・各品の `home` / `bag` / `bought` / `fits`・外のとき家に置いてある物 `away_home`・`reading`。
+
 - 買い物（`solo.finish` の shopping / cafe、オフラインの流れの買い物）で `items.shop(行き先)`: リストの品がその店にあれば買う（品切れ 12%・値段 ±15%・お金が足りなければ買えない・安い物の衝動買い）。
 - 家での行動: `USES`（料理=食材・お茶=お茶・おやつ=お菓子・掃除=洗剤）。無ければ効き目が落ちる（`MISSING` のひとこと）。焦がす反応（`"taken": true`）でも食材は使う。家事は洗剤、研鑽は `PRACTICE_BOOK` の本で伸びやすい（本は減らない）。
 - プレゼント: `POST /api/gift {item, character}`（`engine.give_item`）。値段 1 万円以上は `expensive_gift`（「重い」と断られたら手元に残る）、それ以外は `gift`。条件キー `liked` / `disliked`（キャラクターの定義の `likes` / `dislikes`、無ければ `items.PERSONA_LIKES`）。反応キー `gift.liked_true` / `gift.disliked_true`（27 性格分）。

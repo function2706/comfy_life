@@ -655,8 +655,14 @@ function renderSoloTab() {
   const near = so.near;
   const sj = v.side_job;
   const bl = (v.blocked || {}).solo;
+  const iv = v.items || {};
+  const bagNow = (iv.items || []).filter((x) => x.bag);
+  const bagLine = iv.at_home !== false ? h('div', { class: 'muted small', style: 'margin:4px 0' },
+    '🎒 カバン: ' + ([...bagNow.map((x) => `${x.icon}${x.name}×${x.bag}`), ...(iv.reading && iv.reading.where === 'bag' ? [`📖${iv.reading.title}`] : [])].join('・') || '空')
+    + '（入れ替えは「持ち物」で。外で使える・渡せるのはカバンの中と、外で買った物だけ）') : null;
   $('#tab-solo').replaceChildren(...[
     callBar(),
+    bagLine,
     soloNow,
     taskNow,
     bl && !busyNow ?h('div', { class: 'blocked-note' }, `⏸ ${bl}`) : null,
@@ -2082,6 +2088,12 @@ const PLACE_LABEL = (id) => ((S.view.outdoor || {}).places || {})[id] ? `${S.vie
 const SL_GROUPS = [['food', '🍚 食べ物', ['food', 'meal']], ['tea', '☕ お茶・おやつ', ['tea', 'sweets']], ['daily', '🧴 日用品・薬', ['detergent', 'medicine']],
   ['book', '📚 本・教材', null], ['clothes', '👗 服', ['outfit']], ['gift', '🎁 小物・プレゼント', null]];
 const slGroup = (it) => (SL_GROUPS.find(([, , ks]) => ks && ks.includes(it.kind)) || (String(it.kind).startsWith('book') ? SL_GROUPS[3] : SL_GROUPS[5]))[0];
+async function bagSet(id, n) {
+  try { await api('/api/items/bag', { id, n }); await refresh(); } catch (e) { toast(e.message, 'err'); }
+}
+async function readingBag(bag) {
+  try { await api('/api/items/reading', { bag }); await refresh(); } catch (e) { toast(e.message, 'err'); }
+}
 async function shopListSet(path, id, qty) {
   try { await api(path, { id, qty }); await refresh(); } catch (e) { toast(e.message, 'err'); }
   if (S.slDlg && S.slDlg.open) drawShopList();
@@ -2126,14 +2138,31 @@ function renderItems() {
   const t = T();
   const canGive = !!(t && (t.available.gift || {}).ok);   // いま目の前にいて, 受け取れる状態か
   const sm = slSummary(iv, cat);
+  const home = iv.at_home !== false;
+  const u = (it) => (it.nut ? '回分' : '');
+  // 家とカバン (A59): 家では全部使えて, カバンに詰める・出すができる. 外ではカバンと, 外で買った物だけ
+  const bagBtns = (it) => (!home || it.free ? '' : h('span', { class: 'row', style: 'gap:4px;align-items:center' },
+    h('span', { class: 'small muted', style: 'white-space:nowrap' }, `🎒${it.bag || 0}`),
+    h('button', { class: 'btn small ghost', disabled: S.busy || !it.bag, title: 'カバンから出す', onclick: () => bagSet(it.id, -1) }, '−'),
+    h('button', { class: 'btn small ghost', disabled: S.busy || !it.home || !it.fits, title: it.fits ? 'カバンに入れる' : 'カバンに入りません',
+      onclick: () => bagSet(it.id, 1) }, '＋')));
+  const where = (it) => (home ? '' : it.bought ? (it.bag ? `（カバン${it.bag}・買った物${it.bought}）` : '（買った物）') : '');
+  const rd = iv.reading;
   box.replaceChildren(
-    h('div', { class: 'pgroup' }, h('h4', {}, '🎒 持ち物'),
+    h('div', { class: 'pgroup' }, h('h4', {}, home ? '🎒 持ち物（家）' : '🎒 いま持っている物（カバン・外で買った物）'),
       iv.items.length ? iv.items.map((it) => h('div', { class: 'row item-row' },
-        h('span', { style: 'flex:1' }, `${it.icon} ${it.name} ×${it.count}${it.nut ? '回分' : ''}`),
+        h('span', { style: 'flex:1' }, `${it.icon} ${it.name} ×${it.count}${u(it)}${where(it)}`),
+        bagBtns(it),
         it.giftable && canGive ? h('button', { class: 'btn small', disabled: S.busy, title: `${t.name}に渡す`,
           onclick: () => giveItem(it.id, t.character) }, `🎁 ${t.name}に渡す`) : ''))
-        : h('p', { class: 'muted small' }, 'なにも持っていない。買うものリストに入れておくと、買い物のときに買ってくる。'),
-      h('p', { class: 'hint' }, '料理は食材、お茶はお茶っ葉・コーヒー豆、おやつはお菓子を使います（無ければありあわせで効き目が落ちる）。家事は洗剤があるとはかどり、研鑽はその分野の本があると伸びやすくなります（本は減りません）。')),
+        : h('p', { class: 'muted small' }, home ? 'なにも持っていない。買うものリストに入れておくと、買い物のときに買ってくる。'
+          : 'カバンは空です。持っていきたい物は、家にいるときにカバンに入れておけます。'),
+      rd ? h('div', { class: 'row item-row' }, h('span', { style: 'flex:1' }, `📖 読みかけ「${rd.title}」${rd.where === 'bag' ? '（カバン）' : '（家）'}`),
+        home ? h('button', { class: 'btn small ghost', disabled: S.busy || (rd.where !== 'bag' && !rd.fits),
+          onclick: () => readingBag(rd.where !== 'bag') }, rd.where === 'bag' ? 'カバンから出す' : 'カバンに入れる') : '') : '',
+      !home && (iv.away_home || []).length ? h('div', { class: 'muted small', style: 'margin-top:6px' },
+        '家に置いてある物: ' + iv.away_home.map((x) => `${x.icon}${x.name}×${x.count}`).join('・')) : '',
+      h('p', { class: 'hint' }, '料理は食材、お茶はお茶っ葉・コーヒー豆、おやつはお菓子を使います（無ければありあわせで効き目が落ちる）。家事は洗剤があるとはかどり、研鑽はその分野の本があると伸びやすくなります（本は減りません）。外（相手の家・仕事・移動中も）で使える・渡せるのは、カバンに入れた物と外で買った物だけです。カバンの中身は家にいるときに入れ替えられ、入れっぱなしにしておけます。外で買った物は、家に帰ると家に片付きます。')),
     h('div', { class: 'pgroup' }, h('div', { class: 'row' }, h('h4', { style: 'margin:0' }, '📝 買うものリスト'), h('div', { class: 'spacer' }),
       h('button', { class: 'btn small primary', onclick: () => openShopList() }, '📝 リストを開く（店ごと・種類ごと）')),
       sm.list.length ? [

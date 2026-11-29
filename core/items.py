@@ -96,6 +96,39 @@ PRACTICE_BOOK = {"talk": "book_talk", "touch": "book_touch", "cook": "book_cook"
                  "write": "book_write"}
 
 
+FREE_KINDS = ("vehicle", "clothes")      # 場所に縛られない品 (乗り物は置き場所を geo が持つ. 自分の服は家の服)
+BAG_CAP = 10                             # カバンに入る大きさの合計 (数字は画面に出さない)
+READING_SIZE = 1                         # 読みかけの本
+SIZE_KIND = {"food": 3, "goods": 3, "outfit": 3}       # 種類ごとの大きさ (無ければ 1 = 小)
+SIZE_ID = {"rice": 6, "novel": 1, "hairpin": 1, "necklace": 1, "cake": 3, "fruit": 3, "bread": 1, "eggs_tofu": 3}
+
+
+def size(iid):
+    """カバンに入れたときの大きさ (1 = 小: 本・お菓子・薬・飲み物・小物 / 3 = 中: 食材・花束・ぬいぐるみ・服 / 6 = 大: お米)."""
+    if iid in SIZE_ID:
+        return SIZE_ID[iid]
+    if str(iid).startswith("outfit:"):
+        return 3
+    return SIZE_KIND.get(CATALOG.get(iid, {}).get("kind"), 1)
+
+
+_LOC = __import__("threading").local()
+
+
+class _Located:
+    def __init__(self, home):
+        self.home = home
+
+    def __enter__(self):
+        self.prev = getattr(_LOC, "home", None)
+        _LOC.home = self.home
+        return self
+
+    def __exit__(self, *a):
+        _LOC.home = self.prev
+        return False
+
+
 def sold_at(it, place):
     """その行き先で売っているか: 種類として売っていて (CATALOG の places は種類), その店が置いていないものでない (A10)."""
     return places_mod.kind_of(place) in it["places"] and it["id"] not in places_mod.lacks(place)
@@ -110,18 +143,83 @@ class Items:
         ps.setdefault("items", {})
         ps.setdefault("shop_list", {})
         ps.setdefault("stock", {})
+        ps.setdefault("bag", {})
+        ps.setdefault("bag_bought", {})
+        if ps["bag_bought"] and self._loc() is None and self.home():
+            self._unpack(ps)
         return ps
 
     def save(self):
         self.app.life.save_player()
 
+    # ------------------------------------------------------------------ 家とカバン (A59 段 1)
+    # 家の物 = items (いままでの持ち物そのまま). カバン = bag (家で詰めた物. 外出をまたいで入れっぱなし. 大きさの上限あり).
+    # 袋 = bag_bought (外で買った・もらった物. 上限なし. 家にいるときに読んだ時点で家の物へ片付く).
+    # 外 (家以外. 相手の家・仕事・移動中も) で使えるのはカバンと袋だけ. 家では全部. 乗り物・自分の服は場所に縛られない.
+    def _loc(self):
+        return getattr(_LOC, "home", None)
+
+    def located(self, home=True):
+        """場所を一時的に決める (閉じていた間の家での行動など. いまの居場所ではなく, その時刻の居場所で数える).
+        home="house": 家に置いてある物だけ (あなたの留守に, 同居相手が家の物を使う. カバンはあなたと一緒に外)."""
+        return _Located(home)
+
+    def home(self):
+        loc = self._loc()
+        if loc is not None:
+            return loc
+        try:
+            return self.app.activity.at_home()
+        except Exception:  # noqa: BLE001 - 居場所が分からない (起動の途中など) ときは家とみなす (いままでどおり)
+            return True
+
+    @staticmethod
+    def free(iid):
+        return CATALOG.get(iid, {}).get("kind") in FREE_KINDS
+
+    def _unpack(self, ps):
+        for i, n in ps["bag_bought"].items():
+            if n > 0:
+                ps["items"][i] = ps["items"].get(i, 0) + n
+        ps["bag_bought"] = {}
+        self.save()
+
+    def _pools(self, iid=None, ps=None):
+        """いま使える置き場所 (減らす順)."""
+        ps = ps or self.ps()
+        if (iid is not None and self.free(iid)) or self._loc() == "house":
+            return [ps["items"]]
+        if self.home():
+            return [ps["items"], ps["bag_bought"], ps["bag"]]
+        return [ps["bag_bought"], ps["bag"]]
+
+    def visible(self):
+        """いま使える持ち物 {id: 数} (家なら全部, 外ならカバンと袋. 乗り物・自分の服はどこでも)."""
+        ps = self.ps()
+        out = {}
+        for pool in self._pools(ps=ps):
+            for i, n in pool.items():
+                if n > 0:
+                    out[i] = out.get(i, 0) + n
+        for i, n in ps["items"].items():
+            if self.free(i) and n > 0 and i not in out:
+                out[i] = n
+        return out
+
     def count(self, iid):
+        ps = self.ps()
+        return int(sum(p.get(iid, 0) for p in self._pools(iid, ps)))
+
+    def total(self, iid):
+        """どこにあるかを問わない数 (常備数の見張り)."""
+        ps = self.ps()
+        return int(ps["items"].get(iid, 0) + ps["bag"].get(iid, 0) + ps["bag_bought"].get(iid, 0))
+
+    def home_count(self, iid):
         return int(self.ps()["items"].get(iid, 0))
 
-    def has_kind(self, kind):
-        return next((i for i, n in self.ps()["items"].items() if n > 0 and CATALOG.get(i, {}).get("kind") == kind), None)
-
-    def add(self, iid, n=1):
+    def home_add(self, iid, n=1):
+        """家の物を直接増やす・減らす (フリマ: 家から出品し, 戻るのも家)."""
         inv = self.ps()["items"]
         inv[iid] = inv.get(iid, 0) + n
         if inv[iid] <= 0:
@@ -130,18 +228,96 @@ class Items:
             self.restock(iid)
         self.save()
 
+    def has_kind(self, kind):
+        return next((i for i, n in self.visible().items() if n > 0 and CATALOG.get(i, {}).get("kind") == kind), None)
+
+    def add(self, iid, n=1):
+        ps = self.ps()
+        if n >= 0:
+            inv = ps["items"] if self.free(iid) or self.home() else ps["bag_bought"]
+            inv[iid] = inv.get(iid, 0) + n
+        else:
+            left = -n
+            for pool in self._pools(iid, ps):
+                take = min(left, pool.get(iid, 0))
+                if take > 0:
+                    pool[iid] -= take
+                    left -= take
+                if pool.get(iid, 1) <= 0:
+                    pool.pop(iid, None)
+                if left <= 0:
+                    break
+        if n < 0:
+            self.restock(iid)
+        self.save()
+
     def count_nut(self, nut):
         """その栄養の食材が何回分あるか (自炊)."""
-        return sum(n for i, n in self.ps()["items"].items() if CATALOG.get(i, {}).get("nut") == nut)
+        return sum(n for i, n in self.visible().items() if CATALOG.get(i, {}).get("nut") == nut)
 
     def use_nut(self, nut):
         """その栄養の食材を 1 回分使う (安いものから). 使えたら品物の id."""
-        ids = sorted((i for i, n in self.ps()["items"].items() if n > 0 and CATALOG.get(i, {}).get("nut") == nut),
+        ids = sorted((i for i, n in self.visible().items() if n > 0 and CATALOG.get(i, {}).get("nut") == nut),
                      key=lambda i: CATALOG[i]["price"] / float(CATALOG[i].get("servings", 1)))
         if ids:
             self.add(ids[0], -1)
             return ids[0]
         return None
+
+    # カバンの出し入れ (家にいるときだけ)
+    def bag_load(self):
+        ps = self.ps()
+        r = ps.get("reading")
+        return sum(size(i) * n for i, n in ps["bag"].items() if n > 0) + (READING_SIZE if r and r.get("where", "bag") == "bag" else 0)
+
+    def bag_put(self, iid, n=1):
+        """家の物をカバンに入れる (n > 0) / カバンから出す (n < 0)."""
+        if iid not in CATALOG or self.free(iid):
+            raise ValueError("それはカバンに入れるものではありません")
+        if not self.home():
+            raise ValueError("カバンの中身を入れ替えられるのは、家にいるときだけです")
+        ps = self.ps()
+        n = int(n)
+        if n > 0:
+            if ps["items"].get(iid, 0) < n:
+                raise ValueError("家に%sがありません" % CATALOG[iid]["name"])
+            if self.bag_load() + size(iid) * n > BAG_CAP:
+                raise ValueError("カバンに入りません")
+            ps["items"][iid] -= n
+            if ps["items"][iid] <= 0:
+                ps["items"].pop(iid)
+            ps["bag"][iid] = ps["bag"].get(iid, 0) + n
+        elif n < 0:
+            if ps["bag"].get(iid, 0) < -n:
+                raise ValueError("カバンに%sは入っていません" % CATALOG[iid]["name"])
+            ps["bag"][iid] += n
+            if ps["bag"][iid] <= 0:
+                ps["bag"].pop(iid)
+            ps["items"][iid] = ps["items"].get(iid, 0) - n
+        self.save()
+        return self.view()
+
+    def reading_here(self):
+        """読みかけの本が, いまここで読めるか (家か, カバンに入っているとき. 置き場所の無い古い記録はカバン)."""
+        r = self.ps().get("reading")
+        return bool(r) and (self.home() or r.get("where", "bag") == "bag")
+
+    def reading_put(self, into_bag):
+        """読みかけの本をカバンに入れる / 出す (家にいるときだけ)."""
+        ps = self.ps()
+        r = ps.get("reading")
+        if not r:
+            raise ValueError("読みかけの本はありません")
+        if not self.home():
+            raise ValueError("カバンの中身を入れ替えられるのは、家にいるときだけです")
+        if into_bag and r.get("where", "bag") != "bag":
+            if self.bag_load() + READING_SIZE > BAG_CAP:
+                raise ValueError("カバンに入りません")
+            r["where"] = "bag"
+        elif not into_bag:
+            r["where"] = "home"
+        self.save()
+        return self.view()
 
     @staticmethod
     def catalog_name(iid):
@@ -182,7 +358,7 @@ class Items:
         """常備数を下回っていれば, 足りない分 (買う単位で) を買うものリストに. 入れた数を返す (足りていれば 0)."""
         ps = self.ps()
         want = int(ps["stock"].get(iid, 0))
-        lack = want - self.count(iid)
+        lack = want - self.total(iid)
         if lack <= 0:
             return 0
         per = int(CATALOG[iid].get("servings", 1))
@@ -192,7 +368,7 @@ class Items:
         ps["shop_list"][iid] = min(99, need)
         trace = getattr(self.app, "trace", None)
         if trace:
-            trace.add("items", "常備数を下回ったので買うものリストへ", item=iid, stock=want, have=self.count(iid), list=need)
+            trace.add("items", "常備数を下回ったので買うものリストへ", item=iid, stock=want, have=self.total(iid), list=need)
         return need
 
     # ------------------------------------------------------------------ 買い物
@@ -305,7 +481,18 @@ class Items:
 
     def view(self):
         ps = self.ps()
-        return {"items": [dict(CATALOG[i], count=n) for i, n in sorted(ps["items"].items()) if i in CATALOG and n > 0],
+        home = self.home()
+        vis = self.visible()
+        r = ps.get("reading")
+        return {"items": [dict(CATALOG[i], count=n, home=int(ps["items"].get(i, 0)), bag=int(ps["bag"].get(i, 0)),
+                               bought=int(ps["bag_bought"].get(i, 0)), free=self.free(i),
+                               fits=self.bag_load() + size(i) <= BAG_CAP)
+                          for i, n in sorted(vis.items()) if i in CATALOG and n > 0],
+                "at_home": home,
+                "away_home": [dict(CATALOG[i], count=n) for i, n in sorted(ps["items"].items())
+                              if not home and i in CATALOG and n > 0 and not self.free(i)],     # 外にいるあいだ, 家に置いてある物
+                "reading": {"title": r.get("title"), "where": r.get("where", "bag"),
+                            "fits": self.bag_load() + READING_SIZE <= BAG_CAP} if r else None,
                 "shop_list": [dict(CATALOG[i], want=n) for i, n in sorted(ps["shop_list"].items()) if i in CATALOG],
                 "stock": {i: n for i, n in ps["stock"].items() if i in CATALOG},
                 "in_debt": self.app.life.in_debt()}

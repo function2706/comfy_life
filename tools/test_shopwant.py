@@ -161,12 +161,12 @@ def main():
         assert sm["place"] == "mall"
         assert not app.shopwant.tick(char, st, time.time() + 1) or st["shop_me"]["t"] == sm["t"]
         # 当たり: 期限が来たら買って渡してくれる
-        inv0, hm0 = dict(app.items.ps()["items"]), hm["a"]
+        inv0, hm0 = app.items.visible(), hm["a"]      # 外でもらった物は袋に入る (A59)
         st["shop_me"] = {"place": "mall", "t": time.time(), "due": time.time() - 1}
         app.tick(cid)
         e = app.log(cid)[-1]
         assert e.get("shop_talk") in ("give", "give_return"), e
-        got = [i for i, n in app.items.ps()["items"].items() if n > inv0.get(i, 0)]
+        got = [i for i, n in app.items.visible().items() if n > inv0.get(i, 0)]
         assert len(got) == 1 and hm["a"] == hm0 - next(x["price"] for x in app.shop_gift_view(char, st)["items"] if x["id"] == got[0]), got
         it = items_mod.CATALOG[got[0]]
         assert it["giftable"] and it["kind"] != "outfit" and not set(it["tags"]) & set(sw_mod.NO_FOR_YOU)

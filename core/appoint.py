@@ -1017,8 +1017,9 @@ class Appoint:
         self.save()
         key = "care_call_want" if want else "care_call"
         text = app.chat.line(char, key, {"items": app.care.want_text(want)})
-        if not self._by_phone(char, st, x, "care", "appoint_invite", text + "（看病・%sの家・%s）" % (char.get("name", ""), fmt_when(t, now)), now):
-            app.chat.add(cid, "her", text + "（看病・%sの家・%s）" % (char.get("name", ""), fmt_when(t, now)), kind="appoint_invite",
+        note = "（看病・%sの家・%s。持っていく物は、家でカバンに入れるか途中の店で）" % (char.get("name", ""), fmt_when(t, now))
+        if not self._by_phone(char, st, x, "care", "appoint_invite", text + note, now):
+            app.chat.add(cid, "her", text + note, kind="appoint_invite",
                          t=now, appoint=x["id"])
         app.picked_up_phone(char, st, now)
         app.save_state(cid)

@@ -270,6 +270,12 @@ def route(method, path, q, body):
             return a.items.set_list(b["id"], int(b.get("qty", 0)))
         if path == "/api/items/stock":
             return a.items.set_stock(b["id"], int(b.get("qty", 0)))
+        if path == "/api/items/bag":             # カバンに入れる (n > 0) / 出す (n < 0). 家にいるときだけ (A59)
+            with a.lock:
+                return a.items.bag_put(b["id"], int(b.get("n", 0)))
+        if path == "/api/items/reading":         # 読みかけの本をカバンに入れる / 出す
+            with a.lock:
+                return a.items.reading_put(bool(b.get("bag")))
         if path == "/api/money/talk":
             return a.moneytalk.respond(b["choice"])
         if path == "/api/quarrel/respond":

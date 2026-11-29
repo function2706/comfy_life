@@ -315,7 +315,8 @@ class Outdoor:
                                                    if home_at - t_out >= 300 or t_out != beat else ""))
         p["pos"] = places_mod.HOME_ME
         # オフラインモード: 閉じていた間は, 予定 (勤務時間) に沿って過ごした
-        rep = app.offline.simulate(home_at, now, start=start, lead=lead)
+        with app.items.located(home=True):        # 閉じていた間の家での行動は家の物で (いまの居場所ではなく. A59)
+            rep = app.offline.simulate(home_at, now, start=start, lead=lead)
         if not msgs and not rep:
             return None
         if rep:

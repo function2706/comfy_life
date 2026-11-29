@@ -81,6 +81,7 @@ def main():
 
         # ---- 4. 移動中に読む (電車・バス・タクシーだけ. 座っていられた時間ぶん)
         ps.pop("reading", None)
+        app.items.bag_put("novel", 1)                 # 外で読むのはカバンの本 (A59)
         with app.lock:
             app.solo.start("out", place="mall", how="transit")
         tr = app.geo.travel()
