@@ -4299,6 +4299,21 @@
   ],
   "home.out_leave": [
    "……じゃあ、帰る"
+  ],
+  "home.busy_ok": [
+   "……どうぞ"
+  ],
+  "home.busy_no": [
+   "……今は、やだ"
+  ],
+  "home.busy_leave": [
+   "……じゃあ、帰る"
+  ],
+  "home.live_out_no": [
+   "……行かないで"
+  ],
+  "home.live_busy_no": [
+   "……今は、こっちにいて"
   ]
  }
 }
