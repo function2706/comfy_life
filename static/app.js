@@ -1324,10 +1324,12 @@ function colorDots(variants, onchange) {
   box.value = cur.id;
   return box;
 }
-// 服の売り場の区分のタブ (S35): 服 (kind = outfit) は区分ごと (一式のうち衣装はコスプレ) に分け, 選んだタブの品だけ並べる. ほかの品はそのまま
-const SHOP_TABS = ['hat', 'top', 'onepiece', 'bottom', 'legwear', 'shoes', 'acc', 'lingerie', 'outer', 'set', 'costume'];
-const shopTab = (it) => (it.okind === 'costume' ? 'costume' : it.outer ? 'outer' : it.slot || 'set');
-const tabName = (k) => (k === 'costume' ? 'コスプレ' : k === 'set' ? '一式' : slotName(k) || k);
+// 服の売り場の区分のタブ (S35): 服 (kind = outfit) は区分ごと (一式はドレス類・コスプレ・一式に. S62) に分け, 選んだタブの品だけ並べる. ほかの品はそのまま
+const SHOP_TABS = ['hat', 'top', 'onepiece', 'bottom', 'legwear', 'shoes', 'acc', 'lingerie', 'outer', 'dress', 'set', 'costume'];
+const GROUP_NAME = { dress: 'ドレス類', costume: 'コスプレ' };
+const setTab = (slot, group) => (!slot || slot === 'set' ? (GROUP_NAME[group] ? group : 'set') : slot);
+const shopTab = (it) => (it.outer ? 'outer' : setTab(it.slot, it.ogroup));
+const tabName = (k) => GROUP_NAME[k] || (k === 'set' ? '一式' : slotName(k) || k);
 // 店の品のうち服は服の棚に, ほかは 1 行ずつ (S37)
 function clothesTabs(list, rowFn, redraw, key = 'shop') {
   const cl = list.filter((it) => it.kind === 'outfit'), rest = list.filter((it) => it.kind !== 'outfit');
@@ -1339,8 +1341,7 @@ function clothesTabs(list, rowFn, redraw, key = 'shop') {
 // key: 絞り込みと選んだ服を覚える名前 (S.cz[key]. 描き直しても戻らない). list: 服 (店の品・持っている服・服の一覧).
 // opts: tab(it) 区分のタブ / owned(it) 持っているか (渡すと「持っている服だけ」が出る) / ownDefault / detail(it) 選んだ服の操作 /
 //       redraw 全体の描き直し / sub(it) タイルの下の行 / note(tab) タブの説明
-const clothTab = (it) => (it.okind === 'costume' || it.kind === 'costume' ? 'costume'
-  : it.outer || it.kind === 'outer' || it.slot === 'outer' ? 'outer' : it.slot || 'set');
+const clothTab = (it) => (it.outer || it.kind === 'outer' || it.slot === 'outer' ? 'outer' : setTab(it.slot, it.ogroup || it.group));
 function closet(key, list, opts = {}) {
   S.cz = S.cz || {};
   const O = (S.boot || {}).outfits || {};
@@ -1399,8 +1400,7 @@ function renderDress() {
   if (!t) { $('#tab-dress').replaceChildren(); return; }
   const d = t.dress;
   const own = (t.wardrobe || []).map((o) => Object.assign({}, o, { id: o.key || o.id }));
-  const items = own.filter((o) => o.kind !== 'outer' && (o.slot || 'set') === 'set');
-  const parts = own.filter((o) => o.kind !== 'outer' && o.slot && o.slot !== 'set');
+  const parts = own.filter((o) => o.kind !== 'outer' && o.slot && (o.slot !== 'set' || GROUP_NAME[o.group]));   // ドレス類・コスプレも組み合わせに入る (S62)
   const ty = t.tryon;
   $('#tab-dress').replaceChildren(
     ty ? h('div', { class: 'cat' }, h('div', { class: 'cat-title' }, '買ってあげたアウター'),
@@ -1416,8 +1416,8 @@ function renderDress() {
     d.place_ok === false ? '' : h('div', { class: 'row', style: 'flex-wrap:wrap;gap:6px' },
       h('button', { class: 'btn small' + (d.current === '' ? ' primary' : ''), disabled: !d.can || S.busy, title: 'スケジュール通りの服に戻す',
         onclick: () => doAct('_dress', '') }, '🔄 おまかせ')),
-    items.length || parts.length || d.place_ok === false ? '' : h('p', { class: 'muted small' }, '持っている服がありません。店で服を買って贈るか、設定 → キャラクター → 着せ替え で持たせられます。'),
-    d.place_ok === false || !parts.length ? '' : coordPicker(t, d, parts),
+    own.length || d.place_ok === false ? '' : h('p', { class: 'muted small' }, '持っている服がありません。店で服を買って贈るか、設定 → キャラクター → 着せ替え で持たせられます。'),
+    d.place_ok === false || !parts.length ? '' : coordComposer(t, d, parts),
     own.length ? closet('dress', own, { redraw: renderDress, detail: (o) => dressDetail(t, d, o),
       note: (k) => (k === 'outer' ? '出かけるとき、季節が合えば本人が羽織ります（こちらからは着せられません）' : '') }) : '',
     d.place_ok === false ? '' : h('p', { class: 'hint', style: 'margin-top:12px' }, t.dress_reset_on_sleep !== false
@@ -1426,17 +1426,33 @@ function renderDress() {
   );
 }
 
-// 部品で合わせる (S30 → S37): 服の棚で選んだ部品を「コーデに入れる」と, この下書きに区分ごとに入る. 「この組み合わせで」で着てもらう.
-// 下書きは S.coordDraft (相手ごと). ワンピースを入れるとトップス・ボトムスを外す (逆も)
-// コーデの鍵: アクセサリーは 3 つまで (acc・acc2・acc3. S37)
+// コーデを組む (S30 → S37 → S62): プリセット (ドレス類・コスプレ) と部品を, 区分ごとの枠に入れて組み合わせ, 「この組み合わせで頼む」.
+// 枠は空でも並べる (棚で選んだ服がどこに入ったか見える). 空の枠の「＋」で, 下の服の棚をその区分のタブにする.
+// プリセット: ドレス類にはハット・ソックス・靴・アクセサリー・ランジェリー, コスプレにはアクセサリーだけ重ねられる (core/wardrobe.layer_ok と同じ).
+// 重ねられない枠は灰色で理由を出し, そこへ服を入れるとプリセットと入れ替わる. コスプレは「テーマ + 装飾」: 装飾 (deco) は 1 つずつ外せる.
+// 下書きは S.coordDraft (相手ごと. コーデの鍵: アクセサリーは acc・acc2・acc3) と S.coordOff (外した装飾).
+// 下書きは, いま着ている服 (d.base: 頼んだ服か本人が選んだ服. 組み合わせで表せるとき) から始める. 着ている服が変われば始め直す
 const ACC_KEYS = ['acc', 'acc2', 'acc3'];
-const COORD_SLOTS = ['hat', 'top', 'onepiece', 'bottom', 'legwear', 'shoes', ...ACC_KEYS, 'lingerie'];
+const COORD_SLOTS = ['set', 'hat', 'top', 'onepiece', 'bottom', 'legwear', 'shoes', ...ACC_KEYS, 'lingerie'];
+const COMPOSE_ROWS = ['set', 'hat', 'top', 'onepiece', 'bottom', 'legwear', 'shoes', 'acc', 'lingerie'];
 const keySlot = (k) => (ACC_KEYS.includes(k) ? 'acc' : k);
+const layerOk = (group, slot) => (group === 'dress' ? ['hat', 'legwear', 'shoes', 'acc', 'lingerie'].includes(slot) : group === 'costume' && slot === 'acc');
+const ownItem = (t, key) => (t.wardrobe || []).find((x) => x.key === key) || {};
+const ownGroup = (t, key) => ownItem(t, key).group || '';
 const coordDraft = (t, d) => {
   S.coordDraft = S.coordDraft || {};
-  return (S.coordDraft[t.character] = S.coordDraft[t.character] || Object.assign({}, d.coord || {}));
+  S.coordOff = S.coordOff || {};
+  S.coordBase = S.coordBase || {};
+  const base = JSON.stringify([d.base || d.coord || {}, d.off || []]);
+  if (!S.coordDraft[t.character] || S.coordBase[t.character] !== base) coordReset(t, d);
+  return S.coordDraft[t.character];
 };
-// o.slot には鍵 (acc2 など) も来る (下書きの札の ✕). アクセサリーは空いている鍵に入れ, 外したら acc から詰め直す
+function coordReset(t, d, empty) {
+  S.coordDraft[t.character] = empty ? {} : Object.assign({}, d.base || d.coord || {});
+  S.coordOff[t.character] = empty ? [] : [...(d.off || [])];
+  S.coordBase[t.character] = JSON.stringify([d.base || d.coord || {}, d.off || []]);
+}
+// o.slot には鍵 (acc2 など) も来る (枠の ✕). アクセサリーは空いている鍵に入れ, 外したら acc から詰め直す
 function coordPut(t, d, o, on) {
   const cd = coordDraft(t, d);
   const k = o.key || o.id;
@@ -1446,50 +1462,114 @@ function coordPut(t, d, o, on) {
     else if (!accs.includes(k) && accs.length < ACC_KEYS.length) accs.push(k);
     ACC_KEYS.forEach((x, i) => { if (accs[i]) cd[x] = accs[i]; else delete cd[x]; });
   } else if (!on) delete cd[o.slot];
-  else {
+  else if (o.slot === 'set') {
+    cd.set = k;
+    Object.keys(cd).forEach((x) => { if (x !== 'set' && !layerOk(o.group, keySlot(x))) delete cd[x]; });
+  } else {
     cd[o.slot] = k;
     if (o.slot === 'onepiece') { delete cd.top; delete cd.bottom; }
     if (o.slot === 'top' || o.slot === 'bottom') delete cd.onepiece;
+    if (cd.set && !layerOk(ownGroup(t, cd.set), o.slot)) delete cd.set;
   }
+  if (!cd.set) S.coordOff[t.character] = [];
+  if (o.slot === 'set' && on) S.coordOff[t.character] = [];
   renderDress();
 }
-function coordPicker(t, d, parts) {
+// 下書きの上下が欠けているときの注意 (頼むことはできる)
+function coordGap(cd) {
+  const has = (...ks) => ks.some((k) => cd[k]);
+  return [has('top', 'onepiece', 'set') ? '' : '上を着ていない', has('bottom', 'onepiece', 'set') ? '' : '下をはいていない'].filter(Boolean);
+}
+// 枠が重ねられない理由 (無ければ '')
+function coordBlock(t, cd, row) {
+  const g = cd.set ? ownGroup(t, cd.set) : '';
+  if (row !== 'set' && g && !layerOk(g, row)) return g === 'dress' ? 'ドレスで覆う' : 'コスプレには重ねない';
+  if ((row === 'top' || row === 'bottom') && cd.onepiece) return 'ワンピースで覆う';
+  return '';
+}
+// 空の枠の「＋」: 下の服の棚をその区分のタブにする
+function closetTo(tab) {
+  S.cz = S.cz || {};
+  S.cz.dress = Object.assign(S.cz.dress || { q: '', own: false, season: false, style: '' }, { tab, sel: null, selRef: null });
+  renderDress();
+  const el = document.querySelector('#tab-dress .closet');
+  if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+const coordPick = (t, d) => Object.fromEntries(Object.entries(coordDraft(t, d)).filter(([, k]) => k && ownItem(t, k).key));
+const coordAsk = (t, d) => h('button', { class: 'btn small primary', disabled: !d.can || S.busy || !Object.keys(coordPick(t, d)).length,
+  onclick: () => doAct('_dress', { coord: coordPick(t, d), off: S.coordOff[t.character] || [] }) }, 'この組み合わせで頼む');
+function coordComposer(t, d, parts) {
   const cd = coordDraft(t, d);
-  const pick = () => Object.fromEntries(Object.entries(cd).filter(([sl, k]) => k && parts.some((o) => o.key === k)));
-  const chips = COORD_SLOTS.filter((sl) => cd[sl]).map((sl) => {
-    const o = parts.find((x) => x.key === cd[sl]) || {};
-    return h('span', { class: 'coord-chip' }, h('span', { class: 'muted' }, slotName(keySlot(sl))), ' ', swatch(o.color), ' ', o.base_name || o.name || cd[sl],
-      h('button', { class: 'btn ghost small', title: '外す', style: 'padding:0 5px', onclick: () => coordPut(t, d, { slot: sl }, false) }, '✕'));
+  const off = S.coordOff[t.character];
+  const has = (sl) => parts.some((o) => keySlot(o.slot) === sl);
+  const chip = (key, label) => {
+    const o = ownItem(t, cd[key]);
+    return h('span', { class: 'coord-chip' }, label ? h('span', { class: 'muted' }, label) : '', swatch(o.color), ' ', o.base_name || o.name || cd[key],
+      h('button', { class: 'btn ghost small', title: '外す', style: 'padding:0 5px', onclick: () => coordPut(t, d, { slot: key }, false) }, '✕'));
+  };
+  const plus = (tab, label) => h('button', { type: 'button', class: 'btn ghost small', onclick: () => closetTo(tab) }, label);
+  const rows = COMPOSE_ROWS.map((row) => {
+    const why = coordBlock(t, cd, row);
+    let body;
+    if (row === 'set') {
+      const o = ownItem(t, cd.set);
+      body = cd.set ? [chip('set', GROUP_NAME[o.group] + ' '),
+        (o.deco || []).length ? h('div', { class: 'coord-deco' }, h('span', { class: 'muted small' }, '装飾'),
+          o.deco.map((x) => h('button', { type: 'button', class: 'btn small ' + (off.includes(x.pos) ? 'ghost deco-off' : ''), title: off.includes(x.pos) ? '付ける' : '外す',
+            onclick: () => { S.coordOff[t.character] = off.includes(x.pos) ? off.filter((y) => y !== x.pos) : [...off, x.pos]; renderDress(); } }, x.name))) : '']
+        : ['dress', 'costume'].filter((g) => parts.some((p) => p.slot === 'set' && p.group === g)).map((g) => plus(g, `＋ ${GROUP_NAME[g]}`));
+      if (!cd.set && !body.length) body = [h('span', { class: 'muted small' }, '持っていない')];
+    } else if (why) body = [h('span', { class: 'muted small' }, `（${why}）`)];
+    else if (row === 'acc') {
+      const n = ACC_KEYS.filter((k) => cd[k]).length;
+      body = [...ACC_KEYS.filter((k) => cd[k]).map((k) => chip(k)), n < ACC_KEYS.length ? (has('acc') ? plus('acc', '＋') : h('span', { class: 'muted small' }, '持っていない')) : ''];
+    } else body = [cd[row] ? chip(row) : has(row) ? plus(row, '＋') : h('span', { class: 'muted small' }, '持っていない')];
+    return h('div', { class: 'coord-row' + (why ? ' off' : '') }, h('span', { class: 'coord-lab muted small' }, row === 'set' ? 'プリセット' : slotName(row)), h('span', { class: 'coord-val' }, ...body));
   });
+  const gap = Object.keys(cd).length ? coordGap(cd) : [];
   return h('div', { class: 'coord-pick', style: 'margin-top:10px' },
-    h('div', { class: 'sect' }, '🧩 部品で合わせる', d.current === 'coord' ? h('span', { class: 'muted small' }, '（いまは組み合わせを着ている）') : ''),
-    h('div', { class: 'coord-bar' }, chips.length ? chips : h('span', { class: 'muted small' }, '下の服の棚で部品を選んで「コーデに入れる」')),
+    h('div', { class: 'row', style: 'flex-wrap:wrap;gap:6px;align-items:center' },
+      h('div', { class: 'sect', style: 'margin:0' }, '🧩 コーデを組む'),
+      d.current === 'coord' ? h('span', { class: 'muted small' }, '（いまは組み合わせを着ている）') : '',
+      h('span', { style: 'flex:1' }),
+      h('button', { type: 'button', class: 'btn ghost small', title: 'いま着ている服に戻す', onclick: () => { coordReset(t, d); renderDress(); } }, 'いまの服から'),
+      h('button', { type: 'button', class: 'btn ghost small', onclick: () => { coordReset(t, d, true); renderDress(); } }, '空にする')),
+    !Object.keys(d.base || {}).length && d.wearing ? h('div', { class: 'muted small' }, `いまの服（${d.wearing}）は組み合わせに入れられないので、空から組みます`) : '',
+    h('div', { class: 'coord-slots' }, rows),
+    gap.length ? h('div', { class: 'small coord-gap' }, `※ ${gap.join('・')}組み合わせです`) : '',
     h('div', { class: 'row', style: 'margin-top:4px;flex-wrap:wrap' },
-      h('button', { class: 'btn small primary', disabled: !d.can || S.busy || !Object.keys(pick()).length,
-        onclick: () => doAct('_dress', { coord: pick() }) }, 'この組み合わせで'),
+      coordAsk(t, d),
       h('span', { class: 'muted small', style: 'margin-left:8px' }, '靴は外にいるときだけ、ランジェリーは上に何も着ていないときだけ絵に出ます')));
 }
-// 服の棚で選んだ服の操作 (お願い): 一式は着てもらう, 部品はコーデに入れる・外す, アウターは見るだけ
+// 服の棚で選んだ服の操作 (お願い): 部品・ドレス類・コスプレはコーデに入れる・外す. 一式 (組み合わせられない服) は着てもらう. アウターは見るだけ
 function dressDetail(t, d, o) {
   const tip = (o.when ? '条件: ' + o.when + ' / ' : '') + (o.bold ? `大胆さ ${o.bold}（着てくれるかは仲・気分・性格しだい）` : '');
   const head = h('div', { class: 'row', style: 'flex-wrap:wrap;gap:4px 8px' }, h('b', {}, `${o.icon || '👕'} ${o.base_name || o.name}${boldMark(o.bold)}`),
     swatch(o.color), o.color ? h('span', { class: 'muted small' }, colorName(o.color)) : '',
     h('span', { class: 'muted small' }, OWNED_FROM[o.owned_from] || ''));
   if (o.kind === 'outer') return [head];
-  if ((o.slot || 'set') === 'set') {
+  const isSet = (o.slot || 'set') === 'set';
+  const tipRow = tip ? h('span', { class: 'muted small' }, tip) : '';
+  if (isSet && !GROUP_NAME[o.group]) {
     return [head, h('div', { class: 'row', style: 'margin-top:6px;flex-wrap:wrap;gap:6px' },
       h('button', { class: 'btn small primary', disabled: !d.can || !d.items[o.id] || S.busy, title: tip || o.pos || '', onclick: () => doAct('_dress', o.id) },
-        d.current === o.id ? 'いま着ている' : 'これを着てもらう'),
-      tip ? h('span', { class: 'muted small' }, tip) : '')];
+        d.current === o.id ? 'いま着ている' : 'これを着てもらう'), tipRow),
+      h('div', { class: 'muted small' }, '一式はほかの服と組み合わせられません')];
   }
   const cd = coordDraft(t, d);
   const acc = o.slot === 'acc', accs = ACC_KEYS.map((x) => cd[x]).filter(Boolean);
   const inIt = acc ? accs.includes(o.key) : cd[o.slot] === o.key;
   const full = acc && !inIt && accs.length >= ACC_KEYS.length;
+  const sg = cd.set && !isSet ? ownGroup(t, cd.set) : '';
+  const swap = sg && !layerOk(sg, o.slot);                 // プリセットに重ねられない部品: 入れると入れ替わる
+  const label = inIt ? 'コーデから外す' : full ? 'アクセサリーは 3 つまで' : swap ? `コーデの${GROUP_NAME[sg]}と入れ替える`
+    : isSet && cd.set ? `コーデのプリセットをこれに替える`
+    : (!acc && !isSet && cd[o.slot] ? `コーデの${slotName(o.slot)}をこれに替える` : 'コーデに入れる');
   return [head, h('div', { class: 'row', style: 'margin-top:6px;flex-wrap:wrap;gap:6px' },
-    h('button', { class: 'btn small' + (inIt ? '' : ' primary'), disabled: S.busy || full, onclick: () => coordPut(t, d, o, !inIt) },
-      inIt ? 'コーデから外す' : full ? 'アクセサリーは 3 つまで' : (!acc && cd[o.slot] ? `コーデの${slotName(o.slot)}をこれに替える` : 'コーデに入れる')),
-    tip ? h('span', { class: 'muted small' }, tip) : '')];
+    h('button', { class: 'btn small' + (inIt ? '' : ' primary'), disabled: S.busy || full, onclick: () => coordPut(t, d, o, !inIt) }, label),
+    inIt ? coordAsk(t, d) : '', tipRow),
+    inIt ? h('div', { class: 'muted small' }, '上の「🧩 コーデを組む」に入っています') : '',
+    isSet && (o.deco || []).length ? h('div', { class: 'muted small' }, `装飾: ${o.deco.map((x) => x.name).join('・')}（コーデを組むで 1 つずつ外せます）`) : ''];
 }
 
 // いま着ている組み合わせを, 区分の順に色の見本つきで (S35)
@@ -1497,7 +1577,7 @@ function coordNow(t, coord) {
   const own = t.wardrobe || [];
   const rows = COORD_SLOTS.filter((sl) => coord[sl]).map((sl) => {
     const o = own.find((x) => x.key === coord[sl]) || {};
-    return h('span', { class: 'coord-chip' }, h('span', { class: 'muted' }, slotName(keySlot(sl))), ' ', swatch(o.color), ' ', o.base_name || o.name || coord[sl]);
+    return h('span', { class: 'coord-chip' }, h('span', { class: 'muted' }, sl === 'set' ? GROUP_NAME[o.group] || '一式' : slotName(keySlot(sl))), ' ', swatch(o.color), ' ', o.base_name || o.name || coord[sl]);
   });
   return rows.length ? h('div', { class: 'coord-now' }, rows) : '';
 }
@@ -5501,6 +5581,8 @@ SEC.outfits = () => {
         fld('id', inp(o, 'id'), '反応の条件 outfit=… で使う'), fld('名前', inp(o, 'name')), fld('アイコン', inp(o, 'icon')),
         fld('区分', inp(o, 'slot', { type: 'select', options: Object.entries(O.slots || { set: '一式' }) }), '一式は着るとアウター以外を覆う。ほかは部品（着せ替えの「部品で合わせる」）'),
         fld('種類（一式のとき）', inp(o, 'kind', { type: 'select', options: Object.entries(O.kinds) })),
+        o.slot === 'set' ? fld('分け方（一式のとき）', inp(o, 'group', { type: 'select', options: [['', '一式（組み合わせない）'], ...Object.entries(O.groups || GROUP_NAME)] }),
+          'ドレス類（上下一体の服）にはハット・ソックス・靴・アクセサリー・ランジェリーを、コスプレ（テーマ・役の服）にはアクセサリーだけ重ねられます') : null,
         fld('大胆さ', inp(o, 'bold', { type: 'select', options: O.bold.map((l, b) => [String(b), `${b} ${l}`]), parse: Number })),
         h('div', { class: 'fld' }, h('span', { class: 'fl' }, '外出'), chk(o, 'outing_ok', '外に着ていける')),
         fld('値段（0 で店に並べない）', inp(o, 'price', { type: 'number' })),
@@ -5510,6 +5592,10 @@ SEC.outfits = () => {
         fld('Positive（服装）', inp(o, 'pos', { type: 'textarea', rows: 2 }), '部品は {color} を入れると色違いで売ります（例: {color} pleated skirt）', 'span2'),
         fld('Negative', inp(o, 'neg', { type: 'textarea', rows: 2 }), null, 'span2'),
         o.slot === 'set' ? fld('靴（一式のとき）', inp(o, 'shoes', { ph: 'sneakers' }), '外にいるときだけ足して描きます（家の中では脱いでいる）', 'span2') : null,
+        o.slot === 'set' && o.group === 'costume' ? fld('装飾（コスプレのとき）', inp(o, 'deco', { type: 'textarea', rows: 2, ph: 'maid headdress = ヘッドドレス',
+          fmt: (v) => (v || []).map((x) => (x.name && x.name !== x.pos ? `${x.pos} = ${x.name}` : x.pos)).join('\n'),
+          parse: (v) => v.split('\n').map((l) => l.split('=')).filter(([p]) => p && p.trim()).map(([p, n]) => ({ pos: p.trim(), name: (n || p).trim() })) }),
+          '1 行に 1 つ「プロンプト = 名前」。最初から付いていて、着せ替えで 1 つずつ外せます', 'span2') : null,
         h('div', { class: 'fld span2' }, h('span', { class: 'fl' }, '売る色'), sellColors(o),
           h('span', { class: 'muted small' }, (o.pos || '').includes('{color}') ? '押して切り替え（全部消すと全色）' : 'Positive に {color} を入れた部品だけ色違いで売ります')),
         h('div', { class: 'fld span2 outfit-tags' }, h('span', { class: 'fl' }, '系統'), tagRow(o, O.styles)),

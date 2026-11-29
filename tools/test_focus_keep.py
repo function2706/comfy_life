@@ -11,7 +11,7 @@
 - 家の様子の音楽・香りのプルダウン (S61)
 - 誰かと → ゲームの「罰ゲーム・勝負の形を選んで遊ぶ」の欄 (A12. 家に来てもらっている形にして)
 - 誰かと → お願いの服の棚の名前で探す欄・系統のプルダウン (S37. 以前は「部品で合わせる」のプルダウン)
-- 服の棚で選んだ服が描き直しで戻らない・コーデの下書きの色の見本 / 買うものリストの服の区分のタブと色の丸 / 服の一覧の売る色 (S35・S37)・一式の靴の欄 (S54)
+- 服の棚で選んだ服が描き直しで戻らない・コーデの下書きの色の見本 / 買うものリストの服の区分のタブと色の丸 / 服の一覧の売る色 (S35・S37)・一式の靴の欄 (S54)・コスプレの装飾の欄と分け方 (S62)
 - 設定のキャラクター → 服の好みのプルダウンと色の丸 (S36)
 - 誰かと → お願いのポーズ: 部位ごとに選んだものが描き直しで戻らない (S44)
 - 欄を離れたら, 待っていた描き直しをする
@@ -146,7 +146,7 @@ f.onload = () => setTimeout(async () => {
       }
       const add = [...d.querySelectorAll('#tab-dress .cz-det button')].find((b) => b.textContent.includes('コーデに'));
       if (!add) out.push('coord-swatch:NONE');
-      else { add.click(); out.push('coord-swatch' + (d.querySelector('#tab-dress .coord-bar .swatch') ? ':OK' : ':NG')); }
+      else { add.click(); out.push('coord-swatch' + (d.querySelector('#tab-dress .coord-slots .swatch') ? ':OK' : ':NG')); }
     }
     // 4f2. ポーズ (S44): 部位ごとに選んだもの (立つ + ピース) が描き直しで戻らない. 合わないもの (頬杖) は押せない
     {
@@ -213,6 +213,19 @@ f.onload = () => setTimeout(async () => {
       if (!se) out.push('outfit-shoes:NONE');
       else if (se.value !== 'sneakers') out.push('outfit-shoes:NG(' + se.value + ')');
       else await keep(se, 'outfit-shoes');
+    }
+    closeModal();
+    // 4h3. 設定の服の一覧 (S62): コスプレの装飾の欄 (1 行に「プロンプト = 名前」) と分け方のプルダウン. 既定のメイド服はヘッドドレス
+    S.cz = Object.assign(S.cz || {}, { olist: { tab: 'costume', sel: 'maid', q: '', style: '', season: false } });
+    await w.openSettings('outfits');
+    {
+      const de = d.querySelector('#sbody .card textarea[placeholder="maid headdress = ヘッドドレス"]');
+      if (!de) out.push('outfit-deco:NONE');
+      else if (!de.value.includes('maid headdress = ヘッドドレス')) out.push('outfit-deco:NG(' + de.value + ')');
+      else await keep(de, 'outfit-deco');
+      const gs = [...d.querySelectorAll('#sbody .card select')].find((x) => [...x.options].some((op) => op.textContent === '一式（組み合わせない）'));
+      if (!gs) out.push('outfit-group:NONE');
+      else await keep(gs, 'outfit-group');
     }
     closeModal();
     // 4i. 設定のキャラクター → 服の好み (S36): 種類の好き嫌い・部位のこだわりのプルダウン. 色の丸と系統を押しても描き直しで戻らない
@@ -329,7 +342,7 @@ def main():
     print("focus keep:", res)
     items = res.split()
     bad = [x for x in items if not (x.endswith(":OK") or x.endswith(":NONE"))]
-    assert items and not bad and {"map-select:OK", "map-time:OK", "map-top:OK", "resume:OK", "gal-who:OK"} <= set(items) and any(x.startswith("plan") for x in items)         and any(x.startswith("chat") and x.endswith(":OK") for x in items)         and sum(1 for x in items if x.startswith("scroll-") and x.endswith(":OK")) >= 5 and "scroll-plan1:OK" in items         and {"quiz-apology:OK", "quiz-thanks:OK"} <= set(items) and "sound0:OK" in items         and {"owned:OK", "shop-tabs:OK", "sell-colors:OK", "outfit-shoes:OK", "narrow-shop:OK", "narrow-dress:OK"} <= set(items)         and sum(1 for x in items if x.startswith("forfeit") and x.endswith(":OK")) >= 5, res
+    assert items and not bad and {"map-select:OK", "map-time:OK", "map-top:OK", "resume:OK", "gal-who:OK"} <= set(items) and any(x.startswith("plan") for x in items)         and any(x.startswith("chat") and x.endswith(":OK") for x in items)         and sum(1 for x in items if x.startswith("scroll-") and x.endswith(":OK")) >= 5 and "scroll-plan1:OK" in items         and {"quiz-apology:OK", "quiz-thanks:OK"} <= set(items) and "sound0:OK" in items         and {"owned:OK", "shop-tabs:OK", "sell-colors:OK", "outfit-shoes:OK", "outfit-deco:OK", "outfit-group:OK", "coord-swatch:OK", "narrow-shop:OK", "narrow-dress:OK"} <= set(items)         and sum(1 for x in items if x.startswith("forfeit") and x.endswith(":OK")) >= 5, res
     print("ALL OK")
 
 

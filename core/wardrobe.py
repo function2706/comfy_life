@@ -49,7 +49,12 @@ SLOTS = {"hat": "ハット", "top": "トップス", "onepiece": "ワンピース
 COORD_SLOTS = ("hat", "top", "onepiece", "bottom", "legwear", "shoes", "acc", "lingerie")
 # コーデの鍵 (S37): アクセサリーは 3 つまで (acc・acc2・acc3. どれも区分は acc). ほかの鍵は区分と同じ
 ACC_KEYS = ("acc", "acc2", "acc3")
-COORD_KEYS = ("hat", "top", "onepiece", "bottom", "legwear", "shoes") + ACC_KEYS + ("lingerie",)
+# 一式の分け方 (S62): group = dress (ドレス類: 上下一体の服) は, コーデの枠 set に入れてハット・ソックス・靴・アクセサリー・
+# ランジェリーを重ねられる (トップス・ボトムス・ワンピースとは並ばない). costume (コスプレ: テーマ・系統・役の名前の服) は
+# アクセサリーだけ重ねられる. 空 (一式) は重ねられない (上下の部品で表せる服. 部品に分けるまでの形).
+# 名前が服そのものなら部品かドレス類, テーマ・系統・役ならコスプレ.
+GROUPS = {"dress": "ドレス類", "costume": "コスプレ"}
+COORD_KEYS = ("set", "hat", "top", "onepiece", "bottom", "legwear", "shoes") + ACC_KEYS + ("lingerie",)
 
 
 def key_slot(k):
@@ -58,7 +63,8 @@ def key_slot(k):
 
 
 def pack_coord(parts):
-    """部品の並び → コーデ {鍵: 品の鍵}. アクセサリーは acc・acc2・acc3 に順に詰める (同じ品は 1 つ. 4 つ目からは入れない)."""
+    """部品の並び → コーデ {鍵: 品の鍵}. アクセサリーは acc・acc2・acc3 に順に詰める (同じ品は 1 つ. 4 つ目からは入れない).
+    ドレス類・コスプレ (枠 set) があれば, 並ばない区分を外す (layer_ok)."""
     out, accs = {}, []
     for o in parts:
         if o["slot"] == "acc":
@@ -67,7 +73,21 @@ def pack_coord(parts):
         else:
             out[o["slot"]] = o["key"]
     out.update(zip(ACC_KEYS, accs))
+    if "onepiece" in out:
+        out.pop("top", None)
+        out.pop("bottom", None)
+    base = next((o for o in parts if o["slot"] == "set"), None)
+    if base:
+        out = {k: v for k, v in out.items() if k == "set" or layer_ok(base, key_slot(k))}
     return out
+
+
+def layer_ok(base, slot):
+    """ドレス類・コスプレ base に, 区分 slot の部品を重ねられるか (S62)."""
+    g = base.get("group")
+    if g == "dress":
+        return slot in ("hat", "legwear", "shoes", "acc", "lingerie")
+    return g == "costume" and slot == "acc"
 # 色 (固定): id: (日本語, 英語のタグ, 無彩色か)
 COLORS = {"white": ("白", "white", True), "black": ("黒", "black", True), "grey": ("グレー", "grey", True),
           "navy": ("紺", "navy blue", True), "blue": ("青", "blue", False), "light_blue": ("水色", "light blue", False),
@@ -108,7 +128,7 @@ STARTER = ("casual", "lounge", "pajamas")     # 新しい人が最初から持�
 # サンプル画像のプロンプト. {outfit} がその服の服装のプロンプトに置き換わる (設定 images.sample_prompt で変えられる)
 SAMPLE_PROMPT = ("{outfit}, black hair, straight hair, medium hair, black eyes, looking at viewer, expressionless, full body, "
                  "contrapposto, simple background, 1girl, solo, masterpiece, best quality, amazing quality")
-FIELDS = ("id", "name", "icon", "kind", "slot", "bold", "outing_ok", "seasons", "price", "places", "when", "pos", "neg", "colors",
+FIELDS = ("id", "name", "icon", "kind", "group", "slot", "bold", "outing_ok", "seasons", "price", "places", "when", "pos", "neg", "colors",
           "match", "tags", "sample")
 
 # ---- 服の好み (S36)
@@ -260,6 +280,60 @@ def _default_tags():
     return _DEF_TAGS
 
 
+_DEF_GROUPS = {}
+
+
+def _default_groups():
+    """既定の服の一覧の id → group (S62 より前の一覧で欄の無い服を補う)."""
+    if not _DEF_GROUPS:
+        for o in store.load(os.path.join(store.DEFAULTS, "outfits.json"), []) or []:
+            if o.get("group"):
+                _DEF_GROUPS[o.get("id")] = o["group"]
+    return _DEF_GROUPS
+
+
+# S62 で pos を変えた既定の服 (defaults/outfits_prev_pos.json に以前の pos): ドレス類は部品で重ねられる小物 (帽子・髪飾り・タイツ・
+# イヤリング・羽織り) を外し, コスプレは本体 (pos) と装飾 (deco: [{pos, name}]. 1 つずつ外せる) に分けた.
+# 以前の既定のままの服だけ, いまの既定の pos と deco に書き換える (自分で変えた pos は触らない).
+PREV_POS_FILE = "outfits_prev_pos.json"
+
+
+def resync_dress_pos(items):
+    """以前の既定の pos のままの服を, いまの既定の pos・deco にする (何度当てても同じ). 書き換えた数."""
+    prev = store.load(os.path.join(store.DEFAULTS, PREV_POS_FILE), {}) or {}
+    if not prev:
+        return 0
+    dmap = {d.get("id"): d for d in store.load(os.path.join(store.DEFAULTS, "outfits.json"), []) or []}
+    n = 0
+    for o in items:
+        old, d = prev.get(o.get("id")), dmap.get(o.get("id"))
+        if not old or not d or (o.get("slot") or "set") != "set":
+            continue
+        keep, sh = split_shoes(o.get("pos") or "")
+        if keep != old:
+            continue
+        if "shoes" not in o:                  # 靴の欄の無い一式 (S54 より前): 靴の語は欄へ
+            o["shoes"] = sh
+        o["pos"] = d.get("pos", "")
+        if d.get("deco"):
+            o["deco"] = [dict(x) for x in d["deco"]]
+        n += 1
+    return n
+
+
+def norm_deco(v):
+    """装飾の欄を [{pos, name}] に (pos の無いもの・重なりは除く)."""
+    out, seen = [], set()
+    for x in v or []:
+        if isinstance(x, str):
+            x = {"pos": x}
+        pos = str((x or {}).get("pos") or "").strip()
+        if pos and "," not in pos and pos not in seen:
+            seen.add(pos)
+            out.append({"pos": pos, "name": str(x.get("name") or pos).strip()})
+    return out
+
+
 # 靴の語 (S54. 一式の pos からこれを含む項目を shoes へ分ける)
 SHOE_RE = re.compile(r"\b(sneakers?|loafers?|sandals?|boots?|geta|zori|heels|slippers|shoes?|mary janes?|pumps|stilettos?|clogs)\b", re.I)
 
@@ -274,11 +348,16 @@ def split_shoes(pos):
     return ", ".join(keep), ", ".join(shoes)
 
 
-def dressed(o, outing):
-    """描く形の 1 着: 一式は外にいるときだけ靴 (shoes) を足す (部品の靴と同じ決まり. S54)."""
-    if not o or o.get("slot") != "set" or not outing or not o.get("shoes"):
+def dressed(o, outing, off=()):
+    """描く形の 1 着: 一式は装飾 (deco. off で外したものを除く. S62) を足し, 外にいるときだけ靴 (shoes) を足す (部品の靴と同じ決まり. S54)."""
+    if not o or o.get("slot") != "set":
         return o
-    return dict(o, pos=", ".join(x for x in (o.get("pos"), o["shoes"]) if x))
+    extra = [x["pos"] for x in o.get("deco") or [] if x["pos"] not in (off or ())]
+    if outing and o.get("shoes"):
+        extra.append(o["shoes"])
+    if not extra:
+        return o
+    return dict(o, pos=", ".join(x for x in [o.get("pos")] + extra if x))
 
 
 def _norm(o):
@@ -310,6 +389,13 @@ def _norm(o):
     o["places"] = list(o.get("places") or ["mall"])
     for k in ("when", "pos", "neg"):
         o[k] = o.get(k) or ""
+    if slot == "set":                         # 一式の分け方 (S62): 欄の無い服 (以前の一覧) は既定の同じ id で補う (データは書き換えない)
+        g = o.get("group") if "group" in o else _default_groups().get(o["id"], "costume" if o["kind"] == "costume" else "")
+        o["group"] = g if g in GROUPS else ""
+        o["deco"] = norm_deco(o.get("deco"))
+    else:
+        o.pop("group", None)
+        o.pop("deco", None)
     if slot == "set":                         # 一式の靴 (S54): 欄の無い一式は pos の靴の語を移す (欄があれば移さない)
         if "shoes" in o:
             o["shoes"] = str(o.get("shoes") or "").strip()
@@ -360,9 +446,13 @@ def _base_tags(o):
     return [t for t in [first] + o["match"] if t]
 
 
-def _same(a, b):
-    k = ("name", "pos", "neg", "when", "outing_ok")
-    return all((a.get(x) or "") == (b.get(x) or "") for x in k)
+def _same(a, b, prev=None):
+    """服の中身が同じか. prev (id → 以前の既定の pos. S62) があれば, b の pos が a の以前の既定の pos でも同じとみなす."""
+    k = ("name", "neg", "when", "outing_ok")
+    if not all((a.get(x) or "") == (b.get(x) or "") for x in k):
+        return False
+    old = (prev or {}).get(a.get("id"))
+    return (a.get("pos") or "") == (b.get("pos") or "") or bool(old and split_shoes(b.get("pos") or "")[0] == old)
 
 
 class Wardrobe:
@@ -377,6 +467,8 @@ class Wardrobe:
     def load(self):
         items = store.sync_list_defaults("outfits.json")     # 既定に後から増えた服も足す (消したものは戻さない)
         items = self._resync_shops(items)
+        if resync_dress_pos(items):
+            store.save(self.path(), items)
         self.items = [_norm(o) for o in items]
         self._register_shop()
         return self.items
@@ -459,7 +551,7 @@ class Wardrobe:
                 items_mod.CATALOG["outfit:" + v["key"]] = {
                     "id": "outfit:" + v["key"], "name": v["name"], "icon": o["icon"], "kind": "outfit", "price": o["price"],
                     "places": o["places"], "tags": ["fashion"], "giftable": True, "essential": False,
-                    "outfit": v["key"], "bold": o["bold"], "slot": o["slot"], "okind": o["kind"], "color": v["color"],
+                    "outfit": v["key"], "bold": o["bold"], "slot": o["slot"], "okind": o["kind"], "ogroup": o.get("group", ""), "color": v["color"],
                     "variant_of": "outfit:" + o["id"] if v["color"] else None, "base_name": o["name"],
                     "otags": o["tags"], "seasons": o["seasons"]}      # 服の棚の絞り込み (S37)
 
@@ -484,6 +576,7 @@ class Wardrobe:
             if o["slot"] == "set" and (x.get("pos") or "").strip():     # その人用の pos も靴の語は分ける (S54)
                 o["pos"], sh = split_shoes(o["pos"])
                 o["shoes"] = sh or o.get("shoes", "")
+                o["deco"] = []                   # その人用の pos は見た目のすべて (装飾は重ねない. S62)
             out.append(o)
         return out
 
@@ -600,28 +693,36 @@ class Wardrobe:
         for k in COORD_KEYS:
             key = (coord or {}).get(k)
             o = self.item(char, key) if key else None
-            if o and o["slot"] == key_slot(k) and o["key"] not in [x["key"] for x in out]:
+            if o and o["slot"] == key_slot(k) and o["key"] not in [x["key"] for x in out] and (k != "set" or o.get("group")):
                 out.append(o)
-        if any(o["slot"] == "onepiece" for o in out):
-            out = [o for o in out if o["slot"] not in ("top", "bottom")]
-        return out
+        keep = set(pack_coord(out).values())          # ワンピース・ドレス類と並ばない区分は外す
+        return [o for o in out if o["key"] in keep]
 
     @staticmethod
-    def drawn(parts, outing):
-        """描く部品: 靴は外にいるときだけ, ランジェリーはトップスもワンピースも無いときだけ."""
-        covered = any(o["slot"] in ("top", "onepiece") for o in parts)
-        return [o for o in parts if not (o["slot"] == "shoes" and not outing) and not (o["slot"] == "lingerie" and covered)]
+    def drawn(parts, outing, off=()):
+        """描く部品: 靴は外にいるときだけ, ランジェリーはトップスもワンピース (ドレス類・コスプレ) も無いときだけ.
+        ドレス類・コスプレは装飾 (off で外したものを除く) を足し, 靴の部品を重ねていなければ自分の靴 (外にいるときだけ)."""
+        covered = any(o["slot"] in ("top", "onepiece", "set") for o in parts)
+        shoes = any(o["slot"] == "shoes" for o in parts)
+        return [dressed(o, outing and not shoes, off) if o["slot"] == "set" else o for o in parts
+                if not (o["slot"] == "shoes" and not outing) and not (o["slot"] == "lingerie" and covered)]
 
     def coord_bold(self, char, coord, outing=False):
         """コーデの大胆さ: 描かれる部品のいちばん大胆なもの."""
         return max([o["bold"] for o in self.drawn(self.coord_items(char, coord), outing)] or [0])
 
-    def coord_view(self, char, coord, outing=False):
-        """コーデを, 一式の服と同じ形の 1 着に (pos・名前・大胆さ・外に着ていけるか)."""
+    def norm_off(self, char, key, off):
+        """外した装飾 (画面から) を確かめる: その服 key の装飾の pos だけ, 装飾の順に. 無ければ [] (S62)."""
+        o = self.item(char, key) if key else None
+        want = set(off or []) if isinstance(off, (list, tuple)) else set()
+        return [x["pos"] for x in (o or {}).get("deco") or [] if x["pos"] in want]
+
+    def coord_view(self, char, coord, outing=False, off=()):
+        """コーデを, 一式の服と同じ形の 1 着に (pos・名前・大胆さ・外に着ていけるか). off: 外した装飾 (S62)."""
         parts = self.coord_items(char, coord)
-        d = self.drawn(parts, outing)
-        top = any(o["slot"] in ("top", "onepiece") for o in parts)
-        low = any(o["slot"] in ("bottom", "onepiece") for o in parts)
+        d = self.drawn(parts, outing, off)
+        top = any(o["slot"] in ("top", "onepiece", "set") for o in parts)
+        low = any(o["slot"] in ("bottom", "onepiece", "set") for o in parts)
         worn = [o for o in parts if not (o["slot"] == "lingerie" and top)]       # 上に着ていれば下着は外から見えない
         return {"id": "coord", "key": "coord", "slot": "coord", "kind": "coord", "icon": "👚",
                 "name": "・".join(o["name"] for o in parts if o["slot"] != "lingerie" or not top) or "（何も着ていない）",
@@ -643,25 +744,33 @@ class Wardrobe:
             o = self.item(char, key)
             if not o or o["slot"] != key_slot(k):
                 raise KeyError("服が見つかりません: %s" % key)
+            if k == "set" and not o.get("group"):
+                raise ValueError("%sはほかの服と組み合わせられません" % o["name"])
             parts.append(o)
         bad = [k for k, v in coord.items() if v and k not in COORD_KEYS]
         if bad:
             raise ValueError("その区分は組み合わせに入れられません: %s" % bad[0])
-        out = pack_coord(parts)                   # 同じアクセサリーの重なりを除き, acc から詰める
+        out = pack_coord(parts)                   # 同じアクセサリーの重なりを除き, acc から詰める. 並ばない区分は外す
         if not out:
             raise ValueError("服を選んでください")
-        if "onepiece" in out:
-            out.pop("top", None)
-            out.pop("bottom", None)
         return out
+
+    @staticmethod
+    def as_coord(o):
+        """着る 1 着を, コーデの形に (組み合わせならそのまま, ドレス類・コスプレなら枠 set に). 表せなければ {} (S62)."""
+        if not o:
+            return {}
+        if o.get("coord"):
+            return dict(o["coord"])
+        return {"set": o["key"]} if o.get("slot") == "set" and o.get("group") else {}
 
     def worn(self, char, st, outing=False):
         """いま着せている服 (st.dress. 一式なら持っている 1 着, コーデなら coord_view). 無ければ None."""
         d = st.get("dress") or {}
         if d.get("coord"):
-            v = self.coord_view(char, d["coord"], outing)
+            v = self.coord_view(char, d["coord"], outing, d.get("off") or ())
             return v if v["pos"] else None
-        return dressed(self.item(char, d.get("id")), outing) if d.get("id") else None
+        return dressed(self.item(char, d.get("id")), outing, d.get("off") or ()) if d.get("id") else None
 
     # ------------------------------------------------------------------ 移行
     def migrate(self):
@@ -672,10 +781,11 @@ class Wardrobe:
             return 0
         store.backup("着せ替えの服をキャラごとから服の一覧へ移す")
         items = self.all()
+        prev = store.load(os.path.join(store.DEFAULTS, PREV_POS_FILE), {}) or {}     # S62 で服装を変えた既定の服も同じ服に
         for c in todo:
             mine = []
             for w in c.get("wardrobe") or []:
-                hit = next((o for o in items if _same(o, w)), None)
+                hit = next((o for o in items if _same(o, w, prev)), None)
                 if not hit:
                     o = dict(w)
                     if self.get(o.get("id")) or not o.get("id"):
@@ -980,5 +1090,5 @@ class Wardrobe:
     # ------------------------------------------------------------------ 画面
     def catalog_view(self):
         return {"items": self.all(), "kinds": KINDS, "seasons": SEASONS, "bold": BOLD_LABEL,
-                "sample_prompt": SAMPLE_PROMPT, "slots": SLOTS, "styles": STYLES, "types": TYPES, "fuss": FUSS_LABEL, "colors": {k: {"name": v[0], "tag": v[1], "hex": HEX[k]} for k, v in COLORS.items()}}
+                "sample_prompt": SAMPLE_PROMPT, "slots": SLOTS, "groups": GROUPS, "styles": STYLES, "types": TYPES, "fuss": FUSS_LABEL, "colors": {k: {"name": v[0], "tag": v[1], "hex": HEX[k]} for k, v in COLORS.items()}}
 

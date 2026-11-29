@@ -257,8 +257,14 @@ button.swatch.off { opacity: .25; }
 .cz-own { color: #8fd18f; margin-left: 2px; }
 .cz-det { margin-top: 8px; padding: 8px 10px; background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; min-width: 0; }
 .cz-det .card { margin: 0; border: 0; padding: 0; background: none; }
-.coord-bar { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 6px 0; }
-.coord-bar .coord-chip { background: var(--panel2); border: 1px dashed var(--line); border-radius: 7px; padding: 2px 6px; margin: 0; }
+.coord-gap { color: var(--bad); margin: 2px 0; }
+.coord-slots { display: grid; grid-template-columns: max-content 1fr; gap: 3px 10px; margin: 6px 0; align-items: center; }
+.coord-row { display: contents; }
+.coord-row.off .coord-lab { opacity: .5; }
+.coord-val { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; min-height: 26px; }
+.coord-val .coord-chip { background: var(--panel2); border: 1px dashed var(--line); border-radius: 7px; padding: 2px 6px; margin: 0; }
+.coord-deco { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; width: 100%; }
+.coord-deco .deco-off { text-decoration: line-through; opacity: .6; }
 .kind-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 8px; }
 .coord-now { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 4px 0; }
 .coord-chip { display: inline-flex; align-items: center; gap: 2px; margin-right: 10px; white-space: nowrap; }

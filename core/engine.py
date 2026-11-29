@@ -927,6 +927,7 @@ class App:
         if not o and dt is not None and s.get("plain_outfit") and not s["fixed_outfit"] and not s["asleep"]:
             o = self.wardrobe.self_pick(char, st, dt, outing=s["outing"])
             s["self_picked"] = bool(o)
+            s["self_coord"] = self.wardrobe.as_coord(o)        # 着せ替えの下書きを, 本人が選んだ服から始める (S62)
         if o and not s["fixed_outfit"]:
             s["outfit"], s["outfit_neg"], s["dress"] = o.get("pos", ""), o.get("neg", ""), o.get("name", o["id"])
         s["outfit"] = self.wardrobe.resolve(char, s["outfit"])   # 文の服装の部品に, その人の色を付ける (毎回同じ色)
@@ -1040,7 +1041,7 @@ class App:
             "phase": self.phase_at(dt).get("id", ""), "hour": dt.hour, "time": dt.hour * 60 + dt.minute,
             "weekday": dt.weekday(), "day": DAY_KEYS[dt.weekday()], "weekend": dt.weekday() >= 5,
             "absent": round((dt.timestamp() - st.get("last_interaction", dt.timestamp())) / 3600.0, 2),
-            "repeat": 0, "outfit": (st.get("dress") or {}).get("id", "") or ("coord" if (st.get("dress") or {}).get("coord") else ""),
+            "repeat": 0, "outfit": self._outfit_id(st),
             "outing": scene.get("outing", False),
             # 行動による一時的な過ごし方 (ゲーム・映画・散歩など) の最中か. 寝ているのは除く
             "overriding": scene.get("source") == "override" and not scene["asleep"],
@@ -1703,11 +1704,19 @@ class App:
                     return {"entry": dis, "job": None, "llm_error": None, "disagree": True}
             outfit = None
             coord = None
-            if isinstance(dress, dict):              # 部品の組み合わせ (S30): {"coord": {区分: 鍵}}
+            off = []
+            if isinstance(dress, dict):              # 部品の組み合わせ (S30): {"coord": {区分: 鍵}, "off": [外した装飾]}
                 coord = self.wardrobe.norm_coord(char, dress.get("coord") or {})
-                outfit = self.wardrobe.coord_view(char, coord)
-                dress = "coord"
-            elif dress is not None:
+                off = self.wardrobe.norm_off(char, coord.get("set"), dress.get("off"))      # コスプレの装飾を外す (S62)
+                if list(coord) == ["set"]:           # ドレス類・コスプレだけ: 一式を着るのと同じ (条件・反応の outfit もその服)
+                    dress, coord = coord["set"], None
+                else:
+                    outfit = self.wardrobe.coord_view(char, coord, off=off)
+                    base = self.wardrobe.item(char, coord["set"]) if coord.get("set") else None
+                    if base and not cond.check(base.get("when", ""), ctx):
+                        raise ValueError("今は「%s」に着替えられません（%s）" % (base.get("name", ""), base.get("when", "")))
+                    dress = "coord"
+            if dress is not None and not coord:
                 if dress and (self.wardrobe.get(dress) or {}).get("kind") == wardrobe_mod.OUTER:
                     raise ValueError("アウターは着せ替えでは選べません（出かけるときに羽織るものです）")
                 if dress:
@@ -1719,7 +1728,8 @@ class App:
                     if not cond.check(outfit.get("when", ""), ctx):
                         raise ValueError("今は「%s」に着替えられません（%s）" % (outfit.get("name", dress), outfit.get("when", "")))
             if dress is not None:
-                ctx["outfit"] = dress   # 反応の条件では「着替え先」を outfit として参照できる (組み合わせは coord)
+                # 反応の条件では「着替え先」を outfit として参照できる (組み合わせは coord. ドレス類・コスプレを重ねた組み合わせはその服. S62)
+                ctx["outfit"] = (coord.get("set") or "coord") if coord else dress
                 # 大胆な服: 着てくれるか (照れながら・渋々・ノリノリ・断る・しつこくて怒る). 反応の条件 dress_feel / dress_bold
                 ctx["dress_feel"] = self.wardrobe.accept(char, st, outfit, now, others=len(self.bonds.company(now)) > 1) \
                     if outfit else "ok"
@@ -1745,8 +1755,8 @@ class App:
                 for o in pose["parts"]:                   # 頼んだもの = あなたの好み (組み合わせは部位ごとに少しずつ)
                     self.posing.learn(st, "%s:%s" % (o["type"], o["id"]), 1.0 if len(pose["parts"]) == 1 else 0.5)
             if coord:
-                for k in coord.values():
-                    self.posing.learn(st, "outfit:" + k, 0.5)     # 組み合わせは部品ごとに少しずつ
+                for sl, k in coord.items():
+                    self.posing.learn(st, "outfit:" + k, 1.0 if sl == "set" else 0.5)     # 組み合わせは部品ごとに少しずつ (ドレス類・コスプレは 1 着ぶん)
             elif dress:
                 self.posing.learn(st, "outfit:" + dress, 1.0)
             if a.get("touch") and not apart:          # 新しいふれあい (S57): 受けてくれるか
@@ -2011,6 +2021,8 @@ class App:
                 st["override"] = None     # 「家に帰る」「切り上げる」: 一時的な過ごし方を終えて予定に戻る
             if dress is not None and not r.get("override"):
                 st["dress"] = ({"coord": coord, "t": now} if coord else {"id": dress, "t": now}) if dress else None
+                if st["dress"] and off:
+                    st["dress"]["off"] = off
             if tryon and not r.get("override"):
                 st["outer"] = {"id": tryon["id"], "t": now}       # 羽織ってくれた (寝るまで. 外にいる間の服装に重なる)
             home_note = None
@@ -2398,7 +2410,7 @@ class App:
         rate = places_mod.price_rate(pl)                # 店ごとの値段 (A10)
         items = [{"id": it["id"], "name": it["name"], "icon": it["icon"], "price": int(round(it["price"] * rate / 10.0)) * 10, "kind": it["kind"],
                   "bold": it.get("bold", 0), "variant_of": it.get("variant_of"), "color": it.get("color"),
-                  "base_name": it.get("base_name"), "slot": it.get("slot"), "okind": it.get("okind"),
+                  "base_name": it.get("base_name"), "slot": it.get("slot"), "okind": it.get("okind"), "ogroup": it.get("ogroup", ""),
                   "outer": (self.wardrobe.get(it.get("outfit")) or {}).get("kind") == wardrobe_mod.OUTER}
                  for it in items_mod.CATALOG.values()
                  if it["giftable"] and items_mod.sold_at(it, pl) and not (it.get("outfit") and it["outfit"] in have)]
@@ -4314,11 +4326,30 @@ class App:
         if not place_ok:                    # 着替えられるのは家の中だけ (act と同じ判定)
             can, why = False, "外では着替えられません。家か、%sの家にいるときに" % char.get("name", "相手")
         return {"current": (st.get("dress") or {}).get("id", "") or ("coord" if (st.get("dress") or {}).get("coord") else ""), "wearing": scene["dress"], "self": bool(scene.get("self_picked")),
+                "off": list((st.get("dress") or {}).get("off") or []),
                 "outer": scene.get("outer"), "place_ok": place_ok,
                 "outfit": scene["outfit"], "fixed": scene["fixed_outfit"], "can": can, "why": why,
                 "items": {o["key"]: cond.check(o.get("when", ""), ctx) for o in self.wardrobe.owned(char)
                           if o["kind"] != wardrobe_mod.OUTER},
-                "coord": (st.get("dress") or {}).get("coord") or {}}
+                "coord": (st.get("dress") or {}).get("coord") or {},
+                # 「部品で合わせる」の下書きの始まり (S62): いま着ている服を組み合わせの形で (頼んだ服か, 本人が選んだ服). 表せなければ {}
+                "base": self._dress_base(char, st, scene)}
+
+    @staticmethod
+    def _outfit_id(st):
+        """反応の条件の outfit: 着せた一式の id. 組み合わせは coord (ドレス類・コスプレを重ねていればその服の id. S62)."""
+        d = st.get("dress") or {}
+        if d.get("id"):
+            return d["id"]
+        return (d["coord"].get("set") or "coord") if d.get("coord") else ""
+
+    def _dress_base(self, char, st, scene):
+        d = st.get("dress") or {}
+        if d.get("coord"):
+            return dict(d["coord"])
+        if d.get("id"):
+            return self.wardrobe.as_coord(self.wardrobe.item(char, d["id"]))
+        return dict(scene.get("self_coord") or {})
 
     # ------------------------------------------------------------------ 在席・働きかけ・仕事・投資
     def come_back(self, cid=None, at=None, quiet=False, arrived=False, onward=False, how=None):
