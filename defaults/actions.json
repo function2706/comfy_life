@@ -122,11 +122,89 @@
     "priority": 2
    },
    {
+    "key": "outing_true",
     "text": "（隣を歩きながら、楽しそうにあたりを見回している）",
-    "when": "outing=true",
+    "when": "outing=true, trip=none, spot=none",
     "pos": "walking, looking around, smile, outdoors",
     "neg": "",
     "priority": 2
+   },
+   {
+    "text": "（隣を歩きながら、楽しそうにあたりを見回している）",
+    "when": "outing=true, trip=walk|run",
+    "pos": "walking, looking around, smile, outdoors",
+    "neg": "",
+    "priority": 2
+   },
+   {
+    "text": "（少し前を自転車で走りながら、ときどきこちらを振り返っている）",
+    "when": "outing=true, trip=bike",
+    "pos": "riding bicycle, looking back, smile, street, outdoors",
+    "neg": "",
+    "priority": 2
+   },
+   {
+    "text": "（ホームで、電車が来るのを並んで待っている）",
+    "when": "outing=true, trip=wait",
+    "pos": "standing, waiting, train station platform",
+    "neg": "",
+    "priority": 2
+   },
+   {
+    "text": "（電車に揺られながら、窓の外をぼんやり眺めている）",
+    "when": "outing=true, trip=ride|stand",
+    "pos": "train interior, looking out window, calm",
+    "neg": "",
+    "priority": 2
+   },
+   {
+    "text": "（助手席で、窓の外を流れていく街並みを眺めている）",
+    "when": "outing=true, trip=car|taxi",
+    "pos": "sitting in car, looking out window, car interior",
+    "neg": "",
+    "priority": 2
+   },
+   {
+    "text": "（{name}は向かいの席で、料理をおいしそうに口に運んでいる）",
+    "when": "outing=true, spot=eat",
+    "pos": "sitting at table, eating, food on table, smile, restaurant",
+    "neg": "",
+    "priority": 2
+   },
+   {
+    "text": "（カップを両手で包んで、ゆっくり飲んでいる。くつろいでいるようだ）",
+    "when": "outing=true, spot=tea",
+    "pos": "holding cup with both hands, drinking, relaxed, cafe",
+    "neg": "",
+    "priority": 2
+   },
+   {
+    "text": "（商品を手に取って、あれこれ見比べている）",
+    "when": "outing=true, spot=shop",
+    "pos": "holding item, looking at item, shop, indoors",
+    "neg": "",
+    "priority": 2
+   },
+   {
+    "text": "（足を止めて、目の前のものに見入っている）",
+    "when": "outing=true, spot=see",
+    "pos": "looking at something, fascinated, standing",
+    "neg": "",
+    "priority": 2
+   },
+   {
+    "text": "（のんびりあたりを眺めながら、気持ちよさそうに風に吹かれている）",
+    "when": "outing=true, spot=walk",
+    "pos": "looking around, breeze, relaxed, smile, outdoors",
+    "neg": "",
+    "priority": 2
+   },
+   {
+    "text": "（夜空を見上げて、星をひとつずつ目で追っている）",
+    "when": "outing=true, activity=stargazing, spot!=none",
+    "pos": "looking up, night sky, starry sky, calm",
+    "neg": "",
+    "priority": 3
    },
    {
     "text": "（ソファでうたた寝しかけている……）",

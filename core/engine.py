@@ -1208,6 +1208,7 @@ class App:
                 s["activity"] = "moving"
                 kind = (trip.get("segs") or [["walk"]])[i or 0][0]
                 s["pos"] = self.TRIP_POS.get(kind, self.TRIP_POS["walk"])       # 絵も移動の区間に (電車なら車内 など)
+                s["trip"] = kind                          # 条件 trip (様子を見るの文: 歩いている / 電車 / 車 など)
             elif ov.get("outing") and ov.get("arr", 0) > tt:            # お出かけの移動中 (以前の形の記録)
                 s["label"] = "%sへ向かっている" % ov.get("location", "")
             elif ov.get("outing") and ov.get("leave") and tt >= ov["leave"]:
@@ -1242,6 +1243,9 @@ class App:
             "absent": round((dt.timestamp() - st.get("last_interaction", dt.timestamp())) / 3600.0, 2),
             "repeat": 0, "outfit": self._outfit_id(st),
             "outing": scene.get("outing", False),
+            # 一緒のお出かけで, いまの移動の区間 (walk / run / wait / ride / stand / bike / car / taxi) と,
+            # 行き先で過ごしている間のそこですること (eat / tea / see / shop / walk など. places.main_do). どちらでもなければ none
+            "trip": scene.get("trip") or "none", "spot": self._spot(st, scene, dt.timestamp()),
             # 行動による一時的な過ごし方 (ゲーム・映画・散歩など) の最中か. 寝ているのは除く
             "overriding": scene.get("source") == "override" and not scene["asleep"],
             "month": dt.month, "season": SEASONS[dt.month],
@@ -1270,6 +1274,15 @@ class App:
         ctx["tv_serial_on"] = 0 if ctx["apart"] else self.tv.serial_on(char, st, dt.timestamp())     # 一緒に追っている連続ドラマの時間
         ctx["outside"] = False if ctx["apart"] else self.posing.outside(char["id"])     # そばにいて外か (ふれあいの場所の条件. S57)
         return ctx
+
+    @staticmethod
+    def _spot(st, scene, t):
+        """一緒に出かけた先で過ごしている間の, そこですること (places.main_do). 移動中・出かけていなければ "none"."""
+        ov = st.get("override") or {}
+        pl = ov.get("place")
+        if not (scene.get("outing") and ov.get("outing") and scene.get("source") == "override") or scene.get("trip")                 or scene.get("activity") == "moving" or pl not in places_mod.PLACES                 or ov.get("arr", 0) > t or (ov.get("leave") and t >= ov["leave"]):
+            return "none"
+        return places_mod.main_do(pl)
 
     # ------------------------------------------------------------------ time
     def _clamp(self, p, v):
@@ -4362,6 +4375,7 @@ class App:
                     text += "\n" + self.format_text(note, char, scene, dt)
         e = self._new_entry(cid, t, a, text, deltas, scene, dt, pos, neg, parts)
         e["arrived"] = True
+        st["last_auto"] = {"id": e["id"], "t": now}          # 画面に新しい出来事として出す (出たときの「向かった」のままにしない)
         if skill and any(skill.values()):
             e["skill"] = skill
         if pl and (pl.get("p") or pl.get("a")):              # その場所の費用 (出たときに決めた分担で, 着いてから払う)
