@@ -2308,6 +2308,15 @@
   "chat.appoint_invite": [
    "📱『{call}、{when}、{place}に行きませんか？』"
   ],
+  "chat.free_ask": [
+   "📱『{call}、最近なかなか予定が合いませんね。いつなら空いていることが多いか、教えてもらえますか？』"
+  ],
+  "chat.free_told": [
+   "📱『わかりました。覚えておきます』"
+  ],
+  "chat.free_told_asked": [
+   "📱『教えてくれてありがとうございます。次はその時間でお誘いしますね』"
+  ],
   "chat.appoint_counter": [
    "📱『その時間はちょっと……。{when}なら、{place}行けますけど、どうですか？』"
   ],

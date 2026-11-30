@@ -2523,6 +2523,15 @@
   "chat.appoint_invite": [
    "📱『ねぇねぇ{call}、{when}、{place}行かない？』"
   ],
+  "chat.free_ask": [
+   "📱『{call}、最近いっつも合わないね。いつなら遊べるの？』"
+  ],
+  "chat.free_told": [
+   "📱『わかった！ 覚えた！』"
+  ],
+  "chat.free_told_asked": [
+   "📱『教えてくれてありがと！ じゃあ次はその時間に誘うね！』"
+  ],
   "chat.appoint_cancel": [
    "📱『ごめんね、ちょっと熱が出ちゃって……今日の約束、また今度にしてもいい？』"
   ],

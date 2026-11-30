@@ -2319,6 +2319,15 @@
   "chat.appoint_invite": [
    "📱『{call}、{when}、{place}行かない？』"
   ],
+  "chat.free_ask": [
+   "📱『{call}、最近タイミング合わないねー。いつなら空いてる？ そこ狙うから』"
+  ],
+  "chat.free_told": [
+   "📱『おっけー、覚えとく』"
+  ],
+  "chat.free_told_asked": [
+   "📱『ありがと！ じゃ、次はその時間で誘うね』"
+  ],
   "chat.appoint_counter": [
    "📱『その時間はちょっと……。{when}なら{place}行けるけど、どう？』"
   ],
