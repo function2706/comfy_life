@@ -319,7 +319,7 @@ def route(method, path, q, body):
             with a.lock:
                 return memquiz.ask(a, b["id"], b["kind"], time.time())
         if path == "/api/chat/send":
-            return a.chat.send(b["id"], b["kind"], {k: b[k] for k in ("reason", "consult", "stamp") if b.get(k)} or None)
+            return a.chat.send(b["id"], b["kind"], {k: b[k] for k in ("reason", "consult", "stamp", "late", "free") if b.get(k)} or None)
         if path == "/api/chat/seen":
             return a.chat.mark_seen(b["id"])
         if path == "/api/tailnet":              # Tailscale で外から開けるようにする / やめる

@@ -2994,6 +2994,7 @@ function chatSendBox0(th) {
     const k = KD[id];
     if (!k) return '';
     if (id === 'topic') return btn(`${k.icon} ${k.label}`, () => topicPicker(th.id, true));
+    if (P[id] === 'free') return btn(`${k.icon} ${k.label} ▸`, () => { S.chatPick = S.chatPick === id ? null : id; drawChat(); }, S.chatPick === id);
     if (P[id] === 'quiz') return btn(`${k.icon} ${k.label} ▸`, () => quizDialog(th.id, id, `${k.icon} ${k.label}`, (tok) => sendChat(th.id, id, { reason: tok })));
     if (P[id]) return btn(`${k.icon} ${k.label} ▸`, () => { S.chatPick = S.chatPick === id ? null : id; drawChat(); }, S.chatPick === id);
     return btn(`${k.icon} ${k.label}`, () => sendChat(th.id, id));
@@ -3020,7 +3021,26 @@ function chatSendBox0(th) {
     pk ? h('div', { class: 'chat-pick' },
       h('div', { class: 'muted small' }, PICK_TITLE[pk] || ''),
       h('div', { class: 'chat-pick-list' + (pk === 'apology' ? ' long' : '') },
-        ...P[pk].map((o) => btn(o.icon ? `${o.icon} ${o.label}` : o.label, () => sendChat(th.id, kind, { [PICK_KEY[pk]]: o.id }))))) : '');
+        ...P[pk].map((o) => btn(o.icon ? `${o.icon} ${o.label}` : o.label, () => sendChat(th.id, kind, { [PICK_KEY[pk]]: o.id }))))) : '',
+    S.chatPick === 'tell_free' && P.tell_free === 'free' && g.kinds.includes('tell_free') ? freePicker(th) : '');
+}
+// 空いている時間を伝える (A60): 平日 / 休日 × 朝・昼・夕方・夜 を押すたびに 空いている ○ → ふさがっている × → 言わない と切り替え, 「伝える」で送る.
+// 相手は読んだときに覚え, 誘う時刻をそこへ寄せる (覚え方は性格しだい. 時間がたてば薄れる)
+const FREE_ROWS = [['w', '平日'], ['h', '休日']];
+const FREE_COLS = [[1, '朝'], [2, '昼'], [3, '夕方'], [4, '夜']];
+function freePicker(th) {
+  const sel = S.freeSel = S.freeSel || {};
+  const mark = { ok: '○ 空いている', ng: '× ふさがっている' };
+  const cell = (k) => h('button', { class: 'chat-kind free-cell' + (sel[k] ? ' on ' + sel[k] : ''), disabled: S.busy,
+    onclick: () => { sel[k] = sel[k] === 'ok' ? 'ng' : sel[k] === 'ng' ? undefined : 'ok'; if (!sel[k]) delete sel[k]; drawChat(); } },
+  sel[k] ? mark[sel[k]] : '—');
+  return h('div', { class: 'chat-pick' },
+    h('div', { class: 'muted small' }, 'ふだん空いている時間・ふさがっている時間を伝える（押すたびに ○ → × → 言わない）'),
+    h('div', { class: 'free-grid' }, h('span', {}), ...FREE_COLS.map(([, w]) => h('span', { class: 'muted small' }, w)),
+      ...FREE_ROWS.flatMap(([d, w]) => [h('span', { class: 'muted small' }, w), ...FREE_COLS.map(([i]) => cell(d + i))])),
+    h('div', { class: 'row', style: 'justify-content:flex-end' },
+      h('button', { class: 'btn small primary', disabled: S.busy || !Object.keys(sel).length,
+        onclick: async () => { await sendChat(th.id, 'tell_free', { free: { ...sel } }); if (!S.chatPick) S.freeSel = {}; } }, '伝える')));
 }
 
 /* ---- オフラインの間のまとめ: 開いたときに一度だけ. 読んだら普段に戻る. 届いたメッセージにはここから返事できる */
@@ -4355,6 +4375,9 @@ function renderPeople() {
           row('最後に会った', near ? 'いま一緒' : ago(p.last_met)),
           row('最後に連絡した', ago(p.last_contact)),
           row('見た目の印象', look),
+          row('誕生日', p.bday || '？（まだ知らない）'),
+          p.my_bday_told ? row('あなたの誕生日', `伝えてある（${p.my_bday_told}）`) : '',
+          p.free_told ? row('伝えた空き時間', `${p.free_told.text}（${ago(p.free_told.t)}）`) : '',
           row('好きなもの', likes.length ? likes.map((k) => `${KNOWN_LABEL[k.kind]}: ${k.text}`).join('・') : '？（まだ知らない）'),
           heard.length ? row('聞いた話', heard.slice(0, 4).map((k) => h('div', {}, `${ago(k.t)}　${k.text}`))) : '',
           stock.length ? row('株の噂', stock.slice(0, 3).map((k) => h('div', {}, `${ago(k.t)}　${k.text}（${k.about ? `${k.about}のことを人づてに` : k.via === 'message' ? 'メッセージで' : '本人から'}）`))) : '',

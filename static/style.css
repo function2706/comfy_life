@@ -997,6 +997,10 @@ a.btn { color: inherit; }
 .chat-pick { margin-top: 6px; padding: 6px; border: 1px dashed var(--line, #8884); border-radius: 8px; }
 .chat-pick-list { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .chat-pick-list.long { max-height: 220px; overflow: auto; }
+.free-grid { display: grid; grid-template-columns: auto repeat(4, 1fr); gap: 4px; align-items: center; margin: 4px 0; }
+.free-cell { min-width: 0; font-size: 12px; padding: 4px 2px; }
+.free-cell.ok { border-color: #3a8; color: #3a8; }
+.free-cell.ng { border-color: #c55; color: #c55; }
 .route-card { border: 1px solid var(--line, #8884); border-radius: 8px; padding: 5px 7px; margin-top: 4px; }
 .tt summary { cursor: pointer; }
 .tt-body { padding: 2px 0 4px 8px; font-variant-numeric: tabular-nums; }

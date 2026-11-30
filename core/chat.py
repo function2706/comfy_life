@@ -19,6 +19,7 @@ from . import msgpick
 from . import hima
 from . import nori
 from . import react
+from . import regard as regard_mod
 from . import store
 from .anniv import SCENE_LABEL as ANNIV_SCENES
 
@@ -48,6 +49,7 @@ KINDS = {
     "topic": ("話題を振る", "💬", "（話題を振った）"),          # どの話題かは選ぶ (topics.send)
     "ask_bday": ("誕生日いつ？", "🎂", "（誕生日を聞いた）"),
     "tell_bday": ("誕生日を伝える", "🎁", "（自分の誕生日を伝えた）"),
+    "tell_free": ("空いている時間を伝える", "🗓", "（空いている時間を伝えた）"),     # どの枠かを選ぶ (core/regard.py の tell_free. A60)
     "congrats": ("おめでとう", "🎉", "（おめでとうと送った）"),
     "late": ("遅れる", "⏰", "（約束に遅れると伝えた）"),
     "where_appoint": ("今どこ？", "📍", "（今どこにいるか聞いた）"),     # 待ち合わせの相手に (core/appoint.py の where_target. 約束の 30 分前から)          # 何分遅れるかを選ぶ (core/appoint.py の tell_late. 遅れそうな約束があるときだけ)
@@ -56,7 +58,7 @@ KINDS = {
 GROUPS = [
     ("chat", "💬", "話す", ["greet_morning", "greet_night", "otsukare", "ask_how", "what_doing", "who_with", "ask_single", "you_ok", "take_care", "smalltalk", "topic", "tease", "flirt"]),
     ("feel", "🙏", "気持ち", ["thanks", "apology", "consult", "congrats"]),
-    ("invite", "📅", "誘う・約束", ["invite", "late", "where_appoint", "ask_bday", "tell_bday"]),
+    ("invite", "📅", "誘う・約束", ["invite", "late", "where_appoint", "tell_free", "ask_bday", "tell_bday"]),
     ("photo", "📷", "写真", ["photo", "ask_selfie"]),
     ("call", "☎", "電話", ["may_call"]),
 ]
@@ -163,6 +165,9 @@ LINES = {
     "chat.ask_single_bad": "📱『……そういうこと、いきなり聞くものじゃないと思います』",
     "chat.ask_single_much": "📱『……前にも聞きましたよね。なんでそんなに気にするんですか』",
     "chat.appoint_invite": "📱『{call}、{when}、{place}に行きませんか？』",
+    "chat.free_ask": "📱『最近、なかなか予定が合わないですね。{call}って、いつなら空いてることが多いですか？』",
+    "chat.free_told": "📱『分かりました。覚えておきますね』",
+    "chat.free_told_asked": "📱『教えてくれてありがとうございます。じゃあ、次はそのあたりで誘いますね』",
     "chat.appoint_invite_myhome": "📱『{call}、{when}、うちに遊びに来ませんか？』",
     "chat.appoint_invite_yourhome": "📱『{call}、{when}、そっちに遊びに行ってもいいですか？』",
     "chat.appoint_invite_now": "📱『{call}、いま暇だったりします？ よかったら、これから{place}に行きませんか？』",
@@ -395,7 +400,10 @@ SCENE_LABEL = {"greet_morning": "おはよう", "greet_night": "おやすみ", "
                "appoint_where_here": "今どこ？ (もう約束の {place} に着いている. あなたがまだ)",
                "appoint_where_cant": "今どこ？ (来るつもりがなかった. 聞かれて, 今日は行けないと謝る)",
                "appoint_where_much": "今どこ？ (遅れてもいないのに, 何度も聞かれた)",
-               "appoint_where_gone": "今どこ？ (読んだときには, もう会えていた・約束がなくなっていた)"}
+               "appoint_where_gone": "今どこ？ (読んだときには, もう会えていた・約束がなくなっていた)",
+               "free_ask": "相手から: 誘いが合わないことが続いて, いつなら空いていることが多いかを聞いてくる",
+               "free_told": "空いている時間を伝えられた (覚えておく)",
+               "free_told_asked": "空いている時間を伝えられた (少し前に自分から聞いていた. 次はそこで誘う)"}
 # 相手のメッセージへの返し (core/react.py): 「返す」のまとまりにだけ出す (GROUPS には入れない)
 KINDS.update({r[0]: (r[1], r[2], r[3]) for r in react.REACTS})
 LINES.update(react.LINES)
@@ -581,6 +589,10 @@ class Chat:
             return "fight_cold", {"mood": -0.5}, {}
         if kind in ("ask_bday", "tell_bday", "congrats"):      # 誕生日・おめでとう (送った日で見る)
             return app.anniv.reply(char, st, kind, ctx.get("_sent") or now)
+        if kind == "tell_free":                 # 空いている時間 (覚えるのは読んだとき. engine._deliver_due. A60)
+            if sent - float(app.regard.habit(char, st).get("free_asked") or 0) < regard_mod.FREE_ASK_REPLY:
+                return "free_told_asked", {"mood": 2, "trust": 1}, extra
+            return "free_told", {"mood": 0.5}, extra
         space = self._space(char, st, kind, now, ctx)
         if space:
             return space, {}, extra
@@ -764,7 +776,8 @@ class Chat:
                 "pick": {"apology": "quiz", "thanks": "quiz",          # 謝る・お礼は記憶の問い (別の窓. core/memquiz.py)
                          "consult": [{"id": k, "label": w} for k, w, _ in msgpick.CONSULT],
                          "stamp": [{"id": k, "icon": i, "label": w} for k, i, w in msgpick.STAMPS],
-                         "late": [{"id": m, "label": "%d分くらい" % m} for m in appoint_mod.LATE_MINS]},
+                         "late": [{"id": m, "label": "%d分くらい" % m} for m in appoint_mod.LATE_MINS],
+                         "tell_free": "free"},          # 平日 / 休日 × 朝・昼・夕方・夜 の格子で選ぶ (画面. A60)
                 "actions": self.phone_actions(cid)}
 
     SELFIE_MARK = "（📷 自撮りが添えられていた）"

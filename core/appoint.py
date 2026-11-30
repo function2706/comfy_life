@@ -40,6 +40,7 @@ from datetime import datetime, timedelta
 from . import cond
 from . import places as places_mod
 from . import prefs as prefs_mod
+from . import regard as regard_mod
 from . import season as season_mod
 
 EARLY = 15 * 60          # 約束の時刻のこれだけ前から「もうすぐ」として知らせる
@@ -100,7 +101,9 @@ HOME_INVITE_FAM = 0.3
 PLACE_PREF = 0.03           # あなたがよく誘う所 (覚えた好み 1 あたり. A44 段 1)
 TIGHT_INVITE = 0.6          # 所持金が苦しいときの, 誘いの起きやすさの倍率 (core/purse.py)
 TIGHT_PAID = 0.3            # 同じく, お金のかかる行き先・することの選ばれやすさの倍率
-NOW_RATE = 0.012             # 急な誘いの起きやすさ (1 時間あたり. 退屈・寂しさ・機嫌 × 性格 approach)
+INVITE_HOURS = {9: 0.35, 11: 1.0, 13: 1.0, 15: 1.0, 18: 1.0, 19: 0.35}    # 相手から誘う時刻と, そのもとの重み (朝・夜は少なめ.
+                                                                       # あなたが空いていると覚えた枠なら寄る. A60)
+NOW_RATE = 0.012            # 急な誘いの起きやすさ (1 時間あたり. 退屈・寂しさ・機嫌 × 性格 approach)
 NOW_LEAD = (40, 45, 50, 60)  # 急な誘いの待ち合わせまで (分)
 NOW_HOME = 0.35              # 急な誘いが家になる割合の基本
 
@@ -357,7 +360,8 @@ class Appoint:
         self.save()
         if place in places_mod.PLACES:       # あなたから誘った行き先 = あなたの好み (A44 段 1. 家は数えない)
             prefs_mod.learn(app.state(cid), "place:" + place, 1.0, now)
-            app.save_state(cid)
+        app.regard.note_free(char, app.state(cid), t, True, "propose", now)     # あなたが誘ってくる時間 = 空いている時間 (A60)
+        app.save_state(cid)
         self._send(x, now, "（%s、%sで「%s」に誘った）" % (fmt_when(t, now), app.places.label(place), a.get("name", do)))
         return dict(x, label=STATUS_LABEL[x["status"]])
 
@@ -896,6 +900,7 @@ class Appoint:
                 x["plan"] = self._plan(char, st, x)
                 eff, _ = app.bonds.realize(char, st, {"mood": 3, "heart": 2, "affection": 0.5}, "_appoint", now)
                 app.regard.sign(char, st, "invite_yes", now)
+                app.regard.note_free(char, st, x["t"], True, "yes", now)      # その時間は空いている (A60)
                 app.bonds.touch(st, now)
                 app.chat.add(x["cid"], "me", "（%s、%sの約束をした）" % (fmt_when(x["t"], now), app.places.label(x["place"])),
                              kind="appoint", t=now)
@@ -909,6 +914,7 @@ class Appoint:
                 x["status"] = "refused"
                 eff = {"mood": -2}
                 app.regard.sign(char, st, "invite_no", now)
+                app.regard.note_free(char, st, x["t"], False, "no", now)      # 時間のせいとは限らないので軽め (A60)
                 app.chat.add(x["cid"], "me", "（誘いを断った）", kind="appoint", t=now)
             app.apply_effects(st, app.trait_effects(char, eff))
             app.chat.mark_read_by_her(x["cid"], now)
@@ -931,10 +937,15 @@ class Appoint:
             * app.waves.invite_factor(char, st)      # 思われていないと感じる (core/regard.py)・所持金が苦しいと, 誘いを控える・生活の波と慣れ (core/waves.py)
         if random.random() >= rate * h:
             return None
+        if app.regard.free_ask_due(char, st, now):      # 誘いが合わないことが続いた: 誘う代わりに, いつなら空いているかを聞く (A60)
+            return self._ask_free(char, st, now)
         dt0 = datetime.fromtimestamp(now)
+        # 候補の日時 (1〜5 日後 × 時刻). 重みは時刻のもと × 覚えたあなたの空いている時間 (覚える前は時刻のもとだけ)
+        cands = [(dt0 + timedelta(days=dd)).replace(hour=hh, minute=0, second=0, microsecond=0)
+                 for dd in range(1, 6) for hh in INVITE_HOURS]
+        ws = [INVITE_HOURS[d.hour] * app.regard.free_w(char, st, d.timestamp(), now) for d in cands]
         for _ in range(8):
-            day = (dt0 + timedelta(days=random.randint(1, 5))).replace(hour=random.choice((11, 13, 15, 18)), minute=0,
-                                                                       second=0, microsecond=0)
+            day = random.choices(cands, ws)[0]
             sc = app.scheduled_scene(char, day)
             if sc["away"] or sc["busy"] or sc["asleep"]:
                 continue
@@ -957,6 +968,17 @@ class Appoint:
             app.picked_up_phone(char, st, now)
             app.save_state(cid)
             return x
+        return None
+
+    def _ask_free(self, char, st, now):
+        """「最近なかなか合わないですね。いつなら空いてること多いですか？」(A60). 答えは「空いている時間を伝える」で."""
+        app = self.app
+        app.regard.habit(char, st)["free_asked"] = now
+        app.chat.add(char["id"], "her", app.chat.line(char, "free_ask", {}), kind="free_ask", t=now)
+        app.picked_up_phone(char, st, now)
+        app.save_state(char["id"])
+        app.trace.add("appoint", "いつなら空いているかを聞いてきた", char["id"], now,
+                      mismatch=round(app.regard.free_mismatch(char, st, now), 2))
         return None
 
     def _home_opts(self, cid):
@@ -1040,6 +1062,7 @@ class Appoint:
         want = max(0.0, (p.get("boredom", 30) - 40) / 40.0) + max(0.0, (p.get("loneliness", 30) - 40) / 50.0) \
             + max(0.0, (p.get("mood", 50) - 55) / 60.0)
         rate = NOW_RATE * want * float(app.traits(char).get("approach", 1)) * self.mood_factor(p) * app.regard.invite_factor(char, st) * app.circle.invite_f(char, st)             * (TIGHT_INVITE if app.purse.tight(char, st) else 1.0) * app.waves.invite_factor(char, st)
+        rate *= min(1.2, app.regard.free_w(char, st, now + 3600, now))      # ふだんふさがっている時間には, 急に誘わない (A60)
         if not rate or random.random() >= rate * h:
             return None
         dt = datetime.fromtimestamp(now)
@@ -1163,6 +1186,11 @@ class Appoint:
         o = places_mod.open_state(place, datetime.fromtimestamp(t))
         if not o["open"]:
             raise ValueError("その時間、%sは閉まっています（%s・%s）" % (app.places.label(place), o["note"], o["hours"]))
+        st = app.state(x["cid"])         # その時間は無理で, こちらの時間なら空いている (A60. 同じ枠なら日の都合なので, 空いているほうだけ)
+        if regard_mod.slot(t) != regard_mod.slot(x["t"]):
+            app.regard.note_free(app.chars[x["cid"]], st, x["t"], False, "counter_from", now)
+        app.regard.note_free(app.chars[x["cid"]], st, t, True, "counter_to", now)
+        app.save_state(x["cid"])
         x.update(t=t, place=place, do=do, status="asked", made=now, rounds=int(x.get("rounds", 0)) + 1, counter=True)
         self.save()
         self._send(x, now, "（別の日時なら、と返した: %s、%sで「%s」）" % (fmt_when(t, now), app.places.label(place), a.get("name", do)))

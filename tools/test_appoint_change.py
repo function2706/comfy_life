@@ -198,7 +198,7 @@ def main():
             pend["due"] = time.time() - 1
             app.deliver_due()
             kinds = [i["kind"] for i in C.load(cid)["items"] if i["who"] == "her" and i["t"] >= t_sent]
-            assert any(k.startswith("appoint_change_") for k in kinds) and "smalltalk" in kinds, kinds
+            assert any(k.startswith("appoint_change_") for k in kinds) and any(k.startswith("smalltalk") for k in kinds), kinds      # 話したいの返事は乗り方しだい (hima.judge)
             print("返事が二つ: OK |", kinds)
         else:
             print("返事が二つ: (送れなかったので飛ばした)")

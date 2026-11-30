@@ -169,5 +169,13 @@ def check_extra(app, kind, extra, cid=None):
             raise ValueError("どのくらい遅れるかを選んでください")
         extra["late"] = m
         extra["said"] = "（約束に%d分くらい遅れると伝えた）" % m
+    elif kind == "tell_free":
+        from .regard import FREE_SLOTS, Regard
+        fr = extra.get("free")
+        keys = {d + str(i) for d in "wh" for i in FREE_SLOTS}
+        if not isinstance(fr, dict) or not fr or any(k not in keys or v not in ("ok", "ng") for k, v in fr.items()):
+            raise ValueError("空いている時間・ふさがっている時間を、一つ以上選んでください")
+        extra["free"] = dict(fr)
+        extra["said"] = "（%s、と伝えた）" % Regard.free_label(fr)
     extra.setdefault("said", KINDS[kind][2] if kind in KINDS else "")
     return extra

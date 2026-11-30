@@ -3201,6 +3201,10 @@ class App:
                         "known": list(reversed([k for k in st.get("known") or [] if k.get("kind") != "schedule"]))[:12],
                         "sched": list(reversed(self.knowsched.view(c, st, now))),
                         "circle": self.circle.known_view(c, st),          # あなたが知っている, 相手の知り合い (core/circle.py)
+                        # 誕生日 (聞いた・教えてもらったときだけ)・あなたが伝えた誕生日・伝えた空いている時間 (core/anniv.py・core/regard.py)
+                        "bday": anniv_mod.fmt_md(self.anniv.birthday(c)) if st.get("bday_known") else None,
+                        "my_bday_told": st.get("my_bday_told") if st.get("knows_my_bday") else None,
+                        "free_told": self.regard.told_view(c, st),
                         "owed": int((ps.get("loans") or {}).get(cid, 0)),
                         "forfeit": self.forfeit.view(c, st, now) if st.get("forfeit") else None,   # 罰ゲームの約束・一日の禁止・券
                         "living_policy": c.get("living_policy") or "split" if b["stage"] == "live" else None,
@@ -3299,6 +3303,9 @@ class App:
             self.trace.add("deliver", "読んだ" + ("・返信する" if pend.get("reply") else "・返事はしない (既読だけ)"), cid, now,
                            kind=pend.get("kind"), sent=pend["t"], late_min=(now - pend["t"]) / 60.0, nudge=pend.get("nudge"))
             self.chat.mark_read_by_her(cid, now)       # 既読
+            for q in [pend] + list(pend.get("queue") or []):      # 空いている時間を伝えられた: 返事をするかによらず, 読んだら覚える (A60)
+                if q.get("kind") == "tell_free" and (q.get("meta") or {}).get("free"):
+                    self.regard.tell_free(char, st, q["meta"]["free"], q.get("kind_t") or q.get("t") or pend["t"], now)
             if pend.get("nudge"):
                 self._nudge_seen(char, st, pend, now)
             if not pend.get("reply"):

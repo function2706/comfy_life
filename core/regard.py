@@ -26,7 +26,7 @@
 """
 import random
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from . import market
 
@@ -92,6 +92,16 @@ MATCH = {"tsundere": 0.6, "sadist": 0.6, "fushigi": 0.0, "tenshin": 0.0}    # �
 MATCH_BASE = 0.25
 MATCH_CAP = 30 * 60                   # 寄せる幅 (秒) の上限
 MATCH_DEP = 0.6                       # 依存度 (attach.factor) がここまで上がると係数が 0 (合わせられず, すぐ返す). 0 以下では弱めない
+# あなたの空いている時間 (free. A60): 誘いが合ったか・合わなかったか・あなたが誘う時刻・伝えられたこと を枠ごとに覚え, 誘う時刻を寄せる
+FREE_SLOTS = (1, 2, 3, 4)             # 伝えられる枠 (朝・昼・夕方・夜. 夜中は誘わないので聞かない)
+FREE_MIN = 1.5                        # 枠の記録がこれより少ないうちは, その枠では寄せない
+FREE_FULL = 4.0                       # 慣れ = 記録の数 / (これ × 性格の覚えやすさ)
+FREE_W = {"yes": 1.0, "no": 0.6, "counter_from": 1.0, "counter_to": 1.0, "propose": 0.6, "told": 4.0}
+FREE_LO, FREE_HI = 0.1, 2.5           # 寄せ方: ふさがっていると覚えた枠は 0.1 倍まで, 空いていると覚えた枠は 2.5 倍まで (× 慣れ)
+FREE_RETRO = 90 * 86400               # 以前のセーブ: これより前の約束からは下地を作らない
+FREE_ASK_GAP = 21 * 86400             # 「いつなら空いてる？」と聞く間隔
+FREE_ASK_TOLD = 30 * 86400            # 伝えてもらってからこれ以内は聞かない
+FREE_ASK_REPLY = 3 * 86400            # 聞いてからこれ以内に伝えると, 聞いた甲斐があった返事
 TEASE_KINDS = ("tease", "re_lol")
 TEASE_SHARE, TEASE_FAM, TEASE_BONUS = 0.3, 0.5, 4.0     # からかいが返しの 3 割以上で, 慣れていれば, からかいの点に足す
 
@@ -376,6 +386,111 @@ class Regard:
         if share >= 0.8:
             return 1 + ODD * fam
         return 1.0
+
+    # あなたの空いている時間 (A60): habit["free"] = {枠: {n 記録の数, r 空いていた数, t}}. 返信の癖と同じ薄め方.
+    # 伝えられたこと (told) は重い記録として同じ所に入れ, 何を伝えたかは habit["told"] に残す (関係性に出す. あなたが知っていること)
+    def free_rec(self, char, st):
+        """枠ごとの記録. 以前のセーブでは, はじめて使うときに直近の約束から一度だけ下地を作る (相手から見えていた分だけ)."""
+        h = self.habit(char, st)
+        if isinstance(h.get("free"), dict):
+            return h["free"]
+        h["free"] = {}
+        app, now = self.app, time.time()
+        try:
+            past = [x for x in app.appoint.all() if x.get("cid") == char.get("id") and not x.get("favor") and not x.get("care")
+                    and not x.get("help") and now - float(x.get("made") or 0) < FREE_RETRO]
+        except Exception:
+            past = []
+        for x in sorted(past, key=lambda x: float(x.get("made") or 0)):
+            t, made = float(x["t"]), float(x.get("made") or 0)
+            if x.get("by") == "me":
+                self.note_free(char, st, t, True, "propose", made)
+            elif x.get("status") == "refused":
+                self.note_free(char, st, t, False, "no", made)
+            elif x.get("status") in ("set", "waiting", "met", "stood_up", "missed"):
+                self.note_free(char, st, t, True, "yes", made)
+        if past:
+            trace = getattr(app, "trace", None)
+            if trace:
+                trace.add("regard", "空いている時間: 以前の約束から下地を作った", char.get("id"), n=len(past))
+        return h["free"]
+
+    def note_free(self, char, st, t, ok, why, now=None):
+        """その時刻の枠に, あなたが空いていた / ふさがっていた を覚える (why で重さ. FREE_W)."""
+        if slot(t)[1] == "0":                    # 夜中は数えない
+            return
+        f = self.free_rec(char, st)
+        now = now or time.time()
+        w = FREE_W.get(why, 1.0)
+        b = f.setdefault(slot(t), {})
+        n, r, _ = self._faded(b, now)
+        n, r = n * HABIT_DECAY + w, r * HABIT_DECAY + (w if ok else 0)
+        b.update(n=round(n, 3), r=round(min(n, r), 3), t=now)
+
+    def free_known(self, char, st, t, now=None):
+        """その時刻の枠で, あなたが空いている割合を覚えているか: (空いている割合, 慣れ 0〜1) / None (まだ覚えていない)."""
+        b = self.free_rec(char, st).get(slot(t))
+        if not b:
+            return None
+        n, r, _ = self._faded(b, now or time.time())
+        if n < FREE_MIN:
+            return None
+        return r / n, min(1.0, n / (FREE_FULL * self.learn(char)))
+
+    def free_w(self, char, st, t, now=None):
+        """誘う時刻の重みへの倍率 (0.1〜2.5): 空いていると覚えた枠は寄せ, ふさがっていると覚えた枠は避ける. 覚える前は 1."""
+        k = self.free_known(char, st, t, now)
+        if not k:
+            return 1.0
+        share, fam = k
+        return 1 + fam * (FREE_LO + (FREE_HI - FREE_LO) * share - 1)
+
+    def free_mismatch(self, char, st, now):
+        """合わなかった記録の重さ (ふさがっていた分の合計. 薄めたもの)."""
+        out = 0.0
+        for b in self.free_rec(char, st).values():
+            n, r, _ = self._faded(b, now)
+            out += n - r
+        return out
+
+    def free_ask_due(self, char, st, now):
+        """いま「いつなら空いてる？」と聞くか: 誘いが合わないことが続いていて, しばらく聞いておらず, 伝えてもらってもいないとき."""
+        h = self.habit(char, st)
+        if now - float(h.get("free_asked") or 0) < FREE_ASK_GAP or now - float((h.get("told") or {}).get("t") or 0) < FREE_ASK_TOLD:
+            return False
+        if self.free_mismatch(char, st, now) < 1.5 or self.app.quarrel.active(st, now):
+            return False
+        return random.random() < 0.5 * max(0.3, min(1.5, float(self.app.traits(char).get("approach", 1))))
+
+    @staticmethod
+    def free_label(told):
+        """伝えた中身 {枠: "ok" / "ng"} → 「平日の夜・休日の昼は空いている。平日の昼はふさがっている」."""
+        def words(v):
+            return "・".join(slot_label(k) for k in sorted(told, key=lambda k: (k[0] != "w", k[1])) if told[k] == v)
+        ok, ng = words("ok"), words("ng")
+        return "。".join(x for x in (ok and ok + "は空いている", ng and ng + "はふさがっている") if x)
+
+    def tell_free(self, char, st, told, sent, now):
+        """伝えられた空いている時間を, 読んだときに覚える (伝えた時刻の重さで. あとから薄れる)."""
+        when = datetime.fromtimestamp(sent)
+        for key, v in told.items():
+            # 枠の代表の時刻 (平日 / 休日の, その時間帯) を作って覚える
+            day = next(when.replace(hour=12) + timedelta(days=d) for d in range(14)
+                       if slot((when.replace(hour=12) + timedelta(days=d)).timestamp())[0] == key[0])
+            hour = HABIT_SLOTS[int(key[1])][0] + 1
+            self.note_free(char, st, day.replace(hour=hour, minute=0, second=0, microsecond=0).timestamp(), v == "ok", "told", now)
+        h = self.habit(char, st)
+        asked = now - float(h.get("free_asked") or 0) < FREE_ASK_REPLY
+        h["told"] = {"t": sent, "what": dict(told)}
+        return asked
+
+    def told_view(self, char, st):
+        """関係性に出す, あなたが伝えた空いている時間 {text, t} / None. 相手がどう覚えているかは出さない."""
+        r = st.get("regard") or {}
+        told = (r.get("habit") or {}).get("told") if isinstance(r, dict) else None
+        if not told or not told.get("what"):
+            return None
+        return {"text": self.free_label(told["what"]), "t": told.get("t")}
 
     def note_kind(self, char, st, kind):
         """あなたの返しの種類 (からかいの多さ)."""
