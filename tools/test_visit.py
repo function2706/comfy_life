@@ -1,7 +1,7 @@
 """相手の家にいるとき (core/visit.py): お客の立場でできること・頼まれごとの手伝い (一時データ, 画像生成なし).
 - 台所・お風呂・寝かしつけなど家主のすることはできない. 話す・ふれあう・一緒に遊ぶ・帰るはできる
 - 頼まれごとの約束で着いても, すぐには始まらない. 「始める」で取りかかる
-- 手伝いの最中: あなたは相手の家にいるまま (職場・仕事中にならない). 相手は自宅で手伝ってもらっている. コマンドは話すくらい
+- 手伝いの最中: あなたは相手の家にいるまま (職場・仕事中にならない). 相手は自宅で「大掃除中」. コマンドは話すくらい
 - ひと休みで終わりが延びる (回数に限り). 早く切り上げると「途中で帰った」扱い. 終わっても相手の家にいる
 
     python tools/test_visit.py
@@ -74,14 +74,14 @@ def main():
             assert s0["location"] == "自宅" and not s0["away"] and not s0["asleep"], (k, s0["label"], B.with_rec(), now, st.get("override"))
         V.start(cid, now)
         sc = app.scene_at(char, st, datetime.fromtimestamp(now + 60))
-        assert sc["location"] == "自宅" and "手伝ってもらっている" in sc["label"], sc
+        assert sc["location"] == "自宅" and sc["label"].endswith("中"), sc
         assert app.outdoor.current(now + 60) is None, "職場にいることにならない"
         assert app.geo.where(now + 60) == "home:" + cid
         assert app.presence.rec()["mode"] == "none"
         a = av(now + 60)
         assert a["talk"]["ok"] and not a["game"]["ok"] and not a["leave_visit"]["ok"]
         assert "手伝いの最中" in (raises("game") or "")
-        print("始める (相手は自宅で手伝ってもらっている・あなたは相手の家・職場にならない・話すくらい): OK", sc["label"])
+        print("始める (相手は自宅で「大掃除中」・あなたは相手の家・職場にならない・話すくらい): OK", sc["label"])
 
         # ---- 3. ひと休み (終わりが延びる・回数に限り) → 時間が来て終わる. 終わっても相手の家にいる
         u0 = V.helping(cid)["until"]

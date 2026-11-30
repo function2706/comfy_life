@@ -4,9 +4,10 @@
   台所・お風呂を使う・起こす・寝かしつけるなど家主のすることはしない. 看病は相手が具合の悪いときだけ (コマンドの条件のまま).
   一緒に寝る (添い寝) は泊まっているときだけ (お泊り: 未).
 - 頼まれごとの約束で着いた: 相手の家に来ている状態になる (すぐには始めない). 「🤝 ○○を始める」で取りかかる.
-- 手伝っている最中 (with.helping): あなたは相手の家にいるまま (仕事扱いにしない). 相手の様子は「○○を手伝ってもらっている」.
-  コマンドは手を動かしながらできること (HELPING_OK) だけ. 「ひと休みする」(手伝いの終わりが少し延びる) と「切り上げる」.
-  決めた時間が過ぎれば終わる (お礼は earn.favor_done). 終わっても相手の家にいて, 「そろそろ帰るね」で帰る.
+- 手伝っている最中 (with.helping): あなたは相手の家にいるまま (仕事扱いにしない). 相手の様子は「○○中」.
+  コマンドは手を動かしながらできること (HELPING_OK) だけ. 「ひと休みする」(相手がお茶をいれる. 手伝いの終わりが少し延び, あなたの疲れは少し軽い) と「切り上げる」.
+  相手は喉が渇いてきたら自分で飲む (来ている間ずっと). 1.5 時間以上なら, 相手から休憩に誘うこともある (世話焼きほど. 1 回まで).
+  決めた時間が過ぎれば終わる (出来ばえとお礼は earn.favor_done. 終わりに相手のひとこと). 終わっても相手の家にいて, 「そろそろ帰るね」で帰る.
 - 画面を閉じていた間に終わりの時刻が過ぎた: ひと通り済ませたことにする (終わりの時刻で).
 - 慣れ (状態の home_fam = {v: 0〜1, t, n: 上がった回数}): 家に上げてもらうたびに少しずつ増え (増えるほど増えにくい, 揺らぎあり),
   間が空くと薄れる (FAM_HALF_DAYS で半分). 約束なしに訪ねて断られると減る (夜は余計に).
@@ -29,6 +30,26 @@ HELPING_OK = {"talk", "talk_topic", "praise", "look", "peek_face", "watch_quietl
 REST_MIN = 15             # ひと休み 1 回で延びる分
 REST_MAX = 2              # 1 回の手伝いで, ひと休みできる回数
 STAY_AFTER_H = 1.0        # 手伝いが終わってから, 相手の家にいられる時間
+TEA = 35                  # ひと休みのお茶・自分で飲んだときの, 喉の渇きの戻り
+DRINK_BELOW = 30          # 相手は喉が渇いてきたら (これ未満), 自分で飲む (渇いた顔のまま手伝い続けない)
+DRINK_GAP = 1800          # 自分で飲むのは, この間をあけて
+ASK_P = (0.3, 0.5)        # 相手から「少し休まない？」と言う見込み (基本 + 世話焼き carer ×). 1.5 時間以上の手伝いで, 1 回まで
+LINES = {
+    "favor.thanks_money": "助かりました。これ、少しですけど受け取ってください",
+    "favor.thanks_meal": "本当に助かりました。お礼に、ご飯ごちそうさせてください",
+    "favor.thanks_sweets": "助かりました。よかったら、これ持って帰ってください",
+    "favor.thanks_words": "ありがとうございます。一人だったら、とても終わらなかったです",
+    "favor.thanks_later": "ありがとうございました。このお返しは、今度ちゃんとしますね",
+    "favor.thanks_together": "ありがとうございます。今度、一緒にどこか行きましょうね",
+    "favor.cut_short": "あ、もう大丈夫です。残りは{fp}がやっておきますから",
+    "favor.rest_ask": "ちょっと休みませんか？ お茶いれますね",
+}
+SCENE_LABEL = {
+    "favor.thanks_money": "手伝ってもらい終えて, お礼にお金を渡す", "favor.thanks_meal": "手伝ってもらい終えて, お礼にご飯 (ごちそう・手料理)",
+    "favor.thanks_sweets": "手伝ってもらい終えて, お礼にお菓子を持たせる", "favor.thanks_words": "手伝ってもらい終えて, 言葉でお礼",
+    "favor.thanks_later": "手伝ってもらい終えて, 今度お返しすると言う", "favor.thanks_together": "手伝ってもらい終えて, 今度一緒に出かけようと言う",
+    "favor.cut_short": "あなたが手伝いを途中で切り上げた", "favor.rest_ask": "手伝ってもらっている途中, 休憩に誘う (お茶をいれる)",
+}
 
 
 class Visit:
@@ -149,9 +170,11 @@ class Visit:
                 raise ValueError("寝込むほどつらくて、手伝えそうにない")
             w = self.rec(cid)
             h = float(f.get("h", 1))
-            w["helping"] = {"fid": f["id"], "t0": now, "until": now + h * 3600, "rest": 0}
-            self.extend(w, now + (h + STAY_AFTER_H) * 3600)
             char = app.chars[cid]
+            w["helping"] = {"fid": f["id"], "t0": now, "until": now + h * 3600, "rest": 0}
+            if h >= 1.5 and random.random() < ASK_P[0] + ASK_P[1] * float(app.traits(char).get("carer", 0.3)):
+                w["helping"]["ask_at"] = now + random.uniform(50, 100) * 60       # 相手から休憩に誘う時刻
+            self.extend(w, now + (h + STAY_AFTER_H) * 3600)
             e = app.favor_scene(f, "（%sと一緒に%sに取りかかった。%g時間ほどかかりそうだ）" % (char.get("name", ""), f["label"], h),
                                 now, start=True)
             return {"entry": e, "job": (e or {}).get("job")}
@@ -170,16 +193,19 @@ class Visit:
             hp["rest"] += 1
             hp["until"] += REST_MIN * 60
             hp["t0"] += REST_MIN * 60
+            hp.pop("ask_at", None)
             w = self.rec(cid)
+            w["drink_t"] = now
             self.extend(w, hp["until"] + STAY_AFTER_H * 3600)
             st = app.state(cid)
             ov = st.get("override") or {}
             if ov.get("activity") == "favor":
                 ov["until"] = hp["until"]
-            app.save_state(cid)
+            d = app.apply_effects(st, {"hydration": TEA})      # 相手の家なので, 相手がお茶をいれてくれる (あなたは終わったときの疲れが少し軽くなる)
             char = app.chars[cid]
             e = app.note_entry(char, st, now, "_favor_rest", "ひと休み", "☕",
-                               "（%sとひと休みした。%d分ほど）" % (char.get("name", ""), REST_MIN))
+                               "（%sがお茶をいれてくれて、%d分ほどひと休みした）" % (char.get("name", ""), REST_MIN), d)
+            app.save_state(cid)
             return {"entry": e}
 
     def stop(self, cid, now=None):
@@ -203,13 +229,16 @@ class Visit:
         if not f:
             return {"entry": None}
         h = max(0.0, (t - hp["t0"]) / 3600.0)
-        pay, text = app.earn.favor_done(f, h, t, stay=True)
+        out = {}
+        pay, text = app.earn.favor_done(f, h, t, stay=True, rests=hp.get("rest", 0), out=out)
         if f in app.earn.favors():                       # 途中で切り上げた分も, 頼まれごとの一覧からは外す (続きは頼まれ直したら)
             app.earn.favors().remove(f)
         if not pay and "切り上げ" in text:
             app.chat.add(cid, "sys", "（%s）" % text, kind="favor", t=t)
         app.life.save_player()
-        e = app.favor_scene(f, "（%s）" % text, t, start=False)
+        key = "favor.cut_short" if out.get("form") == "short" else "favor.thanks_%s" % out.get("form")
+        said = self.line(app.chars[cid], key) if key in LINES else ""
+        e = app.favor_scene(f, "（%s）" % text + ("\n" + said if said else ""), t, start=False, deltas=out.get("d"))
         self.extend(w, t + STAY_AFTER_H * 3600)
         return {"entry": e, "job": (e or {}).get("job"), "text": text, "pay": pay}
 
@@ -247,11 +276,43 @@ class Visit:
         return {w.get("favor"), (w.get("helping") or {}).get("fid")} - {None}
 
     def live(self, cid, now):
-        """時間が来た手伝いを終える (tick のたび. 画面を閉じていた間に過ぎていれば, 終わりの時刻で)."""
-        hp = self.helping(cid)
+        """時間が来た手伝いを終える (tick のたび. 画面を閉じていた間に過ぎていれば, 終わりの時刻で).
+        最中なら, 相手から休憩に誘う時刻. 来ている間ずっと, 相手は喉が渇いてきたら自分で飲む."""
+        w = self.rec(cid)
+        if not w:
+            return None
+        hp = w.get("helping")
         if hp and now >= hp["until"]:
             return self._finish(cid, hp["until"])
-        return None
+        if hp and hp.get("ask_at") and now >= hp["ask_at"]:
+            hp.pop("ask_at")
+            self.app.bonds.save()
+            if hp["rest"] < REST_MAX and now < hp["until"] - 20 * 60:
+                char, st = self.app.chars[cid], self.app.state(cid)
+                return {"entry": self.app.note_entry(char, st, now, "_favor_rest_ask", "休憩に誘われた", "☕", self.line(char, "favor.rest_ask"))}
+        return self.drink(cid, w, now, "（%sが手を止めて、お茶をひと口飲んだ）" if hp else "（%sが飲み物を取ってきて、ひと口飲んだ）")
+
+    def drink(self, cid, w, now, text):
+        """相手が自分で飲む (喉が渇いてきたら. 寝ているとき・間をあけずには飲まない). 相手の家に来ている間と, あなたの家で手伝ってもらっている間."""
+        app = self.app
+        char, st = app.chars[cid], app.state(cid)
+        if float(st["params"].get("hydration", 100)) >= DRINK_BELOW or now - float(w.get("drink_t", 0)) < DRINK_GAP:
+            return None
+        from datetime import datetime
+        if app.scene_at(char, st, datetime.fromtimestamp(now)).get("asleep"):
+            return None
+        w["drink_t"] = now
+        app.bonds.save()
+        d = app.apply_effects(st, {"hydration": TEA})
+        return {"entry": app.note_entry(char, st, now, "_drink_self", "飲み物", "🥤", text % char.get("name", ""), d)}
+
+    def line(self, char, key, extra=None):
+        app = self.app
+        t = app.persona_text(char, key) or LINES[key]
+        fp, _, call = app.pronouns(char)
+        for k, v in dict(extra or {}, fp=fp, call=call).items():
+            t = t.replace("{%s}" % k, str(v))
+        return t
 
     # ------------------------------------------------------------------ 画面
     def view(self, cid, now=None):

@@ -2,8 +2,8 @@
 
 - 頼む: こちらからの誘いと同じく時間差で返事 (appoint.reply → reply). 受けるかは, 仲 (好感度・信頼・間柄)・世話焼き (carer)・
   献身度・心の開きやすさ (caution) と, 強欲度 (見返りが見込めない浅い仲だと乗り気でない). その時間に予定があれば別の日時か断り.
-- 当日: 相手があなたの家に来る (with.mode = guest, with.help). 「🤝 手伝ってもらう」で始める. 最中は「○○を手伝ってくれている」.
-  ひと休み・切り上げ (visit と同じ). 終わったら (時間が来れば. 画面を閉じていた間なら終わりの時刻で) 相手の出方を決める.
+- 当日: 相手があなたの家に来る (with.mode = guest, with.help). 「🤝 手伝ってもらう」で始める. 最中の相手の様子は「○○中」.
+  ひと休み (あなたがお茶をいれる)・切り上げ・相手からの休憩の誘い・相手が自分で飲む (visit と同じ). 出来ばえはあなたの家事スキル (earn.help_quality). 終わったら (時間が来れば. 画面を閉じていた間なら終わりの時刻で) 相手の出方を決める.
 - 強欲度 (greed_eff): 性格の traits.greed (静的) + 懐具合 (金欠なら上がる・余裕があれば少し下がる) − 仲の近さ − 献身度. 0〜1.
   終わったあとの出方: お金を求める (強欲 × 浅い仲) / 「今度おごってよ」(貸し st.iou) / 何も求めない.
   お金を求められたら, 払う / 断る. 断ると機嫌・信頼が下がる (強欲なほど). 求められていなくても, あなたからお礼を渡せる
@@ -18,6 +18,7 @@ import re
 import time
 
 from . import places as places_mod
+from . import visit as visit_mod
 
 KINDS = {"clean": ("大掃除", 3.0), "furniture": ("家具の組み立て", 2.0), "pc": ("パソコンの設定", 1.5), "carry": ("荷物の片付け", 1.5)}
 REST_MIN, REST_MAX = 15, 2
@@ -33,6 +34,7 @@ LINES = {
     "help.offer_yes": "え、いいんですか？ ……じゃあ、ありがたく",
     "help.offer_no": "いいですって。そういうの、水くさいですよ",
     "help.iou_paid": "これで、この前の手伝いの分はチャラですね",
+    "help.rest_ask": "結構進みましたね。ちょっと休憩しませんか？",
 }
 SCENE_LABEL = {
     "help.arrive": "あなたが頼んだ手伝いに来た ({what})", "help.done_none": "手伝い終えて, 何も求めない",
@@ -40,6 +42,7 @@ SCENE_LABEL = {
     "help.paid": "求めたお金を払ってもらった", "help.refused": "求めたお金を断られた",
     "help.offer_yes": "あなたからのお礼のお金を受け取る", "help.offer_no": "あなたからのお礼のお金を断る (水くさい)",
     "help.iou_paid": "おごってもらって, 手伝いの貸しが返った",
+    "help.rest_ask": "あなたの家で手伝っている途中, 休憩しようと言う",
 }
 
 
@@ -168,8 +171,9 @@ class AskHelp:
         char, st = app.chars[cid], app.state(cid)
         h = float(x.get("h", 1))
         app.life.tire(4 * h)
+        q, _, _ = app.earn.help_quality(x["help"], h)
         if x["help"] == "clean":
-            app.home.clean(40, now=now)
+            app.home.clean(40 * (0.7 + 0.6 * q), now=now)
         app.apply_effects(st, {"energy": -5 * h})
         app.attach.give(char, st, "her", 3, "手伝ってくれた")
         app.manners.favor(st, "help", now)
@@ -191,11 +195,13 @@ class AskHelp:
             if not w or w["help"].get("run") or w["help"].get("done"):
                 raise ValueError("いまは手伝ってもらうことがありません")
             hp = w["help"]
+            char, st = app.chars[cid], app.state(cid)
             hp["run"] = {"t0": now, "until": now + hp["h"] * 3600, "rest": 0}
+            if hp["h"] >= 1.5 and random.random() < visit_mod.ASK_P[0] + visit_mod.ASK_P[1] * float(app.traits(char).get("carer", 0.3)):
+                hp["run"]["ask_at"] = now + random.uniform(50, 100) * 60       # 相手から休憩しようと言う時刻
             w["until"] = max(float(w["until"]), now + (hp["h"] + STAY_AFTER_H) * 3600)
             app.bonds.save()
-            char, st = app.chars[cid], app.state(cid)
-            st["override"] = {"activity": "help_you", "label": "%sを手伝ってくれている" % re.sub("の手伝い$", "", hp["label"]),
+            st["override"] = {"activity": "help_you", "label": app.favor_label(hp["label"]),
                               "location": "あなたの家", "until": hp["run"]["until"],
                               "pos": app.FAVOR_POS.get(hp["kind"], "helping each other, indoors"), "neg": ""}
             e = app.note_entry(char, st, now, "_help_start", "手伝ってもらう", "🤝",
@@ -217,13 +223,18 @@ class AskHelp:
             run["rest"] += 1
             run["until"] += REST_MIN * 60
             run["t0"] += REST_MIN * 60
+            run.pop("ask_at", None)
+            w["drink_t"] = now
             w["until"] = max(float(w["until"]), run["until"] + STAY_AFTER_H * 3600)
             app.bonds.save()
             char, st = app.chars[cid], app.state(cid)
             if (st.get("override") or {}).get("activity") == "help_you":
                 st["override"]["until"] = run["until"]
+            d = app.apply_effects(st, {"hydration": visit_mod.TEA})      # あなたの家なので, あなたがお茶をいれる
+            e = app.note_entry(char, st, now, "_help_rest", "ひと休み", "☕",
+                               "（お茶をいれて、%sと%d分ほどひと休みした）" % (char.get("name", ""), REST_MIN), d)
             app.save_state(cid)
-            return {"entry": app.note_entry(char, st, now, "_help_rest", "ひと休み", "☕", "（%sとひと休みした。%d分ほど）" % (char.get("name", ""), REST_MIN))}
+            return {"entry": e}
 
     def stop(self, cid, now=None):
         app = self.app
@@ -236,11 +247,20 @@ class AskHelp:
             return self._finish(cid, now)
 
     def live(self, cid, now):
+        """時間が来たら終える. 最中なら, 相手から休憩しようと言う時刻と, 相手が自分で飲む (終わったあとは, あなたが飲み物を出せる)."""
         w = self.rec(cid)
         run = ((w or {}).get("help") or {}).get("run")
-        if run and now >= run["until"]:
+        if not run:
+            return None
+        if now >= run["until"]:
             return self._finish(cid, run["until"])
-        return None
+        if run.get("ask_at") and now >= run["ask_at"]:
+            run.pop("ask_at")
+            self.app.bonds.save()
+            if run["rest"] < REST_MAX and now < run["until"] - 20 * 60:
+                char, st = self.app.chars[cid], self.app.state(cid)
+                return {"entry": self.app.note_entry(char, st, now, "_help_rest_ask", "休憩しようと言われた", "☕", self.line(char, "help.rest_ask", {}))}
+        return self.app.athome.drink(cid, w, now, "（%sが手を止めて、持ってきた飲み物をひと口飲んだ）")
 
     def on_leave(self, now=None):
         """帰る (bonds.end の前): 最中ならそこで切り上げる."""
@@ -261,16 +281,17 @@ class AskHelp:
         char, st = app.chars[cid], app.state(cid)
         if (st.get("override") or {}).get("activity") == "help_you":
             st["override"] = dict(st["override"], activity="guest", label="あなたの家に来ている", until=w["until"])
-        app.life.tire(8 * hp["h"] * ratio * 0.5)                  # あなたも一緒に手を動かした
+        app.life.tire(8 * hp["h"] * ratio * 0.5 * max(0.0, 1 - app.earn.REST_EASE * run.get("rest", 0)))   # あなたも一緒に手を動かした (休んだ分少し軽い)
+        q, how, _ = app.earn.help_quality(hp["kind"], h)          # 出来ばえ: あなたの家事スキル (片付き方に効く)
         if hp["kind"] == "clean" and ratio >= 0.6:
-            app.home.clean(40 * ratio, now=t)
-        app.apply_effects(st, {"energy": -5 * h})
+            app.home.clean(40 * ratio * (0.7 + 0.6 * q), now=t)
+        d = app.apply_effects(st, {"energy": -5 * h})
         hp["done"] = {"t": t, "h": round(h, 2), "full": ratio >= 0.6}
         what = re.sub("の手伝い$", "", hp["label"])
         if ratio < 0.6:                                           # あなたが早めに切り上げた: 見返りの話にはならない
             app.bonds.save()
             app.save_state(cid)
-            e = app.note_entry(char, st, t, "_help_done", "手伝ってもらった", "🤝", "（%sを、途中で切り上げてもらった）" % what)
+            e = app.note_entry(char, st, t, "_help_done", "手伝ってもらった", "🤝", "（%sを、途中で切り上げてもらった）" % what, d)
             return {"entry": e, "outcome": "short"}
         app.attach.give(char, st, "her", 3, "手伝ってくれた")
         app.manners.favor(st, "help", t)
@@ -287,7 +308,7 @@ class AskHelp:
             key, extra, out = "help.done_none", {}, "none"
         app.bonds.save()
         e = app.note_entry(char, st, t, "_help_done", "手伝ってもらった", "🤝",
-                           "（%sが終わった）\n%s" % (what, self.line(char, key, extra)))
+                           "（%sが終わった。%s）\n%s" % (what, how, self.line(char, key, extra)), d)
         app.save_state(cid)
         app.trace.add("askhelp", "手伝い終わり: %s" % out, cid, t, greed=round(self.greed(char, st), 2), pm=round(pm, 2), pt=round(pt, 2))
         return {"entry": e, "outcome": out}

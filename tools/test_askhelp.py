@@ -77,7 +77,7 @@ def main():
         print("来てくれた:", e["text"])
         H.start(cid, now)
         sc = app.scene_at(char, st, datetime.fromtimestamp(now + 60))
-        assert "手伝ってくれている" in sc["label"] and sc["location"] == "あなたの家", sc
+        assert sc["label"] == "大掃除中" and sc["location"] == "あなたの家", sc
         av = app.available(char, st, datetime.fromtimestamp(now + 60))
         assert av["talk"]["ok"] and not av["game"]["ok"], "最中は話すくらい"
         lv0 = app.home.score() if hasattr(app.home, "score") else None

@@ -132,6 +132,9 @@ def all_keys(actions, minigames, approaches=()):
     from .askhelp import LINES as AH_LINES, SCENE_LABEL as AH_SCENES     # あなたが頼んだ手伝い: 来た・終えて求める・お金・貸し
     for k, t in AH_LINES.items():
         out[k] = {"scene": "頼んだ手伝い / %s" % AH_SCENES[k], "when": "", "text": t}
+    from .visit import LINES as FV_LINES, SCENE_LABEL as FV_SCENES     # 相手の家での手伝い: 終えたときのお礼のひとこと・切り上げ・休憩の誘い
+    for k, t in FV_LINES.items():
+        out[k] = {"scene": "相手の家の手伝い / %s" % FV_SCENES[k], "when": "", "text": t}
     from .forfeit import LINES as FF_LINES, SCENE_LABEL as FF_SCENES     # 罰ゲーム: 受ける・断る・払う・渋る・券・本音
     for k, t in FF_LINES.items():
         out[k] = {"scene": "罰ゲーム / %s" % FF_SCENES[k], "when": "", "text": t}

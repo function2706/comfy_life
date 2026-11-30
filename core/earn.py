@@ -480,23 +480,43 @@ class Earn:
         k, how, _ = random.choices(fs, [w(dv, dep) for _, _, w in fs])[0]
         return k, how
 
-    def favor_done(self, f, h, t, stay=False):
-        """手伝いを終えた (stay: 相手の家にまだいる. 戻ったのではない): 終わっていれば, お礼 (お金をもらえることも, もらえないことも. 仲しだい). (お礼の額, 文)."""
+    REST_EASE = 0.12            # 手伝いの途中のひと休み 1 回で, 終わったときの疲れが軽くなる割合
+
+    def help_quality(self, kind, h):
+        """手伝いの出来ばえ (0〜1) と, その文と, 伸びたスキル. 家事のスキル (パソコンの設定は仕事のスキル) にぶれを足して決める
+        (副業と同じ形. スキルが高くても必ずうまくいく, ではない). h はその手伝いに手を動かした時間 (スキルの伸び)."""
+        sk = "work" if kind == "pc" else "house"
+        q = max(0.0, min(1.0, 0.25 + 0.6 * self.L.skill_soft(sk) + random.gauss(0, 0.15)))
+        how = "思った以上にはかどった" if q > 0.7 else "ひと通り済んだ" if q > 0.4 else "手間取ったが、なんとか済んだ"
+        gain = self.L.train(sk, 0.4 * h) if h >= 0.25 else 0.0
+        return q, how, {sk: gain} if gain else {}
+
+    def favor_done(self, f, h, t, stay=False, rests=0, out=None):
+        """手伝いを終えた (stay: 相手の家にまだいる. 戻ったのではない): 終わっていれば, お礼 (お金をもらえることも, もらえないことも. 仲しだい). (お礼の額, 文).
+        rests: 途中でひと休みした回数 (疲れが少し軽くなる). out (dict) を渡すと, 出来ばえ q・お礼の形 form・相手の値の変化 d を入れて返す."""
         app = self.app
+        out = out if out is not None else {}
         cid = f["cid"]
         char = app.chars.get(cid) or {}
         name = char.get("name", "")
         st = app.state(cid)
         hv = season_mod.tire_mult(season_mod.temp(datetime.fromtimestamp(t))) if f.get("kind") in FAVOR_HEAVY else 1.0
-        self.L.tire(f["tire"] * min(1.0, h / max(0.25, f["h"])) * hv)
+        self.L.tire(f["tire"] * min(1.0, h / max(0.25, f["h"])) * hv * max(0.0, 1 - self.REST_EASE * rests))
         if h >= f["h"] * 0.6 and char:
             app.attach.give(char, st, "me", 3, "頼まれごとを手伝った")
         if h < f["h"] * 0.6:
-            app.apply_effects(st, {"trust": -1, "mood": -1})
+            out["d"] = app.apply_effects(st, {"trust": -1, "mood": -1})
+            out["form"] = "short"
             app.save_state(cid)
             return 0, ("%sの%sを、途中で切り上げてしまった" if stay else "%sの%sに行ったが、途中で帰ってきてしまった") % (name, f["label"])
-        eff, _ = app.bonds.realize(char, st, {"affection": 2, "trust": 3, "mood": 3}, "_favor_done", t)    # 必ず深まる, ではない
-        app.apply_effects(st, app.trait_effects(char, eff))
+        if f.get("kind") == "plants":
+            q, done_how = 0.5, ""
+        else:                                    # 出来ばえ: 上がり方 (平均は前と同じ) とお礼の額に効く
+            q, done_how, out["skill"] = self.help_quality(f.get("kind"), min(h, f["h"]))
+        out["q"] = q
+        m = 0.7 + 0.7 * q                        # 家事 38 くらい (出来ばえ 0.43) で前と同じ. 始めたばかり ×0.88・上手なら ×1.2 くらい
+        eff, _ = app.bonds.realize(char, st, {"affection": 2 * m, "trust": 3 * m, "mood": 3 * m}, "_favor_done", t)    # 必ず深まる, ではない
+        out["d"] = app.apply_effects(st, app.trait_effects(char, eff))
         app.bonds.met(st, t)
         app.bonds.touch(st, t)
         close = self.closeness(cid, st)
@@ -514,21 +534,23 @@ class Earn:
             return 0, "%sの%sを終えた。鍵をかけて帰った（お礼は、帰ってきてからメッセージで）" % (name, f["label"])
         if random.random() < p_money and her["a"] > 3000:
             amt = min(int(her["a"] * 0.3), max(500, int(1000 * f["h"] * random.uniform(0.8, 1.5) * (1 - 0.6 * close)
-                                                       * (1 + 0.3 * max(0.0, dv)) / 500) * 500))     # 近い仲なら気持ち程度. 尽くす人は気前よく
+                                                       * (1 + 0.3 * max(0.0, dv)) * (0.8 + 0.4 * q) / 500) * 500))     # 近い仲なら気持ち程度. 尽くす人は気前よく
         if amt > 0:
             her["a"] -= amt
             self.ps()["money"] += amt
             self.L.ledger(t, amt, "income", "%sからのお礼" % name)
             how = "お礼にと、%s円を渡された" % format(amt, ",")
+            out["form"] = "money"
         else:
             kind, how = self.thanks_form(dv, dep)
+            out["form"] = "meal" if kind in ("treat", "cook") else kind
             if kind == "together":               # 「今度一緒にどこか行こ」: 誘えば受けてもらいやすい (約束の date_promise)
                 st["date_promise"] = max(float(st.get("date_promise", 0)), t + 7 * 86400)
         app.save_state(cid)
         app.chat.add(cid, "sys", "（%sの%sを終えた）" % (name, f["label"]), kind="favor", t=t)
         if f in self.favors():
             self.favors().remove(f)
-        return amt, "%sの%sを終えた。%s" % (name, f["label"], how)
+        return amt, "%sの%sを終えた。%s。%s" % (name, f["label"], done_how, how)
 
     # ================================================================== フリマ
     def flea(self):

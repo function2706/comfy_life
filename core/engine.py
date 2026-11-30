@@ -467,7 +467,7 @@ class App:
             self.athome.extend(w, max(t0 + (h + visit_mod.STAY_AFTER_H) * 3600, now + 1800))
             st = self.state(cid)
             if (st.get("override") or {}).get("activity") != "favor" and t0 + h * 3600 > now:
-                st["override"] = {"activity": "favor", "label": "%sを手伝ってもらっている" % re.sub("の手伝い$", "", f.get("label", "")),
+                st["override"] = {"activity": "favor", "label": self.favor_label(f.get("label", "")),
                                   "location": "自宅", "until": t0 + h * 3600, "pos": self.FAVOR_POS.get(f.get("kind"), "helping each other, indoors"),
                                   "neg": ""}
                 self.save_state(cid)
@@ -4680,7 +4680,13 @@ class App:
                  "pc": "setting up a computer together, desk, looking at monitor, indoors",
                  "carry": "carrying luggage together, bags, indoors"}
 
-    def favor_scene(self, f, text, now, start):
+    @staticmethod
+    def favor_label(label):
+        """手伝いの最中の相手の様子の名前 (「大掃除中」. ふだんの「くつろぎ中」と同じ形: 「〜の手を止め」「こちらに気づかず、〜。」に入る.
+        以前は「大掃除を手伝ってもらっている」で, あなたの画面の文が相手の目線になっていた)."""
+        return "%s中" % re.sub("の手伝い$", "", label or "手伝い")
+
+    def favor_scene(self, f, text, now, start, deltas=None):
         """頼まれごとを相手の家で一緒にしている (start) / 終えた場面を, 相手の記録に残す (対面なので画像も. あなたの記録とは別).
         手伝っている間は, 相手もその手伝いをして家にいる (予定より優先)."""
         cid = f.get("cid")
@@ -4689,7 +4695,7 @@ class App:
         char, st = self.chars[cid], self.state(cid)
         pos = self.FAVOR_POS.get(f.get("kind"), "helping each other, indoors")
         if start:
-            st["override"] = {"activity": "favor", "label": "%sを手伝ってもらっている" % re.sub("の手伝い$", "", f.get("label", "")), "location": "自宅",
+            st["override"] = {"activity": "favor", "label": self.favor_label(f.get("label", "")), "location": "自宅",
                               "until": now + float(f.get("h", 1)) * 3600, "pos": pos, "neg": ""}
         elif (st.get("override") or {}).get("activity") == "favor":
             st["override"] = None
@@ -4698,7 +4704,7 @@ class App:
         act = {"id": "_favor", "name": f.get("label", "頼まれごと"), "icon": "🤝",
                "pos": "" if start else "smile, grateful, relieved, indoors", "neg": ""}      # 手伝っている場面は上書きの pos で
         pos_, neg_, parts = self.build_prompt(char, st, dt, act)
-        e = self._new_entry(cid, now, act, text, {}, scene, dt, pos_, neg_, parts)
+        e = self._new_entry(cid, now, act, text, deltas or {}, scene, dt, pos_, neg_, parts)
         e.pop("apart", None)            # 離れているのではなく, 相手の家で一緒にいる
         if self.settings.get("auto_generate"):
             e["job"] = self._present_image(cid, e)

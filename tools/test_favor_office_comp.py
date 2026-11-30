@@ -58,7 +58,7 @@ def main():
         assert r.get("converted") == cid and app.presence.rec()["mode"] == "none" and B.mode(cid) == "visit", r
         assert hp and abs(hp["t0"] - (now - 3600)) < 1 and abs(hp["until"] - (now - 3600 + f["h"] * 3600)) < 1, hp
         assert app.outdoor.current(now) is None and app.geo.where(now) == "home:" + cid, "職場にいない"
-        assert "手伝ってもらっている" in app.scene_at(char, st, __import__("datetime").datetime.fromtimestamp(now))["label"]
+        assert "中" in app.scene_at(char, st, __import__("datetime").datetime.fromtimestamp(now))["label"]
         tr0 = st["params"]["trust"]
         r2 = app.athome.live(cid, hp["until"] + 1)
         assert "終えた" in r2["text"] and st["params"]["trust"] >= tr0, r2["text"]
