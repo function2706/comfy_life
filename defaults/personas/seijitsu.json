@@ -873,6 +873,27 @@
   "eat_out.player_sick_ge_1": [
    "……{call}、顔色よくないですよ。温かいもの、ちゃんと食べてくださいね。"
   ],
+  "food_talk.mood_lt_35": [
+   "……すみません、今はちょっと、話す気分じゃなくて。"
+  ],
+  "food_talk.hima_ok": [
+   "おいしいですね。{call}のはどうですか？"
+  ],
+  "food_talk.hima_hit": [
+   "これ、思ってたよりずっとおいしいです。……{call}のも、ひと口もらってもいいですか？"
+  ],
+  "food_talk.hima_ne_flat__roll_lt_30": [
+   "この味つけ、家でも作れそうです。今度、{call}に作りますね。"
+  ],
+  "food_talk.hima_ne_flat__satiety_ge_95": [
+   "おいしかったです。……でも、もうお腹いっぱいで。残すのは申し訳ないんですけど。"
+  ],
+  "food_talk.hima_flat__hima_close_false": [
+   "はい、おいしいです。（それきり、黙々と食べている）"
+  ],
+  "food_talk.hima_flat__hima_close_true": [
+   "……すみません、今は食べるのに集中させてください。"
+  ],
   "stargazing.default": [
    "わぁ……星、こんなに見えるんですね。"
   ],

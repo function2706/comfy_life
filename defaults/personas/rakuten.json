@@ -884,6 +884,27 @@
   "eat_out.player_sick_ge_1": [
    "……{call}、顔色あんまりよくないよ。あったかいもの、ちゃんと食べなよ？"
   ],
+  "food_talk.mood_lt_35": [
+   "……ごめん、今はちょっと話す気になれないや。"
+  ],
+  "food_talk.hima_ok": [
+   "おいしいね。{call}のはどう？"
+  ],
+  "food_talk.hima_hit": [
+   "これうまっ！ {call}のもひと口ちょうだい。かわりにこれあげる。"
+  ],
+  "food_talk.hima_ne_flat__roll_lt_30": [
+   "この味、家でも作れそうじゃない？ 今度適当に作ってみよ。"
+  ],
+  "food_talk.hima_ne_flat__satiety_ge_95": [
+   "おいしかったー。けど、もう食べらんない。"
+  ],
+  "food_talk.hima_flat__hima_close_false": [
+   "うん、おいしいよ。（それだけ言って、黙々と食べている）"
+  ],
+  "food_talk.hima_flat__hima_close_true": [
+   "……あとでね。今はご飯が先。"
+  ],
   "stargazing.default": [
    "わぁ……星って、こんなに見えるんだ。"
   ],

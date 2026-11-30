@@ -2556,6 +2556,27 @@
   "eat_out.player_sick_ge_1": [
    "……顔色が冴えないわね。きちんと食べて、今夜は早く休みなさい。"
   ],
+  "food_talk.mood_lt_35": [
+   "今は話しかけないで。食事くらい静かにさせてちょうだい。"
+  ],
+  "food_talk.hima_ok": [
+   "悪くないわね。{call}のはどうなの？"
+  ],
+  "food_talk.hima_hit": [
+   "……これは、なかなかね。{call}のも、ひと口いただくわ。"
+  ],
+  "food_talk.hima_ne_flat__roll_lt_30": [
+   "この味、家でも出せそうね。今度、作らせてみようかしら。……いいえ、{fp}が作るわ。"
+  ],
+  "food_talk.hima_ne_flat__satiety_ge_95": [
+   "おいしかったわ。……もう十分。残りは{call}にあげる。"
+  ],
+  "food_talk.hima_flat__hima_close_false": [
+   "ええ、おいしいわ。（それきり、静かに食事を続けている）"
+  ],
+  "food_talk.hima_flat__hima_close_true": [
+   "……今は食事に集中させて。"
+  ],
   "ap.worry_you.call": [
    "{call}。……顔色が悪いわよ。自分で気づいていないの？"
   ],

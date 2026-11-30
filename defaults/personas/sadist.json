@@ -2526,6 +2526,27 @@
   "eat_out.player_sick_ge_1": [
    "……ひどい顔色。そんな顔で向かいに座られたら、こっちの食欲がなくなるわ。ちゃんと食べなさい。"
   ],
+  "food_talk.mood_lt_35": [
+   "……今は話しかけないで。食事の邪魔をしたら、どうなるか分かるわよね。"
+  ],
+  "food_talk.hima_ok": [
+   "悪くないわ。キミのはどう？"
+  ],
+  "food_talk.hima_hit": [
+   "これ、おいしいわね。……キミのも、ひと口もらうわ。拒否権はないけど。"
+  ],
+  "food_talk.hima_ne_flat__roll_lt_30": [
+   "この味、家でも作れそう。今度作ってあげるから、感想はちゃんと言ってもらうわよ。"
+  ],
+  "food_talk.hima_ne_flat__satiety_ge_95": [
+   "おいしかったわ。もう十分。……残り、キミが食べなさい。"
+  ],
+  "food_talk.hima_flat__hima_close_false": [
+   "ええ、おいしいわね。（それきり、静かに食べている）"
+  ],
+  "food_talk.hima_flat__hima_close_true": [
+   "……今は食事に集中させて。"
+  ],
   "ap.worry_you.call": [
    "ねえ、{call}。ひどい顔してるわよ。鏡、見た？"
   ],

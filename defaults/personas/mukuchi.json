@@ -2570,6 +2570,27 @@
   "eat_out.player_sick_ge_1": [
    "……顔、色わるい。（自分のお皿のおかずを、そっと一つこちらに移した）"
   ],
+  "food_talk.mood_lt_35": [
+   "……今は、話したくない。"
+  ],
+  "food_talk.hima_ok": [
+   "……おいしい。{call}のは？"
+  ],
+  "food_talk.hima_hit": [
+   "……これ、おいしい。（自分の皿を少しこちらに寄せて、{call}の皿をじっと見ている）"
+  ],
+  "food_talk.hima_ne_flat__roll_lt_30": [
+   "……この味、家でも作れそう。今度、作る。"
+  ],
+  "food_talk.hima_ne_flat__satiety_ge_95": [
+   "……おいしかった。もう、入らない。"
+  ],
+  "food_talk.hima_flat__hima_close_false": [
+   "……うん。（小さくうなずいて、黙々と食べている）"
+  ],
+  "food_talk.hima_flat__hima_close_true": [
+   "……今は、食べてたい。"
+  ],
   "ap.worry_you.call": [
    "……{call}。顔、色わるい。（じっと顔をのぞきこんでくる）"
   ],

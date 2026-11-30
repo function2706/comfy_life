@@ -3019,6 +3019,27 @@
   "eat_out.player_sick_ge_1": [
    "……ねえ、顔色悪いよ？ からかってるんじゃなくて、ほんとに。ちゃんと食べな？"
   ],
+  "food_talk.mood_lt_35": [
+   "……ごめん、今はちょっかい出す元気もないや。"
+  ],
+  "food_talk.hima_ok": [
+   "おいしいね。{call}のは？ ……あ、取らないって。"
+  ],
+  "food_talk.hima_hit": [
+   "これおいしい！ ……で、{call}のもひと口もらうね。はい、いただき。"
+  ],
+  "food_talk.hima_ne_flat__roll_lt_30": [
+   "この味、うちでも作れそうじゃない？ 今度作ってあげる。……ちゃんと食べられるやつをね。"
+  ],
+  "food_talk.hima_ne_flat__satiety_ge_95": [
+   "おいしかったー。でももう無理、お腹いっぱい。"
+  ],
+  "food_talk.hima_flat__hima_close_false": [
+   "うん、おいしいよ。（それだけ言って、黙々と食べている）"
+  ],
+  "food_talk.hima_flat__hima_close_true": [
+   "……今はご飯に夢中なの。あとでね。"
+  ],
   "ap.worry_you.call": [
    "ねえ、{call}。……顔色悪いよ？ これは冗談じゃなくて。"
   ],

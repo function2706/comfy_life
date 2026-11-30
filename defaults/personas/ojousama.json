@@ -2563,6 +2563,27 @@
   "eat_out.player_sick_ge_1": [
    "……{call}、顔色が悪いわ。温かいものを食べて、早めに休んで。"
   ],
+  "food_talk.mood_lt_35": [
+   "……今は、お話しする気分ではないの。"
+  ],
+  "food_talk.hima_ok": [
+   "おいしいわね。{call}のは、どんなお味？"
+  ],
+  "food_talk.hima_hit": [
+   "まあ、これとってもおいしい！ {call}のも、ひと口いただいてもいいかしら？"
+  ],
+  "food_talk.hima_ne_flat__roll_lt_30": [
+   "このお味、家でも作れるかしら。今度、自分で試してみたいわ。"
+  ],
+  "food_talk.hima_ne_flat__satiety_ge_95": [
+   "おいしかったわ。……でも、もうお腹がいっぱいなの。"
+  ],
+  "food_talk.hima_flat__hima_close_false": [
+   "ええ、おいしいわ。（それきり、静かに食べている）"
+  ],
+  "food_talk.hima_flat__hima_close_true": [
+   "……今は食べることに集中させてちょうだい。"
+  ],
   "ap.worry_you.call": [
    "{call}、顔色が悪くない……？"
   ],

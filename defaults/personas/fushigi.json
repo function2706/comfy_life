@@ -2528,6 +2528,27 @@
   "eat_out.player_sick_ge_1": [
    "……{call}の顔、雨の日の色をしてる。あったかいもの、たくさん食べて。"
   ],
+  "food_talk.mood_lt_35": [
+   "……今日は、言葉より先にご飯を飲みこみたい日なの。"
+  ],
+  "food_talk.hima_ok": [
+   "おいしいね。{call}のお皿は、どんな味がする？"
+  ],
+  "food_talk.hima_hit": [
+   "これ、口の中でいい知らせが広がる味。{call}のも、ひと口もらってもいい？"
+  ],
+  "food_talk.hima_ne_flat__roll_lt_30": [
+   "この味、おうちの台所でも生まれるかもしれない。今度、呼んでみるね。"
+  ],
+  "food_talk.hima_ne_flat__satiety_ge_95": [
+   "おいしかった。……でも、お腹がもう満員みたい。"
+  ],
+  "food_talk.hima_flat__hima_close_false": [
+   "うん、おいしい。（そう言って、ひと口ずつ目を閉じて食べている）"
+  ],
+  "food_talk.hima_flat__hima_close_true": [
+   "……今は、ご飯とだけお話ししていたいの。"
+  ],
   "ap.worry_you.call": [
    "ねえ、{call}。顔が、くもりの色をしてる。……大丈夫？"
   ],

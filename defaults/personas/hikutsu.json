@@ -2523,6 +2523,27 @@
   "eat_out.player_sick_ge_1": [
    "……あの、{call}、顔色が……。{fp}が誘ったせいで疲れさせて……すみません。ちゃんと食べてくださいね……"
   ],
+  "food_talk.mood_lt_35": [
+   "……すみません、今は、話すのはちょっと……"
+  ],
+  "food_talk.hima_ok": [
+   "おいしい、です。{call}のは、どうですか……？"
+  ],
+  "food_talk.hima_hit": [
+   "これ、すごくおいしいです……。あの、{call}のも、ひと口だけ……いえ、なんでもないです。……やっぱり、いいですか？"
+  ],
+  "food_talk.hima_ne_flat__roll_lt_30": [
+   "この味、{fp}でも真似できるかな……。できたら、食べてもらえますか……？"
+  ],
+  "food_talk.hima_ne_flat__satiety_ge_95": [
+   "おいしかったです……。でも、もう入らなくて……残してすみません……"
+  ],
+  "food_talk.hima_flat__hima_close_false": [
+   "はい、おいしいです……。（それきり、うつむいて黙々と食べている）"
+  ],
+  "food_talk.hima_flat__hima_close_true": [
+   "……すみません、今は食べるのに集中させてください……"
+  ],
   "ap.worry_you.call": [
    "あ、あの……{call}、顔色、悪くないですか……？ 気のせいなら、すみません……"
   ],

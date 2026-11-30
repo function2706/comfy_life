@@ -2570,6 +2570,27 @@
   "eat_out.player_sick_ge_1": [
    "……顔色が悪いわね。栄養と睡眠が足りていない顔よ。ちゃんと食べて。"
   ],
+  "food_talk.mood_lt_35": [
+   "悪いけど、今は食べることに専念したいの。"
+  ],
+  "food_talk.hima_ok": [
+   "味は良好ね。{call}のはどう？"
+  ],
+  "food_talk.hima_hit": [
+   "これ、想定以上においしいわ。{call}のも、ひと口もらっていいかしら。比較したいの。"
+  ],
+  "food_talk.hima_ne_flat__roll_lt_30": [
+   "この味つけ、家でも再現できそう。材料を控えておくわ。"
+  ],
+  "food_talk.hima_ne_flat__satiety_ge_95": [
+   "おいしかったわ。ただ、量が{fp}の許容量を超えてる。"
+  ],
+  "food_talk.hima_flat__hima_close_false": [
+   "ええ、おいしいわね。（それきり、黙って食べている）"
+  ],
+  "food_talk.hima_flat__hima_close_true": [
+   "……話は食後にしてもらえる？"
+  ],
   "ap.worry_you.call": [
    "{call}、顔色が悪いわ。体調、どう？"
   ],

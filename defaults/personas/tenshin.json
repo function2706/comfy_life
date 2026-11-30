@@ -2571,6 +2571,27 @@
   "eat_out.player_sick_ge_1": [
    "……ねえ、顔色悪いよ？ あったかいの食べて、元気になろ？"
   ],
+  "food_talk.mood_lt_35": [
+   "……ごめんね、今はちょっとお話しする気分じゃないんだ。"
+  ],
+  "food_talk.hima_ok": [
+   "おいしいね！ {call}のはどんな味？"
+  ],
+  "food_talk.hima_hit": [
+   "これ、すっごくおいしい！ なんでこんな味になるんだろう？ {call}のもひと口ちょうだい！"
+  ],
+  "food_talk.hima_ne_flat__roll_lt_30": [
+   "この味、おうちでも作れるかな？ 今度いろいろ混ぜて試してみる！"
+  ],
+  "food_talk.hima_ne_flat__satiety_ge_95": [
+   "おいしかった！ でも、もうお腹いっぱいで動けないかも。"
+  ],
+  "food_talk.hima_flat__hima_close_false": [
+   "うん、おいしいよ。（そう言って、黙々と食べている）"
+  ],
+  "food_talk.hima_flat__hima_close_true": [
+   "……あとでね！ 今はこのお皿のことで頭がいっぱいなの。"
+  ],
   "ap.worry_you.call": [
    "ねえ、{call}。顔色、なんだか悪いよ？"
   ],
