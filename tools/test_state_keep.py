@@ -247,6 +247,8 @@ def allowed(sname, key, pid, kind, after=None):
     parted = after is not None and "一緒にいる" not in after
     if parted and key.startswith(WITH_KEYS) and (kind in ("一人で", "地図") or pid in LEAVE):
         return True           # 告げて出かける・席を外す・寝る・別の所へ行く = 別れて行く (core/engine.py act の parting)
+    if pid == "ask_live" and key.startswith(WITH_KEYS) and after is not None and "家で一緒" in after:
+        return True           # 一緒に住むと決まった: 会っている記録は閉じて, 同居相手として家で一緒になる (消えたら落ちる. test_live_start)
     if key.startswith(("一緒のお出かけ", "泊まる約束", "今日はもう聞いた")) and pid == "bring_home":
         return True           # 泊まる約束で出た先から, あなたの家へ連れて帰る: 相手の家に泊まる約束は終わる
     if key.startswith("一緒のお出かけ") and pid == "move_out":
@@ -348,6 +350,8 @@ def main():
                             note(found, (sname, pid, name, "終わる前に消えた: %s (あと %d 分あったはず)" % (key, (te - t1) // 60), kind))
                     continue
                 after = lasting(app2, cid)
+                if pid == "ask_live" and app2.bonds.living() == cid and app2.bonds.mode(cid) == "home":
+                    after["家で一緒"] = True        # 一緒に住むと決まって, 同居相手として家で一緒 (会っている記録 with は閉じる)
                 for key in before:
                     if key in after or allowed(sname, key, pid, kind, after):
                         continue

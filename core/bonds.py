@@ -360,8 +360,10 @@ class Bonds:
         if b == "to_visit" and self.stage(cid) == "contact":
             self.set_stage(cid, "visit", now)
         elif b == "to_live":
+            w = self.with_rec() or {}
             self.set_stage(cid, "live", now)
             self.end(go_home=False)
+            self._live_start_together(cid, w, now)
             if hasattr(self.app, "circle"):         # ほかに付き合っている人がいたら, あなたを選んで別れる (core/circle.py 段 4)
                 self.app.circle.chose_you(self.app.chars[cid], self.app.state(cid), now)
         elif b == "end_live" and self.stage(cid) == "live":
@@ -372,6 +374,22 @@ class Bonds:
             self.start(cid, "guest", now)
         elif b == "visit_end":
             self.end()
+
+    def _live_start_together(self, cid, w, now):
+        """一緒に住むと決まったその場: 会っていた相手は, そのまま家で一緒にいる (同居相手は自分の予定で出かけるので,
+        予定が外出の時間帯だと, 招いていた相手がその場から消えていた). 予定が外なら, 元の会っている時間と 2 時間の短い方まで
+        「家で一緒に過ごしている」で上書きする (予定で家にいる時間なら, 上書きしない)."""
+        if w.get("cid") != cid or cid not in self.app.chars:
+            return
+        char, st = self.app.chars[cid], self.app.state(cid)
+        if not self.app.scene_at(char, st, _dt.datetime.fromtimestamp(now))["away"]:
+            return
+        until = min(float(w.get("until") or now + 7200), now + 7200)
+        if until <= now:
+            return
+        st["override"] = {"activity": "host", "label": "家で一緒に過ごしている", "location": "自宅", "until": until,
+                          "pos": "indoors, at home, relaxed", "neg": ""}
+        self.app.save_state(cid)
 
     # ------------------------------------------------------------------ 条件・表示
     def deep(self, cid):

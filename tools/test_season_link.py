@@ -202,9 +202,10 @@ def main():
         for i in range(30):
             ps["items"] = {"ice_cream": 1}
             st["cooldowns"], st["gifts"] = {}, []
-            e = app.give_item("ice_cream", "hina")["entry"]
+            with app.items.located(True):        # 家で渡す (持ち物は家の物の欄に入れたので. 外ではカバンの物しか使えない A59)
+                e = app.give_item("ice_cream", "hina")["entry"]
             texts["cool" if "冷た" in e["text"] or "暑" in e["text"] else "other"] += 1     # 性格別のセリフは「暑かったので」とも言う
-            assert app.items.count("ice_cream") == 0
+            assert app.items.total("ice_cream") == 0
         assert 5 < texts["cool"] < 26, texts
         season.season_real = season.season
         season.season = lambda dt: "winter"
@@ -215,7 +216,8 @@ def main():
         for i in range(12):
             ps["items"] = {"fruit": 1}
             st["cooldowns"], st["gifts"] = {}, []
-            names.add("みかん" in app.give_item("fruit", "hina")["entry"]["text"])
+            with app.items.located(True):
+                names.add("みかん" in app.give_item("fruit", "hina")["entry"]["text"])
         season.season = season.season_real
         assert True in names, "旬の果物は旬の名前で"
         act = next(a for a in app.actions if a["id"] == "gift")

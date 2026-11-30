@@ -167,8 +167,8 @@ def main():
         st["params"].update(affection=70, mood=70, trust=70)
         rr["people"] = [person("p1", "佐藤", "suitor", "plain", 40, now, interest=70, pull=70)]
         rr["partner"] = {"pid": "p1", "since": now, "secret": False, "found": None}
-        open_ = ask_msg()
-        assert open_["ask_single_yes"] > 100 and set(open_) <= {"ask_single_yes", "ask_single_vague", "ask_single_bad"}, open_
+        open_ = ask_msg()          # 隠していなければ「いる」が主に出る (200 回中 100 前後で揺れるので, 下限は 80)
+        assert open_["ask_single_yes"] > 80 and set(open_) <= {"ask_single_yes", "ask_single_vague", "ask_single_bad"}, open_
         rr["partner"]["secret"] = True
         hid = ask_msg()
         assert not hid["ask_single_yes"] and hid["ask_single_no"] > 60 and hid["ask_single_vague"] > 40, hid
@@ -216,7 +216,8 @@ def main():
                 assert rr["partner"]["secret"] is False and not app.circle.found(char, st) and app.bonds.stage(cid) == "live"
             else:
                 assert rr["partner"]["secret"] is False and app.bonds.stage(cid) == "contact"
-        assert all(out[k] > 20 for k in ("sorry", "defiant", "leave")) and out["sorry"] > out["leave"] * 0.6, out
+        # 開き直りは 300 回中 20 前後で揺れる (種によって 19). 3 通りとも起きることを見る
+        assert all(out[k] > 10 for k in ("sorry", "defiant", "leave")) and out["sorry"] > out["leave"] * 0.6, out
         # コマンドとして (反応の条件 confront)
         app.bonds.set_stage(cid, "live")
         rr["people"] = [person("p1", "佐藤", "suitor", "plain", 40, now, interest=70, pull=40)]

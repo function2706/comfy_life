@@ -711,6 +711,7 @@ tools/test_game_place.py  ミニゲームのできる場所（家・相手の家
 tools/test_worlds.py  ワールド別セーブ・移行・キャラ同士の関係のテスト
 tools/test_transfer.py  セーブの書き出し・読み込み（別の PC で読む・中身の違う定義は別の人・壊れたファイル）のテスト
 tools/test_bonds.py  あなたとの間柄（連絡・外で会う・訪問・同居・自撮り・嫉妬）のテスト
+tools/test_live_start.py  一緒に住むと決まったその場（予定が外出でも、会っていた相手が消えない）のテスト
 core/bonds.py      あなたと各キャラの間柄・いま誰と会っているか・嫉妬
 core/encounters.py 偶然の出会いと, 知り合った人の登録
 tools/test_encounters.py  偶然の出会い・知らない人の登録のテスト
