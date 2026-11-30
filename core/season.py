@@ -13,7 +13,7 @@ import functools
 import hashlib
 import math
 import random
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 
 SEASONS = {12: "winter", 1: "winter", 2: "winter", 3: "spring", 4: "spring", 5: "spring",
            6: "summer", 7: "summer", 8: "summer", 9: "autumn", 10: "autumn", 11: "autumn"}
@@ -461,8 +461,3 @@ def view(dt):
     """画面の天気に足す {temp, lo, hi}."""
     lo, hi, _ = day_range(dt.date())
     return {"temp": int(round(temp(dt))), "lo": int(round(lo)), "hi": int(round(hi))}
-
-
-def daylist(d0, days):
-    """d0 から days 日の (日付, 最低, 最高) (テスト・確かめ用)."""
-    return [(d0 + timedelta(days=i),) + day_range(d0 + timedelta(days=i))[:2] for i in range(days)]

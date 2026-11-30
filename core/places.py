@@ -265,11 +265,6 @@ def open_state(pid, dt):
     return out
 
 
-def open_at(pid, t):
-    from datetime import datetime
-    return open_state(pid, datetime.fromtimestamp(t))["open"]
-
-
 GROUP_LABEL = {"near": "近所", "shop": "お店", "eat": "食べに", "fun": "遊びに", "learn": "通う", "home": "家", "work": "仕事"}
 DO_LABEL = {"walk": "ぶらぶら歩く", "shop": "買い物", "tea": "お茶", "see": "見て回る", "visit": "訪ねる", "work": "仕事",
             "eat": "食べる", "clinic": "診てもらう", "learn": "教習を受ける"}

@@ -88,7 +88,7 @@ def main():
                      "types": {"skirt": 1, "boots": -1}, "fuss": {"shoes": 2, "top": 0}}, n
         c = store.all_characters()[cid]
         c["fashion"] = {"styles": ["nope"], "colors": ["pink", "pink2"], "bad_colors": ["pink"]}
-        app.save_definition(c)
+        app.save_character(c)
         assert store.all_characters()[cid]["fashion"] == {"styles": [], "colors": ["pink"], "bad_colors": [], "types": {}, "fuss": {}}
         print("確かめ: OK")
 

@@ -17,7 +17,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from core import comfy, engine, llm, memquiz, patches, store, update  # noqa: E402
+from core import comfy, engine, memquiz, patches, store, update  # noqa: E402
 from core.trace import brief_args  # noqa: E402
 
 STATIC = os.path.join(store.BASE, "static")
@@ -178,8 +178,6 @@ def route(method, path, q, body):
         if path == "/api/calendar":
             with a.lock:
                 return a.calview.month(int(_q(q, "y", "0") or 0), int(_q(q, "m", "0") or 0))
-        if path == "/api/worlds":
-            return a.worlds_view()
         if path == "/api/persona":
             return a.persona_full(_q(q, "id", ""))
     else:
@@ -388,8 +386,6 @@ def route(method, path, q, body):
             return a.athome.thanks(b.get("character") or cid, bool(b.get("yes")))
         if path in ("/api/visit/start", "/api/visit/rest", "/api/visit/stop"):
             return getattr(a.athome, path.rsplit("/", 1)[1])(b.get("character") or cid)
-        if path == "/api/earn/favor":
-            return a.earn_api("favor", b)
         if path == "/api/market/order":
             return a.market_order(b["asset"], b.get("side"), int(b.get("qty") or 0), b.get("limit"), b.get("days"))
         if path == "/api/market/cancel":
@@ -425,8 +421,6 @@ def route(method, path, q, body):
         if path == "/api/character/new":
             return {"character": a.new_character(b.get("name"), b.get("copy_from"), b.get("stage") or "contact",
                                                  b.get("pos"), b.get("persona_id"))}
-        if path == "/api/character/define":
-            return {"character": a.save_definition(b["data"])}
         if path == "/api/character/place":
             return {"character": a.place_character(b["id"], b.get("stage") or "contact")}
         if path == "/api/outfits":
@@ -482,9 +476,6 @@ def route(method, path, q, body):
             return {"job": a.make_icon(b["id"], force=True)}
         if path == "/api/character/delete":
             return a.delete_character(b["id"])
-        if path == "/api/character/select":
-            a.select_character(b["id"])
-            return {"ok": True}
         if path == "/api/target":
             a.set_target(b["id"])
             return {"ok": True}
@@ -521,9 +512,6 @@ def route(method, path, q, body):
             return {"ok": True}
         if path == "/api/comfy/info":
             return comfy.info(b.get("comfy") or a.settings.get("comfy") or {})
-        if path == "/api/llm/test":
-            cfg = b.get("llm") or a.settings.get("llm") or {}
-            return {"text": llm.chat(cfg, "あなたは短く返事をするアシスタントです。", "「こんにちは」に一言で返して。")}
     raise LookupError("not found: %s %s" % (method, path))
 
 

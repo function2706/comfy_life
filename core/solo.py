@@ -8,7 +8,7 @@
                     済む前に店を出れば「まだ買い物の途中だった」. 済んだあともその場にいてよい. 行動パターンの買い物は今どおりまとめて
                     出かけている間 (画面を開いている間だけ) に偶然の出会いが起こりうる (補正はしない)
                     以前の「一人で散歩・一人で買い物・カフェで過ごす」(walk / shopping / cafe) は, 外出 + 行き先に読み替える
-- 日記:              その場で書く. その日のログ (全キャラ + 一人の時間) から. LLM が有効なら LLM, 無ければ定型
+- 日記:              その場で書く. その日のログ (全キャラ + 一人の時間) から. 定型でまとめる
 
 一緒にいる相手がいれば, 既存の「ちょっと作業するね」「ちょっと出かけてくる」として声をかけ, 相手が反応する.
 離れているなら, あなたの行動だけが記録される.
@@ -21,7 +21,7 @@ import re
 import time
 from datetime import date, datetime, timedelta
 
-from . import cond, llm, store
+from . import cond, store
 from . import geo as geo_mod
 from . import places as places_mod
 from . import season as season_mod
@@ -797,7 +797,7 @@ class Solo:
         return res
 
     def write_diary(self, day=None, regen=False):
-        """その日の出来事から日記を書く. LLM が有効なら LLM, 無ければ定型でまとめる.
+        """その日の出来事から日記を書く (定型でまとめる).
         regen: 以前の日記を書き直す (定型だけ. 書いた時刻はそのまま, 「日記をつけた」は残さない)."""
         app = self.app
         day = day or date.today().isoformat()
@@ -811,20 +811,7 @@ class Solo:
                     items.append((e["t"], char.get("name", ""), e.get("action_name", ""), e["text"]))
         mine = [(t, "", "", x) for t, x in self.day_mine(day)]
         items = sorted(items + mine)
-        player = app.settings.get("player_name") or "あなた"
-        text, src = None, "template"
-        cfg = app.settings.get("llm") or {}
-        if cfg.get("enabled") and items and not regen:
-            lines = "\n".join("- %s %s%s: %s" % (datetime.fromtimestamp(t).strftime("%H:%M"), n + "／" if n else "", a, x)
-                              for t, n, a, x in items[-40:])
-            try:
-                text = llm.chat(cfg, "あなたは%s。一日の終わりに、短い日記を一人称で書く。いいことも、うまくいかなかったことも、そのまま書く。" % player,
-                                "%s の出来事:\n%s\n\n200字ほどの日記だけを返して。" % (day, lines))
-                src = "llm" if text else "template"
-            except Exception:  # noqa: BLE001 - LLM が使えなければ定型で
-                text = None
-        if not text:
-            text = self._template(items)
+        text, src = self._template(items), "template"
         old = next((x for x in self.diary_list() if x["day"] == day), None)
         d = {"day": day, "t": old["t"] if regen and old else time.time(), "text": text, "src": src}
         lst = [x for x in self.diary_list() if x["day"] != day] + [d]
@@ -834,7 +821,7 @@ class Solo:
         return d
 
     def rewrite_diaries(self, force=False):
-        """日記の組み立てを直したので, 以前の日記 (定型で書いたもの) を一度だけ書き直す. LLM で書いた日記はそのまま (同じ文にはならない).
+        """日記の組み立てを直したので, 以前の日記 (定型で書いたもの) を一度だけ書き直す. 以前の版で LLM が書いた日記 (src が template でないもの) はそのまま.
         一人の時間の記録は新しい 500 件しか残らないので, その日の記録がまるごと残っている日だけ (足りない日は書き直さない).
         force: 取りこぼしの仕事を払った (払った日も書き直す). 書き直した日の一覧を返す."""
         ps = self.app.life.player_state()

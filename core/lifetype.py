@@ -481,11 +481,6 @@ def _default_defs():
     return out
 
 
-def defs_pending():
-    """life の無い定義があるか (起動時の移行が要るか)."""
-    return any("life" not in c for c in store.all_characters().values())
-
-
 def migrate_defs():
     """life の無い定義に life を付ける. 予定が既定 (ひな) の写し・空の人は, 型を決めて作り直す (元は schedule_old).
     既定のキャラと, 手で書き換えた予定はそのまま. 済んだ定義には何もしない (何度呼んでも同じ). 作り直した id のリストを返す."""

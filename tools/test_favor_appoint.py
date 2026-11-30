@@ -174,11 +174,6 @@ def main():
         v = E.view(now)
         row = next(r for r in v["favors"] if r["id"] == "fold")
         assert row["appoint"] == x["id"] and "都合" in row["status_label"]
-        try:
-            E.favor_answer("fold", True, now)
-            raise AssertionError("日時なしで引き受けられた")
-        except ValueError:
-            pass
         print("以前の頼まれごと・稼ぎ方の表示:", row["status_label"])
 
         # ---- 9. 閉じていた間の約束 (行動パターンの予定と同じ): 自動でひと通り済ませる

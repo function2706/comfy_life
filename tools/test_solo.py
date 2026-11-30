@@ -95,13 +95,14 @@ def main():
         S, L = app.solo, app.life
         cid = app.settings["active_character"]
         assert not app.bonds.together(cid)
+        # 日付・月をまたいでも, 定期収入・生活費・家賃が混ざらないように (散歩より先に. 月はじめの 0 時台に流すと, 散歩の 1 時間で家賃が引かれて借金になり, 買い物で見送っていた)
+        app.world["economy"]["player_daily_income"] = 0
+        app.world["economy"]["living_cost_per_day"] = app.world["economy"]["home_cost_per_month"] = 0
         r = S.start("out", place="park")
         assert r["act"] is None and app.presence.rec()["mode"] == "out"
         r = back_after(app, 1)
         assert "公園" in r["solo"]["text"] and r["solo"]["kind"] == "walk" and r["entry"]["text"].startswith("（") \
             and "encounter" not in r, "出会いは外出中に (帰ったときではない)"
-        app.world["economy"]["player_daily_income"] = 0       # 日付をまたいでも, 定期収入・生活費・家賃が混ざらないように
-        app.world["economy"]["living_cost_per_day"] = app.world["economy"]["home_cost_per_month"] = 0
         app.items.set_list("cookies", 3)                     # 買い物は, 買うものリストの品を買う
         for _ in range(5):                                   # 品切れのこともある (乱数しだい)
             m0 = L.player_state()["money"]
@@ -136,7 +137,7 @@ def main():
             raise AssertionError("「席を外す」ができてしまう")
         except (ValueError, KeyError):
             pass
-        app.world["encounters"] = {"rate_out": 0}
+        app.world["outdoor"] = {"rate_out": 0}           # 出会いを起こさない (以前は使われていない encounters の値を書いていた)
         assert S.start("out", place="cafe")["act"] is None and app.presence.rec()["mode"] == "out"
         assert [k["id"] for k in v["kinds"]] == ["rest", "chores", "practice", "out", "jog", "read", "movie", "tv"], "散歩・買い物・カフェは外出に吸収 (ジョギング・読書・映画・テレビは別)"
         app.come_back()

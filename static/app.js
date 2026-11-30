@@ -1045,7 +1045,7 @@ async function openDiary() {
         } }, (S.view.solo || {}).diary_today ? '今日の日記を書き直す' : '今日の日記をつける'),
         h('button', { class: 'btn', onclick: close }, '閉じる')),
       r.diary.length ? [...r.diary].reverse().map((d) => h('div', { class: 'diary-day' },
-        h('div', { class: 'muted small' }, `${d.day}${d.src === 'llm' ? '（LLM）' : ''}`),
+        h('div', { class: 'muted small' }, d.day),
         h('div', { style: 'white-space:pre-wrap' }, d.text))) : h('p', { class: 'muted' }, 'まだ日記はありません。')));
   };
   document.body.append(dlg);
@@ -1757,7 +1757,6 @@ function onStage(e) {
 }
 
 function handleActResult(r) {
-  if (r.llm_error) toast('LLM 失敗のため定型文を使用: ' + r.llm_error, 'err');
   if (r.encounter) toast(r.encounter.text, 'ok');
   if (r.solo) toast(r.solo.text, 'ok');
   if (r.work_note) toast(r.work_note, 'err');
@@ -1854,7 +1853,7 @@ function showEntry(e, animate) {
   if (!T()) { if (e.image) openLightbox(e, { path: e.image, seed: e.seed, pos: e.pos, neg: e.neg, t: e.t }); return; }   // 一人のときはステージを使わない
   S.current = e; S.currentAt = Date.now();
   setDialogue(e.text || `（${e.action_name}）`, animate, e.who_name || cname(e.who));
-  $('#dtime').textContent = `${fmtTime(e.t)}・${e.icon || ''}${e.action_name}${e.text_src === 'llm' ? '・LLM' : ''}`
+  $('#dtime').textContent = `${fmtTime(e.t)}・${e.icon || ''}${e.action_name}`
     + (e.reused ? `・既存${e.same_prompt || ''}枚から表示${e.job ? '（新規生成中）' : e.busy_skip ? '（生成中のため新規生成なし）' : ''}` : '');
   // 相手の値の変化 (好感度 +3 など) は, 正確な数値の設定のときだけ. お金・スキルはあなたのものなので出す
   $('#deltas').replaceChildren(...Object.entries(S.ui.deltas === false || !seesExact() ? {} : (e.deltas || {})).map(([k, v]) => {
@@ -4705,7 +4704,6 @@ const TIPS = {
   '場面プロンプトを使わない（服装は残す）': '行動のプロンプトだけで場面を描くときに使います（出かけた先など）',
   'あなたも写る': '画像に、設定「あなた」の外見（Positive）を加えます',
   '家でだけできる': 'お出かけ中（一緒に出かけている場面）は出しません',
-  'LLM を使わない': 'セリフ生成 (LLM) が有効でも、定型のセリフのままにします',
   '外出': '家にいない状態です。条件では away=true になります',
   '睡眠': '寝ている状態です。条件では asleep=true になります',
   '手が離せない': '用事の最中です。条件では busy=true になり、free=true ではなくなります',
@@ -5108,22 +5106,19 @@ SEC.player = () => {
   const off = SE.settings.offline = SE.settings.offline || {};
   if (off.enabled === undefined) off.enabled = true;
   if (!off.days) off.days = clone((S.boot.routine || {}).days || {});   // 以前の勤務時間の設定は, 読み替えた流れから始める
-  if (!p.name) p.name = SE.settings.player_name || '';
   return [
     saveBar('あなた', async () => { await api('/api/settings', { settings: { player: p, offline: { enabled: off.enabled, days: off.days } } }); await reloadAll('player'); }),
     h('div', { class: 'sect' }, '📝 キャラメイキング'),
     charMakeBox(),
-    h('p', { class: 'lead' }, 'あなた自身の情報です（全ワールド共通）。キャラクターはこれを踏まえて反応します：セリフの {player} {player_job} {player_like} などに入り、反応の条件（player_gender・player_age・player_has_job・player_likes）で使え、LLM でセリフを作るときにも伝わります。呼ばれ方はキャラクターごと（性格プリセット）です。'),
+    h('p', { class: 'lead' }, 'あなた自身の情報です（全ワールド共通）。キャラクターはこれを踏まえて反応します：セリフの {player} {player_job} {player_like} などに入り、反応の条件（player_gender・player_age・player_has_job・player_likes）で使え。呼ばれ方はキャラクターごと（性格プリセット）です。'),
     h('div', { class: 'grid4' },
       fld('名前', inp(p, 'name', { ph: 'ユウ' })),
       fld('性別', inp(p, 'gender', { type: 'select', options: [['', '設定しない'], ['male', '男性'], ['female', '女性'], ['other', 'その他']] })),
       fld('年齢', inp(p, 'age', { type: 'number' })),
       fld('誕生日', inp(p, 'birthday', { ph: '例: 03-14（月-日）' }), '伝えた相手だけが知っています（トーク・会話の「自分の誕生日を伝える」）'),
       fld('職業', inp(p, 'job', { ph: '会社員' })),
-      fld('人柄', inp(p, 'personality', { ph: '穏やかで少し不器用' }), null, 'span2'),
       fld('好きなもの', inp(p, 'likes', { ph: 'コーヒー, 映画, 猫' }), 'カンマ区切り', 'span2'),
-      fld('苦手なもの', inp(p, 'dislikes', { ph: 'ピーマン, 早起き' }), 'カンマ区切り', 'span2'),
-      fld('その他（キャラクターに伝わること）', inp(p, 'note', { type: 'textarea', rows: 2 }), null, 'span2')),
+      fld('苦手なもの', inp(p, 'dislikes', { ph: 'ピーマン, 早起き' }), 'カンマ区切り', 'span2')),
     h('div', { class: 'sect' }, '画像'),
     fld('あなたの外見（Positive）', inp(p, 'looks', { type: 'textarea', rows: 2, ph: '1boy, short black hair, hoodie' }),
       '「あなたも写る」コマンド（抱きしめる・手をつなぐ・お出かけ など）の画像に加えます。空欄なら加えません'),
@@ -5187,11 +5182,11 @@ SEC.char = () => {
     fld('お出かけ着（散歩などで外に出るとき）', outfitInput(c, 'outfit_outing'), '部屋着やパジャマのまま出かけないよう、外出時はこの服になります（着せ替えで「外に着ていける」服を選んでいればそちら）'),
     h('div', { class: 'sect' }, '性格プリセット（セリフの口調）'),
     personaPicker(c),
-    h('div', { class: 'sect' }, '性格・口調の説明（LLM 使用時に参照）'),
+    h('div', { class: 'sect' }, '性格・口調の説明（メモ。生活の型を決める手がかりにもなります）'),
     inp(c, 'persona', { type: 'textarea', rows: 3 }),
     h('div', { class: 'sect' }, `${c.name}から見たほかのキャラ（同じワールド内）`),
     others.length ? h('div', {},
-      h('p', { class: 'hint' }, '知っている人だけ、関係と好感度（0〜100）が LLM のセリフ作りに渡ります。向きごとに別なので、相手から見た関係は相手を選んで設定します。'),
+      h('p', { class: 'hint' }, '知っている人どうしは、噂や予定が伝わり、好感度（0〜100）は焼きもちなどに効きます。関係は覚え書きです。向きごとに別なので、相手から見た関係は相手を選んで設定します。'),
       others.map((o) => {
         const r = rels[o.id];
         return h('div', { class: 'grid4 rel-row' },
@@ -5339,24 +5334,6 @@ async function placeOther(c, stage) {
   try { await api('/api/character/place', { id: c.id, stage }); toast(`${c.name}をこのワールドに出しました`, 'ok'); await reloadAll('char'); }
   catch (e) { toast(e.message, 'err'); }
 }
-function editRegistryDialog(c0) {
-  const v = { id: c0.id, name: c0.name || '', pos: c0.pos || '', persona_id: c0.persona_id || '' };
-  const dlg = h('dialog', { class: 'modal', style: 'width:min(600px,94vw);height:auto;overflow:auto' });
-  const close = () => { dlg.close(); dlg.remove(); };
-  dlg.append(h('div', { class: 'modal-body', style: 'padding:16px;max-width:560px' },
-    h('h3', {}, `${c0.name}を編集`),
-    fld('名前', inp(v, 'name')),
-    fld('性格プリセット', inp(v, 'persona_id', { type: 'select', options: [['', 'なし（共通のセリフ）'], ...(S.boot.personas || []).map((p) => [p.id, p.name])] })),
-    fld('外見プロンプト', inp(v, 'pos', { type: 'textarea', rows: 3 })),
-    h('div', { class: 'row', style: 'justify-content:flex-end;margin-top:12px' },
-      h('button', { class: 'btn', onclick: close }, 'やめる'),
-      h('button', { class: 'btn primary', onclick: async () => {
-        try { await api('/api/character/define', { data: Object.assign({}, v, { persona: '' }) }); close(); await reloadAll('char'); toast('保存しました（全ワールドに反映）', 'ok'); }
-        catch (e) { toast(e.message, 'err'); }
-      } }, '保存'))));
-  document.body.append(dlg);
-  dlg.showModal();
-}
 
 // 好き・苦手 (プレゼントの反応に効く). 触らなければ性格プリセットの既定に従う
 function likesEditor(c) {
@@ -5424,7 +5401,7 @@ function personaPicker(c) {
         const p = ps.find((x) => x.id === ev.target.value);
         c.persona_id = ev.target.value || '';
         // 一人称・呼び方は固定していなければ自動でプリセットに従うので, ここでは性格の説明だけ合わせる
-        if (p && (!c.persona || confirm(`「${p.name}」の性格の説明（LLM 用）もプリセットに合わせますか？`))) {
+        if (p && (!c.persona || confirm(`「${p.name}」の性格の説明もプリセットに合わせますか？`))) {
           c.persona = p.persona;
         }
         showSection('char');
@@ -5471,7 +5448,7 @@ SEC.personas = () => {
         fld('名前', inp(p, 'name')), fld('あなたの呼び方', inp(p, 'player_call'), '{player} = あなたの名前'),
         fld('一人称', inp(p, 'first_person')), fld('一人称（言いよどみ）', inp(p, 'first_person_stutter', { ph: '例: わ、私（無ければ空欄）' })),
         fld('説明（一覧に出る一行）', inp(p, 'desc'), null, 'spanall'),
-        fld('性格・口調の説明（LLM 用）', inp(p, 'persona', { type: 'textarea', rows: 3 }), null, 'spanall'),
+        fld('性格・口調の説明', inp(p, 'persona', { type: 'textarea', rows: 3 }), null, 'spanall'),
         fld('傾向（パラメータの動き方）', inp(p, 'traits', { type: 'textarea', rows: 4, fmt: (v) => JSON.stringify(v || {}, null, 0),
           parse: (x) => (x.trim() ? JSON.parse(x) : {}) }),
           'rate 基本変化の倍率 / drift 自然回帰の目標の加算 / drift_speed 戻る速さの倍率 / gain うれしい方向・hurt つらい方向の変化の倍率（パラメータ id ごと）/ approach 話しかけてくる多さ / absence 黙って離れられたときの堪え方 / jealousy ほかの人との仲に気づいたときの嫉妬の強さ / caution 段階の提案への慎重さ（ready に加算）/ gift 贈り物の効き目の倍率 / money お金・高価な物の受け止め方（money_feel に加算）/ neat きれい好き（-10〜10。家の散らかりを気にする・片付いていると好印象を持ちやすい）/ carer 世話焼き（0〜1。散らかっていると片付けを手伝い出す） / punctual 時間を守る（0〜1。低いほど約束に遅れたり来なかったりする）/ repay お礼の律儀さ（0.3〜1.6。手伝ってもらったお礼をお金で返そうとする傾向。近い仲では 1 以下ならまずお金にしない）/ greed 強欲度（0〜1。手伝ってあげたときに見返りを求める傾向。懐が寂しいと強まり、近い仲・献身的なら弱まる）/ savings 最初の貯金の傾向（倍率。10 万円に掛けて、人それぞれ大きく揺らす）/ reply 返信の早さ（0.4〜1.6。話しかけてくる多さとは別。早いほど、たまたまスマホを手にしていてすぐ返すことが多く、待ちも短い）/ reply_spread 返す間隔のばらつき（既定 0.9。大きいほど、たまに何時間も空く）',
@@ -6032,7 +6009,6 @@ SEC.actions = () => {
         fld('Negative（行動）', inp(a, 'neg', { type: 'textarea', rows: 2 }), null, 'span2'),
         h('div', { class: 'row spanall' },
           chk(a, 'replace_scene', '場面プロンプトを使わない（服装は残す）'),
-          chk(a, 'no_llm', 'LLM を使わない'),
           chk(a, 'home_only', '家でだけできる'),
           chk(a, 'with_player', 'あなたも写る'),
           h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: a.generate !== false, onchange: (ev) => { a.generate = ev.target.checked; } }), '自動で画像生成'),
@@ -6280,30 +6256,6 @@ SEC.worldnums = () => {
   ];
 };
 
-/* ---- LLM */
-SEC.llm = () => {
-  const l = SE.settings.llm;
-  const res = h('div', { class: 'result', hidden: true });
-  return [
-    saveBar('セリフ生成 (LLM)', async () => { await api('/api/settings', { settings: { llm: l } }); await reloadAll(); }),
-    h('p', { class: 'lead' }, '有効にすると、選ばれた定型セリフを「方向性の参考」としてローカル LLM にセリフを作らせます。失敗した場合は定型セリフのまま進みます。ナレーション（（…））の反応と「LLM を使わない」コマンドは定型のままです。'),
-    h('div', { class: 'grid4' },
-      h('div', { class: 'fld' }, h('span', { class: 'fl' }, '　'), chk(l, 'enabled', 'LLM を使う')),
-      fld('種類', inp(l, 'kind', { type: 'select', options: [['ollama', 'Ollama'], ['openai', 'OpenAI 互換 (LM Studio / llama.cpp 等)']] })),
-      fld('URL', inp(l, 'url', { ph: 'http://127.0.0.1:11434' }), 'OpenAI 互換は /v1 の手前まで', 'span2'),
-      fld('モデル名', inp(l, 'model')), fld('API キー（必要な場合）', inp(l, 'api_key', { type: 'password' })),
-      fld('temperature', inp(l, 'temperature', { type: 'number', step: '0.1' })), fld('タイムアウト（秒）', inp(l, 'timeout_sec', { type: 'number' })),
-      h('div', { class: 'fld' }, h('span', { class: 'fl' }, '通信'), chk(l, 'use_proxy', 'システムのプロキシを使う'))),
-    fld('システムプロンプト', inp(l, 'system', { type: 'textarea', rows: 5 }), '{name} {player} {call} {persona} が置換されます'),
-    h('div', { class: 'row', style: 'margin-top:10px' }, h('button', { class: 'btn', onclick: async () => {
-      res.hidden = false; res.className = 'result'; res.textContent = '問い合わせ中…';
-      try { const r = await api('/api/llm/test', { llm: l }); res.className = 'result ok'; res.textContent = '応答: ' + r.text; }
-      catch (e) { res.className = 'result err'; res.textContent = e.message; }
-    } }, '接続テスト')),
-    res,
-  ];
-};
-
 // 詳しい状態 (チート): ふだん見えない値も, 判定に使う形のまま. 上の「対象」の人について. 離れている人でも見える
 function charMakeBox() {
   // キャラメイキング (core/charmake.py): 質問に答えて, このワールドのあなたの値 (スキル・貯金・運動・免許) を現実のあなたに近づける
@@ -6531,7 +6483,7 @@ function worldManager() {
     W.worlds.map((w) => h('option', { value: w.id }, `「${w.name}」のキャラ・コマンドなどを複製`)));
   return h('div', {},
     h('p', { class: 'hint' }, 'ワールドごとにキャラ・状態・ログ・お金・スキル・在席・コマンドなどの定義が別になります（同じキャラでもワールドが違えば無関係）。'
-      + 'ComfyUI・LLM・表示の設定、性格プリセット、画像ファイルは全ワールド共通です（同じプロンプトの画像はワールドをまたいで使い回します）。'),
+      + 'ComfyUI・表示の設定、性格プリセット、画像ファイルは全ワールド共通です（同じプロンプトの画像はワールドをまたいで使い回します）。'),
     W.worlds.map((w) => h('div', { class: 'row world-row' },
       h('span', { style: 'min-width:10em' }, (w.id === W.current ? '▶ ' : '') + w.name),
       w.id === W.current ? h('span', { class: 'muted' }, '開いています')

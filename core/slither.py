@@ -282,46 +282,6 @@ def board_region(h, w, rng):
     return best[1]
 
 
-def _loop_region(h, w, rng, fill):
-    """(以前の生成) 1 マスから広げた, 穴がなく角だけで接しない連結なマスの集まり. いまは board_region を使う."""
-    start = (rng.randrange(h), rng.randrange(w))
-    region = {start}
-    target = max(2, int(h * w * fill))
-    tries = 0
-
-    def inside(r, c):
-        return (r, c) in region
-
-    def ok_add(r, c):
-        # 角だけで接する形 (斜めの 2 マスが内で, 残りの 2 マスが外) を作らない
-        for dr in (-1, 1):
-            for dc in (-1, 1):
-                if inside(r + dr, c + dc) and not inside(r + dr, c) and not inside(r, c + dc):
-                    return False
-        # 外側 (盤の外を含む) が切れて穴ができない: 加えたあとの外側が連結か
-        region.add((r, c))
-        outside = [(y, x) for y in range(-1, h + 1) for x in range(-1, w + 1) if (y, x) not in region]
-        seen = {outside[0]}
-        stack = [outside[0]]
-        while stack:
-            y, x = stack.pop()
-            for ny, nx in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
-                if -1 <= ny <= h and -1 <= nx <= w and (ny, nx) not in region and (ny, nx) not in seen:
-                    seen.add((ny, nx))
-                    stack.append((ny, nx))
-        region.discard((r, c))
-        return len(seen) == len(outside)
-
-    while len(region) < target and tries < h * w * 20:
-        tries += 1
-        r, c = rng.choice(sorted(region))
-        dr, dc = rng.choice(((1, 0), (-1, 0), (0, 1), (0, -1)))
-        nr, nc = r + dr, c + dc
-        if 0 <= nr < h and 0 <= nc < w and (nr, nc) not in region and ok_add(nr, nc):
-            region.add((nr, nc))
-    return region
-
-
 def _loop_edges(g, region):
     st = [-1] * g.n
     for i, es in enumerate(g.cedges):

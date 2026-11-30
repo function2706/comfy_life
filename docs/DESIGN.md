@@ -83,7 +83,7 @@ tools/test_*.py      テスト (一時データ). tools/simulate.py は長期シ
 
 | 置き場所 | 範囲 | 中身 |
 |---|---|---|
-| `settings.json` | 全体 | ComfyUI・LLM・表示・あなた (`player`)・行動パターン (`offline`) |
+| `settings.json` | 全体 | ComfyUI・表示・あなた (`player`)・行動パターン (`offline`) |
 | `characters/<id>.json` | 全体 | キャラの定義 (外見・性格・口調・スケジュール・持っている服 `clothes`・好き嫌い・`met` 出会った記録・`icon` 顔のアイコン) |
 | `poses.json` | 全体 | ポーズ・見せての一覧 (大胆さ・外でも頼めるか) |
 | `outfits.json` | 全体 | 服の一覧 (コマンドや性格プリセットと同じく全員共通. 大胆さ・季節・種類・値段・サンプル画像) |
@@ -229,7 +229,7 @@ tools/test_*.py      テスト (一時データ). tools/simulate.py は長期シ
 | 外出していること | 読み出しは `core/activity.py` 1 つ（`player` / `outdoor` / `at_home` / `home_free` / `out_with`。`outdoor.current` はその外出部分）。保存はまだ, あなたの out / work と `presence.with`（あなたの側）と, 二人のお出かけの記録 `override.outing`（相手の側）に分かれている。キャラ側を Activity にするのは移行手順 4 |
 | 行き先 | 表は `core/places.py` 1 つにした（一人の外出・お出かけの `override.place`・行動パターン・品ぞろえ・家）。残っているのは, キャラのスケジュールの `location`（自由記述. 出会いとは無関係）と, 顔なじみの習慣 `street.HAUNT_PLACES`（名前から決まるので, 既存の人の習慣が変わらないよう以前の 6 か所のまま） |
 | 誰と一緒か | `presence.with`（あなた側の 1 枠. 以前は `player.json` 直下の `with`）, 同居（`stage = live` で, あなたも相手も家にいれば一緒）, 誘ったお出かけの `override`（キャラ側）。`bonds.sync` が両者を合わせ, `bonds.company()` がまとめて「いまそばにいる人たち」にする。同時にそばにいられるのは, いまは「会っている・招いた人 1 人 + 家にいる同居相手」まで |
-| 出会い | 現行の `outdoor.live` → `street.happen`（起きやすさは `world.outdoor.rate_*`）と, 旧来の `encounters.happen` / `roll` / `bump` / `meet_stranger`（`world.encounters.rate_*` / `stranger_share`）。後者は `/api/encounter/force` とテストからしか呼ばれず, `roll` は使われていない |
+| 出会い | 現行の `outdoor.live` → `street.happen`（起きやすさは `world.outdoor.rate_*`）と, 旧来の `encounters.happen` / `bump` / `meet_stranger`（`stranger_share`）。後者は `/api/encounter/force`（設定のデバッグ）とテストからしか呼ばれない（使われていなかった `roll` と `world.encounters.rate_*` は 1.9.0 で消した） |
 | 「知り合い」 | 未登録の人の段階 `street.STAGES[4]`「知り合い」（ここで登録を尋ね, 登録すると contact）と, 登録キャラの `bonds` の known「知り合い（連絡先を知らない）」 |
 | 交流した記録 | `last_interaction`（engine）, `last_touch` / `touch_days`（bonds）, `contacts`（連絡の回数）, `ap_last`, `gifts` |
 | 何があったかの記録 | キャラごとの `log`, `mylog`, `presence.street_log`, `offline_report.timeline`, トーク, 日記, `reasons` / `events`。画面のログは `App.timeline` で `log` と `mylog` を 1 本に並べている（保存は別々のまま） |
@@ -271,7 +271,7 @@ Activity = {
    - **済み（A24）**: あなたの Activity の記録は `player.json` の `presence`（キー `mode` = do・`since` = t0・`place`・`solo` ほか・`with`）。`mode` の名前は 100 か所以上で読まれているので変えていない。`with` は直下から移した（`store.migrate_with_all`）。予定は `planner` / 行動パターンのまま持ち, `activity.planned(t)` が Activity の形で読む（閉じている間の「家を空けている枠」）。`offline.simulate` の中身（`_plan_blocks` を過ぎた分だけ実行）はもともとその形だったので変えていない。外で会っている間の居場所は, あなたの側に写さず二人のお出かけの記録（相手の `override`）を `with` からたどる。
 4. **キャラの側**: スケジュールと `override` を Activity 列として扱う（定義の `schedule` はそのまま, 個体に `activity` を持つ）。ここで出先での合流・約束（共有する未来の Activity）を実装する。
 5. **記録を 1 本に**: 終わった Activity を `W/activities.json` に残し, mylog・street_log・offline timeline をその表示に置き換える（旧ファイルは読むだけ残す）。
-6. 旧来の出会いの経路（`encounters.roll` / `happen` / `bump` / `meet_stranger` と `world.encounters.rate_*`）を, 強制発生の API ごと `street` に寄せて消す。
+6. 旧来の出会いの経路（`encounters.happen` / `bump` / `meet_stranger`）を, 強制発生の API ごと `street` に寄せて消す。
 
 各段階で: 新しい場面（セリフのキー）が増えるなら 8 章の手順, データ形式が変わるなら移行と自動バックアップ（`store.pending_migrations` に足す）, `tools/simulate.py` で推移が変わっていないかを見る。
 

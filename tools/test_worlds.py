@@ -47,7 +47,7 @@ def main():
         assert app.life.player_state()["money"] == 12345, "お金が引き継がれる"
         g = store.load(w(tmp, "settings.json"))
         assert "active_character" not in g and not any(k.startswith("seen_") for k in g), g
-        assert g["player_name"] == "ユウ"
+        assert g["player"]["name"] == "ユウ" and "player_name" not in g, "以前の player_name は player.name へ"
         loc = store.load(w(tmp, "worlds", w1, "local.json"))
         assert loc["active_character"] == "hina" and "seen_actions" in loc, loc
         assert "old.png" in json.dumps(app.img_index) or os.path.exists(w(tmp, "images", "index.json"))
@@ -66,7 +66,7 @@ def main():
         app.save_settings({"player_name": "ユウ2"})          # あなたの名前は全体共通
         app.switch_world(w1)
         assert app.state("hina")["params"]["mood"] == 12.0 and app.life.player_state()["money"] == 12345
-        assert app.settings["player_name"] == "ユウ2"
+        assert app.settings["player"]["name"] == "ユウ2"
         print("separate: OK")
 
         # ---- 3. キャラ同士の関係
@@ -76,9 +76,8 @@ def main():
         app.save_relations(b["id"], {"hina": {"knows": False}})
         assert app.relation("hina", b["id"])["knows"] and not app.relation(b["id"], "hina")["knows"], "向きごとに別"
         assert "nobody" not in app.relations["hina"], "存在しないキャラは保存しない"
-        txt = app.relations_text(app.char("hina"))
-        assert "みお" in txt and "幼なじみ" in txt and "大好き" in txt, txt
-        assert app.relations_text(app.char(b["id"])) == ""
+        r = app.relation("hina", b["id"])
+        assert r["kind"] == "幼なじみ" and r["affinity"] == 85, r
         app.change_affinity(b["id"], "hina", 15)
         rb = app.relation(b["id"], "hina")
         assert rb["knows"] and rb["affinity"] == 65, rb

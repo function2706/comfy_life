@@ -6,7 +6,6 @@
   "category": "見る",
   "when": "",
   "cooldown": 0,
-  "no_llm": true,
   "effects": {},
   "pos": "",
   "neg": "",
@@ -295,7 +294,6 @@
   "category": "見る",
   "when": "",
   "cooldown": 0,
-  "no_llm": true,
   "effects": {},
   "pos": "candid, from side, not looking at viewer, absorbed",
   "neg": "looking at viewer",
@@ -397,7 +395,6 @@
   "category": "見る",
   "when": "asleep=true",
   "cooldown": 5,
-  "no_llm": true,
   "effects": {
    "loneliness": -2
   },
@@ -1338,7 +1335,6 @@
   "category": "会話",
   "when": "free=true, mood<50",
   "cooldown": 30,
-  "no_llm": true,
   "effects": {},
   "pos": "from behind, sitting alone, quiet",
   "neg": "looking at viewer",
@@ -5704,7 +5700,6 @@
   ],
   "home_only": true,
   "generate": false,
-  "no_llm": true,
   "apart": true
  },
  {
@@ -5715,7 +5710,6 @@
   "when": "",
   "cooldown": 0,
   "generate": false,
-  "no_llm": true,
   "effects": {},
   "pos": "",
   "neg": "",
@@ -5742,7 +5736,6 @@
   "when": "",
   "cooldown": 0,
   "generate": false,
-  "no_llm": true,
   "effects": {},
   "pos": "",
   "neg": "",

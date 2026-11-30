@@ -7,10 +7,7 @@
   知り合ったら, 登録する (連絡先を交換する) かどうかをあなたに尋ねる. ランダムなキャラが登録されるのはここだけ.
   定義は全体に 1 つなので, ほかのワールドでも (そこに現れていなければ) 出会いの候補になる.
 """
-import glob
 import json
-import math
-import os
 import random
 import time
 import uuid
@@ -19,7 +16,7 @@ from . import lifetype
 from . import store
 from . import wardrobe as wardrobe_mod
 
-DEFAULTS = {"start_contact": 0.4, "start_known": 0.35, "rate_work": 0.05, "rate_out": 0.2, "rate_outing": 0.1, "stranger_share": 0.5, "max_chance": 0.6,
+DEFAULTS = {"start_contact": 0.4, "start_known": 0.35, "stranger_share": 0.5,
             "pending_hours": 72}
 WHERE = {"work": "職場", "out": "街", "outing": None}
 
@@ -54,16 +51,6 @@ class Encounters:
             self.app.life.save_player()
             return None
         return p
-
-    # ------------------------------------------------------------------ 起きるかどうか
-    def roll(self, kind, hours, with_cid=None, where=None, now=None):
-        """kind: work / out / outing. hours: 出かけていた時間. 起きたら結果 {kind, name, ...} を返す."""
-        c = self.cfg()
-        rate = float(c.get("rate_" + kind, 0))
-        chance = min(float(c["max_chance"]), 1 - math.exp(-rate * max(0.0, hours)))
-        if random.random() >= chance:
-            return None
-        return self.happen(kind, with_cid, where, now)
 
     def happen_at(self, cur, now=None):
         """外出中 (outdoor.live) に起きた出会い. 中身 (誰に会うか・声をかけられるか) は street.py. cur: {kind, place, with}."""

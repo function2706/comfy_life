@@ -416,40 +416,6 @@ class Earn:
             self.L.save_player()
         return n
 
-    def favor_answer(self, fid, yes, now=None):
-        """頼まれごとに答える. 日時のすり合わせのある頼まれごと (いまはすべて) は, 約束の答えとして (トークの約束の欄と同じ).
-        引き受けるには日時を決める (相手が日時を出していれば「行く」, 都合を聞かれていれば「別の日時なら」で日時を返す)."""
-        now = now or time.time()
-        app = self.app
-        fs = self.favors()
-        f = next((x for x in fs if x["id"] == fid), None)
-        if not f:
-            raise KeyError("頼まれごとが見つかりません（期限が過ぎたかもしれません）")
-        if f.get("appoint"):
-            x = app.appoint.find(f["appoint"])
-            if x and x["status"] == "offered":
-                if yes and x.get("ask"):
-                    raise ValueError("いつなら行けるか、トークの約束の欄で日時を返してください")
-                app.appoint.answer(x["id"], yes, now)
-                return f, ("%sの%sは断った" % (app.chars[f["cid"]].get("name", ""), f["label"]) if not yes else
-                           "%sの%sを引き受けた（%s）" % (app.chars[f["cid"]].get("name", ""), f["label"], app.appoint.when_of(x, now)))
-            raise ValueError("日時は、トークの約束の欄で決めましょう")
-        char = app.chars.get(f["cid"]) or {}
-        if yes:
-            if app.presence.rec().get("mode") != "none":
-                raise ValueError("いまは手伝いに行けません（先に戻ってください）")
-            if self.L.stamina() < f["tire"] * 0.5:
-                raise ValueError("疲れていて、いまは手伝えそうにない")
-        fs.remove(f)
-        if not yes:
-            st = app.state(f["cid"])
-            app.apply_effects(st, {"mood": -1})
-            app.save_state(f["cid"])
-            app.chat.add(f["cid"], "me", "（%sは断った）" % f["label"], kind="favor", t=now)
-            return f, "%sの%sは断った" % (char.get("name", ""), f["label"])
-        app.chat.add(f["cid"], "me", "（%sを引き受けた）" % f["label"], kind="favor", t=now)
-        return f, None
-
     def closeness(self, cid, st):
         """手伝いのお礼を考えるときの近さ (0〜1): 間柄 (連絡先 0・家に行ける仲 0.35・同居 0.7) + 好感度・信頼."""
         base = {"live": 0.7, "visit": 0.35}.get(self.app.bonds.stage(cid), 0.0)

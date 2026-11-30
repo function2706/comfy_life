@@ -139,7 +139,9 @@ def main():
             raise AssertionError("他ワールドの定義の人は定義の側で直す")
         except ValueError:
             pass
-        app.save_definition({"id": oid, "name": "みお改"})
+        d = store.all_characters()[oid]
+        d["name"] = "みお改"
+        app.save_character(d)
         assert St.people()["pdef"]["char"]["name"] == "みお改"
         d = store.all_characters()[oid]
         d["pos"] = "1girl, solo, red hair"

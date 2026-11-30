@@ -87,7 +87,7 @@ from . import manners as manners_mod
 from . import calview as calview_mod
 from . import trace as trace_mod
 from . import debugdump as debugdump_mod
-from . import comfy, cond, games, life, llm, puzzles, store, transfer
+from . import comfy, cond, games, life, puzzles, store, transfer
 from . import keys as keys_mod
 from .keys import line_keys
 
@@ -844,7 +844,7 @@ class App:
             text = text[1:-1]           # 外側の括弧だけ (「…（7,200円）」の閉じ括弧は残す)
         e = self.solo.note(kind, text, now, id=uuid.uuid4().hex[:12], icon=icon, name=name,
                            **({"money": money} if money else {}), **({"skill": skill} if skill else {}))
-        return {"entry": self._my_view(e), "job": None, "llm_error": None}
+        return {"entry": self._my_view(e), "job": None}
 
     @staticmethod
     def _my_view(e):
@@ -1513,7 +1513,7 @@ class App:
     def player_profile(self):
         """あなたの情報 (全ワールド共通). キャラクターはこれを見て反応する."""
         p = dict(self.settings.get("player") or {})
-        p["name"] = (p.get("name") or self.settings.get("player_name") or "").strip()
+        p["name"] = (p.get("name") or "").strip()
         return p
 
     def player_name(self):
@@ -1530,18 +1530,6 @@ class App:
                 "player_has_job": bool((p.get("job") or "").strip()),
                 "player_likes": len(self._items(p.get("likes"))), "player_dislikes": len(self._items(p.get("dislikes")))}
 
-    def player_text(self):
-        """LLM に渡す, あなたの紹介."""
-        p = self.player_profile()
-        g = {"male": "男性", "female": "女性", "other": "その他"}.get(p.get("gender") or "", "")
-        bits = [x for x in (g, ("%s歳" % p["age"]) if str(p.get("age") or "").strip() else "",
-                            ("職業: " + p["job"]) if p.get("job") else "",
-                            ("人柄: " + p["personality"]) if p.get("personality") else "",
-                            ("好きなもの: " + p["likes"]) if p.get("likes") else "",
-                            ("苦手なもの: " + p["dislikes"]) if p.get("dislikes") else "",
-                            p.get("note") or "") if x]
-        return "、".join(bits)
-
     def format_text(self, text, char, scene, dt):
         player = self.player_name()
         prof = self.player_profile()
@@ -1555,35 +1543,6 @@ class App:
                      ("{time}", dt.strftime("%H:%M"))):
             text = text.replace(k, v)
         return text
-
-    def _llm_text(self, char, st, dt, act, template, scene):
-        cfg = self.settings.get("llm") or {}
-        player = self.player_name()
-        fp, _, call = self.pronouns(char)
-        ctx = self.context(char, st, dt, scene)
-        lines = []
-        for p in self.params:
-            lines.append("%s %d/%d" % (p.get("name", p["id"]), round(st["params"][p["id"]]), p.get("max", 100)))
-        tags = "、".join(t["label"] for t in self.active_tags(ctx)) or "特になし"
-        recent = "\n".join("- %s → %s" % (e.get("action_name", ""), e.get("text", ""))
-                           for e in self.log(char["id"])[-4:])
-        system = (cfg.get("system") or "").replace("{name}", char.get("name", "")).replace("{call}", call) \
-            .replace("{player}", player).replace("{persona}", char.get("persona", "")).replace("{fp}", fp)
-        system += "\n一人称は必ず「%s」、%sのことは必ず「%s」と呼ぶ。" % (fp, player, call)
-        if self.player_text():
-            system += "\n%sについて知っていること: %s。これを踏まえて話す（好きなものの話題に乗る、苦手なものは避ける など）。" % (
-                player, self.player_text())
-        bv = self.bonds.view(char["id"])
-        system += "\n%sとの間柄: %s（いまは%s）。" % (player, bv["stage_label"], bv["label"])
-        known = self.relations_text(char)
-        if known:
-            system += "\n知っている人: %s。それ以外の登場人物は知らない。" % known
-        user = ("現在 %s（%s曜 %s）\n%sの状況: %s（%s）\nパラメータ: %s\n目立つ状態: %s\n直近のやりとり:\n%s\n\n"
-                "%sの行動: %s\n参考セリフ（この方向性で）: %s\n\n%sとしてのセリフだけを返して。"
-                % (dt.strftime("%H:%M"), DAY_JA[dt.weekday()], self.phase_at(dt).get("label", ""),
-                   char.get("name", ""), scene["label"], scene["location"], "、".join(lines), tags,
-                   recent or "（なし）", player, act.get("name", ""), template, char.get("name", "")))
-        return llm.chat(cfg, system, user)
 
     # ------------------------------------------------------------------ actions
     def persona_text(self, char, key):
@@ -1919,7 +1878,7 @@ class App:
                 dis = self.quarrel.disagree(char, st, a, opts["place"], now, dt)      # 「そこじゃなくて〇〇がいい」
                 if dis:
                     self.save_state(cid)
-                    return {"entry": dis, "job": None, "llm_error": None, "disagree": True}
+                    return {"entry": dis, "job": None, "disagree": True}
             outfit = None
             coord = None
             off = []
@@ -2371,16 +2330,6 @@ class App:
                 pos, neg, parts = self.build_prompt(char, st, dt, pa, r)
             self.save_state(cid)
 
-        text_src, llm_error = "template", None
-        cfg = self.settings.get("llm") or {}
-        if cfg.get("enabled") and text and not text.startswith("（") and not a.get("no_llm"):
-            try:
-                t2 = self._llm_text(char, st, dt, a, text, scene2)
-                if t2:
-                    text, text_src = t2, "llm"
-            except Exception as e:  # noqa: BLE001 - LLM 失敗時は定型文で続行
-                llm_error = str(e)
-
         if selfie:
             text += "\n（📷 自撮りが添えられていた）"
         bt = opts.get("bought")              # 一緒にいる店で, その場で買って渡した (buy_for)
@@ -2414,7 +2363,6 @@ class App:
             text += "\n" + meal_note
         with self.lock:
             entry = self._new_entry(cid, now, a, text, deltas, scene2, dt, pos, neg, parts)
-            entry["text_src"] = text_src
             if selfie:
                 entry["selfie"] = True
             if money:
@@ -2450,7 +2398,7 @@ class App:
                 self.manners.favor(st, "call", now)         # 電話に付き合ってくれた (お礼の心当たり)
             self.chat.add(cid, "sys", "📞 電話で話した", kind="call", t=now)
             self.chat.add(cid, "her", text, kind="call", t=now + 0.001)
-        out = {"entry": entry, "job": job, "llm_error": llm_error}
+        out = {"entry": entry, "job": job}
         if opts.get("bought") and declined:
             out["declined"] = True
         if hima in ("hit", "ok") and entry and not apart and not (r or {}).get("override") and not narrate \
@@ -2814,7 +2762,7 @@ class App:
         e["missed"] = True
         self.save_state(cid)
         self.save_log(cid)
-        return {"entry": e, "job": None, "llm_error": None, "missed": True}
+        return {"entry": e, "job": None, "missed": True}
 
     REPLY_QUEUE_MAX = 2       # 重ねて届いた前のメッセージに返すのは, これだけまで (最新の 1 通とあわせて 3 通)
     LIGHT_KINDS = ("stamp", "greet_morning", "greet_night", "otsukare", "re_ok", "re_sokka", "smalltalk", "nudge")
@@ -2923,7 +2871,7 @@ class App:
         e["sent"] = True
         self.save_state(cid)
         self.save_log(cid)
-        return {"entry": e, "job": None, "llm_error": None, "sent": True}
+        return {"entry": e, "job": None, "sent": True}
 
     def _reply_chance(self, st, ctx, kind, now):
         """離れている相手が, メッセージに返事をする見込み (機嫌・好感度・ストレス・連絡の多さ).
@@ -3634,7 +3582,7 @@ class App:
                 self.bonds.start(cid, "visit", now)
                 self.presence.touch(now)
                 self.solo.note("visit", "%sの家を訪ねた" % name, now)
-                return {"started": "visit", "label": "%sの家" % name, "act": {"entry": e, "job": None, "llm_error": None}}
+                return {"started": "visit", "label": "%sの家" % name, "act": {"entry": e, "job": None}}
             # 留守・出てこない・断られた: 玄関先にいる (外出中). 結果は外出の画面に残す (閉じるまで. 残件 F17:
             # 以前はトーストだけで「街」に置かれ, 見逃すと着いても何も起こらなかったように見えた). 次は 帰る・ほかへ・メッセージ
             self.presence.declare("out", now)
@@ -3644,7 +3592,7 @@ class App:
             pr["place"] = "home:" + cid
             self.presence.save()
             self.solo.note("out", text.strip("（）"), now)
-            return {"started": "out", "label": "外出中", "act": {"entry": e, "job": None, "llm_error": None}, "text": text}
+            return {"started": "out", "label": "外出中", "act": {"entry": e, "job": None}, "text": text}
 
     def note_entry(self, char, st, now, aid, name, icon, text, deltas=None):
         """画像を作らない記録 (お金のこと・家のことなど, そばで言われたひとこと). 記録を返す."""
@@ -4805,13 +4753,6 @@ class App:
             elif op == "gig":
                 o = self.earn.gig_take(b.get("id"))
                 r = self._go_task("gig", o, "%s（%s）に取りかかった" % (o["label"], o["client"]))
-            elif op == "favor":
-                f, said = self.earn.favor_answer(b.get("id"), bool(b.get("yes")))
-                if said:
-                    self.life.save_player()
-                    r = {"text": said}
-                else:
-                    r = self._go_task("favor", f, "%sの%sに行った" % (self.chars[f["cid"]].get("name", ""), f["label"]))
             else:
                 raise KeyError(op)
             return dict(r, earn=self.earn.view())
@@ -5359,15 +5300,16 @@ class App:
             obj = dict(obj)
             if "active_character" in obj and obj["active_character"] not in self.chars:
                 obj.pop("active_character")
+            if "player_name" in obj:             # 以前の書き方: あなたの名前は player.name だけ
+                name = obj.pop("player_name")
+                if "player" not in obj:
+                    obj["player"] = {"name": name}
             self.settings = store.deep_merge(self.settings, obj)
-            # あなたの名前は player.name に一本化 (古い player_name も同じ値にそろえておく)
-            if "player_name" in obj and "player" not in obj:
-                self.settings.setdefault("player", {})["name"] = obj["player_name"]
-            self.settings["player_name"] = (self.settings.get("player") or {}).get("name") or self.settings.get("player_name", "")
             store.save_settings(self.settings)
             return self.settings
 
     def select_character(self, cid):
+        """テストの道具: 「誰かと」の相手を, そばにいるかを問わずに選ぶ (画面からは set_target)."""
         self.char(cid)
         return self.save_settings({"active_character": cid})
 
@@ -5483,19 +5425,6 @@ class App:
             self.bonds.set_stage(cid, stage)
             self.make_icon(cid)        # 顔のアイコン (まだ無ければ. 自動表示が切れていれば作らない)
             return dict(c, _stage=stage)
-
-    def save_definition(self, c):
-        """このワールドにいない定義を編集する (名前・性格・外見など. 全ワールドに反映)."""
-        old = store.all_characters().get(c.get("id"))
-        if not old:
-            raise KeyError("キャラの定義が見つかりません: %s" % c.get("id"))
-        old.update({k: v for k, v in c.items() if not k.startswith("_")})
-        p2 = self.personas.get(old.get("persona_id") or "") or {}
-        if "persona_id" in c and p2 and not c.get("persona"):
-            old["persona"] = p2.get("persona", "")
-        store.save_character(old)
-        self._sync_people_def(old)
-        return old
 
     # ------------------------------------------------------------------ 出会ったまだ登録していない人 (people.json) の編集
     def get_person(self, pid):
@@ -5695,17 +5624,6 @@ class App:
             self.relations.setdefault(a, {})[b] = r
             store.save(store.wpath("relations.json"), self.relations)
             return r
-
-    def relations_text(self, char):
-        """LLM へ渡す「このキャラが知っている人」."""
-        out = []
-        for b, r in sorted((self.relations.get(char["id"]) or {}).items()):
-            if not r.get("knows") or b not in self.chars:
-                continue
-            a = float(r.get("affinity", 50))
-            feel = "大好き" if a >= 80 else "好意的" if a >= 60 else "普通" if a >= 40 else "苦手" if a >= 20 else "嫌い"
-            out.append("%s（%s、%s）" % (self.chars[b].get("name", b), r.get("kind") or "知り合い", feel))
-        return "、".join(out)
 
     def _check_conds(self, items, label):
         for it in items:

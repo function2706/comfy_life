@@ -27,6 +27,11 @@ def main():
     random.seed(11)
     tmp = tempfile.mkdtemp(prefix="kurashi_test_")
     store.DATA = tmp
+    # 電車・バスの時刻表は本物の時刻で引く: 夜中に流すと走っていないので, 時計を今日の 12:00 からにする (時刻表そのものは test_transit で)
+    real = time.time
+    noon = datetime.now().replace(hour=12, minute=0, second=0, microsecond=0).timestamp()
+    off = noon - real()
+    time.time = lambda: real() + off
     try:
         app = engine.App()
         app.save_settings({"auto_generate": False})
@@ -293,8 +298,21 @@ def main():
         assert abs(ll["left"] - (now - 330)) < 1, ll
         app.settings.pop("offline", None)
         print("職場で閉じる: OK | %s / 家まで %d 分" % (g["text"][:50], eta / 60))
+        # 夜中に遠くへ電車・バスで: 始発を待って行くか, 走っていないと言う. 「歩いて行くには遠すぎます」とは言わない (以前は取り違えていた)
+        said = []
+        for hh, mm in ((23, 30), (0, 10), (0, 40), (1, 30), (3, 0), (4, 30)):
+            night = (datetime.now() + timedelta(days=1)).replace(hour=hh, minute=mm, second=0, microsecond=0).timestamp()
+            try:
+                lg = geo.leg(home, "aquarium", "transit", night)
+                said.append("%d:%02d %s %d分" % (hh, mm, lg["how"], lg["min"]))
+            except ValueError as e:
+                assert "走っていない" in str(e), (hh, mm, e)
+                said.append("%d:%02d 走っていない" % (hh, mm))
+        assert any("走っていない" in x for x in said), said
+        print("夜中の電車: OK |", said)
         print("ALL OK")
     finally:
+        time.time = real
         shutil.rmtree(tmp, ignore_errors=True)
 
 

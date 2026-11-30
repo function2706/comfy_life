@@ -71,8 +71,11 @@ def main():
         # ---- 3. このワールドにいない定義: 一覧・編集・出す. 削除は, どこにも現れていない定義だけ
         others = {x["id"]: x for x in app.others_list()}
         assert set(others) == {"cx", new} and others[new]["_worlds"] == ["B"] and others["cx"]["_worlds"] == []
-        app.save_definition({"id": "cx", "name": "さき2", "persona_id": "cool"})
-        assert store.all_characters()["cx"]["name"] == "さき2" and store.all_characters()["cx"]["persona"], "性格の説明も合わせる"
+        d = store.all_characters()["cx"]                 # 画面と同じ: 定義を丸ごと読んで, 書き換えて保存 (全ワールドに反映)
+        d.update(name="さき2", persona_id="cool")
+        app.save_character(d)
+        assert store.all_characters()["cx"]["name"] == "さき2" and store.all_characters()["cx"]["persona_id"] == "cool"
+        assert "cx" not in app.chars, "このワールドにいない人は手元に入れない"
         for cid in ("hina", new):
             try:
                 app.delete_character(cid)

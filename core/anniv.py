@@ -327,7 +327,7 @@ class Anniv:
             e = self._entry(char, st, now, key, said + "\n" + self.line(char, key, extra), deltas)
             app.save_state(char["id"])
         app.trace.add("anniv", "会って: " + kind, char["id"], now, key=key)
-        return {"entry": e, "job": None, "llm_error": None}
+        return {"entry": e, "job": None}
 
     def _entry(self, char, st, t, key, text, deltas):
         app = self.app

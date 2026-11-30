@@ -25,10 +25,7 @@ from . import transit as transit_mod
 ROAD = 1.3                 # 道のり / 直線
 WALK_KMH = 4.5
 RUN_KMH = 8.0
-RIDE_KMH = (25.0, 50.0)    # 乗っている速さ: 10 km までは各駅・バス, その先は快速
-RIDE_ADD = 3.0             # 乗り降りの分 (分)
 WALK_MAX_MIN = 180         # これより長く歩く道は選べない (始発を待つ)
-SERVICE = (5.0, 24.5)      # 電車・バスの走っている時間 (5:00〜翌 0:30)
 INSTANT = False            # テスト用: 移動に時間をかけない (tools/testclock.py. 移動そのものは tools/test_geo.py で)
 EV_DELAY, EV_DOZE, EV_JAM, EV_FLAT = 0.04, 0.15, 0.03, 0.015      # 途中の出来事の起きやすさ (1 回あたり. EV_DELAY は路線の遅れの倍率: transit.DELAY_DAY)
 FLAT_FIX = 1000
@@ -57,44 +54,14 @@ CHAR_NEAR, CHAR_FAR = (0.3, 2.5), (4.0, 20.0)
 CHAR_FAR_P = 0.2
 
 
-def ride_min(km):
-    """乗っている時間 (分)."""
-    return RIDE_ADD + min(km, 10.0) / RIDE_KMH[0] * 60 + max(0.0, km - 10.0) / RIDE_KMH[1] * 60
-
-
 def drive_min(km):
     """車で走る時間 (分): 10 km までは街なか, その先は幹線道路."""
     return min(km, 10.0) / 25.0 * 60 + max(0.0, km - 10.0) / 55.0 * 60
 
 
-def _rush(h):
-    return 7 <= h < 9.5 or 17 <= h < 19.5
-
-
-def headway(h):
-    """その時刻の便の間隔 (分). 走っていなければ None."""
-    if SERVICE[1] - 24 <= h < SERVICE[0]:
-        return None
-    if 6.5 <= h < 9.5 or 17 <= h < 20:
-        return 6.0
-    if 9.5 <= h < 17:
-        return 10.0
-    if 20 <= h < 23:
-        return 15.0
-    return 25.0
-
-
 def _hour(t):
     d = datetime.fromtimestamp(t)
     return d.hour + d.minute / 60.0
-
-
-def first_train(t):
-    """t 以降で, 電車・バスが走り始める時刻 (走っていればそのまま t)."""
-    if headway(_hour(t)) is not None:
-        return t
-    d = datetime.fromtimestamp(t)
-    return d.replace(hour=int(SERVICE[0]), minute=0, second=0, microsecond=0).timestamp()
 
 
 class Geo:
@@ -340,7 +307,9 @@ class Geo:
             return {"how": "run", "min": self.walk_min(a, b, t, run=True), "fare": 0, "wait": 0.0, "note": ""}
         modes = o["modes"]
         if how == "transit" and not modes.get("transit"):
-            how = "walk"                          # 近すぎる: 歩く
+            if not modes["walk"]["ok"]:           # 遠いのに電車・バスの候補が無い: 走っていない時間 (始発を待つより歩くほうが早い, と比べて落ちた)
+                raise ValueError("いまは電車・バスで行けません（走っていない時間）")
+            how = "walk"                          # 近い, または歩くほうが早い: 歩く
         if how not in modes and not str(how).startswith("route:"):       # route:<n> は経路の候補 (下の電車・バスで)
             raise ValueError({"bike": "自転車がここにありません", "car": "車がここにありません（免許も要ります）",
                               "taxi": "タクシーを使うほどの距離ではありません"}.get(how, "その行き方はできません"))

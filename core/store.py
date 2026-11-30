@@ -1,7 +1,7 @@
 """ファイル入出力とデータディレクトリの初期化.
 
 data/ の構成:
-- 全体共通: settings.json (ComfyUI・LLM・表示) / personas/ / workflow.json / images/ (画像と索引) / worlds.json
+- 全体共通: settings.json (ComfyUI・表示) / personas/ / workflow.json / images/ (画像と索引) / worlds.json
             characters/ (キャラクターの定義. どのワールドで編集しても全ワールドに反映)
 - ワールドごと (data/worlds/<id>/): cast.json (このワールドに現れている定義の id) / state/ log/ (各キャラの個体)
             player.json relations.json local.json people.json と定義類
@@ -404,7 +404,12 @@ def save_worlds(meta):
 
 
 def load_settings():
-    s = deep_merge(load(os.path.join(DEFAULTS, "settings.json"), {}), load(dpath("settings.json"), {}))
+    mine = load(dpath("settings.json"), {}) or {}
+    s = deep_merge(load(os.path.join(DEFAULTS, "settings.json"), {}), mine)
+    # あなたの名前は player.name だけ. 以前の player_name は, player.name が無ければそこへ移す (次に保存したとき消える)
+    old = s.pop("player_name", None)
+    if old and not (mine.get("player") or {}).get("name"):
+        s.setdefault("player", {})["name"] = old
     for k in list(s):
         if _world_setting_key(k):
             del s[k]

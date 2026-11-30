@@ -129,11 +129,7 @@ def main():
             moneys += ps["money"] > m0
         print("お礼にお金をもらえた: %d/200" % moneys)
         assert 10 < moneys < 190
-        # 断る / 流れる
-        fs.append({"id": "fx", "cid": f["cid"], "label": "大掃除の手伝い", "h": 3, "tire": 20, "t": time.time(), "until": time.time() + 3600})
-        m1 = cst["params"]["mood"]
-        r = app.earn_api("favor", {"id": "fx", "yes": False})
-        assert "断った" in r["text"] and app.state(f["cid"])["params"]["mood"] <= m1
+        # 流れる (断るのは約束の欄で. tools/test_favor_appoint.py)
         fs.append({"id": "fy", "cid": f["cid"], "label": "大掃除の手伝い", "h": 3, "tire": 20, "t": time.time() - 4 * 86400, "until": time.time() - 1})
         t1 = app.state(f["cid"])["params"]["trust"]
         E.favor_offers(time.time())
