@@ -4264,6 +4264,33 @@
   ],
   "home.live_busy_no": [
    "それ、あとでいいって。休も休も"
+  ],
+  "favor.thanks_money": [
+   "助かった！ これ、少しだけど受け取ってよ"
+  ],
+  "favor.thanks_meal": [
+   "ありがと、助かった！ お礼にご飯おごるよ"
+  ],
+  "favor.thanks_sweets": [
+   "ありがと。これ、お菓子。持って帰って"
+  ],
+  "favor.thanks_words": [
+   "ありがと！ 二人でやると、すぐ終わるもんだね"
+  ],
+  "favor.thanks_later": [
+   "ありがと。今度、何かで返すからさ"
+  ],
+  "favor.thanks_together": [
+   "ありがと！ 今度、一緒にどっか行こうよ"
+  ],
+  "favor.cut_short": [
+   "もういいよ。残りは{fp}がやっとくって"
+  ],
+  "favor.rest_ask": [
+   "ちょっと休もうよ。お茶いれるね"
+  ],
+  "help.rest_ask": [
+   "ちょっと休憩しない？ 急がなくても終わるって"
   ]
  }
 }

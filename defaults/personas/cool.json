@@ -4305,6 +4305,33 @@
   ],
   "home.live_busy_no": [
    "それ、あとでいい"
+  ],
+  "favor.thanks_money": [
+   "助かった。これ、受け取って"
+  ],
+  "favor.thanks_meal": [
+   "助かった。お礼にご飯、ごちそうする"
+  ],
+  "favor.thanks_sweets": [
+   "ありがとう。これ、持って帰って"
+  ],
+  "favor.thanks_words": [
+   "ありがとう。一人じゃ、もっとかかってた"
+  ],
+  "favor.thanks_later": [
+   "ありがとう。この分は、いつか返す"
+  ],
+  "favor.thanks_together": [
+   "ありがとう。……今度、どこか行こう。一緒に"
+  ],
+  "favor.cut_short": [
+   "もういい。残りは{fp}がやる"
+  ],
+  "favor.rest_ask": [
+   "少し休もう。お茶、いれる"
+  ],
+  "help.rest_ask": [
+   "少し休憩しない？ 一息入れたい"
   ]
  }
 }

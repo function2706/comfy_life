@@ -4318,6 +4318,33 @@
   ],
   "home.live_busy_no": [
    "今はだめ！ こっち来て！"
+  ],
+  "favor.thanks_money": [
+   "ありがとう！ これ、少しだけどお礼！"
+  ],
+  "favor.thanks_meal": [
+   "ありがとう！ お礼にご飯ごちそうするよ。何食べたい？"
+  ],
+  "favor.thanks_sweets": [
+   "ありがとう！ これ、お菓子。持って帰って"
+  ],
+  "favor.thanks_words": [
+   "ありがとう！ 一人だったら、途中で別のこと始めてたと思う"
+  ],
+  "favor.thanks_later": [
+   "ありがとう。今度、ちゃんとお返しするね"
+  ],
+  "favor.thanks_together": [
+   "ありがとう！ 今度、一緒にどこか行こうよ"
+  ],
+  "favor.cut_short": [
+   "もういいよ！ 残りは{fp}がやっとく"
+  ],
+  "favor.rest_ask": [
+   "ちょっと休もう！ お茶いれるね"
+  ],
+  "help.rest_ask": [
+   "ねえ、ちょっと休憩しない？ 喉かわいちゃった"
   ]
  }
 }

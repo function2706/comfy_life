@@ -4311,6 +4311,33 @@
   ],
   "home.live_busy_no": [
    "それ今じゃなくてよくない？ こっちいなよ"
+  ],
+  "favor.thanks_money": [
+   "サンキュー、助かった。これ、少しだけど受け取って"
+  ],
+  "favor.thanks_meal": [
+   "ほんと助かった！ お礼にご飯おごるよ"
+  ],
+  "favor.thanks_sweets": [
+   "ありがと。これ、お菓子。持って帰りなよ"
+  ],
+  "favor.thanks_words": [
+   "ありがと。二人だと、あっという間だったね"
+  ],
+  "favor.thanks_later": [
+   "サンキュー。今度、ちゃんと借りは返すから"
+  ],
+  "favor.thanks_together": [
+   "ありがと！ 今度さ、一緒にどっか遊びに行こうよ"
+  ],
+  "favor.cut_short": [
+   "あ、もういいよ。あとは{fp}がやっとく"
+  ],
+  "favor.rest_ask": [
+   "ちょっと休憩しよ。お茶いれるね"
+  ],
+  "help.rest_ask": [
+   "ちょっと休憩しない？ 一回水飲みたい"
   ]
  }
 }

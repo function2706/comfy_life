@@ -4321,6 +4321,33 @@
   ],
   "home.live_busy_no": [
    "今はだめー！ こっちで遊ぼ！"
+  ],
+  "favor.thanks_money": [
+   "ありがとう！ これ、少しだけど受け取って！"
+  ],
+  "favor.thanks_meal": [
+   "めっちゃ助かった！ お礼にご飯ごちそうするよ！"
+  ],
+  "favor.thanks_sweets": [
+   "ありがとう！ これ、お菓子！ 持って帰って食べて"
+  ],
+  "favor.thanks_words": [
+   "ありがとう！ 思ってたより全然早く終わった！"
+  ],
+  "favor.thanks_later": [
+   "ありがとう！ 今度ちゃんとお返しするからね"
+  ],
+  "favor.thanks_together": [
+   "ありがとう！ 今度さ、一緒にどこか遊びに行こうよ"
+  ],
+  "favor.cut_short": [
+   "あ、もう大丈夫！ 残りは{fp}がやっとくから"
+  ],
+  "favor.rest_ask": [
+   "ちょっと休もう！ お茶いれるね"
+  ],
+  "help.rest_ask": [
+   "ちょっと休憩しよっか！ さすがに喉かわいた"
   ]
  }
 }

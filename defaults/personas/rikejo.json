@@ -4267,6 +4267,33 @@
   ],
   "home.live_busy_no": [
    "それ、あとに回せない？ 今はこっちにいてほしい"
+  ],
+  "favor.thanks_money": [
+   "助かった。これ、少ないけど。時間をもらった分"
+  ],
+  "favor.thanks_meal": [
+   "ありがとう。お礼にご飯ごちそうするよ"
+  ],
+  "favor.thanks_sweets": [
+   "ありがとう。これ、糖分補給にどうぞ。持って帰って"
+  ],
+  "favor.thanks_words": [
+   "ありがとう。二人でやると、思ってたより早かった"
+  ],
+  "favor.thanks_later": [
+   "ありがとう。この分は、そのうちちゃんと返すね"
+  ],
+  "favor.thanks_together": [
+   "ありがとう。今度、一緒にどこか行こうよ"
+  ],
+  "favor.cut_short": [
+   "もういいよ。残りは{fp}がやっておく"
+  ],
+  "favor.rest_ask": [
+   "少し休もう。お茶いれるね"
+  ],
+  "help.rest_ask": [
+   "少し休憩しない？ 疲れてくると、手が遅くなるし"
   ]
  }
 }
