@@ -474,6 +474,16 @@ class Earn:
         ("together", "「今度一緒にどこか行こうね」と言われた", lambda dv, dep: 0.3 + 1.5 * max(0.0, dep)),
     ]
 
+    def take_thanks(self, cid, amt, t):
+        """相手からのお礼のお金を受け取る (相手の手持ちを超えない). 受け取った額を返す."""
+        her = self.L.her_money(self.app.state(cid))
+        amt = max(0, min(int(amt), int(her.get("a", 0))))
+        if amt:
+            her["a"] -= amt
+            self.ps()["money"] += amt
+            self.L.ledger(t, amt, "income", "%sからのお礼" % (self.app.chars.get(cid) or {}).get("name", ""))
+        return amt
+
     def thanks_form(self, dv, dep):
         """お金でないお礼の形: 尽くす人はごちそう・手料理, 自分優先なら言葉だけ, あなたを求める人は「今度一緒に」."""
         fs = self.THANKS_FORMS
@@ -491,9 +501,10 @@ class Earn:
         gain = self.L.train(sk, 0.4 * h) if h >= 0.25 else 0.0
         return q, how, {sk: gain} if gain else {}
 
-    def favor_done(self, f, h, t, stay=False, rests=0, out=None):
+    def favor_done(self, f, h, t, stay=False, rests=0, out=None, ask=False):
         """手伝いを終えた (stay: 相手の家にまだいる. 戻ったのではない): 終わっていれば, お礼 (お金をもらえることも, もらえないことも. 仲しだい). (お礼の額, 文).
-        rests: 途中でひと休みした回数 (疲れが少し軽くなる). out (dict) を渡すと, 出来ばえ q・お礼の形 form・相手の値の変化 d を入れて返す."""
+        rests: 途中でひと休みした回数 (疲れが少し軽くなる). out (dict) を渡すと, 出来ばえ q・お礼の形 form・相手の値の変化 d を入れて返す.
+        ask: お金のお礼をその場で差し出すだけにする (受け取るかはあなたが選ぶ. out["offer"] に額. core/visit.py thanks)."""
         app = self.app
         out = out if out is not None else {}
         cid = f["cid"]
@@ -535,10 +546,12 @@ class Earn:
         if random.random() < p_money and her["a"] > 3000:
             amt = min(int(her["a"] * 0.3), max(500, int(1000 * f["h"] * random.uniform(0.8, 1.5) * (1 - 0.6 * close)
                                                        * (1 + 0.3 * max(0.0, dv)) * (0.8 + 0.4 * q) / 500) * 500))     # 近い仲なら気持ち程度. 尽くす人は気前よく
-        if amt > 0:
-            her["a"] -= amt
-            self.ps()["money"] += amt
-            self.L.ledger(t, amt, "income", "%sからのお礼" % name)
+        if amt > 0 and ask:
+            out["offer"] = amt
+            how = "お礼にと、%s円を差し出された" % format(amt, ",")
+            out["form"] = "money"
+        elif amt > 0:
+            self.take_thanks(cid, amt, t)
             how = "お礼にと、%s円を渡された" % format(amt, ",")
             out["form"] = "money"
         else:

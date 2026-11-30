@@ -43,13 +43,17 @@ LINES = {
     "favor.thanks_together": "ありがとうございます。今度、一緒にどこか行きましょうね",
     "favor.cut_short": "あ、もう大丈夫です。残りは{fp}がやっておきますから",
     "favor.rest_ask": "ちょっと休みませんか？ お茶いれますね",
+    "favor.money_insist": "そんなこと言わずに、受け取ってください。手伝ってもらったんですから",
+    "favor.money_back": "そうですか……。じゃあ、別の形でお礼させてくださいね",
 }
 SCENE_LABEL = {
     "favor.thanks_money": "手伝ってもらい終えて, お礼にお金を渡す", "favor.thanks_meal": "手伝ってもらい終えて, お礼にご飯 (ごちそう・手料理)",
     "favor.thanks_sweets": "手伝ってもらい終えて, お礼にお菓子を持たせる", "favor.thanks_words": "手伝ってもらい終えて, 言葉でお礼",
     "favor.thanks_later": "手伝ってもらい終えて, 今度お返しすると言う", "favor.thanks_together": "手伝ってもらい終えて, 今度一緒に出かけようと言う",
     "favor.cut_short": "あなたが手伝いを途中で切り上げた", "favor.rest_ask": "手伝ってもらっている途中, 休憩に誘う (お茶をいれる)",
+    "favor.money_insist": "お礼のお金を断られて, もう一度渡そうとする", "favor.money_back": "お礼のお金を断られて, 引き下がる (お金以外のお礼に)",
 }
+INSIST_MAX = 2            # お礼のお金を断られて, もう一度渡そうとする回数の上限
 
 
 class Visit:
@@ -230,7 +234,10 @@ class Visit:
             return {"entry": None}
         h = max(0.0, (t - hp["t0"]) / 3600.0)
         out = {}
-        pay, text = app.earn.favor_done(f, h, t, stay=True, rests=hp.get("rest", 0), out=out)
+        pay, text = app.earn.favor_done(f, h, t, stay=True, rests=hp.get("rest", 0), out=out, ask=True)
+        if out.get("offer"):                             # お金は差し出されただけ: 受け取るかはあなたが選ぶ (thanks)
+            w["thanks"] = {"amt": out["offer"], "n": 0, "t": t}
+            app.bonds.save()
         if f in app.earn.favors():                       # 途中で切り上げた分も, 頼まれごとの一覧からは外す (続きは頼まれ直したら)
             app.earn.favors().remove(f)
         if not pay and "切り上げ" in text:
@@ -249,6 +256,13 @@ class Visit:
         w = self.rec()
         if not w:
             return None
+        if w.get("thanks"):                              # 返事をしないまま家を出る: 帰りぎわに押しつけられて受け取った
+            th = w.pop("thanks")
+            char, st = app.chars[w["cid"]], app.state(w["cid"])
+            got = app.earn.take_thanks(w["cid"], th["amt"], now)
+            app.life.save_player()
+            app.note_entry(char, st, now, "_favor_money", "お礼", "💴", "（帰りぎわに、お礼の%s円を渡された）" % format(got, ","))
+            app.save_state(w["cid"])
         hp = w.get("helping")
         if hp:
             return self._finish(w["cid"], min(now, hp["until"]))
@@ -269,6 +283,52 @@ class Visit:
         text = "%sの%sを手伝わずに帰ってきてしまった" % (app.chars[cid].get("name", ""), re.sub("の手伝い$", "", f["label"]))
         app.chat.add(cid, "sys", "（%s）" % text, kind="favor", t=now)
         return {"text": text}
+
+    def insist_chance(self, char, st):
+        """お礼のお金を断られて, もう一度渡そうとする見込み (1 回目): 律儀な人・仲が浅いほど, 尽くしたい人も.
+        近しい仲ほど, 断られたら引き下がって別の形 (ごちそう・言葉) で返す."""
+        app = self.app
+        repay = float(app.traits(char).get("repay", 1.0))
+        close = app.earn.closeness(char["id"], st)
+        dv = app.attach.factor(char, st, "devotion")
+        return max(0.05, min(0.8, 0.2 + 0.3 * repay - 0.3 * close + 0.15 * max(0.0, dv)))
+
+    def thanks(self, cid, yes, now=None):
+        """差し出されたお礼のお金を受け取る / 断る. 断ると, 引き下がる (お金以外のお礼に) か,
+        もう一度渡そうとする (INSIST_MAX 回まで. 2 回目は見込み半分). 押されても, 受け取るか断るかはまた選べる."""
+        app = self.app
+        now = now or time.time()
+        cid = cid or (self.rec() or {}).get("cid")
+        with app.lock:
+            w = self.rec(cid)
+            th = (w or {}).get("thanks")
+            if not th:
+                raise ValueError("いまはお礼を差し出されていません")
+            char, st = app.chars[cid], app.state(cid)
+            if yes:
+                w.pop("thanks")
+                got = app.earn.take_thanks(cid, th["amt"], now)
+                app.life.save_player()
+                app.bonds.save()
+                e = app.note_entry(char, st, now, "_favor_money", "お礼", "💴", "（お礼の%s円を受け取った）" % format(got, ","))
+                app.save_state(cid)
+                return {"entry": e, "taken": got}
+            if th["n"] < INSIST_MAX and random.random() < self.insist_chance(char, st) * 0.5 ** th["n"]:
+                th["n"] += 1
+                app.bonds.save()
+                e = app.note_entry(char, st, now, "_favor_money", "お礼", "💴", self.line(char, "favor.money_insist"))
+                app.save_state(cid)
+                return {"entry": e, "insist": True}
+            w.pop("thanks")
+            dv, dep = app.attach.factor(char, st, "devotion"), app.attach.factor(char, st, "dependence")
+            kind, how = app.earn.thanks_form(dv, dep)
+            if kind == "together":
+                st["date_promise"] = max(float(st.get("date_promise", 0)), now + 7 * 86400)
+            app.bonds.save()
+            e = app.note_entry(char, st, now, "_favor_money", "お礼", "💴",
+                               "%s\n（%s）" % (self.line(char, "favor.money_back"), how.replace("お礼に、", "代わりに、")))
+            app.save_state(cid)
+            return {"entry": e, "back": kind}
 
     def busy_ids(self):
         """相手の家で待っている / 手伝っている頼まれごとの id."""
@@ -327,6 +387,8 @@ class Visit:
         care = self.app.care.view(cid, now)
         if care is not None:
             out["care"] = care
+        if w.get("thanks"):
+            out["thanks"] = {"amt": w["thanks"]["amt"], "n": w["thanks"]["n"]}
         hp = w.get("helping")
         if hp:
             f = self.app.earn.favor(hp["fid"]) or {}

@@ -1209,6 +1209,19 @@ function visitCard(v) {
     try { handleActResult(await api('/api/visit/give', withT({ item: it.id }))); } catch (e) { toast(e.message, 'err'); }
     finally { S.busy = false; await refresh(); }
   } }, h('span', { class: 'ic' }, '🛍'), h('span', {}, `${it.name}を渡す`), it.wanted ? h('small', { class: 'muted' }, '頼まれた品') : null));
+  const th = v.thanks;
+  const thank = async (yes) => {
+    if (S.busy) return;
+    S.busy = true;
+    try { handleActResult(await api('/api/visit/thanks', withT({ yes }))); } catch (e) { toast(e.message, 'err'); }
+    finally { S.busy = false; await refresh(); }
+  };
+  if (th) {
+    btns.push(h('button', { class: 'cmd', disabled: S.busy, onclick: () => thank(true) },
+      h('span', { class: 'ic' }, '💴'), h('span', {}, `受け取る（${yen(th.amt)}）`)));
+    btns.push(h('button', { class: 'cmd', disabled: S.busy, onclick: () => thank(false) },
+      h('span', { class: 'ic' }, '🙅'), h('span', {}, th.n ? 'それでも断る' : '断る')));
+  }
   if (v.favor) btns.push(h('button', { class: 'cmd', disabled: S.busy, onclick: () => go('start') },
     h('span', { class: 'ic' }, '🤝'), h('span', {}, `${v.favor.label}を始める`), h('small', { class: 'muted' }, `${v.favor.h}時間ほど`)));
   if (hp) {
@@ -1219,6 +1232,7 @@ function visitCard(v) {
   }
   return h('div', { class: 'cat' },
     h('div', { class: 'cat-title' }, `🏠 ${v.name}の家で`),
+    th ? h('div', { class: 'muted small' }, `💴 お礼に${yen(th.amt)}を差し出されています（受け取らずに帰ると、帰りぎわに渡されます）`) : '',
     cr ? h('div', { class: 'muted small' }, `🤒 看病に来ています。${cr.want.length ? `頼まれた品: ${cr.want.join('・')}。` : ''}${cr.nursed ? '' : '「看病する」で、少しでも楽にしてあげられます'}`) : '',
     hp ? h('div', { class: 'muted small' }, `🤝 ${hp.label}の最中（あと${hp.remain >= 5400 ? `${Math.round(hp.remain / 1800) / 2}時間` : `${Math.max(1, Math.round(hp.remain / 60))}分`}ほど）。話しかけるくらいなら、手を動かしながらできます`)
       : h('div', { class: 'muted small' }, 'お客として来ています。台所やお風呂を使うことなどはしません'),

@@ -121,6 +121,72 @@ def main():
         print("切り上げ:", r["entry"]["text"].replace("\n", " / "))
         B.end(go_home=False)
 
+        # ---- 6b. お礼のお金: 差し出されるだけ. 受け取る / 断る (引き下がる・もう一度渡そうとする. 上限まで) / 返事をせずに帰る
+        real_mc, real_ic = EA.Earn.money_chance, V.insist_chance
+        EA.Earn.money_chance = staticmethod(lambda *a, **k: 1.0)
+        her = L.her_money(st)
+        ps = L.player_state()
+
+        def offered(fid):
+            her["a"] = 200000
+            favor(fid)
+            m0 = ps["money"]
+            r = V.live(cid, V.helping(cid)["until"])
+            th = V.rec(cid).get("thanks")
+            assert th and th["amt"] > 0 and ps["money"] == m0 and "差し出された" in r["text"], (r["text"], th)
+            assert app.person_view(cid)["visit"]["thanks"]["amt"] == th["amt"], "画面に「受け取る / 断る」が出る"
+            return th["amt"], m0
+
+        try:
+            amt, m0 = offered("m1")                              # 受け取る
+            a0 = her["a"]
+            r = V.thanks(cid, True, now + 4 * 3600)
+            assert ps["money"] == m0 + amt and her["a"] == a0 - amt and not V.rec(cid).get("thanks"), r
+            try:
+                V.thanks(cid, True, now + 4 * 3600)
+                raise AssertionError("二度受け取れた")
+            except ValueError:
+                pass
+            print("受け取る:", r["entry"]["text"])
+            B.end(go_home=False)
+
+            V.insist_chance = lambda c, s: 0.0                   # 断る → 引き下がる (お金以外のお礼)
+            amt, m0 = offered("m2")
+            r = V.thanks(cid, False, now + 4 * 3600)
+            assert r.get("back") and ps["money"] == m0 and not V.rec(cid).get("thanks") and "\n" in r["entry"]["text"], r
+            print("断る → 引き下がる:", r["entry"]["text"].replace("\n", " / "))
+            B.end(go_home=False)
+
+            V.insist_chance = lambda c, s: 1.0                   # 断る → もう一度渡そうとする (上限まで) → それでも断る
+            amt, m0 = offered("m3")
+            seen = []
+            for i in range(VI.INSIST_MAX):
+                r = V.thanks(cid, False, now + 4 * 3600)
+                assert r.get("insist") and V.rec(cid)["thanks"]["n"] == i + 1, r
+                seen.append(r["entry"]["text"])
+            assert app.person_view(cid)["visit"]["thanks"]["n"] == VI.INSIST_MAX
+            r = V.thanks(cid, False, now + 4 * 3600)
+            assert r.get("back") and ps["money"] == m0, r
+            print("押されて断る:", seen[0], "/", r["entry"]["text"].replace("\n", " / "))
+            B.end(go_home=False)
+
+            amt, m0 = offered("m4")                              # 押されたあとに受け取る
+            V.thanks(cid, False, now + 4 * 3600)
+            V.thanks(cid, True, now + 4 * 3600)
+            assert ps["money"] == m0 + amt
+            B.end(go_home=False)
+
+            amt, m0 = offered("m5")                              # 返事をしないまま帰る: 帰りぎわに渡される
+            B.end(go_home=False)
+            assert ps["money"] == m0 + amt and not V.rec()
+            amt, m0 = offered("m6")                              # 二人で出かける (家を出る) も同じ
+            B.go_out(cid, now + 4 * 3600)
+            assert ps["money"] == m0 + amt and B.mode(cid) == "meet"
+            B.end(go_home=False)
+            print("返事をせずに帰る / 出かける: 帰りぎわに受け取った")
+        finally:
+            EA.Earn.money_chance, V.insist_chance = staticmethod(real_mc), real_ic
+
         # ---- 7. 休んだ分, 疲れが軽い
         fz = {"id": "z", "cid": cid, "kind": "clean", "label": name, "h": h, "tire": 20}
         loss = []
