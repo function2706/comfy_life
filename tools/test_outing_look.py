@@ -94,9 +94,30 @@ def main():
             assert c["trip"] == "none" and c["spot"] == spot, (aid, c["trip"], c["spot"])
             got = looks()
             assert got and all(word in t for t in got if "歩きながら" not in t) and not any("歩きながら" in t for t in got), (aid, got)
+            # 「料理の話をする」は食べる所でだけ押せる (押せる = 本当にできる)
+            av = app.available(char, st, datetime.now())
+            assert bool(av.get("food_talk", {}).get("ok")) == (spot == "eat"), (aid, av.get("food_talk"))
+            if spot == "eat":
+                ft = app.action("food_talk")
+                fts = {r["text"] for r in ft["reactions"]}
+                seen = set()
+                for i in range(30):          # 乗り方は話したいと同じ判定 (弾む / ふつう / 乗らない がばらける)
+                    st["cooldowns"], st["hima"] = {}, {}
+                    app.set_params({"mood": 30 + (i % 3) * 30}, cid)
+                    r = app.act("food_talk", cid)
+                    t = r["entry"]["text"].split("\n")[0]
+                    assert any(t.startswith(x.split("{")[0][:6]) for x in fts), t
+                    seen.add(t)
+                    assert (st.get("hima") or {}).get("n") == 1, "話の乗り方を判定していない"
+                assert any("話す気分じゃ" in t for t in seen), seen          # 機嫌が悪いと断る
+                assert len(seen) >= 3, seen
+                print("料理の話:", " / ".join(sorted(seen))[:300])
             checked += 1
         assert checked == 4
-        print("OK: 着いた記録が画面に届く・様子を見るの文が移動中 / 着いた先で変わる (4 か所)")
+        # 出かけていない (家) では押せない
+        st["override"] = None
+        assert not app.available(char, st, datetime.now()).get("food_talk", {}).get("ok")
+        print("OK: 着いた記録が画面に届く・様子を見るの文が移動中 / 着いた先で変わる (4 か所)・料理の話は食べる所でだけ")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 

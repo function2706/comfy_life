@@ -2068,7 +2068,7 @@ class App:
                     and not opts.get("appointment") and not opts.get("auto_weak") and not self.from_phone():
                 self.facetalk.interrupt(now, "other")       # 会って話している途中に, ほかのことを始めた: 話は終わる (core/facetalk.py)
             hima = None
-            if aid == "talk" and not apart:      # 「話したい」: 相手が乗ってくるか (メッセージ・電話と同じ判定. core/hima.py)
+            if aid in ("talk", "food_talk") and not apart:      # 「話したい」・食べながら「料理の話をする」: 相手が乗ってくるか (メッセージ・電話と同じ判定. core/hima.py)
                 hima, hv = hima_mod.judge(self, char, st, now)
                 ctx["hima"] = hima
                 ctx["hima_close"] = hima_mod.close(self, char, st)

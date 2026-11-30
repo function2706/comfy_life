@@ -4115,6 +4115,73 @@
   "with_player": true
  },
  {
+  "id": "food_talk",
+  "name": "料理の話をする",
+  "icon": "🥢",
+  "category": "会話",
+  "when": "free=true, outing=true, spot=eat",
+  "cooldown": 20,
+  "effects": {},
+  "pos": "sitting at table, food on table, talking, restaurant",
+  "neg": "",
+  "reactions": [
+   {
+    "text": "……ごめんなさい、いまはあんまり話す気分じゃなくて。",
+    "when": "mood<35",
+    "pos": "looking down, eating quietly",
+    "neg": "",
+    "priority": 2,
+    "override": true,
+    "effects": {
+     "loneliness": -2
+    }
+   },
+   {
+    "text": "これ、おいしいですね。{call}のはどうですか？",
+    "when": "hima=ok",
+    "pos": "eating, smile, looking at viewer",
+    "neg": ""
+   },
+   {
+    "text": "思ってたよりずっとおいしいです。……{call}のも、ひと口もらっていいですか？",
+    "when": "hima=hit",
+    "pos": "eating, happy, smile, leaning forward",
+    "neg": "",
+    "priority": 1
+   },
+   {
+    "text": "この味つけ、家でも真似できそうですね。今度作ってみようかな。",
+    "when": "hima!=flat, roll<30",
+    "pos": "eating, thinking, smile",
+    "neg": "",
+    "priority": 1
+   },
+   {
+    "text": "おいしかったです。……でも、もうお腹いっぱいで。",
+    "when": "hima!=flat, satiety>=95",
+    "pos": "full, hand on stomach, smile",
+    "neg": "",
+    "priority": 1
+   },
+   {
+    "text": "そうですね、おいしいです。（それきり、黙々と食べている）",
+    "when": "hima=flat, hima_close=false",
+    "pos": "eating, looking down",
+    "neg": "",
+    "priority": 1
+   },
+   {
+    "text": "……うん。いまは食べるのに集中させて。",
+    "when": "hima=flat, hima_close=true",
+    "pos": "eating, looking away",
+    "neg": "",
+    "priority": 1
+   }
+  ],
+  "reason_good": "{call}と食べながら話した",
+  "skill": "talk"
+ },
+ {
   "id": "stargazing",
   "name": "星を見に行く",
   "icon": "🌌",
