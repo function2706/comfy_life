@@ -78,6 +78,9 @@ def main():
         assert "nobody" not in app.relations["hina"], "存在しないキャラは保存しない"
         r = app.relation("hina", b["id"])
         assert r["kind"] == "幼なじみ" and r["affinity"] == 85, r
+        txt = app.relations_text(app.char("hina"))           # LLM に渡す「知っている人」
+        assert "みお" in txt and "幼なじみ" in txt and "大好き" in txt, txt
+        assert app.relations_text(app.char(b["id"])) == ""
         app.change_affinity(b["id"], "hina", 15)
         rb = app.relation(b["id"], "hina")
         assert rb["knows"] and rb["affinity"] == 65, rb

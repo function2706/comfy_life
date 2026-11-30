@@ -1,7 +1,7 @@
 """ファイル入出力とデータディレクトリの初期化.
 
 data/ の構成:
-- 全体共通: settings.json (ComfyUI・表示) / personas/ / workflow.json / images/ (画像と索引) / worlds.json
+- 全体共通: settings.json (ComfyUI・LLM・表示) / personas/ / workflow.json / images/ (画像と索引) / worlds.json
             characters/ (キャラクターの定義. どのワールドで編集しても全ワールドに反映)
 - ワールドごと (data/worlds/<id>/): cast.json (このワールドに現れている定義の id) / state/ log/ (各キャラの個体)
             player.json relations.json local.json people.json と定義類
@@ -403,6 +403,10 @@ def save_worlds(meta):
     save(dpath("worlds.json"), meta)
 
 
+OLD_LLM_SYSTEM = ("あなたは「{name}」というキャラクターです。{player}と一緒に暮らしています。{name}は{player}を「{call}」と呼びます。\n"
+                  "性格・口調: {persona}\n出力は{name}のセリフだけ。1〜3文の自然な日本語で、地の文・カッコ書きの説明・話者名は書かない。")
+
+
 def load_settings():
     mine = load(dpath("settings.json"), {}) or {}
     s = deep_merge(load(os.path.join(DEFAULTS, "settings.json"), {}), mine)
@@ -410,6 +414,10 @@ def load_settings():
     old = s.pop("player_name", None)
     if old and not (mine.get("player") or {}).get("name"):
         s.setdefault("player", {})["name"] = old
+    # LLM のプロンプトが以前の既定 (「{player}と一緒に暮らしています」の決め打ち) のままなら, 今の既定に (間柄は毎回足している)
+    llm = s.get("llm") or {}
+    if llm.get("system") == OLD_LLM_SYSTEM:
+        llm["system"] = (load(os.path.join(DEFAULTS, "settings.json"), {}).get("llm") or {}).get("system", "")
     for k in list(s):
         if _world_setting_key(k):
             del s[k]

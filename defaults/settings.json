@@ -31,5 +31,15 @@
  "prompt": {
   "prefix_pos": "masterpiece, best quality, amazing quality, very aesthetic, absurdres",
   "prefix_neg": "lowres, worst quality, low quality, bad anatomy, bad hands, extra fingers, missing fingers, text, watermark, signature, jpeg artifacts, multiple girls, 1boy, multiple views"
+ },
+ "llm": {
+  "enabled": false,
+  "kind": "ollama",
+  "url": "http://127.0.0.1:11434",
+  "model": "",
+  "api_key": "",
+  "temperature": 0.8,
+  "timeout_sec": 60,
+  "system": "あなたは「{name}」というキャラクターです。{name}は{player}を「{call}」と呼びます。\n性格・口調: {persona}\n出力は{name}のセリフだけ。1〜3文の自然な日本語で、地の文・カッコ書きの説明・話者名は書かない。"
  }
 }

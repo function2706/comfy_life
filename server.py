@@ -17,7 +17,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from core import comfy, engine, memquiz, patches, store, update  # noqa: E402
+from core import comfy, engine, llm, memquiz, patches, store, update  # noqa: E402
 from core.trace import brief_args  # noqa: E402
 
 STATIC = os.path.join(store.BASE, "static")
@@ -512,6 +512,9 @@ def route(method, path, q, body):
             return {"ok": True}
         if path == "/api/comfy/info":
             return comfy.info(b.get("comfy") or a.settings.get("comfy") or {})
+        if path == "/api/llm/test":
+            cfg = b.get("llm") or a.settings.get("llm") or {}
+            return {"text": llm.chat(cfg, "あなたは短く返事をするアシスタントです。", "「こんにちは」に一言で返して。")}
     raise LookupError("not found: %s %s" % (method, path))
 
 

@@ -42,7 +42,7 @@ def main():
         assert "1boy" in pos and any(p["src"] == "あなた" for p in parts)
         pos, _, parts = app.build_prompt(char, st, d, app.action("tea"))
         assert "1boy" not in pos
-        assert app.player_profile()["job"] == "エンジニア"
+        assert app.player_profile()["job"] == "エンジニア" and "エンジニア" in app.player_text()
         # 職業があれば, 見送りで触れることがある
         app.world["economy"]["work_hours"] = [0, 24]
         app.action("go_work")["when"] = "presence=here|idle|busy"

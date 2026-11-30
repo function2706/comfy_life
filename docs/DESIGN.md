@@ -83,7 +83,7 @@ tools/test_*.py      テスト (一時データ). tools/simulate.py は長期シ
 
 | 置き場所 | 範囲 | 中身 |
 |---|---|---|
-| `settings.json` | 全体 | ComfyUI・表示・あなた (`player`)・行動パターン (`offline`) |
+| `settings.json` | 全体 | ComfyUI・LLM・表示・あなた (`player`)・行動パターン (`offline`) |
 | `characters/<id>.json` | 全体 | キャラの定義 (外見・性格・口調・スケジュール・持っている服 `clothes`・好き嫌い・`met` 出会った記録・`icon` 顔のアイコン) |
 | `poses.json` | 全体 | ポーズ・見せての一覧 (大胆さ・外でも頼めるか) |
 | `outfits.json` | 全体 | 服の一覧 (コマンドや性格プリセットと同じく全員共通. 大胆さ・季節・種類・値段・サンプル画像) |
