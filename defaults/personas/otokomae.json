@@ -1233,6 +1233,39 @@
   "look.outing_true": [
    "（隣を歩きながら、ときどき振り返ってこちらの歩幅を気にかけている）"
   ],
+  "look.outing_true__trip_walk_or_run": [
+   "（隣を歩きながら、ときどき振り返ってこちらの歩幅を気にかけている）"
+  ],
+  "look.outing_true__trip_bike": [
+   "（少し前を自転車で走りながら、道の段差をこちらに手で知らせている）"
+  ],
+  "look.outing_true__trip_wait": [
+   "（ホームで電車を待ちながら、こちらを人の流れからさりげなくかばっている）"
+  ],
+  "look.outing_true__trip_ride_or_stand": [
+   "（電車に揺られながら、こちらが揺れないように片腕で支えてくれている）"
+  ],
+  "look.outing_true__trip_car_or_taxi": [
+   "（隣の座席で、窓の外を眺めながらときどき道を教えてくれる）"
+  ],
+  "look.outing_true__spot_eat": [
+   "（{name}は向かいの席で、気持ちのいい食べっぷりで料理を平らげている）"
+  ],
+  "look.outing_true__spot_tea": [
+   "（カップを片手に、椅子にゆったり腰かけている）"
+  ],
+  "look.outing_true__spot_shop": [
+   "（商品を手に取って、しっかり作りを確かめている）"
+  ],
+  "look.outing_true__spot_see": [
+   "（腕を組んで、目の前のものを興味深そうに眺めている）"
+  ],
+  "look.outing_true__spot_walk": [
+   "（隣を歩きながら、こちらの歩幅に合わせてくれている）"
+  ],
+  "look.outing_true__activity_stargazing__spot_ne_none": [
+   "（夜空を見上げたまま、口の端だけで笑っている）"
+  ],
   "look.free_true__sleepiness_ge_60__activity_relax": [
    "（ソファで腕を組んだまま、うたた寝しかけている……）"
   ],

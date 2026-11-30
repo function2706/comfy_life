@@ -150,6 +150,39 @@
   "look.outing_true": [
    "（隣をゆっくり歩きながら、うれしそうにあたりを見回している）"
   ],
+  "look.outing_true__trip_walk_or_run": [
+   "（隣をゆっくり歩きながら、うれしそうにあたりを見回している）"
+  ],
+  "look.outing_true__trip_bike": [
+   "（自転車をゆっくりこぎながら、少し息を弾ませてこちらに笑いかけている）"
+  ],
+  "look.outing_true__trip_wait": [
+   "（ホームのベンチに腰かけて、電車が来るのを静かに待っている）"
+  ],
+  "look.outing_true__trip_ride_or_stand": [
+   "（電車に揺られながら、窓の外の景色をうれしそうに眺めている）"
+  ],
+  "look.outing_true__trip_car_or_taxi": [
+   "（隣の座席で窓を少し開けて、外の空気を気持ちよさそうに吸っている）"
+  ],
+  "look.outing_true__spot_eat": [
+   "（{name}は向かいの席で、少しずつ、味わうように料理を口に運んでいる）"
+  ],
+  "look.outing_true__spot_tea": [
+   "（温かいカップを両手で包んで、ほっとした顔で少しずつ飲んでいる）"
+  ],
+  "look.outing_true__spot_shop": [
+   "（商品を手に取って、楽しそうに眺めては棚に戻している）"
+  ],
+  "look.outing_true__spot_see": [
+   "（足を止めて、目の前のものにじっと見入っている。目がきらきらしている）"
+  ],
+  "look.outing_true__spot_walk": [
+   "（ゆっくり歩きながら、ときどき立ち止まって景色を眺めている）"
+  ],
+  "look.outing_true__activity_stargazing__spot_ne_none": [
+   "（上着の襟を合わせながら、夜空の星を静かに見上げている）"
+  ],
   "look.free_true__sleepiness_ge_60__activity_relax": [
    "（ソファにもたれて、うたた寝しかけている……）"
   ],

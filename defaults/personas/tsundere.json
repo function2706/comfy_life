@@ -1218,6 +1218,39 @@
   "look.outing_true": [
    "（隣を歩きながら、そわそわと楽しそうにあたりを見回している）"
   ],
+  "look.outing_true__trip_walk_or_run": [
+   "（隣を歩きながら、そわそわと楽しそうにあたりを見回している）"
+  ],
+  "look.outing_true__trip_bike": [
+   "（少し前を自転車で走りながら、こちらが遅れていないか何度も振り返っている）"
+  ],
+  "look.outing_true__trip_wait": [
+   "（ホームで電車を待ちながら、そわそわと足を揺らしている）"
+  ],
+  "look.outing_true__trip_ride_or_stand": [
+   "（電車に揺られながら、窓の外を見ているふりをしてこちらを見ている）"
+  ],
+  "look.outing_true__trip_car_or_taxi": [
+   "（隣の座席で、窓の外を見ながら口元がゆるんでいる）"
+  ],
+  "look.outing_true__spot_eat": [
+   "（{name}は向かいの席で、黙々と、でもおいしそうに頬張っている）"
+  ],
+  "look.outing_true__spot_tea": [
+   "（カップを口に運びながら、ちらちらこちらを見ている）"
+  ],
+  "look.outing_true__spot_shop": [
+   "（商品を手に取って、こちらが見ていないか確かめてから眺めている）"
+  ],
+  "look.outing_true__spot_see": [
+   "（目の前のものに見入って、素の顔になっている）"
+  ],
+  "look.outing_true__spot_walk": [
+   "（隣を歩きながら、そわそわと楽しそうにあたりを見回している）"
+  ],
+  "look.outing_true__activity_stargazing__spot_ne_none": [
+   "（夜空を見上げている。こちらに見られているのに気づいて、ぷいっと顔をそらした）"
+  ],
   "look.free_true__sleepiness_ge_60__activity_relax": [
    "（ソファでうたた寝しかけている……起きているふりをする余裕もないらしい）"
   ],

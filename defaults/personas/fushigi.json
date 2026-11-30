@@ -147,6 +147,39 @@
   "look.outing_true": [
    "（隣を歩きながら、看板や鳩や電線を、ひとつずつ楽しそうに眺めている）"
   ],
+  "look.outing_true__trip_walk_or_run": [
+   "（隣を歩きながら、看板や鳩や電線を、ひとつずつ楽しそうに眺めている）"
+  ],
+  "look.outing_true__trip_bike": [
+   "（自転車をこぎながら、ときどき空を見上げては、ふらっと進路がずれている）"
+  ],
+  "look.outing_true__trip_wait": [
+   "（ホームで電車を待ちながら、線路の石をひとつずつ数えている）"
+  ],
+  "look.outing_true__trip_ride_or_stand": [
+   "（電車に揺られながら、窓に映る景色と自分の顔を見比べている）"
+  ],
+  "look.outing_true__trip_car_or_taxi": [
+   "（隣の座席で、窓の外を流れていく電柱を目で追いかけている）"
+  ],
+  "look.outing_true__spot_eat": [
+   "（{name}は向かいの席で、料理をひと口ずつ目を閉じて味わっている）"
+  ],
+  "look.outing_true__spot_tea": [
+   "（カップの中の湯気が消えていくのを、じっと眺めている）"
+  ],
+  "look.outing_true__spot_shop": [
+   "（変わった形の商品を手に取って、上下を逆さにして眺めている）"
+  ],
+  "look.outing_true__spot_see": [
+   "（足を止めて、目の前のものと同じ角度に首をかしげている）"
+  ],
+  "look.outing_true__spot_walk": [
+   "（歩きながら、落ちている葉っぱをひとつ拾って光にかざしている）"
+  ],
+  "look.outing_true__activity_stargazing__spot_ne_none": [
+   "（夜空を見上げて、星と星を指で結んでいる）"
+  ],
   "look.free_true__sleepiness_ge_60__activity_relax": [
    "（ソファで、うたた寝しかけている……。寝言で「雲の、つづき……」とつぶやいた）"
   ],

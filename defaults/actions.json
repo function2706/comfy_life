@@ -158,7 +158,7 @@
     "priority": 2
    },
    {
-    "text": "（助手席で、窓の外を流れていく街並みを眺めている）",
+    "text": "（隣の座席で、窓の外を流れていく街並みを眺めている）",
     "when": "outing=true, trip=car|taxi",
     "pos": "sitting in car, looking out window, car interior",
     "neg": "",

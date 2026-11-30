@@ -1223,6 +1223,39 @@
   "look.outing_true": [
    "（隣を歩きながら、目を輝かせてあちこちを見回している）"
   ],
+  "look.outing_true__trip_walk_or_run": [
+   "（隣を歩きながら、目を輝かせてあちこちを見回している）"
+  ],
+  "look.outing_true__trip_bike": [
+   "（自転車を少しふらつきながらこいでいる。顔は真剣そのものだ）"
+  ],
+  "look.outing_true__trip_wait": [
+   "（ホームで電車を待ちながら、行き交う人を物珍しそうに眺めている）"
+  ],
+  "look.outing_true__trip_ride_or_stand": [
+   "（電車に揺られながら、吊り革や車内の広告を興味深そうに見ている）"
+  ],
+  "look.outing_true__trip_car_or_taxi": [
+   "（隣の座席で背筋を伸ばして、窓の外を楽しそうに眺めている）"
+  ],
+  "look.outing_true__spot_eat": [
+   "（{name}は向かいの席で、上品に、けれどおいしそうに料理を口に運んでいる）"
+  ],
+  "look.outing_true__spot_tea": [
+   "（カップを優雅に傾けながら、店の中を興味深そうに見回している）"
+  ],
+  "look.outing_true__spot_shop": [
+   "（商品を手に取って、値札を見ては目を丸くしている）"
+  ],
+  "look.outing_true__spot_see": [
+   "（目の前のものに見入って、目を輝かせている）"
+  ],
+  "look.outing_true__spot_walk": [
+   "（隣を歩きながら、見るものすべてを珍しそうに眺めている）"
+  ],
+  "look.outing_true__activity_stargazing__spot_ne_none": [
+   "（夜空を見上げて、思わず小さく息をのんでいる）"
+  ],
   "look.free_true__sleepiness_ge_60__activity_relax": [
    "（ソファで姿勢を保とうとしながら、こくりとうたた寝しかけている……）"
   ],

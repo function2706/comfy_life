@@ -1219,6 +1219,39 @@
   "look.outing_true": [
    "（隣を歩きながら、表情は変えずにあたりを見回している。どこか楽しそうだ）"
   ],
+  "look.outing_true__trip_walk_or_run": [
+   "（隣を歩きながら、表情は変えずにあたりを見回している。どこか楽しそうだ）"
+  ],
+  "look.outing_true__trip_bike": [
+   "（少し前を自転車で走っている。角を曲がる前に、ちらりとこちらを振り返った）"
+  ],
+  "look.outing_true__trip_wait": [
+   "（ホームで電車を待ちながら、表示板をじっと見ている）"
+  ],
+  "look.outing_true__trip_ride_or_stand": [
+   "（電車に揺られながら、表情を変えずに窓の外を眺めている）"
+  ],
+  "look.outing_true__trip_car_or_taxi": [
+   "（隣の座席で、黙って窓の外を眺めている。退屈しているわけではなさそうだ）"
+  ],
+  "look.outing_true__spot_eat": [
+   "（{name}は向かいの席で、黙々と料理を口に運んでいる。箸の進みが速い）"
+  ],
+  "look.outing_true__spot_tea": [
+   "（カップを口に運びながら、静かに窓の外を見ている）"
+  ],
+  "look.outing_true__spot_shop": [
+   "（商品を手に取って、無表情のままじっと見比べている）"
+  ],
+  "look.outing_true__spot_see": [
+   "（目の前のものから目を離さずに、しばらく黙って見入っている）"
+  ],
+  "look.outing_true__spot_walk": [
+   "（隣を歩きながら、風に髪を揺らして遠くを眺めている）"
+  ],
+  "look.outing_true__activity_stargazing__spot_ne_none": [
+   "（夜空を見上げたまま、しばらく黙っている）"
+  ],
   "look.free_true__sleepiness_ge_60__activity_relax": [
    "（ソファで、無表情のままうたた寝しかけている……）"
   ],

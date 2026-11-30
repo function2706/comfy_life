@@ -141,6 +141,39 @@
   "look.outing_true": [
    "（腕が触れそうな距離で隣を歩きながら、楽しそうにあたりを見回している）"
   ],
+  "look.outing_true__trip_walk_or_run": [
+   "（腕が触れそうな距離で隣を歩きながら、楽しそうにあたりを見回している）"
+  ],
+  "look.outing_true__trip_bike": [
+   "（自転車を並べて走りながら、ハンドルが触れそうな距離で話しかけてくる）"
+  ],
+  "look.outing_true__trip_wait": [
+   "（ホームで電車を待ちながら、肩をくっつけるようにして隣に立っている）"
+  ],
+  "look.outing_true__trip_ride_or_stand": [
+   "（電車に揺られながら、こちらに寄りかかって窓の外を指さしている）"
+  ],
+  "look.outing_true__trip_car_or_taxi": [
+   "（隣の座席から身を乗り出して、窓の外のものをこちらに教えてくる）"
+  ],
+  "look.outing_true__spot_eat": [
+   "（{name}は向かいの席で、おいしそうに頬張っては、こちらの皿ものぞき込んでいる）"
+  ],
+  "look.outing_true__spot_tea": [
+   "（カップを置いて、テーブルに頬杖をついてこちらの話を聞いている）"
+  ],
+  "look.outing_true__spot_shop": [
+   "（商品を手に取って、こちらの体に当てて似合うか確かめている）"
+  ],
+  "look.outing_true__spot_see": [
+   "（目の前のものに見入りながら、こちらの腕をつかんで引き寄せている）"
+  ],
+  "look.outing_true__spot_walk": [
+   "（腕が触れそうな距離で、のんびり景色を眺めて歩いている）"
+  ],
+  "look.outing_true__activity_stargazing__spot_ne_none": [
+   "（夜空を見上げながら、肩が触れる距離に並んで座っている）"
+  ],
   "look.free_true__sleepiness_ge_60__activity_relax": [
    "（ソファでクッションを抱えて、うたた寝しかけている……）"
   ],

@@ -1232,6 +1232,39 @@
   "look.outing_true": [
    "（隣を歩きながら、目に入るものすべてに「ねぇ見て」と指をさしている）"
   ],
+  "look.outing_true__trip_walk_or_run": [
+   "（隣を歩きながら、目に入るものすべてに「ねぇ見て」と指をさしている）"
+  ],
+  "look.outing_true__trip_bike": [
+   "（自転車で先を走りながら、見つけたものを大声で知らせてくる）"
+  ],
+  "look.outing_true__trip_wait": [
+   "（ホームで電車を待ちながら、線路の向こうをじっと見ている）"
+  ],
+  "look.outing_true__trip_ride_or_stand": [
+   "（電車に揺られながら、窓に張りついて外を見ている）"
+  ],
+  "look.outing_true__trip_car_or_taxi": [
+   "（隣の座席で、窓の外の景色にいちいち目を丸くしている）"
+  ],
+  "look.outing_true__spot_eat": [
+   "（{name}は向かいの席で、ひと口ごとに目を丸くして料理を味わっている）"
+  ],
+  "look.outing_true__spot_tea": [
+   "（カップを両手で持って、窓の外を眺めながら何か思いついた顔をしている）"
+  ],
+  "look.outing_true__spot_shop": [
+   "（面白い形の商品を見つけて、手に取ってはしゃいでいる）"
+  ],
+  "look.outing_true__spot_see": [
+   "（目の前のものに見入って、口が半開きになっている）"
+  ],
+  "look.outing_true__spot_walk": [
+   "（歩きながら、目に入るものすべてを指さしている）"
+  ],
+  "look.outing_true__activity_stargazing__spot_ne_none": [
+   "（夜空を見上げて、目をまんまるにしている）"
+  ],
   "look.free_true__sleepiness_ge_60__activity_relax": [
    "（ソファで何か言いかけたまま、こくりこくりと舟をこいでいる……）"
   ],

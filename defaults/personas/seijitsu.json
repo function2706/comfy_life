@@ -135,6 +135,39 @@
   "look.outing_true": [
    "（隣を歩きながら、{call}の歩く速さに合わせてくれている）"
   ],
+  "look.outing_true__trip_walk_or_run": [
+   "（隣を歩きながら、{call}の歩く速さに合わせてくれている）"
+  ],
+  "look.outing_true__trip_bike": [
+   "（少し前を自転車で走りながら、{call}の安全を何度も確かめている）"
+  ],
+  "look.outing_true__trip_wait": [
+   "（ホームで電車を待ちながら、乗り換えの時間を確かめている）"
+  ],
+  "look.outing_true__trip_ride_or_stand": [
+   "（電車に揺られながら、{call}に席を譲ろうとしている）"
+  ],
+  "look.outing_true__trip_car_or_taxi": [
+   "（隣の座席で、道を間違えないように地図を見てくれている）"
+  ],
+  "look.outing_true__spot_eat": [
+   "（{name}は向かいの席で、きちんと手を合わせてから、おいしそうに食べている）"
+  ],
+  "look.outing_true__spot_tea": [
+   "（カップを置いて、{call}の話を真剣な顔で聞いている）"
+  ],
+  "look.outing_true__spot_shop": [
+   "（商品を手に取って、値段と品質を丁寧に見比べている）"
+  ],
+  "look.outing_true__spot_see": [
+   "（目の前のものに見入って、説明を熱心に読んでいる）"
+  ],
+  "look.outing_true__spot_walk": [
+   "（隣を歩きながら、{call}の歩く速さに合わせてくれている）"
+  ],
+  "look.outing_true__activity_stargazing__spot_ne_none": [
+   "（夜空を見上げて、静かに星を数えている）"
+  ],
   "look.free_true__sleepiness_ge_60__activity_relax": [
    "（ソファでうたた寝しかけている……）"
   ],

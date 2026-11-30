@@ -1232,6 +1232,39 @@
   "look.outing_true": [
    "（隣を歩きながら、案内板と景色を交互に眺めている。どこか楽しそうだ）"
   ],
+  "look.outing_true__trip_walk_or_run": [
+   "（隣を歩きながら、案内板と景色を交互に眺めている。どこか楽しそうだ）"
+  ],
+  "look.outing_true__trip_bike": [
+   "（少し前を自転車で走りながら、曲がり角のたびに手で合図を出している）"
+  ],
+  "look.outing_true__trip_wait": [
+   "（ホームで電車を待ちながら、時刻表と腕時計を見比べている）"
+  ],
+  "look.outing_true__trip_ride_or_stand": [
+   "（電車に揺られながら、路線図で残りの駅を数えている）"
+  ],
+  "look.outing_true__trip_car_or_taxi": [
+   "（隣の座席で、地図と窓の外を見比べて道を確かめている）"
+  ],
+  "look.outing_true__spot_eat": [
+   "（{name}は向かいの席で、背筋を伸ばしたまま、ひと口ずつ丁寧に味わっている）"
+  ],
+  "look.outing_true__spot_tea": [
+   "（カップを置いて、メニューの裏の説明書きを読んでいる）"
+  ],
+  "look.outing_true__spot_shop": [
+   "（商品を手に取って、値段と量を見比べている）"
+  ],
+  "look.outing_true__spot_see": [
+   "（目の前のものの説明書きを読み終えてから、実物をじっと見ている）"
+  ],
+  "look.outing_true__spot_walk": [
+   "（歩きながら、案内板と景色を交互に眺めている）"
+  ],
+  "look.outing_true__activity_stargazing__spot_ne_none": [
+   "（夜空を見上げて、星の位置を指で確かめている）"
+  ],
   "look.free_true__sleepiness_ge_60__activity_relax": [
    "（ソファで姿勢を保とうとしているが、頭がゆっくり傾いていく……）"
   ],

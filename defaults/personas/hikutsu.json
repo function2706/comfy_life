@@ -147,6 +147,39 @@
   "look.outing_true": [
    "（半歩うしろを歩きながら、ちらちらとあたりを見回している。少し楽しそうだ）"
   ],
+  "look.outing_true__trip_walk_or_run": [
+   "（半歩うしろを歩きながら、ちらちらとあたりを見回している。少し楽しそうだ）"
+  ],
+  "look.outing_true__trip_bike": [
+   "（少しうしろを自転車でついてきながら、遅れないように必死にこいでいる）"
+  ],
+  "look.outing_true__trip_wait": [
+   "（ホームで電車を待ちながら、端のほうで小さくなっている）"
+  ],
+  "look.outing_true__trip_ride_or_stand": [
+   "（電車に揺られながら、窓の外をそっと眺めている。少し楽しそうだ）"
+  ],
+  "look.outing_true__trip_car_or_taxi": [
+   "（隣の座席で、膝の上で手を重ねて窓の外を眺めている）"
+  ],
+  "look.outing_true__spot_eat": [
+   "（{name}は向かいの席で、小さな口で少しずつ、大事そうに食べている）"
+  ],
+  "look.outing_true__spot_tea": [
+   "（カップを両手で持って、こちらの顔をうかがいながら少しずつ飲んでいる）"
+  ],
+  "look.outing_true__spot_shop": [
+   "（商品を手に取っては値札を見て、そっと棚に戻している）"
+  ],
+  "look.outing_true__spot_see": [
+   "（うしろのほうから、目の前のものをのぞき込んでいる）"
+  ],
+  "look.outing_true__spot_walk": [
+   "（半歩うしろを歩きながら、うつむき加減に景色を眺めている）"
+  ],
+  "look.outing_true__activity_stargazing__spot_ne_none": [
+   "（夜空を見上げて、小さく息を吐いている。少し表情がやわらいでいる）"
+  ],
   "look.free_true__sleepiness_ge_60__activity_relax": [
    "（ソファの端で、うたた寝しかけている……）"
   ],
