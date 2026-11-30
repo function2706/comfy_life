@@ -1612,6 +1612,7 @@ function dressDetail(t, d, o) {
         d.current === o.id ? 'いま着ている' : 'これを着てもらう'), tipRow),
       h('div', { class: 'muted small' }, '一式はほかの服と組み合わせられません')];
   }
+  if (d.place_ok === false) return [head, h('div', { class: 'muted small', style: 'margin-top:6px' }, d.why), tipRow];   // 組み合わせの欄が出ない場所: 入れるボタンも出さない
   const cd = coordDraft(t, d);
   const acc = o.slot === 'acc', accs = ACC_KEYS.map((x) => cd[x]).filter(Boolean);
   const inIt = acc ? accs.includes(o.key) : cd[o.slot] === o.key;

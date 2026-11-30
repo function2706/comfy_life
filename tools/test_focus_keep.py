@@ -130,7 +130,25 @@ f.onload = () => setTimeout(async () => {
       (S.view.games.list || []).forEach((g) => { g.base_ok = true; });      // 相手の手が空いていない時刻でも欄を出す (欄のフォーカスだけを見る)
       w.renderGames();
     }, '#tab-games .ff-pick', 'forfeit');
-    // 4e. 誰かと → お願い: 服の棚 (S37) の名前で探す欄・系統のプルダウン
+    // 4e0. 招いた相手は着替えを持ってこない (着替えの欄・組み合わせの欄が出ない. A59 段 2): 服の棚で服を選んでも,
+    // 「コーデに入れる」は出さず, 理由を出す (以前は押せたが, 入れた先の欄が見えなかった)
+    closeModal(); w.showTab('with'); w.showSub('dress'); S.cz = {}; S.coordDraft = {}; w.renderDress();
+    {
+      const tl = [...d.querySelectorAll('#tab-dress .cz-tile')];
+      const pick = tl.find((x) => !/🧥/.test(x.textContent)) || tl[0];
+      if (!pick) out.push('guest-coord:NONE');
+      else {
+        pick.click(); await w.refresh();
+        const det = d.querySelector('#tab-dress .cz-det');
+        const bad = det && [...det.querySelectorAll('button')].some((b) => !b.disabled && /コーデ/.test(b.textContent));
+        out.push('guest-coord' + (det && !bad && !d.querySelector('#tab-dress .coord-slots') ? ':OK' : ':NG(' + (det ? det.textContent.slice(0, 60) : 'なし') + ')'));
+      }
+      S.cz = {};
+    }
+    // 4e. 誰かと → お願い: 服の棚 (S37) の名前で探す欄・系統のプルダウン. ここからは, 着替えを頼める相手の家にいる形にする
+    try { await w.api('/api/save/set', { path: ['player', 'presence', 'with'], value: { cid: gcid, mode: 'visit', t: now0, until: now0 + 36000 } }); }
+    catch (e) { out.push('vsetup:' + e.message); }
+    await w.refresh();
     await keepAll(() => { closeModal(); w.showTab('with'); w.showSub('dress'); w.renderDress(); }, '#tab-dress .closet', 'closet');
     // 4f. 服の棚 (S37): 選んだ服とタブは描き直しても残る (タイルに色の見本). 部品を「コーデに入れる」と下書きに色の見本つきで出る
     closeModal(); w.showTab('with'); w.showSub('dress'); S.cz = {}; S.coordDraft = {}; w.renderDress();
@@ -146,7 +164,13 @@ f.onload = () => setTimeout(async () => {
       }
       const add = [...d.querySelectorAll('#tab-dress .cz-det button')].find((b) => b.textContent.includes('コーデに'));
       if (!add) out.push('coord-swatch:NONE');
-      else { add.click(); out.push('coord-swatch' + (d.querySelector('#tab-dress .coord-slots .swatch') ? ':OK' : ':NG')); }
+      else {
+        const what = (d.querySelector('#tab-dress .cz-det b') || {}).textContent || '', lab = add.textContent;
+        add.click();
+        const slots = d.querySelector('#tab-dress .coord-slots');
+        out.push('coord-swatch' + (d.querySelector('#tab-dress .coord-slots .swatch') ? ':OK'
+          : ':NG(' + (what + '/' + lab + '/' + (slots ? slots.textContent : 'なし')).replace(/\s+/g, '_').slice(0, 160) + ')'));
+      }
     }
     // 4f2. ポーズ (S44): 部位ごとに選んだもの (立つ + ピース) が描き直しで戻らない. 合わないもの (頬杖) は押せない
     {
@@ -342,7 +366,7 @@ def main():
     print("focus keep:", res)
     items = res.split()
     bad = [x for x in items if not (x.endswith(":OK") or x.endswith(":NONE"))]
-    assert items and not bad and {"map-select:OK", "map-time:OK", "map-top:OK", "resume:OK", "gal-who:OK"} <= set(items) and any(x.startswith("plan") for x in items)         and any(x.startswith("chat") and x.endswith(":OK") for x in items)         and sum(1 for x in items if x.startswith("scroll-") and x.endswith(":OK")) >= 5 and "scroll-plan1:OK" in items         and {"quiz-apology:OK", "quiz-thanks:OK"} <= set(items) and "sound0:OK" in items         and {"owned:OK", "shop-tabs:OK", "sell-colors:OK", "outfit-shoes:OK", "outfit-deco:OK", "outfit-group:OK", "coord-swatch:OK", "narrow-shop:OK", "narrow-dress:OK"} <= set(items)         and sum(1 for x in items if x.startswith("forfeit") and x.endswith(":OK")) >= 5, res
+    assert items and not bad and {"map-select:OK", "map-time:OK", "map-top:OK", "resume:OK", "gal-who:OK"} <= set(items) and any(x.startswith("plan") for x in items)         and any(x.startswith("chat") and x.endswith(":OK") for x in items)         and sum(1 for x in items if x.startswith("scroll-") and x.endswith(":OK")) >= 5 and "scroll-plan1:OK" in items         and {"quiz-apology:OK", "quiz-thanks:OK"} <= set(items) and "sound0:OK" in items         and {"owned:OK", "shop-tabs:OK", "sell-colors:OK", "outfit-shoes:OK", "outfit-deco:OK", "outfit-group:OK", "coord-swatch:OK", "guest-coord:OK", "narrow-shop:OK", "narrow-dress:OK"} <= set(items)         and sum(1 for x in items if x.startswith("forfeit") and x.endswith(":OK")) >= 5, res
     print("ALL OK")
 
 
