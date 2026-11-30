@@ -2,8 +2,6 @@
 - 寂しさが 85 以上でも, 連絡先の相手の好感度は時間だけでは下がらない. 家に行ける仲・同居は弱く下がる (下限で止まる)
 - あなたと関わらなくても, 本人の生活で寂しさ・退屈は紛れる. 一人でいて落ち着く寂しさは性格しだい
 - 同居していても, 関係が冷えていれば あなたがそばにいる・声をかけずに一人のことをしている, で寂しさは動かない
-- 以前の決まり (間柄にかかわらず 1 時間に 0.3) が残っているワールドは, 起動したとき今の決まりに置き換わる
-- お詫び (一度だけ): 記録に残る出来事から見積もった値を下回る分を戻す (連絡先は全部・同居は 2/3)
 
     python tools/test_lonely.py
 """
@@ -111,27 +109,6 @@ def main():
         lo = next(p for p in app.params if p["id"] == "loneliness")
         assert lo.get("drift") and any(r["when"] == "away=true" for r in lo["rate_rules"]), lo
 
-        # 以前の決まりが残っているワールド: 起動で置き換わる (ほかの決まりは残す)
-        ps = store.load(store.wpath("params.json"))
-        a = next(p for p in ps if p["id"] == "affection")
-        a["rate_rules"] = [{"when": "loneliness>=85", "rate": -0.3}, {"when": "boredom>=99", "rate": -0.01}]
-        store.save(store.wpath("params.json"), ps)
-        app = engine.App()
-        a = next(p for p in app.params if p["id"] == "affection")
-        print("置き換え後:", a["rate_rules"])
-        assert {"when": "loneliness>=85", "rate": -0.3} not in a["rate_rules"] and len(a["rate_rules"]) == 2
-        assert any("stage=visit|live" in r["when"] for r in a["rate_rules"])
-
-        # お詫び: 記録では 40 + 3 = 43 のはずが 25.5 → 連絡先なので全部戻す. 二度は戻さない
-        st = app.state(cid)
-        app.bonds.set_stage(cid, "contact")
-        app.life.player_state().setdefault("fix_comp", {}).pop("lonely_drain", None)
-        app.log(cid)[:] = [{"t": time.time() - 86400, "action": "talk", "deltas": {"affection": 3}}]
-        st["params"]["affection"] = 25.5
-        got = app.lonely_comp()
-        print("お詫び:", got, app.chat.load(cid)["items"][-1]["text"])
-        assert abs(got[cid] - 17.5) < 0.05 and abs(st["params"]["affection"] - 43) < 0.05
-        assert app.lonely_comp() == {}
         print("ALL OK")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

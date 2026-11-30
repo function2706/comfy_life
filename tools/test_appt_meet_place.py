@@ -1,7 +1,5 @@
 """約束の場所で会ったお出かけ (1.5.0 の直し):
-- 会ったら二人ともその場所にいる: 家からの移動は入らない (移動中にならない・余計な運賃を払わない). 手をつなぐ・移動のコマンドもすぐできる
-- 遡及 (engine.appt_travel_comp): 以前の作りで入っていた余計な移動の運賃を二人に返し, その「移動中」のまま「家に帰る」で解散した
-  デートは, 本来の終わりがまだなら元に戻す (一時データ).
+- 会ったら二人ともその場所にいる: 家からの移動は入らない (移動中にならない・余計な運賃を払わない). 手をつなぐ・移動のコマンドもすぐできる (一時データ)
 
     python tools/test_appt_meet_place.py
 """
@@ -83,35 +81,6 @@ def main():
         for r in app.kakeibo.rec()["raw"]:
             r["t"] -= 5 * 3600
 
-        # ---- 2. 遡及: 以前の作りの状態 (会ったときに家からの移動と運賃が入っていた) → 運賃を返し, 解散したデートを戻す
-        if app.geo.travel():
-            app.geo.cut(time.time())
-        P.rec()["pos"] = "home:me"
-        x = make(time.time() + 3600)
-        arrive(x)
-        e = next(e for e in reversed(app.log(cid)) if e.get("action") == "aquarium")
-        ov = st["override"]
-        ov["arr"] = time.time() + 70 * 60                        # 以前の作り: 家から水族館への移動 (あと 70 分は移動中) と運賃
-        ov["until"] += 70 * 60
-        paid = 740
-        L.move(None, dp=-paid, cat="transport", note="交通費（水族館）")
-        app.kakeibo.rec()["raw"][-1]["t"] = e["t"]                 # 会ったときの記録と同じ時刻
-        L.her_money(st)["a"] -= paid
-        L.save_player()
-        app.save_state(cid)
-        assert app.outing_moving(st, time.time())
-        app.act("go_home", cid)                                    # 「移動中」で「家に帰る」しか無く, 解散した
-        assert not B.with_rec() and not (st.get("override") or {}).get("outing")
-        L.player_state()["fix_comp"].pop("appt_travel", None)
-        m0, h0 = L.player_state()["money"], L.her_money(app.state(cid))["a"]
-        notes = app.appt_travel_comp()
-        st = app.state(cid)
-        assert any("交通費" in n for n in notes) and any("戻した" in n for n in notes), notes
-        assert L.player_state()["money"] - m0 >= paid and L.her_money(st)["a"] - h0 == paid, (L.player_state()["money"] - m0, L.her_money(st)["a"] - h0)
-        assert B.mode(cid) == "meet" and st["override"]["place"] == "aquarium" and app.geo.where() == "aquarium"
-        assert not app.outing_moving(st, time.time()) and app.person_view(cid)["available"]["hold_hands"]["ok"]
-        assert app.appt_travel_comp() == []                        # 一度だけ
-        print("遡及: OK |", " / ".join(notes))
         app.scheduled_scene = sched
         print("ALL OK")
     finally:

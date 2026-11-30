@@ -275,27 +275,7 @@ class App:
         self.tasks = {}          # 内職の作業 (token -> {t0, kind, cid, puzzle}). ワールドの tasks.json にも書く (再起動しても続きから)
         self._tasks_w = None
         self._load_index()
-        rt = self.manners.rejudge_thanks()          # 謝ったあとのお礼が以前の判定で「何が？」と返っていたら, 本来の効き目を当て直す
-        rc = self.manners.retro_contacts()          # 連絡しすぎの数え方を以前の記録にも遡って効かせる
-        rc += self.manners.settle_contacts()        # それでも取りこぼしていた, 下がりすぎの好感度・信頼を一度だけ精算する
-        self.earn.migrate_favors()             # 以前から頼まれていたものも, 日時のすり合わせで答えられるように
-        paid = self.offline.retro_missed_work()        # 以前の取りこぼし (予定を組んでいない日の仕事) を一度だけ払う
-        self.task_fix_comp()                           # 内職の画面を開き直せず中断された分のお詫び (一度だけ)
-        self.lonely_comp()                             # 寂しさだけで好感度が下がり続けていた分のお詫び (一度だけ)
-        self.favor_redo_comp()                         # 手伝いを切り上げた分のお詫びと頼み直し (一度だけ)
-        self.stay.restore_lost()                       # 一緒に外へ出て消えていた, 今夜の泊まる約束を戻す (一度だけ)
-        self.stay.fix_tucked()                         # 泊まっていない来客を寝かしつけて, 寝ている場面が残った分 (一度だけ)
-        self.appt_travel_comp()                        # 約束の場所で会ったのに, 家からの移動が入っていた分 (運賃を返す・解散したデートを戻す. 一度だけ)
-        self.favor_office_comp()                       # 手伝いが職場になっていた件 (最中なら相手の家へ・切り上げ・同僚の印. 一度だけ)
-        self.appoint_favor_comp()                      # 応じて決まった約束にお礼の心当たりが無かった分 (2 日のうち. 一度だけ)
-        self.appoint_invite_comp()                     # 誘われて別の日時を返して決まった約束に「会おうと言ってくれた」が無かった分 (一度だけ)
-        self.appoint_change_comp()                     # 約束の変更に応じてもらったのに「約束を変えてくれた」が無かった分 (一度だけ)
-        self.task_marks_comp()                         # 読み込み直して×印が消え, 続けられなくなったピクロスのお詫び (一度だけ)
-        self.manners.apology_count_comp()              # 「何のこと？」の謝罪まで続けて謝ったに数えていた分 (一度だけ)
         lifetype_mod.world_step(self)                  # 生活の型: 作り直した予定に, このワールドの記録を合わせる (一度だけ)
-        if rt or rc or paid:
-            self.trace.add("retro", "起動時の当て直し", thanks=rt, contacts=rc, missed_work=paid)
-        self.solo.rewrite_diaries(force=bool(paid))   # 日記の組み立てを直したので, 書き直せる日を一度だけ書き直す (払った日も)
         self._ensure_worker()
 
     # ------------------------------------------------------------------ config
@@ -335,7 +315,6 @@ class App:
         self._sync_defaults("events", self.events, "events.json")
         self._sync_defaults("approaches", self.approaches, "approaches.json")
         self._sync_defaults("params", self.params, "params.json")
-        self._migrate_lonely_rule()
         for c in self.chars.values():
             if "outfit_outing" not in c or "clothes" not in c:
                 store.backup("キャラの定義に後から増えた項目を補う")      # 定義を書き換える前に (一回の起動で一度だけ)
@@ -387,227 +366,6 @@ class App:
         "tsundere": ("一人称は「私」、相手を「あんた」と呼ぶ高飛車なツンデレ。「べ、別に…」「〜なんだからね」「ふんっ」が口癖で、うれしいことほど照れ隠しに強がるが、ときどき本音がこぼれる。勝負事では勝つと得意げになり、負けると本気で悔しがる。",),
         "uchiki": ("一人称は「わ、私」、相手を「{player}さん」と呼ぶ、内気で人見知りな成人女性。「あ、あの…」「……ご、ごめんなさい」のように小声でおどおど話し、「……」や言いよどみが多い丁寧語。芯は優しく、慣れた相手には少しずつ素直に甘える。",),
     }
-
-    OLD_LONELY_RULE = {"when": "loneliness>=85", "rate": -0.3}
-
-    def _migrate_lonely_rule(self):
-        """以前の既定の「寂しさが 85 以上なら好感度が 1 時間に 0.3 下がる」を今の決まりに置き換える (パラメータを編集していても,
-        この決まりが以前のままなら). 連絡先・知り合いの相手にまで, あなたが何もしなくても好感度が下限まで下がり続けていた."""
-        a = next((p for p in self.params if p.get("id") == "affection"), None)
-        rules = (a or {}).get("rate_rules") or []
-        if self.OLD_LONELY_RULE not in rules:
-            return
-        d = next((p for p in store.load(os.path.join(store.DEFAULTS, "params.json"), []) if p.get("id") == "affection"), {})
-        new = next((r for r in d.get("rate_rules") or [] if "loneliness" in r.get("when", "")), None)
-        a["rate_rules"] = [new if r == self.OLD_LONELY_RULE else r for r in rules if new or r != self.OLD_LONELY_RULE]
-        store.save(store.wpath("params.json"), self.params)
-        self.logq.put("%s [INFO] 寂しさで好感度が下がる決まりを今の決まりに置き換えた" % datetime.now().strftime("%m-%d %H:%M:%S"))
-
-    def lonely_comp(self, now=None):
-        """不具合のお詫び (一度だけ. ワールドごと): 寂しさが 85 以上のあいだ, 間柄にかかわらず好感度が 1 時間に 0.3 下がり続けていた分.
-        下がった量の記録はないので, 見積もる: 初めの値 + 記録に残る出来事での増減 (ログ・当て直しの知らせ・嫉妬の理由)
-        から, いまの値が下回っている分. 連絡先・知り合いは今は下がらないので全部, 家に行ける仲・同居は今も弱く下がるので 2/3 を戻す.
-        戻した量を返す {cid: 量}."""
-        now = now or time.time()
-        done = self.life.player_state().setdefault("fix_comp", {})
-        if done.get("lonely_drain"):
-            return {}
-        done["lonely_drain"] = now
-        self.life.save_player()
-        init = float((self.param_def("affection") or {}).get("init", 40))
-        out = {}
-        for cid in self.chars:
-            st = self.state(cid)
-            est = init + sum(float((e.get("deltas") or {}).get("affection", 0)) for e in self.log(cid))
-            for it in self.chat.load(cid)["items"]:
-                if it.get("kind") == "rejudge":
-                    est += sum(float(v) for v in re.findall(r"好感度 ([+-][\d.]+)", it.get("text", "")))
-            est += sum(3.0 / 8.0 * min(0.0, float(r.get("delta", 0))) for r in st.get("reasons") or [] if r.get("action") == "_jealous")
-            cur = float(st["params"].get("affection", init))
-            k = 1.0 if self.bonds.stage(cid) in ("known", "contact") else 2.0 / 3.0
-            back = round(min(est, 100.0) - cur, 1) * k
-            if back < 0.5:
-                continue
-            got = self.apply_effects(st, {"affection": round(back, 1)}).get("affection", 0)
-            if got:
-                out[cid] = got
-                self.chat.add(cid, "sys", "（不具合のお詫び: 寂しさだけで好感度が下がり続けていた分を戻した：好感度 %+g）" % got, kind="rejudge", t=now)
-                self.logq.put("%s [INFO] 寂しさでの目減りのお詫び %s: 好感度 %+g (見積もり %.1f / いま %.1f)" % (
-                    datetime.now().strftime("%m-%d %H:%M:%S"), cid, got, est, cur))
-            self.save_state(cid)
-        return out
-
-    FAVOR_REDO_UNTIL = time.mktime((2026, 11, 4, 0, 0, 0, 0, 0, -1))
-    FAVOR_OFFICE_UNTIL = time.mktime((2026, 11, 9, 0, 0, 0, 0, 0, -1))
-
-    def favor_office_comp(self, now=None):
-        """不具合の直し (一度だけ. ワールドごと. 2026-11-09 まで): 相手の家の画面を入れる前 (a73fa18 より前) は, 頼まれごとの手伝いが
-        着いてすぐ「仕事中」で始まり, 場所が職場になっていた (給料の案内・職場での偶然の出会いも).
-        - いまその形で手伝っている最中: 相手の家での手伝いに切り替える (始めた時刻のまま. 途中で帰った扱いにしない)
-        - 2 日のうちに途中で切り上げていた: 罰 (信頼・機嫌 -1) を戻して頼み直してもらう (前のお詫び favor_redo をもう使っていても)
-        - 手伝いの間に「職場で」知り合った人: 同僚の印と職場の習慣を外す (本当は相手の家にいた. 生まれつき同じ職場の人はそのまま)
-        やり終えていた手伝いは, お礼も済んでいるので何もしない. 何を直したかを返す."""
-        now = now or time.time()
-        done = self.life.player_state().setdefault("fix_comp", {})
-        if done.get("favor_office"):
-            return None
-        out = {}
-        p = self.presence.rec()
-        task = p.get("task") or {}
-        if now < self.FAVOR_OFFICE_UNTIL and p.get("mode") == "work" and p.get("job") == "favor" and task.get("cid") in self.chars:
-            f = self.earn.favor(task.get("id"))
-            if not f:
-                f = dict(task)
-                self.earn.favors().append(f)
-            cid, t0, h = f["cid"], float(p.get("since", now)), float(f.get("h", 1))
-            self.presence.declare("none", now)
-            self.athome.favor_arrive(cid, f, t0)
-            w = self.bonds.with_rec()
-            w["helping"] = {"fid": f["id"], "t0": t0, "until": t0 + h * 3600, "rest": 0}
-            self.athome.extend(w, max(t0 + (h + visit_mod.STAY_AFTER_H) * 3600, now + 1800))
-            st = self.state(cid)
-            if (st.get("override") or {}).get("activity") != "favor" and t0 + h * 3600 > now:
-                st["override"] = {"activity": "favor", "label": self.favor_label(f.get("label", "")),
-                                  "location": "自宅", "until": t0 + h * 3600, "pos": self.FAVOR_POS.get(f.get("kind"), "helping each other, indoors"),
-                                  "neg": ""}
-                self.save_state(cid)
-            self.chat.add(cid, "sys", "（不具合の直し: %sの手伝いを、職場ではなく%sの家での手伝いに切り替えた）" % (
-                f.get("label", ""), self.chars[cid].get("name", "")), kind="rejudge", t=now)
-            out["converted"] = cid
-        if now < self.FAVOR_OFFICE_UNTIL:
-            nx = self.favor_redo_comp(now, key="favor_office_redo")
-            if nx:
-                out["redo"] = nx["id"]
-            wins = [(x["t"], x["t"] + 8 * 3600) for x in self.appoint.all()
-                    if x.get("favor") and x["status"] == "met" and not x.get("athome") and not x.get("plants") and 0 <= now - x["t"] <= 2 * 86400]
-            ppl = self.street.people()
-            fixed = 0
-            for pr in ppl.values():
-                if pr.get("coworker") and any(lo <= pr.get("first", 0) <= hi for lo, hi in wins) \
-                        and not any(h_[0] == "office" for h_ in street_mod.haunts_of(pr["char"])):
-                    pr["coworker"] = False
-                    pr["haunts"] = [h_ for h_ in (pr.get("haunts") or []) if h_[0] != "office"]
-                    fixed += 1
-            if fixed:
-                self.street.save_people(ppl)
-                out["coworkers"] = fixed
-        done["favor_office"] = now
-        self.life.save_player()
-        if out:
-            self.logq.put("%s [INFO] 手伝いが職場になっていた件の直し: %s" % (datetime.now().strftime("%m-%d %H:%M:%S"), out))
-        return out
-
-    def appt_travel_comp(self, now=None):
-        """不具合の直し (一度だけ. ワールドごと. 1.5.0 で直した): 約束の場所で会ったお出かけに, 家から行き先までの移動が入っていた
-        (会う直前にあなたの外出が終わって居場所が家に戻り, そこから移動を計算していた). そのため会ってからしばらく「移動中」で,
-        手をつなぐなどが断られ, 「移動」のコマンドが隠れて「家に帰る」だけになっていた.
-        - 余計に払った運賃 (あなたと相手) を返す (会った時刻の, その行き先への交通費. 3 日のうち)
-        - その「移動中」のまま「家に帰る」で解散したデートは, 本来の終わり (会った時刻 + そのお出かけの長さ) がまだなら元に戻す
-          (二人でその場所にいる. 家へ向かっている途中なら, そこでやめた分の運賃は戻る)
-        直したことを返す (文の並び)."""
-        now = now or time.time()
-        done = self.life.player_state().setdefault("fix_comp", {})
-        if done.get("appt_travel"):
-            return []
-        done["appt_travel"] = now
-        notes = []
-        raw = self.kakeibo.rec()["raw"]
-        for x in sorted(self.appoint.all(), key=lambda x: -x["t"]):
-            if x["status"] != "met" or x["cid"] not in self.chars or x.get("favor") or x.get("help") or x.get("care") \
-                    or x["place"] not in places_mod.PLACES or not 0 <= now - x["t"] <= 3 * 86400:
-                continue
-            cid, pl = x["cid"], x["place"]
-            label = places_mod.PLACES[pl]["label"]
-            log = self.log(cid)
-            met = next((e for e in log if e.get("action") == x["do"] and x["t"] - 120 <= e["t"] <= x["t"] + 4 * 3600 and not e.get("apart")), None)
-            if not met:
-                continue
-            fares = [r for r in raw if r["c"] == "transport" and r["a"] < 0 and abs(r["t"] - met["t"]) < 5 and label in r.get("n", "")]
-            back = -sum(r["a"] for r in fares)
-            if back:
-                self.life.move(None, dp=back, cat="transport", note="交通費の払い戻し（%sで会ったときの、余計な移動の分）" % label)
-                hm = self.life.her_money(self.state(cid))
-                hm["a"] += back
-                self.save_state(cid)
-                notes.append("%sとの%sで余計に払っていた交通費 %s円を、二人に返した" % (self.chars[cid].get("name", ""), label, format(back, ",")))
-            a = self.action(x["do"]) if any(y["id"] == x["do"] for y in self.actions) else {}
-            ovp = dict(a.get("override") or {})
-            until = met["t"] + float(ovp.get("minutes", 30)) * 60
-            home = next((e for e in log if e.get("action") == "go_home" and met["t"] < e["t"] < met["t"] + 4 * 3600), None)
-            st = self.state(cid)
-            later = bool(home) and any(e["t"] > home["t"] + 1 and not e.get("apart") for e in log)     # 解散のあと, また会っている
-            if not home or now >= until or self.bonds.with_rec() or (st.get("override") or {}).get("until", 0) > now or later:
-                continue
-            # 解散してしまったデートを元に戻す: 二人でその場所にいる (残りの時間)
-            if self.geo.travel():
-                self.geo.cut(now)
-            if self.presence.rec().get("mode") == "out":
-                self.presence.back(now)
-            self.presence.rec()["pos"] = pl
-            self.presence.save()
-            self.bonds.start(cid, "meet", now)
-            ovp.update(until=until, from_action=x["do"], place=pl, location=label)
-            st["override"] = ovp
-            self.save_state(cid)
-            notes.append("%sとの%sのデートを、解散する前に戻した（%sまで）" % (self.chars[cid].get("name", ""), label,
-                                                                     datetime.fromtimestamp(until).strftime("%H:%M")))
-        self.life.save_player()
-        if notes:
-            self.my_entry("fix", "不具合の直し", "🛠", "（不具合の直し: 約束の場所で会ったのに、家からの移動が入っていた）" + "。".join(notes))
-            self.trace.add("retro", "約束の場所で会ったときの余計な移動", None, now, notes=notes)
-        return notes
-
-    def favor_redo_comp(self, now=None, key="favor_redo"):
-        """不具合のお詫び (一度だけ. ワールドごと. 2026-11-04 まで): 頼まれごとの手伝いが, 相手の記録も画像もない「仕事中」に
-        なっていたので, あなたがその日の手伝いを途中で切り上げた分. 途中で帰った罰 (信頼・機嫌 -1) を戻し,
-        相手から すぐ 明日の同じ時刻で頼み直してくる (約束の欄で受ける / 別の日時を返す). 手伝っている最中なら, 切り上げるまで待つ.
-        頼み直した約束を返す (無ければ None). key: 一度だけの印 (場所が職場になっていた件の直し favor_office_comp からは別の印で)."""
-        now = now or time.time()
-        done = self.life.player_state().setdefault("fix_comp", {})
-        if done.get(key):
-            return None
-        task = (self.presence.rec().get("task") or {}) if self.presence.rec().get("job") == "favor" else {}
-        for x in sorted(self.appoint.all(), key=lambda x: -x["t"]):
-            if not x.get("favor") or x["status"] != "met" or x.get("plants") or x["cid"] not in self.chars \
-                    or not 0 <= now - x["t"] <= 2 * 86400 or x["favor"] == task.get("id") \
-                    or x["favor"] in self.athome.busy_ids() or x.get("athome"):         # 相手の家で手伝いを待っている / 手伝っている
-                continue
-            if any(y is not x and y.get("favor") == x["favor"] and y.get("made", 0) > x["t"] for y in self.appoint.all()):
-                continue                                # もう頼み直してもらっている
-            f = self.earn.favor(x["favor"])
-            if not f:
-                # 途中で帰ったあと, 頼まれごとの一覧から外れていた (終えていれば, トークに「…を終えた」がある)
-                if any(it.get("who") == "sys" and 0 <= it["t"] - x["t"] <= 12 * 3600 and "%sを終えた" % x.get("label", "") in it.get("text", "")
-                       for it in self.chat.load(x["cid"])["items"]):
-                    continue
-                k = earn_mod.FAVOR_KIND.get(x.get("fkind")) or earn_mod.FAVOR_KIND["clean"]
-                f = {"id": x["favor"], "cid": x["cid"], "kind": k[0], "label": x.get("label") or k[1], "h": k[2], "tire": k[3],
-                     "t": now, "until": now + 3 * 86400}
-                self.earn.favors().append(f)
-            done[key] = now
-            cid, char, st = f["cid"], self.chars[f["cid"]], self.state(f["cid"])
-            self.apply_effects(st, {"trust": 1, "mood": 1})
-            t = x["t"] + 86400
-            while t < now + 3 * 3600:
-                t += 86400
-            nx = {"id": uuid.uuid4().hex[:8], "cid": cid, "place": x["place"], "do": x.get("do"), "by": "her", "status": "offered",
-                  "made": now, "favor": f["id"], "fkind": f.get("kind"), "label": f["label"], "t": t}
-            f["appoint"] = nx["id"]
-            f["until"] = max(f.get("until", 0), t + 86400)
-            self.appoint.all().append(nx)
-            self.appoint.save()
-            self.chat.add(cid, "sys", "（不具合のお詫び: 手伝いを途中で切り上げた分の、信頼・機嫌の目減りを戻した）", kind="rejudge", t=now)
-            self.chat.add(cid, "her", self.chat.line(char, "favor_ask_offer", {"what": "%sの続き" % f["label"], "when": self.appoint.when_of(nx, now)}),
-                          kind="favor_ask", t=now + 1, appoint=nx["id"])
-            self.picked_up_phone(char, st, now)
-            self.save_state(cid)
-            self.life.save_player()
-            self.logq.put("%s [INFO] 手伝いの頼み直し %s: %s" % (datetime.now().strftime("%m-%d %H:%M:%S"), cid, datetime.fromtimestamp(t).strftime("%m-%d %H:%M")))
-            return nx
-        if now >= self.FAVOR_REDO_UNTIL and key == "favor_redo":
-            done["favor_redo"] = now
-            self.life.save_player()
-        return None
 
     def _migrate_assets(self):
         """銘柄を店の種類ぶん増やした: 以前の既定の 4 銘柄のまま保存しているワールドに, 新しい既定の銘柄を足す
@@ -4573,7 +4331,7 @@ class App:
                 return r
             if ll.get("job") == "parttime":
                 return self._back_parttime(ll, near, quiet, wc, onward)
-            if ll.get("job") in ("gig", "favor"):
+            if ll.get("job") == "gig":
                 return self._back_task(ll, near, quiet)
             pay, h, raw = self.life.work_pay(ll.get("arr", ll["t"]), ll.get("left", ll["back"]), record=True)    # 職場にいた間 (通勤は入れない)
             work_note = ""
@@ -4623,18 +4381,10 @@ class App:
                                              "skill": gain})
 
     def _back_task(self, ll, near, quiet):
-        """副業・頼まれごとから戻った (結果はあなたの記録. 誰かいれば「おかえり」)."""
+        """副業から戻った (結果はあなたの記録. 誰かいれば「おかえり」). 頼まれごとは相手の家で (core/visit.py)."""
         h = float(ll.get("h", 0))
-        task = ll.get("task") or {}
-        if ll["job"] == "gig":
-            pay, text, gain = self.earn.gig_done(task, h, ll["back"])
-            icon, name = "💡", "副業"
-        else:
-            pay, text = self.earn.favor_done(task, h, ll["back"])
-            gain, icon, name = {}, "🤝", "頼まれごと"
-            if not quiet:
-                self.favor_scene(task, text, ll["back"], start=False)
-            self.favor_redo_comp()
+        pay, text, gain = self.earn.gig_done(ll.get("task") or {}, h, ll["back"])
+        icon, name = "💡", "副業"
         self.life.save_player()
         if quiet:
             return {"text": text, "pay": pay}
@@ -5000,177 +4750,6 @@ class App:
         ps["side_job_t"] = now
         self.life.tire(used)
         return used, p0 + w / 2 >= SIDE_JOB_TIRED_MIN
-
-    TASK_MARKS_UNTIL = time.mktime((2026, 11, 8, 0, 0, 0, 0, 0, -1))
-
-    def appoint_favor_comp(self, now=None):
-        """不具合の直し (一度だけ. ワールドごと. 1.6.0 で直した): 相手が出し返した日時・相手からの誘いに, あなたが応じて決まった約束に,
-        お礼の心当たり (約束してくれた / 会おうと言ってくれた) を記録していなかった. 直後にお礼を言うと「え、何が？」と返っていた.
-        2 日のうちにそうして決まった約束 (スマホの「（…の約束をした）」) に, その時刻で心当たりを足す (お礼が効くのは, いつもどおり 1 日のうち).
-        足した数を返す."""
-        now = now or time.time()
-        done = self.life.player_state().setdefault("fix_comp", {})
-        if done.get("appoint_favor"):
-            return 0
-        done["appoint_favor"] = now
-        n = 0
-        for cid in list(self.chars):
-            st = self.state(cid)
-            mine = [it for it in self.chat.load(cid)["items"] if it.get("who") == "me" and it.get("kind") == "appoint"
-                    and str(it.get("text", "")).endswith("の約束をした）") and 0 <= now - it["t"] < 2 * manners_mod.FAVOR_SPAN]
-            for it in mine:
-                if any(f["what"] == "appoint" and abs(f["t"] - it["t"]) < 600 for f in st.get("favors") or []):
-                    continue
-                st.setdefault("favors", []).append({"t": it["t"], "what": "appoint", "thanked": 0})
-                st["favors"] = sorted(st["favors"], key=lambda f: f["t"])[-12:]
-                n += 1
-            if mine:
-                self.save_state(cid)
-        self.life.save_player()
-        if n:
-            self.trace.add("fix", "応じて決まった約束に, お礼の心当たりを足した", None, now, n=n)
-        return n
-
-    SETTLED = ("set", "waiting", "going", "met", "missed", "stood_up", "lapsed")       # 約束が決まったあとの状態
-
-    def appoint_invite_comp(self, now=None):
-        """不具合の直し (一度だけ. ワールドごと. 1.6.0 で直した): 相手から誘われて, あなたが別の日時を返し, 相手が応じて決まった約束に,
-        「会おうと言ってくれた」の心当たりを記録していなかった (「約束してくれた」だけ). そのお礼に「何のお礼？」と返っていた.
-        2 日のうちに決まった, もとが相手からの誘いの約束に, 決まった時刻 (made) で足す. 足した数を返す."""
-        now = now or time.time()
-        done = self.life.player_state().setdefault("fix_comp", {})
-        if done.get("appoint_invite"):
-            return 0
-        done["appoint_invite"] = now
-        n = 0
-        for x in self.appoint.all():
-            if x.get("by") != "her" or x.get("status") not in self.SETTLED or x.get("cid") not in self.chars:
-                continue
-            t = float(x.get("made") or 0)
-            if not 0 <= now - t < 2 * manners_mod.FAVOR_SPAN:
-                continue
-            st = self.state(x["cid"])
-            if any(f["what"] == "invite" and abs(f["t"] - t) < 3600 for f in st.get("favors") or []):
-                continue
-            st.setdefault("favors", []).append({"t": t, "what": "invite", "thanked": 0})
-            st["favors"] = sorted(st["favors"], key=lambda f: f["t"])[-12:]
-            self.save_state(x["cid"])
-            n += 1
-        self.life.save_player()
-        if n:
-            self.trace.add("fix", "誘われて決まった約束に, 会おうと言ってくれたの心当たりを足した", None, now, n=n)
-        return n
-
-    def appoint_change_comp(self, now=None):
-        """不具合の直し (一度だけ. ワールドごと. 1.6.0beta で直した): 決まった約束を変えたいと伝えて相手が応じたのに,
-        お礼の心当たり (約束を変えてくれた) を記録していなかった. お礼を言うと「何のお礼？」と返っていた.
-        2 日のうちの「📅 約束を変えた」に, その時刻で心当たりを足す. 足した数を返す."""
-        now = now or time.time()
-        done = self.life.player_state().setdefault("fix_comp", {})
-        if done.get("appoint_change"):
-            return 0
-        done["appoint_change"] = now
-        n = 0
-        for cid in list(self.chars):
-            st = self.state(cid)
-            got = [it for it in self.chat.load(cid)["items"] if it.get("who") == "sys" and it.get("kind") == "promise"
-                   and str(it.get("text", "")).startswith("📅 約束を変えた") and 0 <= now - it["t"] < 2 * manners_mod.FAVOR_SPAN]
-            for it in got:
-                if any(f["what"] == "change" and abs(f["t"] - it["t"]) < 600 for f in st.get("favors") or []):
-                    continue
-                st.setdefault("favors", []).append({"t": it["t"], "what": "change", "thanked": 0})
-                st["favors"] = sorted(st["favors"], key=lambda f: f["t"])[-12:]
-                n += 1
-            if got:
-                self.save_state(cid)
-        self.life.save_player()
-        if n:
-            self.trace.add("fix", "変更に応じてもらった約束に, お礼の心当たりを足した", None, now, n=n)
-        return n
-
-    def task_marks_comp(self, now=None):
-        """不具合のお詫び (一度だけ. ワールドごと. TASK_MARKS_UNTIL まで): ピクロスの×印が読み込み直すと消えて, 続けられなくなった分.
-        やりかけのピクロスがあれば, 仕上げた扱いにして終える (目安どおりの速さ・ミスなしの額. 仕事スキルも仕上げた分. 体力は使わない).
-        もう途中でやめていれば (2 日以内), 仕上げていたら受け取れた額との差を払う (難しさが分からなければ「中」). 払った額を返す (無ければ 0)."""
-        now = now or time.time()
-        if now >= self.TASK_MARKS_UNTIL:
-            return 0
-        ps = self.life.player_state()
-        done = ps.setdefault("fix_comp", {})
-        if done.get("task_marks"):
-            return 0
-        done["task_marks"] = now
-        e = self.world.get("economy", {})
-        mult = puzzles.skill_mult("picross", self.life.skill_mult)
-        full = lambda lv: int(round(puzzles.base_pay("picross", lv, e.get("side_job_rate_per_min")) * mult * 1.0 / 10.0)) * 10
-        tasks = self._task_store()
-        tk = next((k for k, v in tasks.items() if v["puzzle"]["kind"] == "picross"), None)
-        if tk:
-            lv = tasks[tk]["puzzle"]["level"]
-            tasks.pop(tk)
-            self._task_save()
-            pay, how = full(lv), "仕上げた扱いにして終えた"
-            self.life.train("work", puzzles.TRAIN[lv])
-            if self.presence.rec().get("mode") == "busy":
-                self.presence.rec()["mode"] = "none"
-        else:
-            # いちばん新しい内職 (2 日以内). 一人なら記録に種類と額が残る. 誰かのそばでした分は種類が残らないので, ピクロスを途中でやめたものとみなす (額は 0 円とみなす)
-            last = ps.get("side_job_last") or {}
-            mine = [(x["t"], x) for x in self.solo.mylog() if x.get("kind") == "side_job" and x.get("name") != "お詫び"]
-            near = [(x["t"], None) for c in self.chars for x in self.log(c) if x.get("action") == "side_job"]
-            cand = [y for y in mine + near if now - y[0] < 2 * 86400]
-            if not cand:
-                self.life.save_player()
-                return 0
-            t_, x = max(cand, key=lambda y: y[0])
-            rec = last if abs(last.get("t", 0) - t_) < 60 else {}
-            if (x and not (x.get("text") or "").startswith(puzzles.KINDS["picross"] + "の内職を途中でやめた"))                     or (rec and (rec.get("kind") != "picross" or rec.get("solved"))):
-                self.life.save_player()
-                return 0
-            lv = rec.get("level") or "mid"
-            got = int((x.get("money") or {}).get("p", 0)) if x else int(rec.get("pay", 0))
-            pay, how = max(0, full(lv) - got), "途中でやめた分を、仕上げていたら受け取れた額との差で埋めた"
-        if pay:
-            self.life.move(None, dp=pay, cat="income", note="内職（不具合のお詫び）")
-        self.life.save_player()
-        self.solo.note("side_job", "🛠 不具合のお詫び: 読み込み直すと×印が消えて続けられなくなったピクロス（%s）の内職を、%s（%s円）" % (
-            puzzles.LEVEL_LABEL[lv], how, format(pay, ",")), now, icon="🛠", name="お詫び", **({"money": {"p": pay}} if pay else {}))
-        self.trace.add("retro", "ピクロスの×印が消えた分のお詫び", None, now, level=lv, pay=pay, active=bool(tk))
-        return pay
-
-    def task_fix_comp(self, now=None):
-        """不具合のお詫び (一度だけ. ワールドごと): 内職の画面を開き直せず, やりかけの内職が途中でやめた扱いになった分.
-        直す前の最近 7 日のうち, いちばん新しい「〇〇の内職を途中でやめた」に, 仕上げていたら受け取れた額 (難しさは分からないので「中」)
-        との差額を払い, 内職のあとの休憩をなしに, 使った体力を戻す. 記録に「お詫び」として残す. 払った額を返す (無ければ 0)."""
-        now = now or time.time()
-        ps = self.life.player_state()
-        done = ps.setdefault("fix_comp", {})
-        if done.get("task_reopen"):
-            return 0
-        done["task_reopen"] = now
-        log = [e for e in self.solo.mylog() if e.get("kind") == "side_job" and "途中でやめた" in (e.get("text") or "")
-               and now - e.get("t", 0) < 7 * 86400]
-        if not log:
-            self.life.save_player()
-            return 0
-        e = log[-1]
-        kind = next((k for k, v in puzzles.KINDS.items() if (e.get("text") or "").startswith(v + "の内職")), None)
-        if not kind:
-            self.life.save_player()
-            return 0
-        got = int((e.get("money") or {}).get("p", 0))
-        full = puzzles.base_pay(kind, "mid", self.world.get("economy", {}).get("side_job_rate_per_min")) \
-            * puzzles.skill_mult(kind, self.life.skill_mult)
-        pay = max(0, int(round((full - got) / 10.0)) * 10)
-        if pay:
-            self.life.move(None, dp=pay, cat="income", note="内職（不具合のお詫び）")
-        ps["side_job_t"] = 0                       # 内職のあとの休憩はなし
-        ps["stamina"] = min(self.body.stamina_cap(), float(ps.get("stamina", 100)) + float(self.world.get("economy", {}).get("stamina_per_side_job", 10)))
-        self.life.save_player()
-        self.solo.note("side_job", "🛠 不具合のお詫び: %sの内職が、画面を開き直せずに途中でやめた扱いになった分として、仕上げていたら受け取れた額との差（%s円）を受け取った。休憩もなしで、使った体力も戻った" % (
-            puzzles.KINDS[kind], format(pay, ",")), now, icon="🛠", name="お詫び", **({"money": {"p": pay}} if pay else {}))
-        self.trace.add("retro", "内職の中断のお詫び", None, now, kind=kind, got=got, pay=pay, at=e.get("t"))
-        return pay
 
     def task_ready(self, now=None):
         """内職を始められないなら理由 {reason, wait (休憩の残り秒)}. 始められるなら None. 画面にも先に出す.
@@ -5556,15 +5135,6 @@ class App:
             self._tasks_w = None
             self.life.player = None
             self.reload()
-            self.manners.rejudge_thanks()
-            self.manners.retro_contacts()
-            self.manners.settle_contacts()
-            self.task_fix_comp()
-            self.lonely_comp()
-            self.task_marks_comp()
-            self.manners.apology_count_comp()
-            self.favor_redo_comp()
-            self.favor_office_comp()
             lifetype_mod.world_step(self)
             return self.worlds_view()
 

@@ -14,6 +14,14 @@
 
 区分: 機能追加・修正（1.9.0beta）
 
+- 起動時の一度きりのお詫び・遡及を片付けた（整理。12/1 の点検の続き）: 不具合のお詫びや遡及の当て直しが 20 本、起動とワールドの切り替えのたびに通っていた（約 980 行）。実機のワールドで、お詫びの印（`fix_comp` の 12 個）・版の印（`retro_work_v1`・`diary_fix_v1`）・連絡の精算（全員 `contacts_settled`）がすべて付いていること、条件で当たるもの（古い寂しさの決まり・寝かしつけの名残・約束の無い頼まれごと）が残っていないことを確かめてから消した
+  - 消したもの: `App.task_fix_comp` / `lonely_comp` / `favor_redo_comp` / `appt_travel_comp` / `favor_office_comp` / `appoint_favor_comp` / `appoint_invite_comp` / `appoint_change_comp` / `task_marks_comp` / `_migrate_lonely_rule`、`Manners.rejudge_thanks` / `retro_contacts` / `settle_contacts` / `apology_count_comp`、`Earn.migrate_favors`（と `favor_offer` の `legacy`）、`Appoint.fix_night_favors`、`Offline.retro_missed_work`、`Stay.restore_lost` / `fix_tucked`、`Solo.rewrite_diaries`。それだけが使っていた定数・小さな関数も（`TOO_OFTEN_EFF`・`FAVOR_BY_LABEL` など。元から使われていなかった `Offline.AWAY_DO`・`appoint.DROP_WHYS` も）
+  - 頼まれごとを「仕事として出かける」以前の形の残り（`_back_task` の頼まれごとの枝）も消した。いまは全部、相手の家での手伝い（`core/visit.py`）
+  - 残したもの: 生活の型の移行（`lifetype.world_step`・`migrate_defs`。版 `V` を上げたときにまた使う・読み込んだキャラの定義にも当たる）。以前の払いで付いた `void` / `void_parts` の印を日記・話題が読む所（実機の記録に残っている）
+  - テスト: `test_settle`・`test_favor_office_comp` を消した（詳しい状態の確かめは `test_cheat_view` に分けた）。`test_favor_redo` は頼み直しの節を外して `test_favor_scene` に改名。`test_task_marks`・`test_lonely`・`test_appt_meet_place`・`test_appoint_thanks`・`test_appoint_change`・`test_reply_context`・`test_stay`・`test_stay_outing`・`test_offline_fallback`・`test_favor_appoint` から遡及の節を外した（ふだんの動きの確かめは残した）
+  - 設計書の開発の手順に「一度きりの処理は、実機に当たったのを確かめたら消してよい」を足した
+  - 遡及: なし（当て終わったものを消しただけ。セーブは書き換えない）
+
 - 働いていない仕組み・入口を片付けた（整理。12/1 の点検「機能していない・不要・冗長なもの」で見つけた分）:
   - セリフ生成（LLM）をなくした: 既定でも実機でも無効のままで、方針も「LLM は基本使わない」。プロンプトが「一緒に暮らしています」の決め打ちで、間柄の段階がある今の仕様と食い違い、効くのも行動の反応と日記だけだった。`core/llm.py`・設定の「セリフ生成 (LLM)」・`/api/llm/test`・コマンドの「LLM を使わない」（`no_llm`）・反応と日記の LLM の枝・LLM にだけ渡していた「あなた」の紹介文と「知っている人」の文（`player_text`・`relations_text`）を消した
   - LLM にしか伝わっていなかった、あなたの「人柄」「その他（キャラクターに伝わること）」の欄を画面から外した（保存してある値は残る）。キャラの「性格・口調の説明」は、生活の型を決める手がかりにも使うので残し、説明を直した。キャラ同士の「知っているか」「好感度」は噂・予定・焼きもちに効くので残した（「関係」は覚え書き）

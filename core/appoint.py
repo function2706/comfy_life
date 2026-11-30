@@ -83,7 +83,6 @@ LATE_SPAN = 30 * 86400   # 遅れると伝えた回数を数える期間 (続く
 HER_SPAN = 30 * 86400    # 相手が遅れた・取りやめた・変えた・切り上げた回数を数える期間
 CHG_P = 0.05             # 誰でもまれに, 約束を変えたい (時刻・場所・すること) と言ってくる
 DROP_BASE = 0.012        # 直前の取りやめ (体調以外) のもと
-DROP_WHYS = ("work", "urgent", "family", "mood", "weather")
 HER_LATE_KEY = {"traffic": "appoint_her_late_traffic", "oversleep": "appoint_her_late_oversleep"}     # 無ければ appoint_her_late (支度)
 TELL_PHONE = 0.2         # 遅れる・取りやめの連絡を電話でする割合のもと (× 自分から来る度合い. 仲が近いと 1.3 倍)
 
@@ -168,9 +167,8 @@ class Appoint:
         return "%sに約束" % fmt_when(x["t"], now)
 
     # ------------------------------------------------------------------ 頼まれごと
-    def favor_offer(self, f, now, legacy=False):
-        """頼まれごとが来た: 種類ごとに日時の決め方を変えて, 約束 (offered) にする. 離れていればメッセージで, そばにいれば対面で頼まれる.
-        legacy: 以前から頼まれていたもの (日時を決める前の形) を, 都合を聞かれている形にする (頼まれ直すのではない)."""
+    def favor_offer(self, f, now):
+        """頼まれごとが来た: 種類ごとに日時の決め方を変えて, 約束 (offered) にする. 離れていればメッセージで, そばにいれば対面で頼まれる."""
         app = self.app
         cid = f["cid"]
         char = app.chars[cid]
@@ -188,7 +186,7 @@ class Appoint:
             t = self._free_time(char, now, days=(2, 6), hours=(9, 10, 13)) or self._day_time(now, 3, 10)
             x.update(t=t, fixed=True, rounds=COUNTER_MAX)
             line = "favor_ask_move"
-        elif legacy or random.random() < 0.4:       # いつなら空いているか, こちらに聞いてくる
+        elif random.random() < 0.4:                 # いつなら空いているか, こちらに聞いてくる
             x.update(t=self._day_time(now, 2, 10), ask=True)
             line = "favor_ask_when"
         else:
@@ -198,9 +196,6 @@ class Appoint:
         f["until"] = max(f.get("until", 0), (x.get("until") or x["t"]) + 86400)
         self.all().append(x)
         self.save()
-        if legacy:
-            app.chat.add(cid, "sys", "（頼まれていた%sは、日時を決めて答えられるようになった。約束の欄から）" % f["label"], kind="favor", t=now)
-            return x
         text = app.chat.line(char, line, extra)
         if app.bonds.together(cid):                  # そばにいる: 対面で頼まれる (記録にも残す)
             app.her_says(cid, text.replace("📱『", "「").replace("』", "」"), "頼まれごと", "🤝", now)
@@ -229,39 +224,6 @@ class Appoint:
     def _day_time(now, days, hour):
         """days 日後の hour 時ちょうど (空いている時刻が見つからなかったときの案. 夜中にしない)."""
         return (datetime.fromtimestamp(now) + timedelta(days=days)).replace(hour=hour, minute=0, second=0, microsecond=0).timestamp()
-
-    NIGHT_END = 6            # 頼まれごとの約束がこれより前の時刻なら, 夜中 (以前の作りで付いてしまったもの)
-
-    def fix_night_favors(self, now=None):
-        """以前の作りで夜中 (0〜6 時) になった頼まれごとの約束 (まだ済んでいないもの) を, 同じ日の 10 時に読み替える (起動したとき.
-        読み替えたものは 10 時になるので, 二度は当たらない). 10 時がもう過ぎていれば触らない. 読み替えた数を返す."""
-        app = self.app
-        now = now or time.time()
-        n = 0
-        for x in self.all():
-            if not x.get("favor") or x.get("by") != "her" or x["status"] not in OPEN or x.get("plants"):
-                continue
-            d = datetime.fromtimestamp(x["t"])
-            if d.hour >= self.NIGHT_END:
-                continue
-            # 以前の作りの代わりの時刻 (頼まれた時刻のちょうど 2 日後・3 日後) だけ. あなたが返した日時 (夜中を選んだもの) は動かさない
-            days = (x["t"] - float(x.get("made") or 0)) / 86400.0
-            if not (abs(days - round(days)) < 1e-6 and round(days) in (2, 3)):
-                continue
-            t = d.replace(hour=10, minute=0, second=0, microsecond=0).timestamp()
-            if t < now + 30 * 60:
-                continue
-            x["t"] = t
-            f = app.earn.favor(x["favor"])
-            if f:
-                f["until"] = max(f.get("until", 0), t + 86400)
-            if x["cid"] in app.chars:
-                app.chat.add(x["cid"], "sys", "（%sの時刻は、%sからのことだった）" % (x.get("label") or "頼まれごと", self.when_of(x, now)),
-                             kind="favor", t=now)
-            n += 1
-        if n:
-            self.save()
-        return n
 
     def _favor_plan(self):
         """頼まれごとの当日の相手の側: 頼んだ側なので, すっぽかしも遅刻もまずない (日がずれる・取りやめは前日ごろに決まる)."""

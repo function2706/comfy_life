@@ -20,7 +20,6 @@
 import math
 import random
 import re
-import time
 from datetime import datetime, timedelta
 
 from .places import LEGACY_DO, ROUTINE_OUT, open_state, solo_kind, with_branches, nearest, is_near, NEAR
@@ -184,8 +183,6 @@ class Offline:
         return h >= 23 or h < 7
 
     # ------------------------------------------------------------------ 閉じている間, いま家を空けている枠か
-    AWAY_DO = activity_mod.AWAY_PLAN
-
     def away_closed(self, t):
         """家の画面を閉じている間の時刻 t に, 行動パターン・予定の「いまの枠」で家を空けているか (同居相手が家にいても, そばにはいない.
         スマホ用の入り口からメッセージを送れる: bonds.home_together). 閉じていた間の本当の過ごし方は, 開いたときにまとめて決まる
@@ -762,109 +759,6 @@ class Offline:
         if rep.get("calls"):
             parts.append("電話 %d 件" % len(rep["calls"]))
         return "画面を閉じていたあいだ: " + "／".join(parts)
-
-    # ------------------------------------------------------------------ 以前の取りこぼし (起動時に一度だけ)
-    def retro_missed_work(self, now=None):
-        """以前は, 予定の欄に未指定時コマンドがあると, 予定を組んでいない日も未指定時コマンドで埋まり, 行動パターンの仕事をしなかった.
-        その取りこぼしを一度だけ払う. 閉じていた間のまとめ (一人の時間の記録. 残っている分だけ) から, 行動パターンでは仕事だった時間に,
-        未指定時コマンドの行動をしていた (か, 何も載っていない) ところを探す. 払わないもの:
-        給料・バイト代など稼ぎがその時間 (〜3 時間後) に入っている / その時間に仕事・約束をしていた / 未指定時コマンドに無い行動をしていた
-        (自分で組んだ予定かもしれない) / 働ける時間帯の外・1 日の上限を超える分 (work_hours) / 家計簿の裏の記録が残っていないほど前.
-        払った分は家計簿 (いまの日付で「給料（◯/◯ の分。あとから）」) と, 一人の時間の記録 (その日の仕事として. 日記に出る) に残す.
-        その時間にしたことになっていた未指定時コマンドの記録は, 仕事に置き換わったので, 日記に出さない (void). 伸びたスキルはそのまま.
-        返り値: [(日付, 額)]."""
-        from .kakeibo import RAW_DAYS
-        from .solo import PRACTICE_TEXT
-        app, L = self.app, self.app.life
-        now = now or time.time()
-        ps = L.player_state()
-        if ps.get("retro_work_v1"):
-            return []
-        ps["retro_work_v1"] = now
-        c = self.cfg()
-        fb = app.planner.rec()["fallback"]
-        if not c.get("enabled") or not fb:
-            L.save_player()
-            return []
-        raw = app.kakeibo.rec()["raw"]
-        cut = now - RAW_DAYS * 86400
-        incomes = [x["t"] for x in raw if x.get("c") == "income" and x.get("a", 0) > 0]
-        day_of = lambda t: datetime.fromtimestamp(t).strftime("%Y-%m-%d")          # noqa: E731
-        worked = {day_of(x["t"]) for x in raw if x.get("c") == "income" and x.get("a", 0) > 0 and str(x.get("n", "")).startswith(("給料", "バイト"))}
-        worked |= {d for d, h in (ps.get("work_log") or {}).items() if h > 0}
-
-        def fb_like(text):
-            for f in fb:
-                d = f.get("do")
-                if d == "practice" and PRACTICE_TEXT.get(f.get("skill") or "talk", "@") in text:
-                    return True
-                if d == "chores" and "家事をした" in text or d == "kakeibo" and "家計簿" in text:
-                    return True
-                if d == "out" and app.places.label(f.get("place")) in text:
-                    return True
-            return False
-        quiet_fb = any(f.get("do") in ("rest", "home") for f in fb)
-        log = app.solo.mylog()
-        paid, voids = [], []
-        for sm in [e for e in log if e.get("kind") == "offline"]:
-            parts = parse_summary(sm)
-            if not parts:
-                continue
-            p0, t1 = min(p["s"] for p in parts), sm["t"]
-            if p0 < cut:
-                continue
-            for s, e, b in self.blocks(p0, t1):
-                if b["do"] != "work" or e - s < 900:
-                    continue
-                if day_of(s) in worked or any(p["text"].startswith("仕事") and day_of(p["s"]) == day_of(s) for p in parts):
-                    continue                        # その日は働いていた (給料・バイト代が入っている / 仕事をした記録がある)
-                over = [p for p in parts if p["s"] < e and p["e"] > s]
-                if any("約束" in p["text"] for p in over):
-                    continue
-                if over and not all(fb_like(p["text"]) for p in over):
-                    continue
-                if not over and not quiet_fb:
-                    continue
-                if any(s - 1800 <= t <= e + 3 * 3600 for t in incomes):
-                    continue
-                pay, h, _ = L.work_pay(s, e, record=True)
-                if not pay:
-                    continue
-                day = datetime.fromtimestamp(s)
-                ps["money"] += pay
-                L.train("work", 0.5 * h)
-                paid.append((day.strftime("%Y-%m-%d"), pay, s, e))
-                app.trace.add("offline", "取りこぼしの仕事を払った", None, s, end=e, pay=pay, paid_h=h, parts=[p["text"][:40] for p in over])
-                voids += [(sm["t"], p["s"], p["e"], p["text"]) for p in over]
-        L.save_player()
-        if not paid:
-            return []
-        for d, pay, s, e in paid:
-            app.solo.note("work", "%s〜%s 仕事（%s円。記録から抜けていた分を、あとから受け取った）" % (
-                datetime.fromtimestamp(s).strftime("%H:%M"), datetime.fromtimestamp(e).strftime("%H:%M"), format(pay, ",")),
-                e, icon="💼", name="仕事", money={"p": pay}, retro=True)
-        log = app.solo.mylog()                      # 仕事に置き換わった記録 (まとめの中の行動と, その結果の一行) は日記に出さない
-        for e in log:
-            if e.get("kind") == "offline":
-                vs = [[s, t] for t0, s, t, _ in voids if t0 == e["t"]]
-                if vs:
-                    e["void_parts"] = (e.get("void_parts") or []) + vs
-            elif not e.get("retro") and any(s <= e["t"] <= t + 60 and (x.startswith(e.get("text", "@")) or e.get("text", "@").startswith(x))
-                                             for _, s, t, x in voids):
-                e["void"] = "retro_work"
-        from . import store
-        store.save(store.wpath("mylog.json"), log)
-        total = sum(p for _, p, _, _ in paid)
-        by_day = {}
-        for d, p, _, _ in paid:
-            by_day[d] = by_day.get(d, 0) + p
-        for d, p in sorted(by_day.items()):          # 家計簿: いまの日付で, その日の分ごとに (次に家計簿をつけると載る)
-            L.ledger(now, p, "income", "給料（%d/%d の分。あとから）" % (int(d[5:7]), int(d[8:])))
-        L.save_player()
-        app.solo.note("money", "画面を閉じていた間の仕事が抜けていた分の給料を受け取った（%s。合計 %s円）" % (
-            "・".join("%d/%d %s円" % (int(d[5:7]), int(d[8:]), format(p, ",")) for d, p in sorted(by_day.items())), format(total, ",")), now,
-            icon="💼", name="給料（あとから）", money={"p": total})
-        return sorted(by_day.items())
 
     def report(self):
         rep = self.app.life.player_state().get("offline_report")

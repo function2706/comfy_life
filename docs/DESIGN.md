@@ -286,6 +286,7 @@ Activity = {
 - **新しい場面（セリフのキー）が増えたら**: まず実装を **共通のセリフだけで** コミットする（`LINES` などの既定）。性格別のセリフは, 書く前に **追加予定数（場面数 × 性格数）をユーザーに報告** し, 了承を得てから **別コミット** で足す（ユーザー指示）。書いたら `python tools/check_persona.py`。
 - 既定の `actions.json` / `minigames.json` / `events.json` / `approaches.json` を変えたら, コミット前に `python tools/build_default_history.py`。
 - **データ形式を変える移行**は `store` に置き, 起動時に済んでいなければ `store.pending_migrations` に理由を足す。移行の前に `store.backup(理由)` が `data_backup/<日時>/` へ写す（画像は索引だけ, 一回の起動で一度だけ, `BACKUP_KEEP` 世代）。移行は途中で止まっても再開できるように（`_retire` / `_done` の印）。Windows では改名・置き換えが一時的に失敗することがある（`store.save` の再試行, `test_migrate_locked`）。
+- **不具合のお詫び・遡及の一度きりの処理**（`fix_comp` の印・版の印・条件で当たらなくなるもの）は, 実機のワールドに当たったのを確かめたら消してよい。起動のたびに通り, テストにも残って溜まる（1.9.0 で 20 本を消した）。
 - 公理に関わる変更は `tools/test_realism.py` に足す。数値の推移は `python tools/simulate.py`（一人暮らし / `--start live`, `--seed`）で確かめる。何も起きない時間が長いのは仕様。
 - テスト: `tools/test_*.py` を全部。`test_reuse_dress` と `test_comfy_output` は `python tools/mock_comfy.py --port N` を起動して `--comfy-port N`。日時に左右されるテストは `tools/testclock.py` で日曜の昼に固定する。
 - 複数のセッションが同じフォルダで作業することがあるので, コミット前に `git status --short` で入れ忘れ・他人の作業の巻き込みがないか確かめる。コミットメッセージは 1 行目英語・2 行目以降日本語。

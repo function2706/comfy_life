@@ -1,9 +1,7 @@
-"""予定を組んでいない日の, 閉じていた間の仕事 (core/offline.py の _plan_blocks / _gap_blocks) と, 以前の取りこぼしの払い
-(retro_missed_work) と, 日記の組み立て (core/solo.py の day_mine / _template / rewrite_diaries).
+"""予定を組んでいない日の, 閉じていた間の仕事 (core/offline.py の _plan_blocks / _gap_blocks) と,
+日記の組み立て (core/solo.py の day_mine / _template).
 
 - 未指定時コマンドがあっても, 予定を組んでいない日は行動パターンどおり (仕事をして給料が入る). 予定を組んだ日も, 勤めの時間は仕事.
-- 以前の取りこぼし: 行動パターンでは仕事の時間に, 未指定時コマンドの行動をしていた分だけ, 一度だけ払う (二重に払わない).
-  休みの日・稼ぎが入っている・仕事をしていた日には払わない. 置き換わった記録は日記に出さない.
 - 日記: 始めたときの一行・同じ一行の重複を出さない, 文の途中で切らない, 閉じていた間のまとめはそれぞれの日に.
 
     python tools/test_offline_fallback.py
@@ -67,7 +65,7 @@ def main():
         P.rec()["items"] = []
         print("予定を組んだ日: OK |", dos)
 
-        # ---- 3. 以前の取りこぼし: 一度だけ, 払うべき日だけ
+        # ---- 3. 閉じていた間のまとめ (日記の振り分けに使う)
         past = [today - timedelta(days=i) for i in range(2, 20)]
         w1, w2, w3 = [d for d in past if d.weekday() < 5][:3]
         sat = next(d for d in past if d.weekday() == 5 and d - timedelta(days=1) not in (w1, w2, w3))   # 前の日が上の平日と重ならない土曜 (重なると日記の確かめが実行した日しだいで落ちた)
@@ -82,23 +80,10 @@ def main():
         L.ledger(at(w2, "18:30"), 7000, "income", "給料")                     # この日は仕事をしていた: 払わない
         summary(w3, [("09:00", "18:00", "仕事（7,000円）")], at(w3, "23:30"))  # 仕事をしていた
         summary(sat, [("07:00", "23:00", prac)], at(sat, "23:30"))           # 休みの日 (行動パターンに仕事が無い)
-        ps.pop("retro_work_v1", None)
-        m0 = ps["money"]
-        paid = O.retro_missed_work(now)
-        assert paid and {d for d, _ in paid} == {w1.strftime("%Y-%m-%d")}, paid
-        total = sum(p for _, p in paid)
-        assert ps["money"] == m0 + total
-        raw = [x for x in app.kakeibo.rec()["raw"] if "あとから" in x["n"]]
-        assert len(raw) == len(paid) and all("%d/%d の分" % (w1.month, w1.day) in x["n"] for x in raw), raw
-        assert O.retro_missed_work(now) == [] and ps["money"] == m0 + total, "二重に払った"
-        log = S.mylog()
-        assert any(e.get("retro") for e in log) and any(e.get("kind") == "money" and "あとから" not in e["text"] and "抜けていた分" in e["text"] for e in log)
-        assert any(e.get("void") == "retro_work" and e["text"] == prac for e in log)
-        print("以前の取りこぼし: OK | %s %s円（%d 回分）" % (w1.strftime("%m/%d"), format(total, ","), len(paid)))
 
-        # ---- 4. 日記: その日の仕事が出る. 置き換わった練習は出ない. 休みの日の練習はその日に
-        d1 = S.write_diary(w1.strftime("%Y-%m-%d"), regen=True)["text"]
-        assert "仕事" in d1 and "料理の練習" not in d1, d1
+        # ---- 4. 日記: 閉じていた間のまとめは, それぞれの日に (仕事の日は仕事, 休みの日の練習はその日に)
+        d1 = S.write_diary(w3.strftime("%Y-%m-%d"), regen=True)["text"]
+        assert "仕事" in d1, d1
         ds = S.write_diary(sat.strftime("%Y-%m-%d"), regen=True)["text"]
         assert "料理の練習" in ds, ds
         # まとめは戻った日の記録だが, 中身は前の日の出来事
@@ -122,19 +107,6 @@ def main():
         assert "家計簿をつけた（4日分）" in txt, txt
         print("日記の重複・切れ: OK |", txt.replace("\n", " "))
 
-        # ---- 6. 以前の日記 (定型) を一度だけ書き直す. 書いた時刻はそのまま. LLM の日記は書き直さない
-        lst = [x for x in S.diary_list() if x["day"] != sat.strftime("%Y-%m-%d")]
-        lst.append({"day": sat.strftime("%Y-%m-%d"), "t": 123.0, "text": "今日は一人で過ごした。\n一人の時間: 料理の練習を始めた／35分ほど", "src": "template"})
-        lst.append({"day": (sat - timedelta(days=1)).strftime("%Y-%m-%d"), "t": 99.0, "text": "LLM の日記", "src": "llm"})
-        store.save(store.wpath("diary.json"), sorted(lst, key=lambda x: x["day"]))
-        ps.pop("diary_fix_v1", None)
-        done = S.rewrite_diaries()
-        dd = {x["day"]: x for x in S.diary_list()}
-        assert sat.strftime("%Y-%m-%d") in done and dd[sat.strftime("%Y-%m-%d")]["t"] == 123.0
-        assert "始めた" not in dd[sat.strftime("%Y-%m-%d")]["text"]
-        assert dd[(sat - timedelta(days=1)).strftime("%Y-%m-%d")]["text"] == "LLM の日記"
-        assert S.rewrite_diaries() == [], "二度書き直した"
-        print("以前の日記の書き直し: OK |", len(done), "日")
         print("ALL OK")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

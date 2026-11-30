@@ -820,25 +820,6 @@ class Solo:
             self.note("diary", "日記をつけた", d["t"])
         return d
 
-    def rewrite_diaries(self, force=False):
-        """日記の組み立てを直したので, 以前の日記 (定型で書いたもの) を一度だけ書き直す. 以前の版で LLM が書いた日記 (src が template でないもの) はそのまま.
-        一人の時間の記録は新しい 500 件しか残らないので, その日の記録がまるごと残っている日だけ (足りない日は書き直さない).
-        force: 取りこぼしの仕事を払った (払った日も書き直す). 書き直した日の一覧を返す."""
-        ps = self.app.life.player_state()
-        if ps.get("diary_fix_v1") and not force:
-            return []
-        ps["diary_fix_v1"] = time.time()
-        self.app.life.save_player()
-        log = self.mylog()
-        oldest = None if len(log) < 500 else datetime.fromtimestamp(min(e["t"] for e in log)).date().isoformat()
-        done = []
-        for d in list(self.diary_list()):
-            if d.get("src") != "template" or (oldest and d["day"] <= oldest):
-                continue
-            self.write_diary(d["day"], regen=True)
-            done.append(d["day"])
-        return done
-
     @staticmethod
     def _template(items):
         if not items:

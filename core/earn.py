@@ -53,7 +53,6 @@ FAVORS = [("move", "引っ越しの手伝い", 4.0, 30), ("clean", "大掃除の
           ("plants", "留守中の植木の水やり", 0.5, 2), ("pc", "パソコンの設定", 1.0, 4), ("carry", "荷物運び", 1.5, 14)]
 FAVOR_KIND = {k: (k, n, h, t) for k, n, h, t in FAVORS}
 FAVOR_HEAVY = ("move", "carry")        # 力仕事: 猛暑・極寒は疲れが増える (S39. season.tire_mult)
-FAVOR_BY_LABEL = {n: k for k, n, h, t in FAVORS}
 # フリマ: 売れない種類 (食べ物・消耗品). 送料 (種類ごと). 手数料 10%
 FLEA_NG = ("food", "meal", "tea", "sweets", "medicine", "detergent")
 FLEA_SHIP = {"books": 230, "clothes": 450}         # 本は安い送り方で. ほかは 350
@@ -398,23 +397,6 @@ class Earn:
 
     def favor(self, fid):
         return next((f for f in self.favors() if f["id"] == fid), None)
-
-    def migrate_favors(self, now=None):
-        """以前から「頼まれている」もの (日時のすり合わせの前の形): 新しい流れ (トークの約束の欄で日時を決める) で答えられるように,
-        相手から都合を聞かれている形の約束にする (起動したとき一度. 期限が過ぎていれば, そのまま流れる)."""
-        app = self.app
-        now = now or time.time()
-        n = 0
-        for f in self.favors():
-            if f.get("appoint") or f["cid"] not in app.chars or f["until"] <= now:
-                continue
-            f.setdefault("kind", FAVOR_BY_LABEL.get(f["label"], "clean"))
-            app.appoint.favor_offer(f, now, legacy=True)
-            n += 1
-        fixed = app.appoint.fix_night_favors(now)        # 以前の作りで夜中になった頼まれごとの約束を, 同じ日の 10 時に (一度だけ当たる)
-        if n or fixed:
-            self.L.save_player()
-        return n
 
     def closeness(self, cid, st):
         """手伝いのお礼を考えるときの近さ (0〜1): 間柄 (連絡先 0・家に行ける仲 0.35・同居 0.7) + 好感度・信頼."""

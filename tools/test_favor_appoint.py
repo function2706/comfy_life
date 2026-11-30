@@ -1,6 +1,6 @@
 """頼まれごとを, 日時をすり合わせてから相手の家へ行く形で (core/appoint.py の favor_* と core/earn.py の favors).
 引っ越し (日時決め打ち)・大掃除など (案 / 都合を聞く)・植木の水やり (留守中に自分で行く)・当日・すっぽかし (重め)・流れる・
-日がずれる / 取りやめ・連絡先の段階でも相手の家・以前から頼まれていたもの・閉じていた間・対面で頼まれる (一時データ, 画像生成なし).
+日がずれる / 取りやめ・連絡先の段階でも相手の家・稼ぎ方の表示・閉じていた間・対面で頼まれる (一時データ, 画像生成なし).
 
     python tools/test_favor_appoint.py
 """
@@ -162,19 +162,13 @@ def main():
         assert seen <= {"offered", "cancelled"} and seen, seen
         print("日がずれる / 取りやめ:", sorted(seen))
 
-        # ---- 8. 以前から頼まれていたもの: 日時のすり合わせで答えられるように (都合を聞かれている形)
-        old = {"id": "fold", "cid": cid, "label": "大掃除の手伝い", "h": 3.0, "tire": 20, "t": now, "until": now + 86400}
-        E.favors().append(old)
-        assert E.migrate_favors(now) == 1 and old.get("appoint")
-        x = A.find(old["appoint"])
-        assert x["status"] == "offered" and x["ask"] and old["kind"] == "clean"
-        assert any("答えられるようになった" in it["text"] for it in C.load(cid)["items"])
-        assert E.migrate_favors(now) == 0, "二度は置き換えない"
-        # 稼ぎ方の「頼まれごと」は, 約束の状態を出す (トークの約束の欄へ案内)
+        # ---- 8. 稼ぎ方の「頼まれごと」は, 約束の状態を出す (トークの約束の欄へ案内)
+        f8, x = offer("clean")
+        x["ask"] = True                                  # 都合を聞かれている
         v = E.view(now)
-        row = next(r for r in v["favors"] if r["id"] == "fold")
-        assert row["appoint"] == x["id"] and "都合" in row["status_label"]
-        print("以前の頼まれごと・稼ぎ方の表示:", row["status_label"])
+        row = next(r for r in v["favors"] if r["id"] == f8["id"])
+        assert row["appoint"] == x["id"] and "都合" in row["status_label"], row
+        print("稼ぎ方の表示:", row["status_label"])
 
         # ---- 9. 閉じていた間の約束 (行動パターンの予定と同じ): 自動でひと通り済ませる
         f, x = offer("carry")
@@ -239,30 +233,6 @@ def main():
         assert len(set(seen)) >= 5, seen               # 毎日同じ時刻ではない
         print("依頼・頼まれごとは昼間のどこかで届く: OK | 届いた時刻 %d〜%d 時" % (min(seen), max(seen)))
 
-        # ---- 13. 以前の作りで夜中になった約束 (まだ済んでいない) は, 起動したとき同じ日の 10 時に読み替える. 二度は当たらない
-        k, name, h, tire = EA.FAVOR_KIND["move"]
-        f = {"id": "fold", "cid": cid, "kind": "move", "label": name, "h": h, "tire": tire, "t": now, "until": now + 4 * 86400}
-        E.favors().append(f)
-        x = A.favor_offer(f, now)
-        old = (datetime.fromtimestamp(now) + timedelta(days=3)).replace(hour=0, minute=1, second=51, microsecond=0)
-        x["t"] = old.timestamp()
-        x["made"] = x["t"] - 3 * 86400                 # 以前の作り: 頼まれた時刻 (0:01:51) のちょうど 3 日後
-        k2, name2, h2, tire2 = EA.FAVOR_KIND["clean"]   # あなたが夜中を返した約束 (ちょうど何日後でもない) は動かさない
-        f2 = {"id": "fmine", "cid": cid, "kind": "clean", "label": name2, "h": h2, "tire": tire2, "t": now, "until": now + 4 * 86400}
-        E.favors().append(f2)
-        x2 = A.favor_offer(f2, now)
-        x2["t"] = old.timestamp() + 1800
-        x2["made"] = now
-        n1 = A.fix_night_favors(now)
-        d = datetime.fromtimestamp(x["t"])
-        assert d.date() == old.date() and (d.hour, d.minute) == (10, 0), d
-        assert x2["t"] == old.timestamp() + 1800, "あなたが返した夜中の約束まで動いた"
-        assert f["until"] >= x["t"] + 86400
-        note = [m for m in C.load(cid)["items"] if m["who"] == "sys" and "からのことだった" in m["text"]]
-        assert len(note) == 1 and "10:00" in note[0]["text"], note
-        assert A.fix_night_favors(now) == 0
-        assert len([m for m in C.load(cid)["items"] if m["who"] == "sys" and "からのことだった" in m["text"]]) == 1
-        print("夜中の約束の読み替え (一度だけ): OK |", note[0]["text"])
         print("ALL OK")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
