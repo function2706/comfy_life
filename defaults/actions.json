@@ -2881,6 +2881,17 @@
   "home_only": true
  },
  {
+  "id": "ask_cook",
+  "name": "ご飯を作ってもらう",
+  "icon": "🍲",
+  "category": "お世話",
+  "when": "away=false, asleep=false, busy=false, outside=false, outing=false, with_mode=home|guest|visit",
+  "effects": {},
+  "pos": "",
+  "neg": "",
+  "reactions": []
+ },
+ {
   "id": "tuck_in",
   "name": "寝かしつける",
   "icon": "🌙",

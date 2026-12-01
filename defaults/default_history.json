@@ -68,6 +68,9 @@
   "ask_bday": [
    "10e8190825e2f04473caa269ab2be882"
   ],
+  "ask_cook": [
+   "9e7e96755fefbc1fdde5280b4493c80b"
+  ],
   "ask_live": [
    "65ff4b2ab6a3b09bee8056f1a968a0ab",
    "6bc70dbf61559fe845e687815b709f6b",
@@ -110,13 +113,13 @@
    "59fbe69e4d0dda9decd60daa38c8964b"
   ],
   "cafe": [
+   "c3672b28d2d399bccb4e6c467b80083c",
    "d4620d9690e8bc928b8bfed665032bf6",
    "89bf0f7ab985553e13953e181adbc4d1",
    "1a486a0c665bf8ca975a8af223cfa353",
    "79e7f19efebe74107215aab48b960921",
    "bbed5100be2c9441cb58207e686ec067",
-   "e1a4f024127fc93c931394a435650941",
-   "c3672b28d2d399bccb4e6c467b80083c"
+   "e1a4f024127fc93c931394a435650941"
   ],
   "call": [
    "91ad87cb394980c6aa32574f2cbbf7e5",
@@ -636,6 +639,9 @@
   "need_you": [
    "71bf4b5cf196dd946ddb53de6d1f462b",
    "3dadf6193a735e797f5e4afa48f4b92d"
+  ],
+  "offer_cook": [
+   "ff4fc732b5fc816baa3f42ef4f16c987"
   ],
   "peek_work": [
    "72e511fb244f71cb05206e3c0ff7ac36"

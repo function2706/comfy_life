@@ -353,6 +353,7 @@ class Presence:
             self.app.trace.add("approach", "候補なし (条件・間隔)", char["id"], now, apart=apart, force=force)
             return None
         a = random.choices(cands, [float(x.get("weight", 1)) * feel_weight(x, ctx) * self.like_weight(char, st, x, now)
+                                   * (self.app.cookby.offer_weight(char, st) if x.get("cook_offer") else 1.0)     # 「何か作ろうか？」(S72)
                                    for x in cands])[0]
         self.app.trace.add("approach", "働きかけ: %s" % a["id"], char["id"], now, cands=[x["id"] for x in cands], force=force)
         st.setdefault("ap_last", {})[a["id"]] = now

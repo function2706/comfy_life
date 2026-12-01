@@ -505,6 +505,8 @@ class Earn:
         else:
             kind, how = self.thanks_form(dv, dep)
             out["form"] = "meal" if kind in ("treat", "cook") else kind
+            if kind == "cook" and char:          # 手料理: 相手の腕で作ったものを, あなたも食べる (S72)
+                how += "（%s）" % app.cookby.thanks_meal(char, st, t)
             if kind == "together":               # 「今度一緒にどこか行こ」: 誘えば受けてもらいやすい (約束の date_promise)
                 st["date_promise"] = max(float(st.get("date_promise", 0)), t + 7 * 86400)
         app.save_state(cid)

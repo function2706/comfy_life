@@ -9,6 +9,8 @@
   たしなめる (改まる・反発) / 冗談めかして言う (仲が深ければ通じ, 浅いと嫌味). 変わるのは相手の値と, あなたが払うものだけ.
 - あなたの担当がたまっていると, 相手が代わりにやってくれる (帳簿では相手が尽くした) か, 責められる (機嫌の理由に).
 - さぼり癖 (slack 0〜1) は相手ごとの裏の値 (画面に出さない).
+- 夕飯 (S72): 「あなた / 相手 / 各自」から (st["cook_share"]. 家の汚れの 4 つとは別に持つ). 相手の担当にするときは,
+  ほかと同じく引き受けるか (料理の腕も効く). 毎日の動きは core/cookby.py.
 以前のセーブ: 分担は全部「気づいた方」, さぼり癖なしから (過去の家事にはさかのぼらない).
 """
 import random
@@ -18,6 +20,7 @@ from datetime import datetime
 from .home import PART_LABEL, PARTS
 
 WHO = ("me", "her", "either")
+COOK, COOK_LABEL = "cook", "夕飯"        # 夕飯の分担 (S72. either = 各自)
 SLACK_AT = 60          # 相手の担当がここまでたまると「さぼっている」
 MINE_AT = 70           # あなたの担当がここまでたまると, 相手が気にする
 CHOICES = {"overlook": "見逃して自分でやる", "ask": "お願いする", "scold": "たしなめる", "joke": "冗談めかして言う"}
@@ -95,11 +98,13 @@ class Chores:
         """同居相手と分担を話す (そばにいるとき). 相手の担当にするときだけ, 引き受けるか決める. 記録を返す."""
         app = self.app
         now = now or time.time()
-        if part not in PART_LABEL or who not in WHO:
+        if (part not in PART_LABEL and part != COOK) or who not in WHO:
             raise ValueError("分担が違います")
         char, st = self.partner()
         if not char or not app.bonds.together(char["id"]):
             raise ValueError("分担は、一緒に暮らしている相手とそばで話しましょう")
+        if part == COOK:
+            return self._share_cook(char, st, who, now)
         sh = self.share(st)
         extra = {"part": PART_LABEL[part]}
         if who != "her":
@@ -120,6 +125,31 @@ class Chores:
         app.save_state(char["id"])
         return {"entry": e, "ok": ok}
 
+    def _share_cook(self, char, st, who, now):
+        """夕飯の分担を話す: あなた・各自にするのはいつでも. 相手の担当にするときは, 引き受けるか (腕前が低いと渋る)."""
+        app = self.app
+        extra = {"part": COOK_LABEL}
+        if who != "her":
+            st["cook_share"] = who
+            app.cookby.daily(char, st, now)          # 今日の夕飯から (時刻はその日のうちで決め直す)
+            e = self._entry(char, st, now, None, "（夕飯は%sにした）" % ("自分が作ること" if who == "me" else "各自ですませること"), {})
+            app.save_state(char["id"])
+            return {"entry": e, "ok": True}
+        fv, neat, carer = self._fd(char, st)
+        p = st["params"]
+        pa = 0.35 + 0.3 * fv + carer * 0.2 + (p.get("mood", 50) - 50) / 200.0 - 0.4 * float(st.get("slack", 0)) \
+            + (app.cookby.skill(char, st) - 40) / 120.0
+        ok = random.random() < max(0.05, min(0.95, pa))
+        if ok:
+            st["cook_share"] = "her"
+            app.cookby.daily(char, st, now)
+        key = "share_yes" if ok else "share_no"
+        d = self._apply(char, st, {} if ok else {"mood": -1}, now, "share")
+        e = self._entry(char, st, now, key, "（%sを頼んだ）\n%s" % (COOK_LABEL, self.line(char, key, extra)), d)
+        app.trace.add("chores", "分担を話した", char["id"], now, part=COOK, ok=ok, pa=round(pa, 2))
+        app.save_state(char["id"])
+        return {"entry": e, "ok": ok}
+
     # ------------------------------------------------------------------ 毎日・時間の経過
     def daily(self, char, st, t):
         """日付が替わったとき (同居相手): 今日, 自分の担当をやる時刻を決める."""
@@ -129,6 +159,7 @@ class Chores:
         st["chores_plan"] = [{"part": k, "at": d0 + random.uniform(10, 20) * 3600}
                              for k, w in self.share(st).items() if w == "her"]
         st.pop("chores_asked", None)
+        self.app.cookby.daily(char, st, t)       # 夕飯の分担 (S72)
 
     def tick(self, char, st, now):
         """同居相手: 決めた時刻に自分の担当をやるか / あなたの担当がたまっていれば気にする / さぼりの知らせ."""
@@ -263,4 +294,5 @@ class Chores:
         if not char:
             return None
         return {"cid": char["id"], "name": char.get("name", ""),
-                "share": [{"id": k, "label": n, "who": self.share(st)[k]} for k, n, _ in PARTS]}
+                "share": [{"id": k, "label": n, "who": self.share(st)[k]} for k, n, _ in PARTS]
+                + [{"id": COOK, "label": COOK_LABEL, "who": self.app.cookby.share(st)}]}

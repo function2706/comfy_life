@@ -363,6 +363,7 @@ class Solo:
             self.note("meal", r["text"], done_t, id="e%d" % int(done_t * 1000), icon="🍳", name="自炊")
             meal = {"did": sl["dish"], "koi": sl.get("koi", 0), "kara": sl.get("kara", 0), "q": r["q"], "fail": r["fail"]}
         if here:
+            app.cookby.fed_her(cid, done_t)          # 夕飯があなたの担当の日は, これで済み (S72)
             try:
                 r = app.act("cook", cid, opts={"cooked": True, "meal": meal} if meal else {"cooked": True})
                 return {"text": "🍳 %sのぶんのご飯ができた" % name, "act": r}

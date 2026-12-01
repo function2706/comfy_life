@@ -160,6 +160,20 @@ HEALTH_MULT = {"stamina": (1.0, 0.85, 0.65, 0.35), "work": (1.0, 0.92, 0.75, 0.5
 MEDICINE = "cold_medicine"
 
 
+def quality(eff, diff):
+    """作った料理の出来ばえ (q 0.5〜1.2 くらい) と失敗: 腕前 eff と献立の難しさ diff の差で. 届かないほど崩れやすい.
+    あなたの自炊 (cook_at) も, 相手が作ってくれるご飯 (core/cookby.py) も, この式."""
+    short = max(0.0, diff - eff)
+    q = max(0.5, 0.75 + max(0.0, eff) / 200.0 * random.uniform(0.8, 1.2) - short / 200.0)
+    fail = random.random() < min(0.5, max(0.0, 0.22 - eff / 180.0) + short / 100.0)
+    return q, fail
+
+
+def fill(prof, fail):
+    """献立のお腹の満たし方 (使った食材の栄養の数から. 失敗すると少なめ)."""
+    return (30 + 10 * sum(prof.values())) * (0.6 if fail else 1.0)
+
+
 def _meal_label(t):
     h = datetime.fromtimestamp(t).hour
     return "朝ご飯" if 4 <= h < 10 else "昼ご飯" if 10 <= h < 15 else "夕ご飯" if 15 <= h < 22 else "夜食"
@@ -639,6 +653,9 @@ class Body:
         how = b.get("how") or "cook"
         try:
             if how == "cook":
+                made = self.app.cookby.routine(t)        # 夕飯が同居相手の担当なら, 相手が作ったものを (S72)
+                if made:
+                    return made, True
                 ok = [d for d in self.dishes() if d["ok"]]
                 if not ok:
                     meal = next((i for i in ITEM_MEALS if self.app.items.count(i) > 0), None)
@@ -685,8 +702,8 @@ class Body:
         if used is None:
             used = self.take(did)
         prof = _nut_of(used)
-        q = max(0.5, 0.75 + max(0.0, eff) / 200.0 * random.uniform(0.8, 1.2) - short / 200.0) * q_mult
-        fail = random.random() < min(0.5, max(0.0, 0.22 - eff / 180.0) + short / 100.0)
+        q, fail = quality(eff, d[3])
+        q *= q_mult
         nutri = {k: 13.0 * w * q * (0.8 if fail else 1.0) for k, w in prof.items()}
         self.app.life.train("cook", 0.6 * (1.3 if first or short > 0 else 1.0))      # 慣れないもの・背伸びしたものほど身につく
         if dirty:
@@ -699,9 +716,16 @@ class Body:
             notes.append("うまくいかず、味がいまいちだった" if short > 15 else "少し焦がしてしまった")
         if b["cooked"][did] == FAMILIAR and d[3] > BASIC:
             notes.append("%sは作り慣れてきた" % d[1])
-        r = self._eat(t, "cook", d[1], nutri, (30 + 10 * sum(prof.values())) * (0.6 if fail else 1.0) * min(1.0, q_mult + 0.05),
-                      note="。".join(notes))
+        r = self._eat(t, "cook", d[1], nutri, fill(prof, fail) * min(1.0, q_mult + 0.05), note="。".join(notes))
         return dict(r, q=round(q, 3), fail=fail)
+
+    def eat_made(self, t, label, did, q, fail, used=None, note=""):
+        """誰かが作ってくれた献立を食べる (S72): 出来ばえ q・失敗 fail は作った人の腕前から (quality). used: 使った食材
+        (無ければ献立の枠の最初の候補で栄養を見る). 作り慣れ・料理のスキルは動かない (作ったのはあなたではない)."""
+        d = next(x for x in DISHES if x[0] == did)
+        prof = _nut_of(used or [self._opts(s)[0] for s in d[2]])
+        nutri = {k: 13.0 * w * q * (0.8 if fail else 1.0) for k, w in prof.items()}
+        return self._eat(t, "made", label, nutri, fill(prof, fail), note=note)
 
     def eat_item_at(self, iid, t):
         self.app.items.add(iid, -1)

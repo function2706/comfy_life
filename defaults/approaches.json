@@ -358,6 +358,14 @@
   "ignore": {"text": "（{name}からの「今どこ？」に、既読がついたまま返していない）", "effects": {"mood": -4, "trust": -2, "loneliness": 5}}
  },
  {
+  "id": "offer_cook", "label": "ご飯を作ろうかと言ってきた", "icon": "🍳", "cook_offer": true,
+  "when": "player_hungry=true, cook_ok=true, asleep=false, busy=false, away=false, outing=false, phase!=midnight", "weight": 2, "cooldown_h": 6,
+  "text": "{call}、お腹すいてませんか？ {fp}、何か作りましょうか？", "pos": "looking at viewer, gentle smile, head tilt", "neg": "",
+  "accept": {"label": "お願い", "action": "ask_cook", "text": ""},
+  "later": {"label": "大丈夫", "text": "そうですか。お腹がすいたら言ってくださいね。", "effects": {}},
+  "ignore": {"text": "（{name}は返事を待っていたが、そのまま台所には立たなかった）", "effects": {"mood": -1}}
+ },
+ {
   "id": "worry_you", "label": "顔色が悪いのに気づいた", "icon": "🤒", "when": "player_sick>=1, asleep=false, busy=false", "weight": 4, "cooldown_h": 8,
   "text": "{call}、なんだか顔色が悪くないですか……？", "pos": "worried, looking at viewer, concerned", "neg": "",
   "accept": {"label": "実は少し……", "text": "やっぱり。無理しないで、今日は休んでください。{fp}、お粥でも作りましょうか？",

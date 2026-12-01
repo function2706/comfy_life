@@ -67,6 +67,7 @@ from . import aircon as aircon_mod
 from . import ambience as ambience_mod
 from . import tv as tv_mod
 from . import taste as taste_mod
+from . import cookby as cookby_mod
 from . import geo as geo_mod
 from . import chat as chat_mod
 from . import home as home_mod
@@ -225,6 +226,7 @@ class App:
         self.aircon = aircon_mod.Aircon(self)           # 同居のエアコン争い (S58)
         self.ambience = ambience_mod.Ambience(self)     # 音楽・お香 / アロマ (部屋の設定. S61)
         self.taste = taste_mod.Taste(self)              # 相手の食の好み・作ってあげたご飯の受け止め (S55)
+        self.cookby = cookby_mod.CookBy(self)           # ご飯を作ってもらう (S72)
         self.tv = tv_mod.TV(self)                       # テレビの番組表と連続ドラマ (S61 段 2)
         self.quarrel = quarrel_mod.Quarrel(self)      # 意見が割れる・言い争い・仲直り
         self.chores = chores_mod.Chores(self)         # 同居相手との家事の分担
@@ -1064,8 +1066,8 @@ class App:
                 s["outfit"] = char.get("outfit_outing") or char.get("outfit_default", "")
             s["outfit"] = s["outfit"] or base["outfit"]
             s["until"] = ov["until"]
-            return self._apply_dress(char, st, s, dt)
-        return self._apply_dress(char, st, base, dt)
+            return self._apply_dress(char, st, self.cookby.scene(st, s, dt.timestamp()), dt)
+        return self._apply_dress(char, st, self.cookby.scene(st, base, dt.timestamp()), dt)
 
     def phase_at(self, dt):
         mins = dt.hour * 60 + dt.minute
@@ -1114,6 +1116,7 @@ class App:
         ctx.update(self.player_ctx())                          # player_gender / player_age / player_has_job / player_likes
         ctx["player_sick"] = self.body.level()                 # あなたの体調 (0〜3. そばにいれば顔色で分かる)
         ctx["player_hungry"] = self.body.rec()["satiety"] < 30                    # 反応を確率で分けたいとき用 (例: sk_cook<30, roll<50)
+        ctx["cook_ok"] = False if ctx["apart"] else self.cookby.can_offer(char, st, dt.timestamp())   # 相手が作ってくれる所・材料 (S72)
         # 体感 (S59): そばにいるときだけ. 外は外の気温, 家の中はその家の室温 (冷暖房しだい). その日の極端さと天気は離れていても
         ctx["feel"] = "" if ctx["apart"] else season_mod.feel(
             self, char, dt, inside=None if self.outside_with(char["id"], dt.timestamp()) else self.wardrobe.ac_of(char, dt))
@@ -1246,6 +1249,8 @@ class App:
             changed = True
         if self.bonds.living() == cid:
             self.chores.tick(char, st, now)    # 同居相手の家事 (自分の担当・あなたの担当を気にする・さぼりの知らせ)
+        if self.cookby.tick(char, st, now):    # 作ってもらっているご飯ができた・分担の夕飯 (S72)
+            changed = True
         if self.bonds.living() == cid or self.bonds.mode(cid, now) == "guest":
             self.aircon.tick(char, st, now)    # 部屋の暑さ・寒さで冷暖房を言ってくる / 変える / 我慢する (S58. 来ている相手も S61)
         if self.bonds.living() == cid or self.bonds.mode(cid, now) in ("guest", "visit"):
@@ -1719,6 +1724,8 @@ class App:
             aid, opts = "go_home", dict(opts, taxi=True)
         if aid == "cook" and not opts.get("cooked"):        # ご飯を作る (S74): まず料理の時間. 出来上がったら solo.cook_tick がここへ
             return self._cook_for(cid, opts)
+        if aid == "ask_cook":                               # ご飯を作ってもらう (S72. 相手からの申し出に応じたときも)
+            return self.cookby.ask(cid, invited=bool(opts.get("approach")))
         with self.lock:
             char = self.char(cid)
             cid = char["id"]

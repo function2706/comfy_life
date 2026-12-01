@@ -132,6 +132,9 @@ def all_keys(actions, minigames, approaches=()):
     from .taste import LINES as TASTE_LINES, SCENE_LABEL as TASTE_SCENES     # 作ってあげたご飯の受け止め・好物を聞く・台所を借りる (S55)
     for k, t in TASTE_LINES.items():
         out[k] = {"scene": "料理 / %s" % TASTE_SCENES[k], "when": "", "text": t}
+    from .cookby import LINES as CB_LINES, SCENE_LABEL as CB_SCENES     # ご飯を作ってもらう: 引き受ける・断る・分担の夕飯・できた (S72)
+    for k, t in CB_LINES.items():
+        out[k] = {"scene": "料理 / %s" % CB_SCENES[k].split(" / ", 1)[1], "when": "", "text": t}
     from .home import LINES as HOME_LINES, SCENE_LABEL as HOME_SCENES     # 家の様子への反応 (招いた相手・同居相手)
     for k, t in HOME_LINES.items():
         out[k] = {"scene": "家の様子 / %s" % HOME_SCENES[k], "when": "", "text": t}
