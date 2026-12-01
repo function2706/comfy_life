@@ -135,9 +135,10 @@ class Dine:
         lab = app.places.label(place)
         if w > 0:
             text = "（%sは混んでいて、入るまで%d分ほど待つことになった）" % (lab, max(1, round(w)))
-            if cid:
-                char = app.chars[cid]
-                text += "\n「%s」" % self._line(char, "dine.wait")
+            if cid:                            # 着いたときの記録の文に足すので, {fp} / {call} はここで置き換える
+                char, st = app.chars[cid], app.state(cid)
+                dt = datetime.fromtimestamp(now)
+                text += "\n「%s」" % app.format_text(self._line(char, "dine.wait"), char, app.scene_at(char, st, dt), dt)
         else:
             text = "（%sにはすぐ入れた）" % lab
         self._stage_ov(d, now)
