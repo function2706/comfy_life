@@ -4522,6 +4522,9 @@
   ],
   "cookby.mine": [
    "夕飯、{call}の番だったはずだけど"
+  ],
+  "cookby.stock_ate": [
+   "{dish}、もらった。言っておくわ"
   ]
  }
 }

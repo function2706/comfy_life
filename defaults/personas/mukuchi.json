@@ -4533,6 +4533,9 @@
   ],
   "cookby.mine": [
    "……夕飯、まだ？"
+  ],
+  "cookby.stock_ate": [
+   "……{dish}、ひとつ食べた"
   ]
  }
 }

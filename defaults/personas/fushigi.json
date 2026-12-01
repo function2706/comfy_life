@@ -4491,6 +4491,9 @@
   ],
   "cookby.mine": [
    "{call}、夕飯って、今日は来ないの？"
+  ],
+  "cookby.stock_ate": [
+   "作り置きの{dish}、ひとつ食べた。{call}の味がした"
   ]
  }
 }
