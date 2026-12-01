@@ -183,6 +183,13 @@ def main():
         r = S.cook_tick(t0 + sl["need"] * 60 + 5)
         assert r and r["act"]["entry"]["action"] == "cook" and not S.cooking(), r
         assert I.count("cabbage") == 2 and st["params"]["satiety"] > sat0, "出来上がって食べてもらった"
+        # 手伝いを申し出るのは, 好意 (と献身度・世話焼き) が高いほど. 低ければまず言わない
+        helps = {}
+        for aff in (95.0, 5.0):
+            st["params"]["affection"] = aff
+            helps[aff] = sum(S._cook_line("hina", time.time(), "wait")["action"] == "_cook_help" for _ in range(60))
+        st["params"]["affection"] = 60.0
+        assert helps[95.0] > helps[5.0] + 5, helps
         # 途中でやめる
         st["cooldowns"] = {}
         app.act("cook", "hina")

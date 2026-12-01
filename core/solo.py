@@ -278,9 +278,10 @@ class Solo:
         app = self.app
         char, st = app.chars[cid], app.state(cid)
         pm = st["params"]
-        if what == "wait" and random.random() < min(0.6, max(0.0, (float(app.traits(char).get("attach", 1.0)) - 0.6) * 0.5
-                                                         + (float(pm.get("affection", 50)) - 50) / 120.0)):
-            what = "help"
+        if what == "wait" and random.random() < min(0.6, max(0.0, 0.15 + 0.15 * app.attach.factor(char, st, "devotion")
+                                                         + 0.2 * (float(app.traits(char).get("carer", 0.5)) - 0.5)
+                                                         + (float(pm.get("affection", 50)) - 50) / 150.0)):
+            what = "help"              # 献身度・世話焼き (carer)・好意が高いほど, 手伝いを申し出る (申し出るだけ)
         name = char.get("name", "")
         line = app.persona_text(char, "cook." + what) or LINES["cook." + what]
         text = "（%sが台所をのぞきに来た）「%s」" % (name, line) if what == "peek" else "「%s」" % line
