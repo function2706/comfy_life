@@ -1286,14 +1286,35 @@ class App:
                           "pos": "" if refused else act.get("pos", ""), "neg": act.get("neg", "")})
         if reaction and (reaction.get("pos") or reaction.get("neg")):
             parts.append({"src": "反応", "pos": reaction.get("pos", ""), "neg": reaction.get("neg", "")})
+        feet = self._feet_part(scene, join_tags(p["pos"] for p in parts))
+        if feet:
+            parts.append(feet)
         parts = [p for p in parts if p["pos"] or p["neg"]]
         pos = join_tags(p["pos"] for p in parts)
+        if feet:                                  # 家の中で全身:服の文に混ざった靴の語は描かない (スリッパは残す)
+            pos = ", ".join(t for t in split_tags(pos) if not (wardrobe_mod.SHOE_RE.search(t) and not self.SLIPPER_RE.search(t)))
         pos = self._blush_by_shyness(pos, st, parts)
         rm = {t.lower() for t in scene.get("remove_tags") or []}
         if rm:   # ミニゲームの段階で外したもの (例: hair ribbon) を外見プロンプトからも除く
             pos = ", ".join(t for t in split_tags(pos) if t.lower() not in rm)
             parts.append({"src": "除外", "pos": "", "neg": "（除外）" + ", ".join(sorted(rm))})
         return pos, join_tags(p["neg"] for p in parts if p["src"] not in ("除外", "照れ")), parts
+
+    # 家の中で全身が写る絵の足元 (靴の指定が無いと, Illustrious は靴を履かせがち). ソックス・タイツの部品が無ければ裸足
+    FEET_RE = re.compile(r"\b(full body|feet|foot focus|soles)\b", re.I)
+    LEGWEAR_RE = re.compile(r"\b(socks?|kneehighs|thighhighs|thigh-highs|thigh highs|pantyhose|stockings?|tights|leggings|legwear|barefoot)\b", re.I)
+    SLIPPER_RE = re.compile(r"\bslippers?\b", re.I)
+    FEET_NEG = "shoes, sneakers, boots, high heels, loafers"
+
+    def _feet_part(self, scene, pos):
+        """家の中 (外出でない・屋外の場面でない) で全身が写るなら, 足元の部品: 靴は描かず (neg), 脚に何も無ければ裸足.
+        外にいるときは今までどおり (靴の部品・一式の靴を描く). 当たらなければ None."""
+        tags = split_tags(pos)
+        if scene.get("outing") or not any(self.FEET_RE.search(t) for t in tags) or any(t.lower() in ("outdoors", "street") for t in tags):
+            return None
+        slip = any(self.SLIPPER_RE.search(t) for t in tags)
+        bare = not slip and not any(self.LEGWEAR_RE.search(t) for t in tags)
+        return {"src": "足元（家の中）", "pos": "barefoot" if bare else "", "neg": "" if slip else self.FEET_NEG}
 
     BLUSH_TAGS = ("blush", "light blush", "full-face blush")
     BLUSH_MIN, BLUSH_MID, BLUSH_FULL = 30.0, 55.0, 80.0

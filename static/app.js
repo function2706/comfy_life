@@ -1580,7 +1580,8 @@ function coordComposer(t, d, parts) {
     else if (row === 'acc') {
       const n = ACC_KEYS.filter((k) => cd[k]).length;
       body = [...ACC_KEYS.filter((k) => cd[k]).map((k) => chip(k)), n < ACC_KEYS.length ? (has('acc') ? plus('acc', '＋') : h('span', { class: 'muted small' }, '持っていない')) : ''];
-    } else body = [cd[row] ? chip(row) : has(row) ? plus(row, '＋') : h('span', { class: 'muted small' }, '持っていない')];
+    } else if (row === 'legwear' && !cd[row]) body = [h('span', { class: 'muted small', title: '家で全身が写るときは裸足で描きます' }, '裸足'), has(row) ? plus(row, '＋') : ''];
+    else body = [cd[row] ? chip(row) : has(row) ? plus(row, '＋') : h('span', { class: 'muted small' }, '持っていない')];
     return h('div', { class: 'coord-row' + (why ? ' off' : '') }, h('span', { class: 'coord-lab muted small' }, row === 'set' ? 'プリセット' : slotName(row)), h('span', { class: 'coord-val' }, ...body));
   });
   const gap = Object.keys(cd).length ? coordGap(cd) : [];
@@ -1596,7 +1597,7 @@ function coordComposer(t, d, parts) {
     gap.length ? h('div', { class: 'small coord-gap' }, `※ ${gap.join('・')}組み合わせです`) : '',
     h('div', { class: 'row', style: 'margin-top:4px;flex-wrap:wrap' },
       coordAsk(t, d),
-      h('span', { class: 'muted small', style: 'margin-left:8px' }, '靴は外にいるときだけ、ランジェリーは上に何も着ていないときだけ絵に出ます')));
+      h('span', { class: 'muted small', style: 'margin-left:8px' }, '靴は外にいるときだけ（家の中ではソックス・タイツか裸足）、ランジェリーは上に何も着ていないときだけ絵に出ます')));
 }
 // 服の棚で選んだ服の操作 (お願い): 部品・ドレス類・コスプレはコーデに入れる・外す. 一式 (組み合わせられない服) は着てもらう. アウターは見るだけ
 function dressDetail(t, d, o) {
