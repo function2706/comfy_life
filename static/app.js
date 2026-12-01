@@ -1009,6 +1009,7 @@ function openMeal() {
     const many = n > 1 && d.ok;          // まとめて作る (S77)
     return row(h('span', {}, d.name, h('span', { class: 'muted small' }, `　${d.genre_label}`)),
       h('span', {}, ...d.slots.map((x, i) => h('span', { class: x.use ? '' : 'down' }, (i ? '・' : '') + (x.use || `✗${x.label}`))),
+        ...(d.tools || []).map((x) => h('span', { class: 'down' }, `・✗${x}`)),
         `（${d.hint || 'ふつう'}・目安 ${d.base}分）`),
       many && !d.stock_ok ? h('button', { class: 'btn small ghost', disabled: true }, '作り置きに向かない')
         : many && d.max_n < n ? h('button', { class: 'btn small ghost', disabled: true, title: '食材が足りません' }, `${d.max_n}回分まで`)
@@ -1044,7 +1045,7 @@ function openMeal() {
         h('div', { class: 'kind-tabs meal-filter', title: '1回分を食べて、残りは作り置きにします' }, h('span', { class: 'muted small' }, 'まとめて作る：'),
           ...Array.from({ length: M.stock_max || 6 }, (_, i) => chip(F.n === i + 1, `${i + 1}回分`, () => { F.n = i + 1; }))),
         shown.length ? shown.map(dishRow) : h('p', { class: 'muted small' }, F.can ? 'いまの食材で作れる献立はありません。' : '該当する献立はありません。'),
-        h('p', { class: 'hint' }, '献立ごとに要る食材を 1 回分ずつ使います（「〜のどれか」は持っているものから）。✗ は足りない食材で、「足りない物をリストへ」で買うものリストに入れられます。作り始めると料理中になり、出来上がったら食べます（「目安」はレシピの時間、「〇分ほど」はあなたの見込み。実際には前後し、腕前が低い・初めてのうちは手間取ってのびやすく、慣れるほどぶれが小さくなります）。始めてすぐにやめれば食材はしまえますが、途中でやめると作りかけは食べられません。')) : '',
+        h('p', { class: 'hint' }, '献立ごとに要る食材を 1 回分ずつ使います（「〜のどれか」は持っているものから）。✗ は足りない食材で、「足りない物をリストへ」で買うものリストに入れられます。作り始めると料理中になり、出来上がったら食べます（「目安」はレシピの時間、「〇分ほど」はあなたの見込み。実際には前後し、腕前が低い・初めてのうちは手間取ってのびやすく、慣れるほどぶれが小さくなります）。始めてすぐにやめれば食材はしまえますが、途中でやめると作りかけは食べられません。献立によっては、ガスコンロ・炊飯器・オーブントースターが要ります（家電量販店で買えます。✗ で出ます）。')) : '',
       M.home && (M.stock || []).length ? h('div', { class: 'pgroup' }, h('h4', {}, '作り置き'),
         M.stock.map((x) => row(`${x.name}${x.n ? ` ×${x.n}` : ''}${x.bag ? `（カバンにお弁当 ×${x.bag}）` : ''}`, x.word,
           h('span', { class: 'row', style: 'gap:4px;flex-wrap:wrap' },
@@ -2299,7 +2300,7 @@ function phonePanel() {
 const PLACE_LABEL = (id) => ((S.view.outdoor || {}).places || {})[id] ? `${S.view.outdoor.places[id].icon}${S.view.outdoor.places[id].label}` : id;
 // 買うものリスト: 品物の一行 (リストに入れる数 −/＋ と 常備 −/＋). 持ち物タブとリストのウィンドウで同じ形
 const SL_GROUPS = [['food', '🥕 食材', ['food']], ['meal', '🍱 お弁当・飲み物', ['meal']], ['tea', '☕ お茶・おやつ', ['tea', 'sweets']], ['daily', '🧴 日用品・薬', ['detergent', 'medicine']],
-  ['book', '📚 本・教材', null], ['clothes', '👗 服', ['outfit']], ['gift', '🎁 小物・プレゼント', null]];
+  ['book', '📚 本・教材', null], ['clothes', '👗 服', ['outfit']], ['gift', '🎁 小物・プレゼント', null], ['appliance', '🔌 家電', ['appliance']]];
 const slGroup = (it) => (SL_GROUPS.find(([, , ks]) => ks && ks.includes(it.kind)) || (String(it.kind).startsWith('book') ? SL_GROUPS[4] : SL_GROUPS[6]))[0];
 // 品物を種類の見出しで分けて並べる (S71). 食材は主食・野菜・肉・魚・卵… に分ける. 見出しを押すと畳む
 // (S.fold[key] に覚える. 描き直しても戻らない). 種類が 1 つだけなら見出しは出さない. it0: 行 → 品物 (リストの行など)

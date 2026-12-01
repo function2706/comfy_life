@@ -73,6 +73,12 @@ _C = [
     ("clothes", "自分の服", "👕", "clothes", 4000, ["mall", "shopping_street", "boutique", "used_clothes", "sports_shop"], ["fashion"], False),
     ("novel", "小説", "📖", "goods", 1200, ["bookstore", "station", "mall", "convenience"], ["books"], True),
     ("bicycle", "自転車", "🚲", "vehicle", 25000, ["mall", "electronics"], ["practical"], False),
+    # 台所の家電 (献立ごとに要る. core/body.py の kitchen_need. 一台だけ. 買うと家に届く)
+    ("stove", "ガスコンロ", "🔥", "appliance", 15000, ["electronics", "mall"], [], False),
+    ("rice_cooker", "炊飯器", "🍚", "appliance", 8000, ["electronics", "mall"], [], False),
+    ("microwave", "電子レンジ", "♨️", "appliance", 10000, ["electronics", "mall"], [], False),
+    ("toaster", "オーブントースター", "🍞", "appliance", 4000, ["electronics", "mall"], [], False),
+    ("fridge", "冷蔵庫", "🧊", "appliance", 38000, ["electronics"], [], False),
     ("car", "中古車", "🚗", "vehicle", 800000, ["car_dealer"], [], False),
     ("flowers", "花束", "💐", "goods", 2500, ["shopping_street", "station"], ["flowers"], True),
     ("plush", "ぬいぐるみ", "🧸", "goods", 3000, ["mall", "amusement"], ["cute"], True),
@@ -134,7 +140,8 @@ PRACTICE_BOOK = {"talk": "book_talk", "touch": "book_touch", "cook": "book_cook"
                  "write": "book_write"}
 
 
-FREE_KINDS = ("vehicle", "clothes")      # 場所に縛られない品 (乗り物は置き場所を geo が持つ. 自分の服は家の服)
+FREE_KINDS = ("vehicle", "clothes", "appliance")      # 場所に縛られない品 (乗り物は置き場所を geo が持つ. 自分の服は家の服. 家電は家に届く)
+KITCHEN = ("stove", "rice_cooker", "microwave", "toaster", "fridge")     # 台所の家電 (以前のセーブには揃っていた扱い)
 BAG_CAP = 10                             # カバンに入る大きさの合計 (数字は画面に出さない)
 READING_SIZE = 1                         # 読みかけの本
 SIZE_KIND = {"food": 3, "goods": 3, "outfit": 3}       # 種類ごとの大きさ (無ければ 1 = 小)
@@ -184,6 +191,10 @@ class Items:
         ps.setdefault("stock", {})
         ps.setdefault("bag", {})
         ps.setdefault("bag_bought", {})
+        if not ps.get("appl_v"):               # 遡及 (一度だけ): 家電の前のセーブは, 台所の家電が揃っていた扱い (それで料理できていた)
+            for i in KITCHEN:
+                ps["items"][i] = max(1, int(ps["items"].get(i, 0)))
+            ps["appl_v"] = 1
         if any(o in pool for pool in (ps["items"], ps["bag"], ps["bag_bought"], ps["shop_list"], ps["stock"]) for o in OLD_FOODS):
             self._split_old_foods(ps)
         if ps["bag_bought"] and self._loc() is None and self.home():
@@ -440,7 +451,7 @@ class Items:
             if strict and not it["essential"]:
                 missed.append("借金があるので、%sは見送った" % it["name"])
                 continue
-            if it["kind"] == "vehicle":           # 乗り物: 一台だけ. 車は免許が要る
+            if it["kind"] in ("vehicle", "appliance"):     # 乗り物・家電: 一台だけ. 車は免許が要る
                 if self.count(iid) > 0:
                     missed.append("%sはもう持っている" % it["name"])
                     ps["shop_list"].pop(iid, None)
@@ -451,7 +462,7 @@ class Items:
                 want = 1
             for _ in range(int(want)):
                 if random.random() < 0.12:
-                    alt = self._substitute(it, place) if random.random() < 0.15 + 0.45 * thrift else None
+                    alt = self._substitute(it, place) if random.random() < 0.15 + 0.45 * thrift and it["kind"] != "appliance" else None
                     if alt and ps["money"] >= alt["price"]:          # 品切れ: 代わりの品を選ぶ (同じ使い道のもの)
                         ps["money"] -= alt["price"]
                         self.app.life.ledger(t, -alt["price"], "food" if alt["kind"] in FOOD_KINDS else "shopping", alt["name"])
@@ -477,7 +488,7 @@ class Items:
                     self.app.geo.save()
                 bought.append({"id": iid, "name": it["name"], "icon": it["icon"], "price": price})
                 ps["shop_list"][iid] = ps["shop_list"].get(iid, 0) - 1
-                if ps["shop_list"][iid] <= 0:
+                if ps["shop_list"][iid] <= 0 or it["kind"] in ("vehicle", "appliance"):     # 一台だけの品は, 買えばリストから外す
                     ps["shop_list"].pop(iid, None)
         if held:
             missed.append("%sが近いので、%sは見送った" % (why, "・".join(held)) if why == "家賃" else

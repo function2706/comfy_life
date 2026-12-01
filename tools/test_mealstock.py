@@ -8,6 +8,9 @@
 - 相手に出す: 時間はかからない. 2 つ以上なら二人で食べ, 1 つなら相手のぶんだけ. 受け止めは作ったご飯と同じ形
 - 同居相手: 留守の食事どきに作り置きを食べることがある (食事どきごとに一度だけ). 一緒になったら言うか黙っているか
 - 閉じて開き直す: 作り置きは残る. 出来上がりを二度見ても増えない
+- 台所の家電: 献立ごとに要る (炊飯器・オーブントースター・ガスコンロ)・無ければ作れず買う品に出る・相手の家では確かめない.
+  新しいセーブは備え付けのガスコンロだけ / 以前のセーブは揃っていた扱い (一度だけ). 一台だけ買う. 冷蔵庫が無いと作り置きは
+  その日のうちくらい. 温め直せないと冷たいまま (少し落ちる)
 
     python tools/test_mealstock.py
 """
@@ -56,7 +59,7 @@ def main():
         def reset():
             if P.rec().get("mode") != "none":
                 P.back()
-            I.ps()["items"] = {}
+            I.ps()["items"] = {k: 1 for k in items_mod.KITCHEN}
             I.ps()["bag"] = {}
             b["stock"] = []
             b["satiety"] = 30.0
@@ -291,6 +294,56 @@ def main():
         v = app2.body.view()
         assert v["stock"][0]["name"] == "カレーライス" and v["stock_max"] == body_mod.STOCK_MAX
         print("開き直す: OK")
+
+        # ---- 9. 台所の家電
+        assert I.ps()["appl_v"] == 1 and I.count("stove") == 1, "新しいセーブは備え付けのガスコンロ"
+        reset()
+        need = {d[0]: body_mod.kitchen_need(d[0]) for d in body_mod.DISHES}
+        assert need["tkg"] == ["rice_cooker"] and need["toast"] == ["toaster"] and set(need["toast_egg"]) == {"toaster", "stove"}
+        assert need["sandwich"] == [] and need["kake_udon"] == ["stove"] and set(need["curry"]) == {"rice_cooker", "stove"}
+        fill("curry")
+        fill("toast")
+        I.ps()["items"].pop("rice_cooker")
+        d = {x["id"]: x for x in B.dishes()}
+        assert not d["curry"]["ok"] and d["curry"]["tools"] == ["炊飯器"] and "炊飯器" in d["curry"]["why"], d["curry"]
+        assert any(m["buy"] == "rice_cooker" for m in d["curry"]["missing"]) and d["toast"]["ok"]
+        raises(lambda: B.cook("curry", time.time()), "炊飯器")
+        assert not B.can_make("curry")["ok"] and B.can_make("curry", kitchen=False)["ok"], "相手の家では家電を確かめない"
+        text, ok = B.routine_meal({"do": "meal", "how": "cook"}, time.time())
+        assert ok and "カレー" not in text, text
+        # 以前のセーブ: 揃っていた扱い (一度だけ)
+        ps = I.ps()
+        ps.pop("appl_v")
+        ps["items"] = {"rice": 3}
+        I.ps()
+        assert all(I.count(k) == 1 for k in items_mod.KITCHEN) and ps["appl_v"] == 1
+        ps["items"].pop("fridge")
+        I.ps()
+        assert not I.count("fridge"), "二度は配らない"
+        # 買う: 一台だけ
+        I.ps()["shop_list"] = {"fridge": 2}
+        random.seed(3)
+        for _ in range(6):
+            I.shop("electronics", 1.0, time.time())
+            if I.count("fridge"):
+                break
+        assert I.count("fridge") == 1 and "fridge" not in I.ps()["shop_list"], (I.count("fridge"), I.ps()["shop_list"])
+        I.ps()["shop_list"] = {"fridge": 1}
+        r = I.shop("electronics", 1.0, time.time())
+        assert I.count("fridge") == 1, "一台だけ"
+        raises(lambda: I.bag_put("fridge"), "カバンに入れるもの")
+        # 冷蔵庫が無いと, 作り置きはその日のうちくらい / 温め直せないと冷たいまま
+        reset()
+        I.ps()["items"].pop("fridge")
+        e = B.stock_add("curry", now, 0.9, False, [["rice", "potato", "carrot", "onion", "pork"]])
+        assert not e["fridge"] and abs(e["base"] - (body_mod.KEEP_CAT["meat"] + 0.5) * body_mod.NO_FRIDGE) < 1e-6, e
+        assert B.stock_word(e, now + 0.5 * 86400) == "そろそろ食べたほうがよさそう" and B.stock_word(e, now + 0.8 * 86400) == "傷んでいるかもしれない"
+        I.ps()["items"].pop("microwave")
+        I.ps()["items"].pop("stove")
+        e["t"] = time.time() - 600
+        r = B.eat("stock", e["sid"])
+        assert "冷たいまま" in r["text"], r
+        print("台所の家電: OK |", d["curry"]["why"], "|", r["text"])
         print("ALL OK")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

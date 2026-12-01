@@ -17,6 +17,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from core import engine, store  # noqa: E402
+from core.items import KITCHEN  # noqa: E402
 from testclock import fix_noon  # noqa: E402
 
 fix_noon(engine)
@@ -28,6 +29,7 @@ def main():
     store.DATA = tmp
     try:
         app = engine.App()
+        app.items.ps()["items"].update({k: 1 for k in KITCHEN})      # 台所の家電を揃えてから (新しいセーブはガスコンロだけ)
         app.save_settings({"auto_generate": False})
         B, L, I = app.body, app.life, app.items
         now = time.time()
@@ -68,11 +70,11 @@ def main():
         assert "初めて" in ds["curry"]["hint"] and "難しそう" in ds["nabe"]["hint"] and "難しそう" not in ds["rice"]["hint"], ds
         # どの献立も, 枠ごとの候補の先頭だけで作れる (候補の書き方の確かめ)
         for d in body_mod.DISHES:
-            I.ps()["items"] = {}
+            I.ps()["items"] = {k: 1 for k in KITCHEN}
             fill(d[0])
             assert next(x for x in B.dishes() if x["id"] == d[0])["ok"], d[0]
         # 足りない食材: 何が足りないかと, 買うものリストに入れる品 (候補のうち 1 回分が安いもの)
-        I.ps()["items"] = {}
+        I.ps()["items"] = {k: 1 for k in KITCHEN}
         fill("curry")
         I.add("onion", -1)
         I.add("pork", -1)
@@ -123,7 +125,7 @@ def main():
         assert B._skill_for("curry") > B._skill_for("stirfry"), "作り慣れた献立のほうが腕前が出る"
         # 自動で作るとき (行動パターン) は, 作り慣れたもの・腕前に合ったものを選ぶ
         b["nutri"] = {"staple": 30.0, "protein": 30.0, "veg": 30.0}
-        I.ps()["items"] = {}
+        I.ps()["items"] = {k: 1 for k in KITCHEN}
         fill("curry")
         pick = B.best_dish([d for d in B.dishes() if d["ok"]])
         assert pick["id"] == "curry", pick
@@ -132,7 +134,7 @@ def main():
         b["meals"] = [{"t": 1, "how": "cook", "label": "焼き魚の定食"}] * 4 + [{"t": 2, "how": "out", "label": "カレーライス"}]
         assert B.rec()["cooked"] == {"teishoku": 4}, B.rec()["cooked"]
         L.player_state()["skills"]["cook"] = 45.0
-        I.ps()["items"] = {}
+        I.ps()["items"] = {k: 1 for k in KITCHEN}
         I.add("rice", 10)
         I.add("saba", 2)
         I.add("spinach", 2)
@@ -142,7 +144,7 @@ def main():
         assert I.count("rice") == 9 and I.count("saba") == 1 and I.count("spinach") == 1
         # 遡及 (S71): 以前の食材 (野菜・肉と魚・卵と豆腐) は, 回数を保って品ごとに配り直す. 二度は当たらない
         ps = I.ps()
-        ps["items"] = {"rice": 40, "veggies": 8, "meat_fish": 6, "eggs_tofu": 32, "detergent": 2}
+        ps["items"] = dict({"rice": 40, "veggies": 8, "meat_fish": 6, "eggs_tofu": 32, "detergent": 2}, **{k: 1 for k in KITCHEN})
         ps["bag"] = {"eggs_tofu": 3}
         ps["shop_list"] = {"veggies": 2, "novel": 1}
         ps["stock"] = {"eggs_tofu": 4}
@@ -185,7 +187,7 @@ def main():
 
         # ---- 4. 行動パターンの食事
         from core import offline
-        I.ps()["items"] = {}
+        I.ps()["items"] = {k: 1 for k in KITCHEN}
         days = {k: [{"at": "00:00", "do": "rest"}, {"at": "08:00", "do": "meal", "how": "cook"},
                     {"at": "12:00", "do": "meal", "how": "buy", "place": "convenience"}, {"at": "13:00", "do": "rest"}]
                 for k in offline.DAY_KEYS}

@@ -24,6 +24,7 @@ from datetime import datetime
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from core import body as body_mod, cookby as CB, engine, store  # noqa: E402
+from core.items import KITCHEN  # noqa: E402
 from testclock import fix_noon  # noqa: E402
 
 fix_noon(engine)
@@ -35,6 +36,7 @@ def main():
     store.DATA = tmp
     try:
         app = engine.App()
+        app.items.ps()["items"].update({k: 1 for k in KITCHEN})      # 台所の家電を揃えてから (新しいセーブはガスコンロだけ)
         app.save_settings({"auto_generate": False})
         B, I, K, A = app.body, app.items, app.cookby, app.attach
         cid = "hina"
@@ -43,7 +45,7 @@ def main():
         b = B.rec()
 
         def stock(n=6):
-            I.ps()["items"] = {}
+            I.ps()["items"] = {k: 1 for k in KITCHEN}
             for i in ("rice", "eggs", "chicken", "onion", "negi", "pork", "cabbage", "tofu", "mince", "potato", "carrot", "daikon"):
                 I.add(i, n)
 
@@ -132,7 +134,7 @@ def main():
 
         # 材料がない: 「材料がない」. 減らない
         ready()
-        I.ps()["items"] = {}
+        I.ps()["items"] = {k: 1 for k in KITCHEN}
         I.add("rice", 1)
         A.rec(char, st)["devotion"] = 100.0
         got = set()

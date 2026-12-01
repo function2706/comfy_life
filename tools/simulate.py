@@ -249,6 +249,8 @@ def run(args):
     S = Stats()
     try:
         app = engine.App()
+        from core.items import KITCHEN
+        app.items.ps()["items"].update({k: 1 for k in KITCHEN})      # 台所の家電は揃っている前提で試算する
         app.save_settings({"auto_generate": False, "llm": {"enabled": False}})
         if args.start == "alone":
             app.create_world("シミュレーション")

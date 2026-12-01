@@ -161,6 +161,24 @@ STEW = {"curry", "nikujaga", "tonjiru", "potofu", "saba_miso", "nabe", "mapo"}  
 KEEP_SPREAD = (0.7, 1.3)   # 実際の日持ちの前後 (作ったときに決まる)
 STOCK_Q = 0.9              # 温め直すと, 作りたてより少し落ちる
 BENTO_SIZE = 3             # お弁当にしてカバンに入れたときの大きさ (items.size の中)
+NO_FRIDGE = 0.25           # 冷蔵庫が無いと, 作り置きの日持ちはこれだけ (その日のうちくらい)
+COLD_Q = 0.85              # 温め直せない (電子レンジもコンロも無い) と, 冷たいまま食べて少し落ちる
+# 台所の家電 (items.KITCHEN): お米を使う献立は炊飯器, トーストはオーブントースター, 火を使う献立はガスコンロが要る
+NO_FIRE = {"rice", "tkg", "natto_rice", "toast", "sandwich"}
+
+
+def kitchen_need(did):
+    """その献立に要る家電 (id の並び)."""
+    d = next(x for x in DISHES if x[0] == did)
+    ids = [i for slot in d[2] for i in (slot if isinstance(slot, tuple) else (slot,))]
+    need = []
+    if "rice" in ids:
+        need.append("rice_cooker")
+    if did in ("toast", "toast_egg"):
+        need.append("toaster")
+    if did not in NO_FIRE:
+        need.append("stove")
+    return need
 
 
 EXERCISE_PER_DAY = 30.0      # 運動の蓄えの減り (1 日あたり. 30 分ほど歩けば, その日の分になる)
@@ -512,7 +530,13 @@ class Body:
             fam = "作り慣れた" if n >= FAMILIAR else "何度か作った" if n else "初めて・調べながら"
             hard = "難しそう" if gap > 25 else "少し難しそう" if gap > 8 else ""
             more = self._servings(did, have) if not miss and did not in NO_STOCK else (1 if not miss else 0)
+            tools = self.kitchen_missing(did)
+            for x in tools:
+                miss.append({"label": CATALOG[x]["name"], "buy": x, "tool": True})
+            if tools:
+                more = 0
             out.append({"id": did, "name": name, "genre": genre, "genre_label": GENRE_LABEL[genre],
+                        "tools": [CATALOG[x]["name"] for x in tools],
                         "stock_ok": did not in NO_STOCK, "max_n": more,
                         "mins": [int(round(self.cook_minutes(did, rand=False, n=k))) for k in range(1, STOCK_MAX + 1)]
                         if did not in NO_STOCK else [],
@@ -554,8 +578,13 @@ class Body:
         servings = max(int(n), 2 if two else 1)
         return max(2.0, d[5] * k * (1.0 + (COOK_TWO - 1.0) * (servings - 1)) * f)
 
-    def can_make(self, did, have=None, n=1):
-        """その献立を n 人ぶん作れるか: {ok, missing (買う品つき), why}. 同じ品を n 回分使う (二人ぶん = 2 回分ずつ)."""
+    def kitchen_missing(self, did):
+        """その献立に要る家電のうち, 持っていないもの (あなたの家の台所)."""
+        return [x for x in kitchen_need(did) if self.app.items.count(x) <= 0]
+
+    def can_make(self, did, have=None, n=1, kitchen=True):
+        """その献立を n 人ぶん作れるか: {ok, missing (買う品つき), why}. 同じ品を n 回分使う (二人ぶん = 2 回分ずつ).
+        kitchen: あなたの家の台所で (要る家電も確かめる. 相手の家なら False)."""
         from .items import CATALOG
         d = next(x for x in DISHES if x[0] == did)
         left = dict(self.app.items.visible() if have is None else have)
@@ -569,6 +598,10 @@ class Body:
                     buy = min(self._opts(slot), key=lambda i: CATALOG[i]["price"] / float(CATALOG[i].get("servings", 1)))
                     miss.append({"label": self._slot_label(slot), "buy": buy})
         why = "%sが%s" % ("・".join(m["label"] for m in miss), "足りない" if n > 1 else "ない") if miss else ""
+        tools = self.kitchen_missing(did) if kitchen else []
+        if tools:
+            why = "。".join(x for x in (why, "%sがない" % "・".join(CATALOG[x]["name"] for x in tools)) if x)
+            miss += [{"label": CATALOG[x]["name"], "buy": x, "tool": True} for x in tools]
         return {"ok": not miss, "missing": miss, "why": why}
 
     def take(self, did):
@@ -704,7 +737,10 @@ class Body:
             return None
         b = self.rec()
         base, harm = self.keep_of(did, useds[0])
-        e = {"sid": "k%d" % int(t * 1000), "did": did, "t": t, "q": round(float(q), 3), "fail": bool(fail), "used": list(useds[0]),
+        fridge = self.app.items.count("fridge") > 0
+        if not fridge:                            # 冷蔵庫が無い: その日のうちくらい
+            base = round(base * NO_FRIDGE, 3)
+        e = {"fridge": fridge, "sid": "k%d" % int(t * 1000), "did": did, "t": t, "q": round(float(q), 3), "fail": bool(fail), "used": list(useds[0]),
              "base": base, "keep": round(base * random.uniform(*KEEP_SPREAD), 2), "harm": harm, "n": len(useds), "bag": 0}
         while any(x["sid"] == e["sid"] for x in b["stock"]):
             e["sid"] += "x"
@@ -743,13 +779,21 @@ class Body:
               and 0 <= self._age(e, t) < float(e["base"])]      # 作る前の時刻 (閉じていた間の追いつき) には選ばない
         return min(ok, key=lambda e: e["t"]) if ok else None
 
-    def _eat_stock_at(self, e, t, bag=False):
-        """作り置き (bag: お弁当) を 1 回分食べる (在席の確かめはしない). 傷んでいれば, 箸が進まないか, お腹を壊す (食材しだい)."""
+    def can_heat(self):
+        """家で温め直せるか (電子レンジかガスコンロ)."""
+        return self.app.items.count("microwave") > 0 or self.app.items.count("stove") > 0
+
+    def _eat_stock_at(self, e, t, bag=False, cold=False):
+        """作り置き (bag: お弁当) を 1 回分食べる (在席の確かめはしない). 傷んでいれば, 箸が進まないか, お腹を壊す (食材しだい).
+        cold: 温め直せず, 冷たいまま (少し落ちる)."""
         d = next(x for x in DISHES if x[0] == e["did"])
         self._stock_take(e, bag)
         prof = _nut_of(e.get("used") or [self._opts(s)[0] for s in d[2]])
         q, fail = float(e["q"]) * STOCK_Q, bool(e.get("fail"))
         part, notes, sick = 1.0, [], 0
+        if cold:
+            q *= COLD_Q
+            notes.append("温められず、冷たいまま食べた")
         age = self._age(e, t)
         if age >= float(e["keep"]):              # 傷んでいた
             over = (age - float(e["keep"])) / max(0.5, float(e["keep"]))
@@ -795,7 +839,7 @@ class Body:
             if cur.get("place") in EAT_OUT_PLACES or app.dine.solo_now():
                 raise ValueError("お店の中でお弁当は食べられません")
         bag = not home or not e.get("n")
-        r = self._eat_stock_at(e, now, bag=bag)
+        r = self._eat_stock_at(e, now, bag=bag, cold=home and not bag and not self.can_heat())
         if home:
             app.home.add(dishes=3)              # 温め直した器の洗い物 (少し)
         app.solo.note("meal", r["text"], now, id="e%d" % int(now * 1000), icon="🍱" if bag else "🍲", name="作り置き")
@@ -846,10 +890,12 @@ class Body:
         if int(e.get("n", 0)) <= 0:
             raise ValueError("家にその作り置きはありません")
         bad = self._age(e, now) >= float(e["keep"])
-        meal = {"did": e["did"], "koi": 0, "kara": 0, "q": round(float(e["q"]) * STOCK_Q * (0.6 if bad else 1.0), 3),
+        cold = not self.can_heat()
+        meal = {"did": e["did"], "koi": 0, "kara": 0, "cold": cold,
+                "q": round(float(e["q"]) * STOCK_Q * (0.6 if bad else 1.0) * (COLD_Q if cold else 1.0), 3),
                 "fail": bool(e.get("fail")) or bad, "stock": True, "two": int(e["n"]) >= 2}
         if meal["two"]:
-            r = self._eat_stock_at(e, now)
+            r = self._eat_stock_at(e, now, cold=cold)
             meal["you"] = r["text"]
             self.app.solo.note("meal", r["text"], now, id="e%d" % int(now * 1000), icon="🍲", name="作り置き")
         self._stock_take(e, bag=False)
@@ -883,7 +929,7 @@ class Body:
                     return made, True
                 e = self.stock_pick(t, bag=True)         # 作り置きがあれば, 先にそれを (S77. 食材は使わない)
                 if e:
-                    r = self._eat_stock_at(e, t, bag=not e.get("n"))
+                    r = self._eat_stock_at(e, t, bag=not e.get("n"), cold=bool(e.get("n")) and not self.can_heat())
                     self.app.home.add(dishes=3)
                     return r["text"], True
                 ok = [d for d in self.dishes() if d["ok"]]

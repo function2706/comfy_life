@@ -3622,7 +3622,7 @@ class App:
             if did:
                 if not any(d[0] == did for d in body_mod.DISHES):
                     raise ValueError("その献立は作れません")
-                can = self.body.can_make(did, n=2)
+                can = self.body.can_make(did, n=2, kitchen=not theirs)     # 相手の家は相手の台所 (家電は確かめない)
                 if not can["ok"]:
                     raise ValueError("二人ぶん作るには%s" % can["why"])
             pr = self.presence.rec()

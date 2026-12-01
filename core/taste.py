@@ -167,9 +167,10 @@ class Taste:
         char, st = app.chars[cid], app.state(cid)
         k = self.known(st)
         have = app.items.visible()
+        mine = app.bonds.mode(cid) != "visit"          # 相手の家なら相手の台所 (あなたの家電は確かめない)
         out = []
         for d in app.body.dishes():
-            two = app.body.can_make(d["id"], have, 2)
+            two = app.body.can_make(d["id"], have, 2, kitchen=mine)
             out.append(dict(d, ok=two["ok"], missing=two["missing"], why=two["why"],
                             min=int(round(app.body.cook_minutes(d["id"], two=True, rand=False))),
                             fav=d["id"] in k["fav"], ng=d["id"] in k["ng"]))

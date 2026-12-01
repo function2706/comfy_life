@@ -22,6 +22,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from core import body as body_mod, engine, store, taste as taste_mod  # noqa: E402
+from core.items import KITCHEN  # noqa: E402
 from testclock import fix_noon  # noqa: E402
 
 fix_noon(engine)
@@ -33,6 +34,7 @@ def main():
     store.DATA = tmp
     try:
         app = engine.App()
+        app.items.ps()["items"].update({k: 1 for k in KITCHEN})      # 台所の家電を揃えてから (新しいセーブはガスコンロだけ)
         app.save_settings({"auto_generate": False})
         B, L, I, S, P, T = app.body, app.life, app.items, app.solo, app.presence, app.taste
         L.player_state()["money"] = 100000
@@ -49,7 +51,7 @@ def main():
         def reset():
             if P.rec().get("mode") != "none":
                 P.back()
-            I.ps()["items"] = {}
+            I.ps()["items"] = {k: 1 for k in KITCHEN}
             st["cooldowns"] = {}
 
         # ---- 1. 好み: 毎回同じ・キャラごとに違う
