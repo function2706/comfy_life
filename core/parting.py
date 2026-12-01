@@ -25,6 +25,9 @@
 (leave_time. end_live. 終わる END_WARN 前に一度). 「もう少しだけいない？」で引き止めれば, 相手のいまの気持ち (いたい見込み) しだいで
 END_MORE 延びる (延ばすたびに応じにくくなる) か, それでも帰る. 返事がないまま時間が来たら, 別れの一言を残して解散する (timeup).
 以前は何も言わずに一時シーンが消え, そのまま一人で家へ歩き出していた.
+家での時間切れ (12/01): あなたの家に来ている (guest)・相手の家にいる (visit) ときも, いられる時間 (with.until) の END_WARN 前に
+leave_time_guest / leave_time_visit で一度言い, 時間が来たら別れの一言 (leave.timeup_guest / leave.timeup_visit. 機嫌がふつう以下は _flat)
+を残して別れる. 以前は何も言わずに相手が消えていた (コマンドを押した瞬間に別れていた). 泊まり・留守番・手伝いの間は対象外 (別の作り).
 """
 import random
 import time
@@ -51,11 +54,22 @@ LINES = {
     "leave.go": "ごめんなさい、やっぱり今日は帰ります。また今度、ゆっくり。",
     "leave.timeup": "今日は楽しかったです。じゃあ、また。",
     "leave.timeup_flat": "じゃあ、今日はこのへんで。",
+    "leave.go_visit": "ごめんなさい、やっぱり今日はこのへんで。また来てくださいね。",
+    "leave.timeup_guest": "今日はありがとうございました。そろそろ帰りますね。",
+    "leave.timeup_guest_flat": "じゃあ、そろそろ帰ります。",
+    "leave.timeup_visit": "今日は来てくれてありがとうございました。気をつけて帰ってくださいね。",
+    "leave.timeup_visit_flat": "じゃあ、今日はこのへんで。気をつけて。",
 }
 SCENE = {"leave.stay": "相手から早めに帰ると言い出して, 引き止められて, 応じた",
          "leave.go": "相手から早めに帰ると言い出して, 引き止められたが, それでも帰る",
          "leave.timeup": "お出かけの時間が来て, 解散する (機嫌がいい)",
-         "leave.timeup_flat": "お出かけの時間が来て, 解散する (機嫌はふつう以下)"}
+         "leave.timeup_flat": "お出かけの時間が来て, 解散する (機嫌はふつう以下)",
+         "leave.go_visit": "相手の家にあなたが来ていて, 相手から切り上げを言い出し, 引き止められたが, それでも今日はここまでにする",
+         "leave.timeup_guest": "あなたの家に遊びに来ていて, いられる時間が来たので帰る (機嫌がいい)",
+         "leave.timeup_guest_flat": "あなたの家に遊びに来ていて, いられる時間が来たので帰る (機嫌はふつう以下)",
+         "leave.timeup_visit": "相手の家にあなたが来ていて, 時間が来たのであなたを帰す (機嫌がいい)",
+         "leave.timeup_visit_flat": "相手の家にあなたが来ていて, 時間が来たのであなたを帰す (機嫌はふつう以下)"}
+TIME_AP = {"meet": "leave_time", "guest": "leave_time_guest", "visit": "leave_time_visit"}
 
 
 class Parting:
@@ -243,9 +257,10 @@ class Parting:
         cid = char["id"]
         p = st["params"]
         ov = st.get("override") or {}
-        if a["id"] == "leave_time":     # お出かけの時間: いまの気持ち (いたい見込み) しだい. 延ばすたびに応じにくい
+        hw = self._at_home(char, st, now)
+        if a["id"] in TIME_AP.values():     # お出かけ / 家にいられる時間: いまの気持ち (いたい見込み) しだい. 延ばすたびに応じにくい
             why = "time"
-            pr = self.want(char, st, "go_home", now) * 0.5 ** int(ov.get("more", 0))
+            pr = self.want(char, st, self.cut_action(cid), now) * 0.5 ** int((hw or ov).get("more", 0))
         else:
             why = (st.get("cut") or {}).get("why") or a["id"].replace("leave_", "")
             pr = CUT_STAY.get(why, 0.3) + (p.get("affection", 50) - 50) / 150.0 + 0.15 * app.attach.factor(char, st, "dependence")
@@ -257,14 +272,21 @@ class Parting:
         app.trace.add("parting", "切り上げを引き止めた: %s" % ("応じた" if stay else "それでも帰る"), cid, now, why=why, chance=round(pr, 2))
         if stay:
             st.pop("part_her", None)
-            if why == "time" and ov.get("outing"):
+            if why == "time" and hw:
+                hw["until"] = max(float(hw.get("until", now)), now) + END_MORE
+                hw["more"] = int(hw.get("more", 0)) + 1
+                app.bonds.save()
+                if (st.get("override") or {}).get("activity") == "guest":
+                    st["override"]["until"] = hw["until"]
+            elif why == "time" and ov.get("outing"):
                 ov["until"] = max(float(ov.get("until", now)), now) + END_MORE
                 ov["more"] = int(ov.get("more", 0)) + 1
             deltas = app.apply_effects(st, app.trait_effects(char, {"mood": -1, "stress": 2} if why in ("tired", "sleepy", "sick", "mood") else {"mood": -1}))
             e = app.presence._entry(char, st, now, a, "stay", self.cut_line(char, "leave.stay"), deltas, None, gen=False)
             app.save_state(cid)
             return e, None
-        e = app.presence._entry(char, st, now, a, "go", self.cut_line(char, "leave.go"), {}, None, gen=False)
+        go = "leave.go_visit" if app.bonds.mode(cid) == "visit" else "leave.go"      # 相手の家: 相手は帰らない (あなたを帰す)
+        e = app.presence._entry(char, st, now, a, "go", self.cut_line(char, go), {}, None, gen=False)
         app.save_state(cid)
         return e, ((a.get("accept") or {}).get("action") if use_action else None)
 
@@ -285,10 +307,20 @@ class Parting:
             return None
         return ov
 
+    def _at_home(self, char, st, now):
+        """あなたの家に来ている / 相手の家にいる (いられる時間が決まっている). with の記録を返す.
+        泊まり・留守番・手伝い・同居は対象外."""
+        w = self.app.bonds.with_rec() or {}
+        if w.get("cid") != char["id"] or w.get("mode") not in ("guest", "visit") or not w.get("until"):
+            return None
+        if w.get("stay") or w.get("left_t") or w.get("help") or self.app.bonds.stage(char["id"]) == "live":
+            return None
+        return w
+
     def end_live(self, char, st, now):
-        """お出かけの時間が近い: 相手から一度だけ「そろそろ帰る？」. 言い出したら記録を返す."""
+        """お出かけ / 家にいられる時間が近い: 相手から一度だけ「そろそろ帰る？」. 言い出したら記録を返す."""
         app = self.app
-        ov = self._meeting_out(char, st, now)
+        ov = self._meeting_out(char, st, now) or self._at_home(char, st, now)
         if not ov or ov.get("arrive"):
             return None
         left = float(ov["until"]) - now
@@ -297,8 +329,11 @@ class Parting:
         if st.get("approach") or st.get("game") or app.phonetalk.rec():
             return None
         d = datetime.fromtimestamp(now)
-        e = app.presence.fire(char, st, now, app.context(char, st, d, app.scene_at(char, st, d)), force="leave_time")
+        e = app.presence.fire(char, st, now, app.context(char, st, d, app.scene_at(char, st, d)),
+                              force=TIME_AP.get(ov.get("mode"), "leave_time"))
         ov["warned"] = float(ov["until"])
+        if ov.get("mode"):
+            app.bonds.save()
         if e:
             st["part_her"] = now
         app.trace.add("parting", "お出かけの時間が近い: そろそろ帰る？", char["id"], now, until=ov["until"], more=ov.get("more", 0))
@@ -308,9 +343,15 @@ class Parting:
     def timeup(self, char, st, ov, now):
         """お出かけの時間が来た: 別れの一言を残す (このあと bonds.sync で解散して, 出かけた先から家へ). 記録を返す."""
         app = self.app
-        if (st.get("approach") or {}).get("id") == "leave_time":
+        if (st.get("approach") or {}).get("id") in TIME_AP.values():
             st["approach"] = None               # 「そろそろ帰る？」に返事がないまま時間が来た
         w = app.bonds.with_rec()
+        mode = (w or {}).get("mode") if (w or {}).get("cid") == char["id"] else None
+        if mode in ("guest", "visit"):          # 家にいられる時間が来た (12/01)
+            key = "leave.timeup_%s" % mode + ("" if st["params"].get("mood", 50) >= 55 else "_flat")
+            a = app.presence.find(TIME_AP[mode]) or {"id": TIME_AP[mode], "label": "帰る時間", "icon": "🕰"}
+            app.trace.add("parting", "家にいられる時間が来て別れる", char["id"], now, mode=mode, key=key)
+            return app.presence._entry(char, st, now, a, "timeup", self.cut_line(char, key), {}, None, gen=False)
         if w and ov.get("place") and not w.get("place"):
             w["place"] = ov["place"]            # 帰りは出かけた先から (以前は一時シーンを先に消して, 町から帰っていた)
             app.bonds.save()

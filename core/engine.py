@@ -1236,6 +1236,13 @@ class App:
                 self.parting.timeup(char, st, ov, now)     # 外で会っていたお出かけの時間が来た: 別れの一言 (このあと sync で解散)
             st["override"] = None
             changed = True
+        w = self.bonds.with_rec() or {}
+        if not st.get("override") and self.guest_here(cid) and not (w.get("left_t") or w.get("stay") or w.get("help")) \
+                and float(w.get("until", 0)) > now:
+            # 来ている間の過ごし方 (映画など) が終わった: 「あなたの家に遊びに来ている」に戻す (以前は相手の生活の型の場面 =
+            # 自分の家の「夕飯の支度」などが出ていた. 12/01)
+            st["override"] = self._guest_override("invite_home", now)
+            changed = True
         if self.athome.live(cid, now):          # 相手の家での手伝いの時間が来た
             changed = True
         if self.stay.live(cid, now):            # 夜遅く: 相手から「泊まっていく？」

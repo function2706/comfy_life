@@ -350,6 +350,8 @@ class Bonds:
         if w["mode"] == "guest" and w.get("left_t"):    # 家に残して出かけている (留守番. core/home.py)
             return bool(self.app.home.wait_check(cid, st, now)) and not self.with_rec()
         if w["mode"] in ("visit", "guest") and now >= w.get("until", 0):
+            if self.app.parting._at_home(self.app.chars[cid], st, now):
+                self.app.parting.timeup(self.app.chars[cid], st, ov or {}, now)     # 別れの一言を残す (以前は黙って消えた. 12/01)
             self.end()
             return True
         return False

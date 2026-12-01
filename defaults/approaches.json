@@ -414,5 +414,19 @@
   "accept": {"label": "うん、帰ろう", "action": "go_home", "text": ""},
   "later": {"label": "もう少しだけいない？", "text": ""},
   "ignore": {"effects": {"mood": -1}}
+ },
+ {
+  "id": "leave_time_guest", "forced": true, "leave": true, "label": "そろそろ帰る時間みたい", "icon": "🕰", "when": "", "weight": 1, "cooldown_h": 0,
+  "text": "もうこんな時間ですね。そろそろ帰ろうかな。", "pos": "checking watch, smile, looking at viewer, indoors", "neg": "",
+  "accept": {"label": "うん、送るよ", "action": "see_off", "text": ""},
+  "later": {"label": "もう少しだけいない？", "text": ""},
+  "ignore": {"effects": {"mood": -1}}
+ },
+ {
+  "id": "leave_time_visit", "forced": true, "leave": true, "label": "そろそろ帰る時間みたい", "icon": "🕰", "when": "", "weight": 1, "cooldown_h": 0,
+  "text": "もうこんな時間ですね。今日はそろそろ、かな。", "pos": "checking watch, smile, looking at viewer, indoors", "neg": "",
+  "accept": {"label": "うん、帰るね", "action": "leave_visit", "text": ""},
+  "later": {"label": "もう少しいていい？", "text": ""},
+  "ignore": {"effects": {"mood": -1}}
  }
 ]
