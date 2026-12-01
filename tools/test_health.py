@@ -122,6 +122,11 @@ def main():
         b["satiety"] = 20.0
         n0 = len(b["meals"])
         r = app.act("eat_out", "hina", opts={"place": "ramen"})
+        assert len(b["meals"]) == n0, "店に入った瞬間に食べている"
+        t = time.time()                          # 店に入るまで待つ → 注文 (選ばなければ おまかせ) → 出てくる → 食べる (S75)
+        while app.dine.rec():
+            t = max(t + 60, (app.dine.rec().get("next") or t) + 1)
+            app.dine.tick(t)
         assert len(b["meals"]) == n0 + 1 and b["satiety"] > 40, (r["entry"]["text"], b["satiety"])
         assert any(x["c"] == "eatout" and x["a"] < 0 for x in app.kakeibo.rec()["raw"]) or r["entry"].get("money", {}).get("p") is None
         print("一緒に外食:", " / ".join(r["entry"]["text"].splitlines()))

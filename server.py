@@ -233,6 +233,14 @@ def route(method, path, q, body):
         if path == "/api/meal":
             with a.lock:
                 return {"meal": a.body.eat(b["how"], b["id"])}
+        if path == "/api/dine/order":             # 店で注文する (S75): pick (id) / auto (おまかせ) / same (相手と同じもの)
+            with a.lock:
+                return a.dine.order(b.get("id"), how=b.get("how") or "pick")
+        if path == "/api/dine/leave":             # 一人で入った店を, 食べ終える前に出る
+            with a.lock:
+                if not a.dine.solo_now():
+                    raise ValueError("いまは店に入っていません")
+                return {"left": a.dine.leave(why="leave")}
         if path == "/api/shop/ack":
             return a.solo.shop_ack()
         if path == "/api/shop/more":              # 同じ店で買い足す

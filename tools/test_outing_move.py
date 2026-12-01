@@ -95,7 +95,14 @@ def main():
         e1 = app.log(cid)[-1]
         assert e1.get("arrived") and e1["action"] == "cafe" and e1["text"].startswith(said), e1
         assert "向かった" not in e1["text"] and not st["override"].get("arrive") and abs(e1["t"] - trip["arr"]) < 1, e1
-        assert not e0.get("money") and (e1.get("money") or {}) and any(v < 0 for v in e1["money"].values()), (e0.get("money"), e1.get("money"))   # カフェの費用は着いてから
+        # カフェの費用は, 食べ終えたあと (S75. 着いたときは店に入るところ. 以前は着いた時点で払っていた)
+        assert not e0.get("money") and not e1.get("money") and app.dine.rec() and app.dine.rec()["place"] == "cafe", (e0.get("money"), e1.get("money"))
+        pm0, hm0 = L.player_state()["money"], L.her_money(st)["a"]
+        t = trip["arr"] + 1
+        while app.dine.rec():
+            t = max(t + 60, (app.dine.rec().get("next") or t) + 1)
+            app.dine.tick(t)
+        assert L.player_state()["money"] < pm0 or L.her_money(st)["a"] < hm0, "食べ終えたのに払っていない"
         cur = app.outdoor.current(trip["arr"] + 1)
         assert not cur.get("moving") and cur["place"] == "cafe", cur
         print("出たとき・着いたとき: OK |", e0["text"].split("\n")[0], "→", e1["text"].split("\n")[0][:40])
@@ -186,12 +193,20 @@ def main():
         app.tick(cid, trip["arr"] + 1)
         e1 = app.log(cid)[-1]
         b = app.body.rec()
-        assert e1.get("arrived") and "を食べた）" in e1["text"], e1["text"]
-        assert len(b["meals"]) == n_meals + 1 and b["meals"][-1]["where"] == "family" and abs(b["meals"][-1]["t"] - trip["arr"]) < 1, b["meals"][-1]
+        # 着いたら店に入るところ (S75): 待つ → 注文 → 出てくる → 食べる. 食べた記録は食べ終えた時刻
+        assert e1.get("arrived") and "を食べた）" not in e1["text"] and len(b["meals"]) == n_meals and app.dine.rec()["place"] == "family", e1["text"]
+        t = trip["arr"] + 1
+        while app.dine.rec():
+            t = max(t + 60, (app.dine.rec().get("next") or t) + 1)
+            app.dine.tick(t)
+            app.tick(cid, t)
+        e2 = app.log(cid)[-1]
+        assert e2["action"] == "_dine_done" and "を食べた）" in e2["text"], e2["text"]
+        assert len(b["meals"]) == n_meals + 1 and b["meals"][-1]["where"] == "family" and b["meals"][-1]["t"] > trip["arr"] + 5 * 60, b["meals"][-1]
         assert b["satiety"] >= sat0
-        app.tick(cid, trip["arr"] + 60)
-        assert len(app.body.rec()["meals"]) == n_meals + 1, "着いたあとで二度食べている"
-        print("ご飯を食べに行く: OK |", r["entry"]["text"].split(chr(10))[0], "→", e1["text"].split(chr(10))[-1])
+        app.tick(cid, t + 60)
+        assert len(app.body.rec()["meals"]) == n_meals + 1, "食べ終えたあとで二度食べている"
+        print("ご飯を食べに行く: OK |", r["entry"]["text"].split(chr(10))[0], "→", e1["text"].split(chr(10))[-1], "→", e2["text"].split(chr(10))[-1])
 
         # ---- 1f. そこでの効き目 (相手の値・思い出話・払いの記録) も, 着いてから. 向かっている間・途中で行き先を変えた分は入らない
         def topics_n():
@@ -271,6 +286,7 @@ def main():
                     trip = app.outing_trip(st, time.time())
                     break
             assert trip and st["override"]["arrive"]["plan"]["payer"] == "her", st["override"].get("arrive")
+            st["celeb"]["date"] = datetime.fromtimestamp(trip["arr"]).date().isoformat()     # 夜遅くに流すと, 着くのが日付をまたぐ
             app.tick(cid, time.time())
             assert treat_n() == 0 and led() == l0 and "meal" not in st["celeb"]["done"], (treat_n(), led(), l0, st["celeb"])
             if change:

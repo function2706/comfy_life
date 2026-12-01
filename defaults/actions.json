@@ -4039,6 +4039,8 @@
    }
   ],
   "cost": 2000,
+  "meal_out": true,
+  "ledger": "eatout",
   "reason_good": "{call}とカフェに行った",
   "home_only": true,
   "with_player": true

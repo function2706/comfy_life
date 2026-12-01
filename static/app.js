@@ -343,6 +343,10 @@ async function refresh() {
     if (v.cook_done.text) toast(v.cook_done.text, 'ok');
     else if (v.cook_done.ended) toast('🍽 食べ終えた', 'ok');
   }
+  for (const d of v.dine_done || []) {    // 店で: 注文・料理が来た・食べ終えた・店を出た (S75)
+    if (d.entry) handleActResult({ entry: d.entry });
+    if (d.text) toast(d.text, 'ok');
+  }
   for (const w of v.workplace || []) toast(`🏪 ${w}`, 'ok');
   noteMemos();
   if (v.shop_done) toast(v.shop_done.again ? `🛍 ${v.shop_done.label}で買い足しを終えた（${yen((v.shop_done.round || []).reduce((a, b) => a + b.price, 0))}）`
@@ -351,7 +355,7 @@ async function refresh() {
   // 音は一度の取り直しで 1 つだけ (重なると聞き分けられない): 返信 → 約束・予定 → 終わった の順. 話しかけ・声をかけられたは notifyCall で
   if ((v.replies || []).length) playSound('message');
   else if ((v.appoint_events || []).length) playSound('appoint');
-  else if (v.shop_done || v.arrival || (v.cook_done && v.cook_done.text)) playSound('done');
+  else if (v.shop_done || v.arrival || (v.cook_done && v.cook_done.text) || (v.dine_done || []).some((d) => d.ended)) playSound('done');
   // 入力の途中 (プルダウン・時刻・文字の欄にフォーカスがある) なら, 描き直さない. 描き直すと欄が作り直されて, フォーカスが外れる
   // (プルダウンが勝手に閉じる). 欄を離れたら描き直す (tools/test_focus_keep.py)
   if (editingForm()) { S.renderPending = true; return; }
@@ -661,7 +665,7 @@ function renderSoloTab() {
       : v.task_paused ? '家事・研鑽・休むなどはできます。出かけるのは、内職を終えてから'
       : '終えるときは、内職の画面で「やめる」か、できあがりまで（✕で一時停止して閉じられます）'),
     h('button', { class: 'btn primary small', disabled: S.busy || !!soloNow, onclick: openTask }, '内職の続きを開く')) : null;
-  const busyNow = soloNow || taskNow || v.on_call;
+  const busyNow = soloNow || taskNow || v.on_call || (v.dine && !v.dine.with);
   const near = so.near;
   const sj = v.side_job;
   const bl = (v.blocked || {}).solo;
@@ -673,6 +677,7 @@ function renderSoloTab() {
   $('#tab-solo').replaceChildren(...[
     callBar(),
     bagLine,
+    v.dine && !v.dine.with ? dineCard(v.dine) : null,
     soloNow,
     taskNow,
     bl && !busyNow ?h('div', { class: 'blocked-note' }, `⏸ ${bl}`) : null,
@@ -932,6 +937,37 @@ async function takeMedicine() {
 
 // 食べる: 自炊 (持ち物の食材・料理スキルで作れる献立) / 買ってきたもの / いる行き先で外食・買って食べる
 // 献立は系統といま作れるかで絞れる. 足りない食材は買うものリストに入れられる (S71)
+// 店での飲食 (S75): 入るまで待つ → 注文 → 出てくるまで待つ → 食べる. 注文はここで (おまかせ・同じもの)
+function dineCard(d, away) {
+  const go = async (how, id) => {
+    if (S.busy) return;
+    S.busy = true;
+    try { const r = await api('/api/dine/order', { how, id }); toast(`📋 ${r.text}`, 'ok'); } catch (e) { toast(e.message, 'err'); }
+    finally { S.busy = false; await refresh(); }
+  };
+  const leave = async () => {
+    if (S.busy) return;
+    S.busy = true;
+    try { const r = await api('/api/dine/leave', {}); if (r.left && r.left.text) toast(r.left.text, 'ok'); } catch (e) { toast(e.message, 'err'); }
+    finally { S.busy = false; await refresh(); }
+  };
+  const who = d.with ? `${d.name}と` : '';
+  const stage = { seat: `${who}店の前で待っている（入れるまであと${d.left}分ほど）`, order: `${who}席に着いた。注文を選ぶ`,
+    food: `${d.me}${d.her && d.her !== d.me ? `と${d.her}` : d.her ? '（二人分）' : ''}を待っている（あと${d.left}分ほど）`, eat: `${who}食べている（${d.me}。あと${d.left}分ほど）` }[d.stage];
+  return h('div', { class: away ? 'shop-card done dine-card' : 'cat dine-card' },
+    h('div', { class: away ? 'shop-head' : 'cat-title' }, h('b', {}, `🍽 ${d.place_label}で`)),
+    h('div', { class: 'small' }, stage),
+    d.stage === 'order' ? h('div', {},
+      d.her ? h('div', { class: 'muted small' }, `${d.name}は${d.her}にするらしい`) : '',
+      ...(d.menu || []).map((m) => h('div', { class: 'row item-row' }, h('div', { style: 'flex:1' }, m.name, h('span', { class: 'muted small' }, `　${m.genre}・${yen(m.price)}前後`)),
+        h('button', { class: 'btn small primary', disabled: S.busy || !m.ok, title: m.ok ? '' : 'お金が足りない', onclick: () => go('pick', m.id) }, 'これにする'))),
+      h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' },
+        h('button', { class: 'btn small', disabled: S.busy, onclick: () => go('auto') }, 'おまかせ'),
+        d.her ? h('button', { class: 'btn small', disabled: S.busy, onclick: () => go('same') }, `${d.name}と同じもの`) : ''),
+      h('div', { class: 'hint' }, `選ばないままだと、${d.auto_in}分ほどでおまかせになります`)) : '',
+    !d.with ? h('div', { class: 'row' }, h('button', { class: 'btn small ghost', disabled: S.busy, title: '食べ終える前に店を出ます（頼んだ分は払います）', onclick: leave }, '店を出る')) : '');
+}
+
 function openMeal() {
   const dlg = h('dialog', { class: 'modal', style: 'width:min(600px,94vw);height:auto;max-height:88vh;overflow:auto' });
   const close = () => { dlg.close(); dlg.remove(); };
@@ -975,7 +1011,16 @@ function openMeal() {
     dlg.replaceChildren(h('div', { style: 'padding:16px' },
       h('div', { class: 'row' }, h('h3', { style: 'margin:0' }, '🍚 食べる'), h('div', { class: 'spacer' }), h('button', { class: 'btn ghost small', onclick: close }, '✕')),
       h('p', { class: 'muted small' }, `${M.hunger || ''}${(M.nutri || []).length ? '。' + M.nutri.join('。') : ''}`),
-      M.place ? h('div', { class: 'pgroup' }, h('h4', {}, `${M.place_label}で`),
+      M.place && S.view.dine ? h('div', { class: 'pgroup' }, h('h4', {}, `${M.place_label}で`),
+        h('p', { class: 'muted small' }, '店に入っています（注文・食べている様子は、画面の「店で」の欄に出ます）。'))
+      : M.place && M.dine_ok ? h('div', { class: 'pgroup' }, h('h4', {}, `${M.place_label}で`),
+        (M.menu || []).length ? [
+          h('p', { class: 'small' }, `店の前から見ると、${M.crowd_word}。`),
+          ...M.menu.map((m) => row(`${m.name}　${yen(m.price)}前後`, Object.entries(m.nutri).filter(([, v]) => v >= 6).map(([k]) => NU[k]).join('・') || '軽め', '')),
+          h('div', { class: 'row' }, h('button', { class: 'btn small primary', disabled: S.busy || !!(S.view.blocked || {}).solo, title: (S.view.blocked || {}).solo || '', onclick: () => eat('out', '') }, '店に入る')),
+          h('p', { class: 'hint' }, '混んでいれば入るまで待ち、席に着いたら注文を選びます。料理が出てくるまで待って、食べ終えたら会計です。途中で店を出ると、頼んだ分は払い、食べた分だけ食べたことになります。')]
+          : h('p', { class: 'muted small' }, 'ここでは食べられません（閉まっているか、食べるところがない）'))
+      : M.place ? h('div', { class: 'pgroup' }, h('h4', {}, `${M.place_label}で`),
         (M.menu || []).length ? M.menu.map((m) => row(`${m.name}　${yen(m.price)}前後`, Object.entries(m.nutri).filter(([, v]) => v >= 6).map(([k]) => NU[k]).join('・') || '軽め',
           h('button', { class: 'btn small primary', disabled: S.busy, onclick: () => eat('out', m.id) }, '食べる')))
           : h('p', { class: 'muted small' }, 'ここでは食べられません（閉まっているか、食べるところがない）')) : '',
@@ -1227,6 +1272,8 @@ function renderCommands() {
   if (why) out.push(h('div', { class: 'blocked-note' }, `⏸ ${why}`));
   const face = facePanel();
   if (face) out.push(face);
+  const dn = S.view.dine;
+  if (dn && dn.with === (t.character || t.id)) out.push(dineCard(dn));
   if (t.visit) out.push(visitCard(t.visit));
   if (t.stay && (t.stay.staying || t.stay.offered || t.stay.can_ask)) out.push(stayCard(t.stay));
   if (t.askhelp) out.push(askHelpCard(t.askhelp));
@@ -3435,6 +3482,7 @@ function renderAway() {
       return c ? h('div', { class: 'muted' }, `${c.icon} ${c.label}・${wx.icon || ''}${wx.label || ''}${wxTemp(wx)}`) : ''; })(),
     shopCard(p),
     doorCard(p),
+    dineAway(p),
     streetCard() || '',
     joinCard() || '',
     ...(S.view.appoints || []).filter((x) => (x.status === 'set' || x.status === 'waiting') && x.remain < 6 * 3600 && x.remain > -2700)
@@ -3460,6 +3508,25 @@ function renderAway() {
         : '一人で過ごしています。このまま画面を閉じてもかまいません。', h('br'), '「' + a[2] + '」で戻ります。'),
     h('button', { class: 'btn primary', disabled: S.busy || (p.travel && p.travel.dir === 'home'), onclick: comeBack },
       p.travel && p.travel.dir === 'home' ? '家へ向かっている' : p.travel ? '引き返す' : a[2])));
+}
+
+// 一人で食べに行く店にいる (S75): 店の前の混み具合と「店に入る」. 入ったら「店で」の欄 (注文・店を出る)
+function dineAway(p) {
+  const d = S.view.dine;
+  if (d && !d.with) return dineCard(d, true);
+  const M = S.view.meal || {};
+  if (p.mode !== 'out' || p.travel || !M.dine_ok || !(M.menu || []).length) return '';
+  const enter = async () => {
+    if (S.busy) return;
+    S.busy = true;
+    try { const r = await api('/api/meal', { how: 'out', id: '' }); toast(`🍽 ${r.meal.text}`, 'ok'); } catch (e) { toast(e.message, 'err'); }
+    finally { S.busy = false; await refresh(); }
+  };
+  return h('div', { class: 'shop-card done' },
+    h('div', { class: 'shop-head' }, h('b', {}, `🍽 ${M.place_label}で食べる`), h('span', { class: 'muted small' }, `店の前から見ると、${M.crowd_word}`)),
+    h('div', { class: 'muted small' }, M.menu.map((m) => `${m.name} ${yen(m.price)}前後`).join('・')),
+    h('div', { class: 'row', style: 'gap:6px;justify-content:center;margin-top:6px' },
+      h('button', { class: 'btn small primary', disabled: S.busy, title: '混んでいれば入るまで待ち、席に着いたら注文を選びます', onclick: enter }, '店に入る')));
 }
 
 // 相手の家を訪ねて, 留守・出てこない・断られた (F17): 玄関先にいることと, 相手のひとことを残す (閉じるまで). 次は 帰る・ほかへ・メッセージ

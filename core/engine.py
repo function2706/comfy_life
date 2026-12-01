@@ -42,6 +42,7 @@ from . import askhelp as askhelp_mod
 from . import forfeit as forfeit_mod
 from . import encounters as encounters_mod
 from . import solo as solo_mod
+from . import dine as dine_mod
 from . import outdoor as outdoor_mod
 from . import street as street_mod
 from . import offline as offline_mod
@@ -265,6 +266,7 @@ class App:
         self.kakeibo = kakeibo_mod.Kakeibo(self)
         self.purse = purse_mod.Purse(self)          # キャラクターの所持金の収支 (型ごとの収入と出費. 日締め)
         self.body = body_mod.Body(self)
+        self.dine = dine_mod.Dine(self)          # 店での飲食の段 (S75)
         self.presence = presence_mod.Presence(self)
         self.activity = activity_mod.Activity(self)       # いつ・どこで・何を・誰と の読み出し (DESIGN 6 章)
         self.planner = planner_mod.Planner(self)
@@ -597,6 +599,9 @@ class App:
             return {"kind": "exam", "label": "%sの試験" % exam}
         p = self.presence.rec()
         sl = p.get("solo") or {}
+        dn = (p.get("dine") or {}) if not (p.get("dine") or {}).get("with") else {}
+        if dn:                                  # 一人で店に入っている (S75): 食べ終えるか「店を出る」まで
+            return {"kind": "dine", "label": "外食", "stop": "店を出る"}
         if p.get("mode") == "busy" and sl.get("kind") == "cook":
             return {"kind": "cook", "label": "食事" if sl.get("ate") else "料理", "stop": "食事を終える" if sl.get("ate") else "料理をやめる"}
         if p.get("mode") == "busy" and sl.get("kind") in solo_mod.KINDS:
@@ -2094,10 +2099,13 @@ class App:
                 if a.get("gift") and not declined:
                     st.setdefault("gifts", []).append(now)
                     st["gifts"] = [x for x in st["gifts"] if now - x < 30 * 86400]
-            deltas = {} if defer else self.apply_effects(st, self.trait_effects(char, eff))
             meal_note = meal_pl = None
+            her_eff = {}
             if a.get("meal_out") and not r.get("override") and not narrate:      # あなたも食べる (下で. 一緒に向かうところなら, 着いてから)
                 meal_pl = opts.get("place") if opts.get("place") in (a.get("places") or []) else (a.get("override") or {}).get("place")
+                # 相手のお腹・水分は, 食べ終えたときに (S75. core/dine.py. 以前は店に着いた時点で効いていた)
+                her_eff = {k: eff.pop(k) for k in ("satiety", "hydration") if k in eff}
+            deltas = {} if defer else self.apply_effects(st, self.trait_effects(char, eff))
             dress_note = travel_note = None
             if a.get("override") and not r.get("override"):
                 ov = dict(a["override"])
@@ -2142,8 +2150,9 @@ class App:
                 if plan and plan.get("payer") == "her":
                     self.attach.give(char, st, "her", 2, "払ってくれた")
                 defer = False
-            if meal_pl and not departing:
-                meal_note = self.body.eat_with(meal_pl, char, now)     # 払いは費用 (plan) で済んでいる
+            if meal_pl and not departing:            # 店に入るまで待つ → 注文 → 出てくる → 食べる. 払いは食べたあと (S75)
+                meal_note = self.dine.start(meal_pl, cid, now, plan=plan, her_eff=her_eff, aname=a.get("name", ""),
+                                            ledger=a.get("ledger") or "eatout")
             if taxi and not r.get("override"):
                 taxi_note = self._taxi_pay(cid, st, taxi, now)
             if aid == "rest_out" and not r.get("override"):
@@ -2183,7 +2192,7 @@ class App:
                     self.bonds.start(cid, "meet", now)      # 誘いに乗ってくれた: 外で会う
                     st.pop("date_promise", None)
             self.bonds.sync(cid, st, now)                   # 「家に帰る」で別れる など
-            money = self._act_money(char, st, a, r, None if departing else plan, req, extra)
+            money = self._act_money(char, st, a, r, None if departing or meal_pl else plan, req, extra)
             for k, v in ({} if declined else opts.get("money") or {}).items():
                 money[k] = money.get(k, 0) + v
             if not defer:
@@ -2248,7 +2257,7 @@ class App:
             if departing:
                 st["override"]["arrive"] = {"aid": aid, "ri": rs.index(r) if r in rs else None, "text": text,
                                             "plan": {k: plan[k] for k in ("p", "a", "payer", "note") if k in plan} if plan else None,
-                                            "meal": meal_pl, "bond": a.get("bond") if home_go else None}
+                                            "meal": meal_pl, "her_eff": her_eff, "bond": a.get("bond") if home_go else None}
                 if defer:
                     st["override"]["arrive"].update(eff=eff, social=bool(social and not narrate), sk=[sk, 1.2 * scale] if sk else None)
                 went = "（%sと一緒に%sへ向かった）" % (char.get("name", ""), st["override"].get("location", ""))
@@ -2269,7 +2278,10 @@ class App:
             if departing:                             # 絵は移動の様子 (場面の区間: 歩いている・電車の中 など)
                 pos, neg, parts = self.build_prompt(char, st, datetime.fromtimestamp(now), dict(a, pos="", neg=""), None)
             else:
-                pos, neg, parts = self.build_prompt(char, st, dt, pa, r)
+                rr = r
+                if meal_pl and not pose and not selfie:     # 店に入ったところ (まだ食べていない): 絵は段の語 (並ぶ・メニュー) で
+                    pa, rr = dict(pa, pos=""), dict(r, pos="")
+                pos, neg, parts = self.build_prompt(char, st, dt, pa, rr)
             self.save_state(cid)
 
         text_src, llm_error = "template", None
@@ -2317,7 +2329,7 @@ class App:
             text += "\n" + taxi_note
         if meal_note:
             text += "\n" + meal_note
-        if plan and not departing and not r.get("override"):
+        if plan and not departing and not r.get("override") and not meal_pl:
             text += self._pay_line(char, plan)
         with self.lock:
             entry = self._new_entry(cid, now, a, text, deltas, scene2, dt, pos, neg, parts)
@@ -3931,6 +3943,7 @@ class App:
             street = self.outdoor.live() if beat else None     # 外出中の偶然の出会い (心拍のたびに)
             shop_done = self.solo.shop_tick() if beat else None  # 店にいて品を選び終えた: その場で買い物が済む
             cook_done = self.solo.cook_tick() if beat else None  # 料理が出来上がった・食べ終えた (S74)
+            dine_done = self.dine.tick() if beat else []        # 店で: 席に着いた・料理が来た・食べ終えた・店を出た (S75)
             workplace = self.knowsched.at_workplace() if beat else []   # 行き先で, 知り合いが店員として働いていた
             now = time.time()
             company = self.bonds.company(now)
@@ -3974,7 +3987,7 @@ class App:
                 "you": dict(self.life.player_view(), care=round(self.life.skill_soft("care"), 2)), "earn": self.earn.view(now), "kakeibo": self.kakeibo.view(now), "meal": self.body.view(now),
                 "log": log, "log_total": log_total, "jobs": pending,
                 "solo": self.solo.view(), "home": self.home.view(), "replies": replies, "outdoor": self.outdoor.view(), "gap": gap,
-                "street": street, "items": self.items.view(), "shop_done": shop_done, "cook_done": cook_done, "arrival": arrival, "workplace": workplace,
+                "street": street, "items": self.items.view(), "shop_done": shop_done, "cook_done": cook_done, "dine_done": dine_done, "dine": self.dine.view(now), "arrival": arrival, "workplace": workplace,
                 "appoints": self.appoint.view(), "appoint_events": appoint_events, "closed": closed, "plan": self.planner.view(now),
                 "side_job": self.task_ready(now), "task_active": self.task_active(),
                 "task_paused": bool(self.task_active()) and not self.task_running(), "blocked": self.blocked_view(), "on_call": self.call_view(now), "on_face": self.face_view(now), "ring": self.ring.view(now),
@@ -4349,7 +4362,11 @@ class App:
             if real_note:
                 text += "\n" + self.format_text(real_note, char, scene, dt)
         if x.get("meal"):                                    # 食事は着いてから (出たときには, まだ食べていない)
-            text += "\n" + self.body.eat_with(x["meal"], char, t)
+            # 入るまで待つ → 注文 → 出てくる → 食べる (S75. core/dine.py). 払いは食べたあと
+            text += "\n" + self.dine.start(x["meal"], cid, t, plan=pl, her_eff=x.get("her_eff") or {}, aname=a.get("name", ""),
+                                           ledger=a.get("ledger") or "eatout")
+            scene = self.scene_at(char, st, dt)              # 絵は段の語 (並ぶ・メニュー) で. まだ食べていない
+            pos, neg, parts = self.build_prompt(char, st, dt, dict(a, pos=""), dict(r or {}, pos=""))
         if x.get("bond") in HOME_BONDS:                      # 一緒に家まで来た: ここで上がる (残件 F16)
             self.bonds.apply(a, cid, t)
             if x["bond"] == "visit_start":
@@ -4364,14 +4381,14 @@ class App:
                     text += "\n" + self.format_text(note, char, scene, dt)
             scene = self.scene_at(char, st, dt)              # 絵は上がったあとの場面で (上がる前は, 相手の予定の場面のまま)
             pos, neg, parts = self.build_prompt(char, st, dt, a, r)
-        if pl:
+        if pl and not x.get("meal"):                         # 外食の払いは食べたあと (core/dine.py)
             text += self._pay_line(char, pl)
         e = self._new_entry(cid, t, a, text, deltas, scene, dt, pos, neg, parts)
         e["arrived"] = True
         st["last_auto"] = {"id": e["id"], "t": now}          # 画面に新しい出来事として出す (出たときの「向かった」のままにしない)
         if skill and any(skill.values()):
             e["skill"] = skill
-        if pl and (pl.get("p") or pl.get("a")):              # その場所の費用 (出たときに決めた分担で, 着いてから払う)
+        if pl and (pl.get("p") or pl.get("a")) and not x.get("meal"):     # その場所の費用 (出たときに決めた分担で, 着いてから払う)
             cat = a.get("ledger") or "social"
             e["money"] = self.life.move(st, pl.get("p", 0), pl.get("a", 0), cat=cat, note="%s（%s）" % (a.get("name", ""), char.get("name", "")))
         if self.settings.get("auto_generate") and a.get("generate", True) and self.bonds.together(cid):

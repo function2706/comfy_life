@@ -164,6 +164,11 @@ def main():
         assert m and m[0]["name"] == "ラーメン", m
         money0 = L.player_state()["money"]
         r = B.eat("out", "tanmen")
+        assert L.player_state()["money"] == money0, "店に入った瞬間に払っている"
+        t = time.time()                          # 店に入るまで待つ → 注文 (選ばなければ おまかせ) → 出てくる → 食べる (S75)
+        while app.dine.rec():
+            t = max(t + 60, (app.dine.rec().get("next") or t) + 1)
+            app.dine.tick(t)
         assert L.player_state()["money"] < money0 and any(x["c"] == "eatout" for x in app.kakeibo.rec()["raw"])
         print("外食:", r["text"])
         app.presence.rec()["since"] -= 1800

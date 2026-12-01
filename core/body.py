@@ -120,8 +120,14 @@ MENUS = {
                ("hamburg_f", "ハンバーグのセット", 900, {"staple": 11, "protein": 11, "veg": 5}, 62),
                ("salad_f", "サラダとスープ", 500, {"staple": 2, "protein": 4, "veg": 11}, 25)],
     "cafe": [("sandwich", "サンドイッチ", 650, {"staple": 8, "protein": 5, "veg": 4}, 35),
-             ("cake_set", "ケーキセット", 900, {"staple": 3, "protein": 1, "veg": 0}, 25)],
+             ("cake_set", "ケーキセット", 900, {"staple": 3, "protein": 1, "veg": 0}, 25),
+             ("coffee", "コーヒー", 450, {}, 3)],
 }
+# 店の献立の系統 (相手が好みで選ぶ. GENRE_LABEL) と, 頼んでから出てくるまでのふだんの分 (S75 = A70. core/dine.py)
+MENU_INFO = {"saba": ("wa", 12), "shoga": ("wa", 10), "yasai": ("chu", 9), "ramen": ("men", 7), "tanmen": ("men", 8),
+             "gyoza": ("men", 10), "burger": ("easy", 4), "salad_set": ("easy", 4), "pasta": ("yo", 12),
+             "hamburg": ("yo", 15), "course": ("yo", 20), "doria": ("yo", 9), "hamburg_f": ("yo", 11), "salad_f": ("easy", 5),
+             "sandwich": ("yo", 6), "cake_set": ("yo", 5), "coffee": ("easy", 4)}
 _BUY = [("bento", "お弁当", 550, {"staple": 11, "protein": 7, "veg": 2}, 52),
         ("onigiri", "おにぎりとパン", 380, {"staple": 13, "protein": 1, "veg": 0}, 38),
         ("salad", "サラダ", 350, {"staple": 0, "protein": 2, "veg": 11}, 10),
@@ -552,13 +558,14 @@ class Body:
         cur = self.app.outdoor.current(now)
         return cur["place"] if cur and not cur.get("moving") else None
 
-    def menu(self, place, now=None):
+    def menu(self, place, now=None, any_time=False):
+        """いる行き先のメニュー. any_time: 閉まっていても (店に入ったあと, 食べている途中に閉店の時刻を過ぎても出す)."""
         from datetime import datetime as _dt
         from .places import open_state
         kind = _kind_of(place)                 # メニューは種類で, 値段は店ごと (A10)
         if kind not in MENUS:
             return []
-        if not open_state(place, _dt.fromtimestamp(now or time.time()))["open"]:
+        if not any_time and not open_state(place, _dt.fromtimestamp(now or time.time()))["open"]:
             return []
         rate = _price_rate(place)
         return [{"id": m[0], "name": m[1], "price": int(round(m[2] * rate / 10.0)) * 10, "nutri": m[3], "full": m[4]} for m in MENUS[kind]]
@@ -594,15 +601,6 @@ class Body:
         m = sorted(x[2] * _price_rate(place) for x in MENUS.get(_kind_of(place)) or [])[:2]
         return int(round(sum(m) / float(len(m)) * 2 / 100.0)) * 100 if m else 2000
 
-    def eat_with(self, place, char, now=None):
-        """誰かと外食したときの, あなたの食事 (払いは呼び出し側). 書き添えるナレーションを返す."""
-        now = now or time.time()
-        menu = MENUS.get(_kind_of(place)) or MENUS["family"]
-        m = random.choice(menu[:2])
-        r = self._eat(now, "out", m[1], m[3], m[4], 0, place)
-        self.app.solo.note("meal", "%sと%s" % (char.get("name", ""), r["text"]), now, id="e%d" % int(now * 1000), icon="🍽", name="外食")
-        return "（%sを食べた）" % m[1]
-
     def cared(self, char, now=None):
         """そばにいる人が看病してくれた: お粥でお腹が少し満たされ, 半日ほど治りやすい."""
         now = now or time.time()
@@ -631,6 +629,8 @@ class Body:
             return self.cook(mid, now)
         if how == "item":
             return self.eat_item(mid, now)
+        if how == "out" and self.here(now) in EAT_OUT_PLACES:     # 店で食べる: 入るまで待つ → 注文 → 出てくる → 食べる (S75. core/dine.py)
+            return self.app.dine.enter(pre=mid or None, now=now)
         return self.eat_at(mid, now=now)
 
     # ------------------------------------------------------------------ 行動パターン (オフライン) の食事
@@ -744,4 +744,5 @@ class Body:
                 "home": self.at_home(now), "dishes": self.dishes(), "items": items,
                 "place": place, "place_label": self.app.places.label(place) if place else "",
                 "menu": self.menu(place, now) if place else [],
+                "dine_ok": place in EAT_OUT_PLACES, "crowd_word": self.app.dine.wait_word(place, now) if place in EAT_OUT_PLACES else "",
                 "last": {"t": last["t"], "label": last["label"]} if last else None}

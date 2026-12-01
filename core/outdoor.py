@@ -216,6 +216,12 @@ class Outdoor:
         msgs = []
         start = None
         cook_end = None
+        if app.dine.rec():                             # 店にいる途中で閉じた (S75): 最後の心拍まで進め, 残っていればそこで店を出た
+            app.dine.tick(beat, quiet=True)
+            if app.dine.rec():
+                lv = app.dine.leave(beat, why="closed") or {}
+                if lv.get("text"):
+                    msgs.append(lv["text"].replace("🍽 ", ""))
         if app.solo.cooking():                         # 料理の途中で閉じた (S74): 閉じていても出来上がり, 食べ終えるまで進む
             ck = app.solo.cook_tick(now) or {}
             if app.solo.cooking():
