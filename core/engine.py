@@ -340,6 +340,7 @@ class App:
                 store.save_character(c)
             self.wardrobe.seed_usual(c)           # いつもの服・お出かけ着の文の部品を, その色で持たせる (文ごとに一度だけ. S30)
         self._retro_wearable()                    # 持っている服がそろってから
+        self._wearable_carry_comp()
 
     # 以前の既定の性格の説明文 (キャラにコピーされたものがこのままなら, 今の既定に置き換える. 書き換えていれば触らない)
     OLD_PERSONA_TEXT = {
@@ -452,6 +453,33 @@ class App:
                     self.logq.put("%s [INFO] 以前に渡した%sを、%sの持っている服に足した" % (
                         datetime.now().strftime("%m-%d %H:%M:%S"), oid, who))
         w["retro_wearable_v1"] = True
+        store.save(f, w)
+        self.world = store.deep_merge(store.load(os.path.join(store.DEFAULTS, "world.json"), {}), w)
+
+    def _wearable_carry_comp(self):
+        """お詫び (12/1): 出かける直前・外出中に渡したマフラーなどが, 以前は服にならず, 遡って服に足したあとも
+        その外出の手持ち (carry.got) に入らず「着て」と頼めなかった. いま外にいる相手で, 外出の 1 時間前から後に
+        あなたからもらった身に着ける品を, 手持ちに足す. 一度だけ (world.wearable_carry_comp_v1)."""
+        f = store.wpath("world.json")
+        w = store.load(f, {}) or {}
+        if w.get("wearable_carry_comp_v1"):
+            return
+        parts = set(items_mod.WEARABLE.values())
+        for c in self.chars.values():
+            st = self.state(c["id"])
+            carry = st.get("carry")
+            if not carry:
+                continue
+            got = carry.setdefault("got", [])
+            for e in c.get("clothes") or []:
+                if e.get("id") in parts and e.get("from") == "player" and float(e.get("t") or 0) >= carry.get("since", 0) - 3600:
+                    k = next((k for k in self.wardrobe.owned_ids(c) if k.split(":", 1)[0] == e["id"]), None)
+                    if k and k not in got:
+                        got.append(k)
+                        self.save_state(c["id"])
+                        self.logq.put("%s [INFO] お詫び: %sに渡した%sを、いまの外出の手持ちに足した" % (
+                            datetime.now().strftime("%m-%d %H:%M:%S"), c.get("name", c["id"]), e["id"]))
+        w["wearable_carry_comp_v1"] = True
         store.save(f, w)
         self.world = store.deep_merge(store.load(os.path.join(store.DEFAULTS, "world.json"), {}), w)
 

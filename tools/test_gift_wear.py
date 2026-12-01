@@ -111,6 +111,24 @@ def main():
         app3 = engine.App()
         assert "p_scarf" not in {k.split(":", 1)[0] for k in W.owned_ids(app3.char(cid))} and len(app3.char(cid)["clothes"]) == n0 - 1
         print("遡及: OK | 家計簿の記録から一度だけ (マフラー・ヘアピン。ぬいぐるみは服にしない)")
+
+        # ---- 3. お詫び: 外出の直前・途中にもらった身に着ける品を, いまの外出の手持ちに (一度だけ. 外出の前の古い物は入れない)
+        W.give_to(app3.char(cid), "p_scarf", "player", time.time() - 600)
+        W.give_to(app3.char(cid), "p_necklace", "player", time.time() - 86400 * 5)
+        st3 = app3.state(cid)
+        st3["carry"] = {"since": time.time() - 300, "off": [], "on": [], "got": []}
+        app3.save_state(cid)
+        w = store.load(store.wpath("world.json"), {}) or {}
+        w.pop("wearable_carry_comp_v1", None)
+        store.save(store.wpath("world.json"), w)
+        app4 = engine.App()
+        got = app4.state(cid)["carry"]["got"]
+        ids = [k.split(":", 1)[0] for k in got]
+        assert "p_scarf" in ids and "p_necklace" not in ids, got
+        app4.state(cid)["carry"]["got"] = []
+        app4.save_state(cid)
+        assert engine.App().state(cid)["carry"]["got"] == [], "一度だけ"
+        print("お詫び (外出の手持ち): OK", got)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     print("ALL OK")
