@@ -1185,6 +1185,8 @@ class App:
                     rate *= float(t_rate.get(pid, 1))
             elif rate > 0:      # 寂しがりの性格ほど・依存しているほど, 一人だと寂しくなりやすい (外で紛れる速さは性格によらない)
                 rate *= float(t_rate.get(pid, 1)) * (1 + 0.3 * self.attach.factor(char, st, "dependence"))
+            if rate < 0 and pid in ("satiety", "hydration"):      # お腹のすきやすさの個体差 (毎回同じ. core/taste.py)
+                rate *= taste_mod.appetite(char)
             if rate > 0 and pid in WAVE_RATE:        # 生活の波: 忙しい・人付き合いが多い時期は寂しさがたまりにくい など (core/waves.py)
                 rate *= self.waves.mult(char, st, WAVE_RATE[pid])
                 if st.get("circle"):                 # 知り合いと会う予定で紛れる分を, ほかの時間でならす (core/circle.py fill_f)

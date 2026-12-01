@@ -104,6 +104,11 @@ def prefs(char):
     return {"genre": genre, "fav": fav, "ng": ng, "koi": koi, "kara": kara}
 
 
+def appetite(char):
+    """お腹の減りやすさの個体差 (毎回同じ. 0.75〜1.3 倍). キャラのお腹・水分の減りにかける (engine の値の時間変化)."""
+    return max(0.75, min(1.3, _rng(char, "appetite").gauss(1.0, 0.15)))
+
+
 def _word(x):
     return 1 if x >= 0.35 else -1 if x <= -0.35 else 0
 

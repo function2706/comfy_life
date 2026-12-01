@@ -1,6 +1,6 @@
 [
- {"id": "satiety", "name": "満腹度", "group": "physical", "min": 0, "max": 100, "init": 70, "rate": -6,
-  "rate_rules": [{"when": "asleep=true", "rate": -2}],
+ {"id": "satiety", "name": "満腹度", "group": "physical", "min": 0, "max": 100, "init": 70, "rate": -8,
+  "rate_rules": [{"when": "asleep=true", "rate": -2.5}],
   "tags": [
    {"when": "satiety<20", "label": "空腹", "pos": "hungry, hand on own stomach", "neg": ""},
    {"when": "satiety>=95", "label": "満腹", "pos": "satisfied", "neg": ""}
@@ -24,7 +24,7 @@
 
  {"id": "mood", "name": "機嫌", "group": "mental", "min": 0, "max": 100, "init": 60, "rate": 0,
   "drift": {"target": 60, "rate": 0.15, "mods": [
-   {"when": "satiety<25", "add": -15}, {"when": "hydration<25", "add": -10},
+   {"when": "satiety<40", "add": -6}, {"when": "satiety<25", "add": -12}, {"when": "hydration<25", "add": -10},
    {"when": "sleepiness>=75, asleep=false", "add": -15}, {"when": "energy<20", "add": -10},
    {"when": "hygiene<25", "add": -10}, {"when": "stress>=60", "add": -20},
    {"when": "loneliness>=60", "add": -15}, {"when": "health<50", "add": -20},

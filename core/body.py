@@ -1,6 +1,7 @@
 """あなたの体: お腹 (満腹度) と栄養 (主食・たんぱく質・野菜). 食べ方は 自炊・外食・買って食べる (と, 買ってきたものを家で).
 
-- お腹 (satiety 0〜100): 起きている間は 1 時間に 4 ほど, 寝ている間は 1.5 ほど減る. 1 日に何度か食べないと空腹になる.
+- お腹 (satiety 0〜100): 起きている間は 1 時間に 9 ほど, 寝ている間は 3 ほど減る (ふつうの 1 食で 5〜7 時間ほどもつ). 1 日 3 食ほど食べないと空腹になる.
+  空腹のほど (HUNGER_MULT) で, 体力の戻り・仕事・研鑽の効きが段々落ち, 空腹が続いた日は体調を崩しやすい.
   空腹のあいだは体力が戻りにくい (life.tick_world).
 - 栄養 (nutri: staple 主食 / protein たんぱく質 / veg 野菜. 各 0〜100): 数日分の蓄え. 1 日に 36 ほど減り, 食べたものの中身で戻る.
   一つだけ多く食べても, ほかの不足は埋まらない (偏り). 細かい栄養素までは見ない.
@@ -38,8 +39,11 @@ from .places import kind_of as _kind_of, price_rate as _price_rate, with_branche
 
 NUTRI = ("staple", "protein", "veg")
 NUTRI_LABEL = {"staple": "主食", "protein": "たんぱく質", "veg": "野菜"}
-SATIETY_PER_H = 4.0          # 起きている間
-SATIETY_PER_H_SLEEP = 1.5    # 寝ている間
+SATIETY_PER_H = 9.0          # 起きている間 (以前は 4: 1 食で一日もってしまい, 食事のうまみが小さかった)
+SATIETY_PER_H_SLEEP = 3.0    # 寝ている間
+HUNGRY_AT = 20               # これより下が続いた時間を「空腹だった」と数える (体調の判定)
+# 空腹のほどによる効きの落ち方: (お腹がこれ未満なら, 倍率) を上から. 体力の戻り / 仕事 / 研鑽
+HUNGER_MULT = {"stamina": ((8, 0.4), (20, 0.6), (35, 0.85)), "work": ((10, 0.75), (25, 0.88)), "train": ((10, 0.7), (25, 0.85))}
 NUTRI_PER_DAY = 24.0         # 栄養の蓄えの減り (1 日あたり. 4 日ほどで尽きる)
 NUTRI_GAIN = 1.3             # 食べたものの栄養 (表の値) の入り方. そろった食事 2〜3 回で, その日の減りを埋められるくらい
 
@@ -189,7 +193,7 @@ class Body:
         if sleeping:                          # 熱帯夜は寝苦しく, 眠れた時間が短く数えられる (S39)
             ac = "eco" if (self.app.bonds.with_rec() or {}).get("mode") == "visit" else self.app.home.ac_mode()     # 冷房が動いていれば寝苦しくない
             td["slept"] = td.get("slept", 0.0) + h * season_mod.sleep_mult(season_mod.temp(datetime.fromtimestamp(t)), ac)
-        if b["satiety"] < 15:
+        if b["satiety"] < HUNGRY_AT:
             td["hungry"] = td.get("hungry", 0.0) + h
         if mode in ("out", "work"):
             td["out"] = td.get("out", 0.0) + h
@@ -272,13 +276,18 @@ class Body:
         s = b["satiety"]
         lazy = 0.9 if b.get("lazy_days", 0) >= 3 else 1.0          # 運動不足が続くと戻りにくい
         heat = 0.9 if (b.get("today") or {}).get("hot", 0) >= 1 else 1.0     # 暑い外に 1 時間以上いた日 (夏バテ. S38)
-        return (0.4 if s < 8 else 0.6 if s < 20 else 1.0) * HEALTH_MULT["stamina"][self.level()] * lazy * heat
+        return self.hunger_mult("stamina") * HEALTH_MULT["stamina"][self.level()] * lazy * heat
+
+    def hunger_mult(self, kind):
+        """お腹がすいているほど, 効きが落ちる (HUNGER_MULT)."""
+        s = self.rec()["satiety"]
+        return next((m for lim, m in HUNGER_MULT[kind] if s < lim), 1.0)
 
     def train_mult(self):
-        return HEALTH_MULT["train"][self.level()]
+        return HEALTH_MULT["train"][self.level()] * self.hunger_mult("train")
 
     def work_mult(self):
-        return HEALTH_MULT["work"][self.level()]
+        return HEALTH_MULT["work"][self.level()] * self.hunger_mult("work")
 
     # ------------------------------------------------------------------ 体調 (日付が変わったとき)
     def risk(self, t):
