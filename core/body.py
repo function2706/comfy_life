@@ -134,6 +134,8 @@ FIRST_PENALTY = 8.0       # 初めて (調べながら) のとき, 腕前から�
 COOK_FIRST = 0.3          # 初めて (調べながら) 作るときに, かかる時間がのびる割合 (S74)
 COOK_SKILLED = 0.25       # 腕前 100 で, かかる時間が縮む割合
 COOK_TWO = 1.2            # 二人ぶん作るときに, のびる割合
+COOK_LAG = 0.08           # 腕前 0 で, 手間取って見込みがのびる割合 (A73)
+COOK_SPREAD = (0.18, 0.05)   # 実際の分の散らばり (標準偏差の割合. 腕前 0 / 100. 初めては +0.05)
 EAT_MIN = {False: (10, 20), True: (15, 25)}     # 食べるのにかかる分 (一人 / 二人)
 BASIC = 5                 # この難しさまでの献立 (ご飯・卵かけご飯・味噌汁など) は, 誰でもはじめから作り慣れている
 
@@ -469,16 +471,41 @@ class Body:
                         "slots": [{"label": self._slot_label(x), "use": CATALOG[g]["name"] if g else None} for x, g in zip(need, got)],
                         "nut": _nut_of(use), "diff": diff, "gap": round(gap, 1),
                         "familiar": n >= FAMILIAR, "hint": "・".join(x for x in (fam, hard) if x),
-                        "ok": not miss, "missing": miss, "min": int(round(self.cook_minutes(did, rand=False))),
+                        "ok": not miss, "missing": miss, "min": int(round(self.cook_minutes(did, rand=False))), "base": mins,
                         "why": "%sがない" % "・".join(m["label"] for m in miss) if miss else ""})
         return out
 
     def cook_minutes(self, did, two=False, rand=True):
-        """作るのにかかる分 (S74): 献立のふだんの分 × (初めて (調べながら) なら +3 割・腕前 0〜100 で最大 −2.5 割) × 二人ぶんなら 1.2 × 揺れ."""
+        """作るのにかかる分 (S74): 献立のふだんの分 (レシピの目安) × (初めて (調べながら) なら +3 割・腕前 0〜100 で最大 −2.5 割)
+        × 二人ぶんなら 1.2 × 前後 (A73). 前後は腕前しだい: 腕前が低い・初めて・難しさに届かないほど, 散らばりが大きく,
+        手間取ってのびやすい. 腕前が高いほど散らばりは小さい. rand=False は見込み (散らばりの中心)."""
         d = next(x for x in DISHES if x[0] == did)
         eff = self._skill_for(did)
-        k = 1.0 + (COOK_FIRST if not self._cooked(did) else 0.0) - COOK_SKILLED * min(1.0, max(0.0, eff / 100.0))
-        return max(2.0, d[5] * k * (COOK_TWO if two else 1.0) * (random.uniform(0.9, 1.15) if rand else 1.0))
+        s = min(1.0, max(0.0, eff / 100.0))
+        first = not self._cooked(did)
+        k = 1.0 + (COOK_FIRST if first else 0.0) - COOK_SKILLED * s
+        gap = max(0.0, d[3] - eff)
+        center = 1.0 + COOK_LAG * (1.0 - s) + gap / 250.0
+        spread = COOK_SPREAD[0] - (COOK_SPREAD[0] - COOK_SPREAD[1]) * s + (0.05 if first else 0.0)
+        f = max(0.7, min(1.8, random.gauss(center, spread))) if rand else center
+        return max(2.0, d[5] * k * (COOK_TWO if two else 1.0) * f)
+
+    def can_make(self, did, have=None, n=1):
+        """その献立を n 人ぶん作れるか: {ok, missing (買う品つき), why}. 同じ品を n 回分使う (二人ぶん = 2 回分ずつ)."""
+        from .items import CATALOG
+        d = next(x for x in DISHES if x[0] == did)
+        left = dict(self.app.items.visible() if have is None else have)
+        miss = []
+        for _ in range(n):
+            got = self._assign(d[2], left)
+            for slot, g in zip(d[2], got):
+                if g:
+                    left[g] -= 1
+                elif not any(m["label"] == self._slot_label(slot) for m in miss):
+                    buy = min(self._opts(slot), key=lambda i: CATALOG[i]["price"] / float(CATALOG[i].get("servings", 1)))
+                    miss.append({"label": self._slot_label(slot), "buy": buy})
+        why = "%sが%s" % ("・".join(m["label"] for m in miss), "足りない" if n > 1 else "ない") if miss else ""
+        return {"ok": not miss, "missing": miss, "why": why}
 
     def take(self, did):
         """献立の食材を 1 回分ずつ取り出す (料理を始めるとき). 取り出した品の id の並びを返す."""
@@ -634,11 +661,13 @@ class Body:
         easy = [d for d in ok if d["familiar"] or d["gap"] <= 8] or ok       # 普段は, 作り慣れたもの・腕前に合ったものを作る
         return max(easy, key=lambda d: (sum((100 - n[k]) * w for k, w in d["nut"].items()), d["familiar"], -d["gap"]))
 
-    def cook_at(self, did, t, used=None, q_mult=1.0, note=""):
+    def cook_at(self, did, t, used=None, q_mult=1.0, note="", dirty=True):
         """自炊して食べる (行動パターンからも. 家にいる扱い. 在席の確かめはしない).
         出来ばえは腕前 (_skill_for: スキル・作り慣れ・初めて) と難しさの差: 届かないほど崩れやすく, 栄養とお腹の入り方が落ちる.
         失敗しても食べられる. 作った回数を数える (作り慣れ).
-        used: 料理を始めたときに取り出した食材 (S74. 無ければ, ここで取り出す). q_mult: 早めに切り上げた (出来ばえが少し落ちる)."""
+        used: 料理を始めたときに取り出した食材 (S74. 無ければ, ここで取り出す). q_mult: 早めに切り上げた (出来ばえが少し落ちる).
+        dirty: 洗い物を増やす (相手に作ったときは, 「ご飯を作る」の home_dirty で. S55).
+        返す値に出来ばえ (q) と失敗 (fail) も入れる (相手の味の手ごたえに使う)."""
         d = next(x for x in DISHES if x[0] == did)
         b = self.rec()
         first = not self._cooked(did)
@@ -651,7 +680,8 @@ class Body:
         fail = random.random() < min(0.5, max(0.0, 0.22 - eff / 180.0) + short / 100.0)
         nutri = {k: 13.0 * w * q * (0.8 if fail else 1.0) for k, w in prof.items()}
         self.app.life.train("cook", 0.6 * (1.3 if first or short > 0 else 1.0))      # 慣れないもの・背伸びしたものほど身につく
-        self.app.home.add(dishes=8)
+        if dirty:
+            self.app.home.add(dishes=8)
         b["cooked"][did] = b["cooked"].get(did, 0) + 1
         notes = [note] if note else []
         if first:
@@ -660,8 +690,9 @@ class Body:
             notes.append("うまくいかず、味がいまいちだった" if short > 15 else "少し焦がしてしまった")
         if b["cooked"][did] == FAMILIAR and d[3] > BASIC:
             notes.append("%sは作り慣れてきた" % d[1])
-        return self._eat(t, "cook", d[1], nutri, (30 + 10 * sum(prof.values())) * (0.6 if fail else 1.0) * min(1.0, q_mult + 0.05),
-                         note="。".join(notes))
+        r = self._eat(t, "cook", d[1], nutri, (30 + 10 * sum(prof.values())) * (0.6 if fail else 1.0) * min(1.0, q_mult + 0.05),
+                      note="。".join(notes))
+        return dict(r, q=round(q, 3), fail=fail)
 
     def eat_item_at(self, iid, t):
         self.app.items.add(iid, -1)

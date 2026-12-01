@@ -190,8 +190,12 @@ def main():
         except ValueError as e:
             print("  疲れて内職:", e)
         L.player_state()["stamina"] = 100
-        tk = app.task_start("slide", "easy")
-        assert P.rec()["mode"] == "busy" and tk["view"]["board"]
+        for _ in range(20):                  # そばの相手に「今はしないで」と言われたら, 言い直す (家事と同じ声かけ. 確率で起きる)
+            st.pop("ask_out", None)
+            tk = app.task_start("slide", "easy")
+            if not tk.get("refused"):
+                break
+        assert P.rec()["mode"] == "busy" and tk["view"]["board"], (P.rec().get("mode"), tk)
         pz = app.tasks[tk["token"]]["puzzle"]
         pz["board"] = [1, 2, 3, 4, 5, 6, 7, 0, 8]          # あと一手
         assert app.task_move(tk["token"], {"r": 2, "c": 2})["solved"], "答え合わせはサーバで"

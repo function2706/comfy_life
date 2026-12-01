@@ -51,10 +51,12 @@ def main():
         # ---- 1. お客の立場: 家主のすることはできない
         B.start(cid, "visit", now)
         a = av()
-        for aid in ("cook", "bath", "tuck_in", "clean", "sleep_together"):
+        for aid in ("bath", "tuck_in", "clean", "sleep_together"):
             assert not a[aid]["ok"], aid
         assert a["talk"]["ok"] and a["leave_visit"]["ok"]
-        assert "お客" in (raises("cook") or ""), raises("cook")
+        assert "お客" in (raises("bath") or ""), raises("bath")
+        # ご飯を作るは, 台所を借りて持ってきた食材で (S55. 献立を選ぶ. 借りられるかは tools/test_taste.py)
+        assert a["cook"]["ok"] and "献立" in (raises("cook") or ""), raises("cook")
         st["params"]["health"] = 50
         assert av()["nurse"]["ok"], "具合が悪ければ看病はできる"
         st["params"]["health"] = 90

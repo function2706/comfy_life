@@ -183,8 +183,14 @@ def route(method, path, q, body):
     else:
         b = body or {}
         if path == "/api/act":
-            opts = {k: b[k] for k in ("place", "pose", "poses", "pick") if b.get(k)}
+            opts = {k: b[k] for k in ("place", "pose", "poses", "pick", "dish", "koi", "kara") if b.get(k)}
             return a.act(b["action"], cid, opts=opts or None)
+        if path == "/api/cook/menu":             # 作ってあげる献立の欄 (S55): 二人ぶん作れるか・知っている好物と味付け
+            with a.lock:
+                return {"menu": a.taste.menu(a.char(cid)["id"])}
+        if path == "/api/cook/ask":              # 好きな食べ物を聞く (S55)
+            with a.lock:
+                return a.taste.ask(a.char(cid)["id"])
         if path == "/api/dress":
             return a.act("_dress", cid, dress=b.get("outfit") or "")
         if path == "/api/game/start":

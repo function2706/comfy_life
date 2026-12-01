@@ -616,6 +616,7 @@ function cmdButton(a) {
   const why = (S.view.blocked || {})[isMoneyAction(a) || a.category !== 'system' ? 'social' : ''];
   return h('button', { class: 'cmd', disabled: !st.ok || S.busy || !!why, why: why || (!st.ok && st.why) || '', title: [why, tip, pl ? `行き先: ${(a.places || []).length > 1 ? '選べます' : pl.label}` : ''].filter(Boolean).join('\n'),
     onclick: () => (['gift', 'expensive_gift'].includes(a.id) ? giftPicker(a.id) : a.id === 'talk_topic' ? topicPicker(tid(), false)
+      : a.id === 'cook' ? cookPicker(a)
       : a.anniv ? sayAnniv(a.anniv, tid())
       : a.pick ? pickFace(a)
       : (a.places || []).length > 1 ? pickPlace(a) : (!(st.confirm || a.confirm) || confirm(st.confirm || a.confirm)) && doAct(a.id)) },     // st.confirm: 引き止められている (別れぎわ)
@@ -962,8 +963,8 @@ function openMeal() {
     const inList = d.missing.length && d.missing.every((m) => want()[m.buy]);
     return row(h('span', {}, d.name, h('span', { class: 'muted small' }, `　${d.genre_label}`)),
       h('span', {}, ...d.slots.map((x, i) => h('span', { class: x.use ? '' : 'down' }, (i ? '・' : '') + (x.use || `✗${x.label}`))),
-        `（${d.hint || 'ふつう'}）`),
-      d.ok ? h('button', { class: 'btn small', disabled: S.busy || blocked, title: '作り始めて、出来上がったら食べます', onclick: () => eat('cook', d.id) }, `作る（${d.min}分ほど）`)
+        `（${d.hint || 'ふつう'}・目安 ${d.base}分）`),
+      d.ok ? h('button', { class: 'btn small', disabled: S.busy || blocked, title: `作り始めて、出来上がったら食べます（レシピの目安 ${d.base}分。腕前と作り慣れで前後します）`, onclick: () => eat('cook', d.id) }, `作る（${d.min}分ほど）`)
         : h('button', { class: 'btn small ghost', disabled: S.busy || inList, title: d.why, onclick: () => toList(d) }, inList ? 'リストに入っている' : '足りない物をリストへ'));
   };
   const draw = () => {
@@ -983,10 +984,68 @@ function openMeal() {
         h('div', { class: 'kind-tabs meal-filter' }, chip(F.can, 'いま作れるものだけ', () => { F.can = !F.can; }),
           chip(!F.genre, 'すべて', () => { F.genre = ''; }), ...gl.map(([g, l]) => chip(F.genre === g, l, () => { F.genre = F.genre === g ? '' : g; }))),
         shown.length ? shown.map(dishRow) : h('p', { class: 'muted small' }, F.can ? 'いまの食材で作れる献立はありません。' : '該当する献立はありません。'),
-        h('p', { class: 'hint' }, '献立ごとに要る食材を 1 回分ずつ使います（「〜のどれか」は持っているものから）。✗ は足りない食材で、「足りない物をリストへ」で買うものリストに入れられます。作り始めると料理中になり、出来上がったら食べます（〇分ほど は目安。料理スキルと作り慣れで、出来がよく・早くなります）。始めてすぐにやめれば食材はしまえますが、途中でやめると作りかけは食べられません。')) : '',
+        h('p', { class: 'hint' }, '献立ごとに要る食材を 1 回分ずつ使います（「〜のどれか」は持っているものから）。✗ は足りない食材で、「足りない物をリストへ」で買うものリストに入れられます。作り始めると料理中になり、出来上がったら食べます（「目安」はレシピの時間、「〇分ほど」はあなたの見込み。実際には前後し、腕前が低い・初めてのうちは手間取ってのびやすく、慣れるほどぶれが小さくなります）。始めてすぐにやめれば食材はしまえますが、途中でやめると作りかけは食べられません。')) : '',
       M.home && (M.items || []).length ? h('div', { class: 'pgroup' }, h('h4', {}, '買ってきたもの'),
         M.items.map((x) => row(`${x.name} ×${x.count}`, '', h('button', { class: 'btn small', disabled: S.busy, onclick: () => eat('item', x.id) }, '食べる')))) : '',
       !M.home && !M.place ? h('p', { class: 'muted' }, 'いまは食べられるところにいません。') : ''));
+  };
+  draw();
+  document.body.append(dlg);
+  dlg.showModal();
+}
+
+// 作ってあげる (S55): 献立 (二人ぶんの食材) と味付け (濃さ・辛さ) を選ぶ. 知っている好物・苦手と好みだけを言葉で出す
+async function cookPicker(a) {
+  const cid = tid();
+  if (!cid || S.busy) return;
+  const name = (T() || {}).name || '';
+  const dlg = h('dialog', { class: 'modal', style: 'width:min(600px,94vw);height:auto;max-height:88vh;overflow:auto' });
+  const close = () => { dlg.close(); dlg.remove(); };
+  const F = S.cookF = S.cookF || { can: true, genre: '', koi: '0', kara: '0' };
+  let M = null;
+  const load = async () => { M = (await api('/api/cook/menu', { character: cid })).menu; };
+  try { await load(); } catch (e) { toast(e.message, 'err'); return; }
+  const go = async (d) => {
+    if (S.busy) return;
+    S.busy = true;
+    try {
+      const r = await api('/api/act', { character: cid, action: 'cook', dish: d.id, koi: F.koi, kara: F.kara });
+      handleActResult(r);
+      if (r.refused) toast(`${name}に台所を借りられなかった`, 'err');
+      close();
+    } catch (e) { toast(e.message, 'err'); }
+    finally { S.busy = false; await refresh(); }
+  };
+  const ask = async () => {
+    if (S.busy) return;
+    S.busy = true;
+    try { const r = await api('/api/cook/ask', { character: cid }); handleActResult(r); M = r.menu; } catch (e) { toast(e.message, 'err'); }
+    finally { S.busy = false; draw(); }
+  };
+  const chip = (on, label, fn) => h('button', { type: 'button', class: 'btn small' + (on ? ' primary' : ' ghost'), onclick: () => { fn(); draw(); } }, label);
+  const draw = () => {
+    const ds = M.dishes || [];
+    const gl = [...new Map(ds.map((d) => [d.genre, d.genre_label])).entries()];
+    const shown = ds.filter((d) => (!F.can || d.ok) && (!F.genre || d.genre === F.genre));
+    const row = (d) => h('div', { class: 'row item-row' },
+      h('div', { style: 'flex:1' }, h('span', {}, d.name, h('span', { class: 'muted small' }, `　${d.genre_label}`),
+        d.fav ? h('span', { class: 'small' }, '　♡好物') : '', d.ng ? h('span', { class: 'small down' }, '　苦手そう') : ''),
+        h('div', { class: 'muted small' }, d.ok ? `${d.hint || 'ふつう'}・目安 ${d.base}分` : `✗ ${d.why}`)),
+      h('button', { class: 'btn small', disabled: S.busy || !d.ok, title: d.ok ? `二人ぶん作って一緒に食べます（レシピの目安 ${d.base}分。腕前で前後します）` : d.why, onclick: () => go(d) },
+        d.ok ? `作る（${d.min}分ほど）` : '作れない'));
+    dlg.replaceChildren(h('div', { style: 'padding:16px' },
+      h('div', { class: 'row' }, h('h3', { style: 'margin:0' }, `🍳 ${name}にご飯を作る`), h('div', { class: 'spacer' }), h('button', { class: 'btn ghost small', onclick: close }, '✕')),
+      (M.hints || []).length ? h('p', { class: 'small' }, M.hints.join('。') + '。') : h('p', { class: 'muted small' }, `${name}の好みは、まだよく知らない。`),
+      h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' },
+        h('button', { class: 'btn small', disabled: S.busy || !M.can_ask, title: M.can_ask ? '' : 'さっき聞いたばかり', onclick: ask }, '💬 何が好き？と聞く')),
+      h('div', { class: 'pgroup' }, h('h4', {}, '味付け'),
+        h('div', { class: 'kind-tabs' }, ...(M.koi || []).map(([v, l]) => chip(F.koi === v, l, () => { F.koi = v; }))),
+        h('div', { class: 'kind-tabs' }, ...(M.kara || []).map(([v, l]) => chip(F.kara === v, l, () => { F.kara = v; })))),
+      h('div', { class: 'pgroup' }, h('h4', {}, `献立（二人ぶんの食材を使う）　いま作れるもの ${ds.filter((d) => d.ok).length} / ${ds.length}`),
+        h('div', { class: 'kind-tabs meal-filter' }, chip(F.can, 'いま作れるものだけ', () => { F.can = !F.can; }),
+          chip(!F.genre, 'すべて', () => { F.genre = ''; }), ...gl.map(([g, l]) => chip(F.genre === g, l, () => { F.genre = F.genre === g ? '' : g; }))),
+        shown.length ? shown.map(row) : h('p', { class: 'muted small' }, F.can ? 'いまの食材で二人ぶん作れる献立はありません。' : '該当する献立はありません。'),
+        h('p', { class: 'hint' }, `献立ごとの食材を二人ぶん（2 回分ずつ）使い、出来上がったら${name}と一緒に食べます。喜ぶかどうかは、好み・味付け・出来ばえと、${name}のその時の様子しだいです。${name}の家では、台所を貸してもらえたら、カバンに入れて持ってきた食材で作ります。`))));
   };
   draw();
   document.body.append(dlg);

@@ -1,6 +1,7 @@
 """相手の家にいるとき (bonds の with.mode == "visit"): お客の立場でできることと, 頼まれごとの手伝い.
 
 - できること: 同居しているときのコマンドから, お客の立場でできるものだけ (GUEST_NG を外す).
+  「ご飯を作る」は, 台所を借りられたら持ってきた食材で作れる (S55. 貸すかは taste.borrow).
   台所・お風呂を使う・起こす・寝かしつけるなど家主のすることはしない. 看病は相手が具合の悪いときだけ (コマンドの条件のまま).
   一緒に寝る (添い寝) は泊まっているときだけ (お泊り: 未).
 - 頼まれごとの約束で着いた: 相手の家に来ている状態になる (すぐには始めない). 「🤝 ○○を始める」で取りかかる.
@@ -25,7 +26,7 @@ FAM_REFUSED = 0.12        # 約束なしに訪ねて断られた
 FAM_REFUSED_NIGHT = 0.08  # それが夜 (余計に)
 FAM_SINCE = time.mktime((2026, 11, 2, 15, 0, 0, 0, 0, -1))      # 慣れを入れた時刻 (これより前に家に行ける仲なら, 以前のセーブ)
 
-GUEST_NG = {"cook", "tea", "snack", "water", "bath", "tuck_in", "wake", "clean", "sleep_together"}
+GUEST_NG = {"tea", "snack", "water", "bath", "tuck_in", "wake", "clean", "sleep_together"}
 HELPING_OK = {"talk", "talk_topic", "praise", "look", "peek_face", "watch_quietly", "full_body"}
 REST_MIN = 15             # ひと休み 1 回で延びる分
 REST_MAX = 2              # 1 回の手伝いで, ひと休みできる回数

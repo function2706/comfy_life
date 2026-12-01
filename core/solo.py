@@ -224,8 +224,9 @@ class Solo:
         return self._start(kind, skill, place, cid, how, frm, tell)
 
     # ------------------------------------------------------------------ 料理 (S74)
-    def cook_start(self, did=None, cid=None, now=None):
-        """料理を始める. did: 自炊の献立 (自分のぶん. 食材はここで取り出す). cid: 作ってあげる相手 (お世話の「ご飯を作る」. 献立なし).
+    def cook_start(self, did=None, cid=None, now=None, koi=0, kara=0):
+        """料理を始める. did: 献立 (食材はここで取り出す). cid: 作ってあげる相手 (お世話の「ご飯を作る」).
+        献立と相手の両方なら, 二人ぶん作って一緒に食べる (S55. koi / kara: 味付けの加減 -1〜1). 相手だけなら献立なし (ありあわせ).
         条件 (家にいる・食材がある・行動の条件) は呼ぶ側で確かめてある. 休んでいる途中なら, 休むは先に終える."""
         app = self.app
         now = now or time.time()
@@ -240,7 +241,13 @@ class Solo:
         if p.get("mode") != "none" and app.presence.at(now) not in ("here", "idle"):
             raise ValueError("いまは始められません（%s）" % app.presence.view(now)["label"])
         told, silent, res, said = None, None, None, None
-        if cid:                                   # 作ってあげる: 相手のひと言が答え (待つ・手伝いを申し出る)
+        used2 = []
+        if cid and did:                           # 献立を選んで作ってあげる (S55): 二人ぶんの食材と時間. 出来上がったら一緒に食べる
+            need = app.body.cook_minutes(did, two=True)
+            eat = 0.0
+            label = "%s（二人ぶん）" % next(x for x in body_mod.DISHES if x[0] == did)[1]
+            used2 = app.body.take(did)
+        elif cid:                                 # 作ってあげる: 相手のひと言が答え (待つ・手伝いを申し出る)
             need = COOK_PLAIN * (1.0 - body_mod.COOK_SKILLED * min(1.0, app.life.skill("cook") / 100.0)) * body_mod.COOK_TWO \
                 * random.uniform(0.9, 1.15)
             eat = 0.0                             # 食べる場面は, 出来上がりの「ご飯を作る」の反応で
@@ -264,6 +271,8 @@ class Solo:
         p = app.presence.rec()
         p["solo"] = {"kind": "cook", "skill": None, "t": now, "dish": did, "need": round(need, 1), "eat": round(eat, 1),
                      "for": cid, "label": label, "used": app.body.take(did) if did else []}
+        if used2:
+            p["solo"].update(used2=used2, koi=int(koi), kara=int(kara))
         app.presence.save()
         self.untold(silent)
         text = "%sを作り始めた（%d分ほど）" % (label, max(1, round(need)))
@@ -346,13 +355,20 @@ class Solo:
         cid = sl["for"]
         self._cook_back(done_t)
         name = app.chars[cid].get("name", "")
-        if cid in app.bonds.company(done_t):
+        here = cid in app.bonds.company(done_t)
+        meal = None
+        if sl.get("dish"):                        # 献立つき (S55): あなたも食べる (食事の記録・お腹・栄養). 出来ばえは相手の手ごたえにも
+            r = app.body.cook_at(sl["dish"], done_t, used=sl.get("used") or [], dirty=not here)
+            app.life.tire(2)
+            self.note("meal", r["text"], done_t, id="e%d" % int(done_t * 1000), icon="🍳", name="自炊")
+            meal = {"did": sl["dish"], "koi": sl.get("koi", 0), "kara": sl.get("kara", 0), "q": r["q"], "fail": r["fail"]}
+        if here:
             try:
-                r = app.act("cook", cid, opts={"cooked": True})
+                r = app.act("cook", cid, opts={"cooked": True, "meal": meal} if meal else {"cooked": True})
                 return {"text": "🍳 %sのぶんのご飯ができた" % name, "act": r}
             except ValueError:
                 pass
-        text = "%sのぶんのご飯を作ったが、%sはもういなかった" % (name, name)
+        text = "%sのぶんのご飯を作ったが、%sはもういなかった%s" % (name, name, "（一人で食べた）" if meal else "")
         self.note("cook", text, done_t)
         return {"text": "🍳 " + text}
 
@@ -364,6 +380,10 @@ class Solo:
         ate = False
         if sl.get("ate"):
             text = "食べ終えた"
+        elif sl.get("for") and sl.get("used2") and el < COOK_KEEP:     # 献立つきで作ってあげる: 手をつける前なら食材はしまえる
+            for i in (sl.get("used") or []) + sl["used2"]:
+                app.items.add(i, 1)
+            text = "%sを作るのをやめた。まだ手をつける前だったので、食材はしまった" % label
         elif sl.get("for"):
             text = "%sを作るのを途中でやめた" % label
         elif el < COOK_KEEP:

@@ -38,7 +38,7 @@
   "heat": 1.1,
   "cold": 0.9,
   "outdoorsy": 0.9,
-  "play": -0.8
+  "pride": 0.3, "play": -0.8
  },
  "lines": {
   "chat.react_nevermind_good": [

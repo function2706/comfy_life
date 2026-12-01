@@ -65,6 +65,7 @@ from . import shopwant as shopwant_mod
 from . import aircon as aircon_mod
 from . import ambience as ambience_mod
 from . import tv as tv_mod
+from . import taste as taste_mod
 from . import geo as geo_mod
 from . import chat as chat_mod
 from . import home as home_mod
@@ -222,6 +223,7 @@ class App:
         self.shopwant = shopwant_mod.ShopWant(self)     # 一緒にいる店で「何か欲しい？」・相手から買ってくれる
         self.aircon = aircon_mod.Aircon(self)           # 同居のエアコン争い (S58)
         self.ambience = ambience_mod.Ambience(self)     # 音楽・お香 / アロマ (部屋の設定. S61)
+        self.taste = taste_mod.Taste(self)              # 相手の食の好み・作ってあげたご飯の受け止め (S55)
         self.tv = tv_mod.TV(self)                       # テレビの番組表と連続ドラマ (S61 段 2)
         self.quarrel = quarrel_mod.Quarrel(self)      # 意見が割れる・言い争い・仲直り
         self.chores = chores_mod.Chores(self)         # 同居相手との家事の分担
@@ -1709,7 +1711,7 @@ class App:
         if aid == "taxi_home":       # タクシーで帰る: 解散して家に帰る (別れぎわの判定・反応は同じ) を, タクシーで (S41)
             aid, opts = "go_home", dict(opts, taxi=True)
         if aid == "cook" and not opts.get("cooked"):        # ご飯を作る (S74): まず料理の時間. 出来上がったら solo.cook_tick がここへ
-            return self._cook_for(cid)
+            return self._cook_for(cid, opts)
         with self.lock:
             char = self.char(cid)
             cid = char["id"]
@@ -1718,6 +1720,10 @@ class App:
             pm0 = self.presence.rec().get("mode")     # この行動で離れる (解散して家へ・仕事へ など) なら, 最後のやりとりを離席の画面に
             called = False
             uses = items_mod.USES.get(aid)          # 家での行動が使う持ち物 (料理=食材 など)
+            meal = opts.get("meal") if aid == "cook" else None      # 献立を選んで作ったご飯 (S55): 食材は作り始めに使ってある
+            if meal:
+                uses = None
+                a = dict(a, cost=0)
             gift_item = opts.get("gift_item")       # 持ち物からのプレゼント
             declined = False                        # 店で買って渡す前に断られた (下で決める)
             if uses or gift_item:
@@ -1969,7 +1975,7 @@ class App:
                 sn = season_mod.sense(self, char)
                 rctx = dict(ctx, affection=ctx.get("affection", 0) + TOUCH_FEEL_AFF * (sn["cold"] if feel == "cold" else -sn["heat"]))
             # asked: 一緒にいる店で「何か欲しい？」に言ってくれた品を買って渡す (欲しいと言ったので, 断らない. core/shopwant.py)
-            r = self.pick_reaction(a, rctx, invited=bool(opts.get("approach") or appt or opts.get("asked")))
+            r = self.taste.serve(char, st, meal, now) if meal else                 self.pick_reaction(a, rctx, invited=bool(opts.get("approach") or appt or opts.get("asked")))
             if part:
                 self.parting.settle(char, st, aid, part, now)
             # 一緒にいる店で買って渡す (buy_for): 断るなら, 買う前に断る (払わない・品物も買わない). 払いは呼び出し側で戻す
@@ -3557,8 +3563,11 @@ class App:
             self.solo.note("out", text.strip("（）"), now)
             return {"started": "out", "label": "外出中", "act": {"entry": e, "job": None, "llm_error": None}, "text": text}
 
-    def _cook_for(self, cid):
-        """そばにいる相手に「ご飯を作る」: 行動の条件を確かめて, 料理を始める (相手は待つ・手伝いを申し出る. S74)."""
+    def _cook_for(self, cid, opts=None):
+        """そばにいる相手に「ご飯を作る」: 行動の条件を確かめて, 料理を始める (相手は待つ・手伝いを申し出る. S74).
+        opts.dish: 献立 (S55. 二人ぶんの食材が要る. 味付けは opts.koi / opts.kara). 無ければ献立なし (ありあわせ).
+        相手の家では, 台所を借りられたら (taste.borrow), 持ってきた食材 (カバン) で作る."""
+        opts = opts or {}
         with self.lock:
             char = self.char(cid)
             cid = char["id"]
@@ -3572,12 +3581,29 @@ class App:
             av = self.available(char, st, datetime.fromtimestamp(now)).get("cook") or {}
             if not av.get("ok"):
                 raise ValueError(av.get("why") or "今は「ご飯を作る」できません")
-            if not self.body.at_home(now):
+            theirs = self.bonds.mode(cid) == "visit"
+            if not theirs and not self.body.at_home(now):
                 raise ValueError("ご飯を作るのは家でします")
+            if theirs and self.presence.rec().get("mode") != "none":
+                raise ValueError("いまは始められません")
+            did = opts.get("dish")
+            if theirs and not did:
+                raise ValueError("%sの家では、持ってきた食材で献立を選んで作ります" % char.get("name", ""))
+            if did:
+                if not any(d[0] == did for d in body_mod.DISHES):
+                    raise ValueError("その献立は作れません")
+                can = self.body.can_make(did, n=2)
+                if not can["ok"]:
+                    raise ValueError("二人ぶん作るには%s" % can["why"])
             pr = self.presence.rec()
             if not self.from_phone():
                 pr["beat"] = pr["input"] = now
-            r = self.solo.cook_start(cid=cid, now=now)
+            if theirs:                               # 相手の家: まず台所を貸してもらえるか
+                ok, e = self.taste.borrow(cid, now)
+                if not ok:
+                    return {"entry": e, "job": None, "llm_error": None, "refused": True}
+            clamp = lambda v: max(-1, min(1, int(v or 0)))
+            r = self.solo.cook_start(did=did, cid=cid, now=now, koi=clamp(opts.get("koi")), kara=clamp(opts.get("kara")))
             return {"entry": r.get("entry"), "job": None, "llm_error": None, "solo": {"text": r["text"]}}
 
     def note_entry(self, char, st, now, aid, name, icon, text, deltas=None):
