@@ -833,6 +833,11 @@ class App:
             offs.append({"slot": "acc", "name": names(acc)})
         elif "acc" in off and any(base.get(k) for k in wardrobe_mod.ACC_KEYS):
             ons.append({"slot": "acc", "key": None, "name": names([base[k] for k in wardrobe_mod.ACC_KEYS if base.get(k)])})
+        if not cc:                     # 文の服装 (組み合わせでない): 外で着けた帽子・アクセサリーは文に足してあるので, それを外せる
+            for sl in ("hat", "acc"):
+                keys = [k for k in c.get("on") or [] if (self.wardrobe_item(char, k) or {}).get("slot") == sl]
+                if keys:
+                    offs.append({"slot": sl, "name": names(keys)})
         worn = set(cc.values()) | set(c.get("on") or [])
         for k in c.get("got") or []:
             x = self.wardrobe_item(char, k)

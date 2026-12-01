@@ -180,6 +180,26 @@ def main():
         assert sum(warm) >= 5 and warm == [app._warm_inside(char(), st, s, jacket, summer.replace(hour=h)) for h in range(10, 18)]
         print("店の中で脱ぐ: OK", sum(warm), "/ 8 時間")
 
+        # ---- 6b. 文の服装 (組み合わせでない) で出かけていても, 外で着けたアクセサリー・帽子は外せる / また着けられる
+        dress0, carry0 = st.get("dress"), {k: list(v) if isinstance(v, list) else v for k, v in st["carry"].items()}
+        st["dress"] = None
+        st["carry"]["off"], st["carry"]["on"] = [], [k2]
+        sc = scene()
+        assert not sc["carry_coord"], sc["carry_coord"]
+        acc_pos = W.item(char(), k2)["pos"].split(",")[0].strip()
+        assert acc_pos in sc["outfit"], sc["outfit"]
+        dv = app.person_view(cid)["dress"]
+        assert any(x["slot"] == "acc" for x in dv["wear"]["off"]), dv["wear"]
+        ask("off:acc", "off")
+        sc = scene()
+        assert acc_pos not in sc["outfit"] and k2 not in st["carry"]["on"], sc["outfit"]
+        dv = app.person_view(cid)["dress"]
+        assert not any(x["slot"] == "acc" for x in dv["wear"]["off"]) and any(x.get("key") == k2 for x in dv["wear"]["on"]), dv["wear"]
+        ask("on:acc:" + k2, "on")
+        assert acc_pos in scene()["outfit"]
+        st["dress"], st["carry"] = dress0, carry0
+        print("文の服装でも着脱: OK")
+
         # ---- 7. 家に帰ると, 持ち出しの記録は消える (家の服に戻る)
         st["override"] = None
         sc = scene()
