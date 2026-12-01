@@ -40,12 +40,12 @@ LINES = {"cook.joy": "おいしい……！ これ、すごく好きな味です
          "cook.ok": "ありがとうございます。いただきます。",
          "cook.touched": "正直、ちょっと失敗してますよね。でも、作ってくれたのが嬉しいです。",
          "cook.polite": "おいしいです。ごちそうさまでした。",
-         "cook.honest": "うーん、{fix}。でも食べられますよ。",
+         "cook.honest": "正直に言うと、{fix}かもしれません。でも、食べられますよ。",
          "cook.scorn": "……これを出すんですか。もう少しなんとかならなかったんですか。",
          "cook.fav": "あ、これ{fp}の好きなやつです。覚えててくれたんですか？",
          "cook.borrow_ok": "台所ですか？ いいですよ、好きに使ってください。",
          "cook.borrow_no": "台所は、ちょっと……。今日はやめておいてもらえますか。",
-         "taste.ask": "{fp}ですか？ {ans}"}
+         "taste.ask": "{fp}の好きなものですか？ {ans}です。"}
 SCENE_LABEL = {"cook.joy": "作ってあげる / 食べて、おいしいと喜ぶ",
                "cook.flat": "作ってあげる / おいしいが、お腹がいっぱい・機嫌が悪くて喜ばない",
                "cook.ok": "作ってあげる / ふつうの味で、ふつうに食べる",
@@ -56,9 +56,9 @@ SCENE_LABEL = {"cook.joy": "作ってあげる / 食べて、おいしいと喜�
                "cook.fav": "作ってあげる / 好物だと気づく（受け止めの文のあとに続ける）",
                "cook.borrow_ok": "相手の家で台所を借りる / 貸してくれる",
                "cook.borrow_no": "相手の家で台所を借りる / 断る",
-               "taste.ask": "好きな食べ物を聞かれて答える（{ans} = 答えの中身）"}
-FIX = {"koi+": "もう少し味が濃いほうが好きかも", "koi-": "ちょっと味が濃いかな", "kara+": "もう少し辛くてもいいかな",
-       "kara-": "辛いのはちょっと苦手で", "q": "少し火が通りすぎてるかも"}
+               "taste.ask": "好きな食べ物を聞かれて答える（{ans} = 答えの中身。「親子丼が好き」「辛いのは苦手」のような語尾なしの形）"}
+FIX = {"koi+": "もう少し味が濃いほうが好み", "koi-": "ちょっと味が濃いめ", "kara+": "もう少し辛くてもいい",
+       "kara-": "辛いのはあまり得意じゃない", "q": "少し火が通りすぎ"}      # 正直に言うときの直すところ (後ろに「です」「かな」を付けて読める形)
 
 
 def _rng(char, salt):
@@ -330,16 +330,16 @@ class Taste:
                 opts.append(("ng", d))
         vague = not opts or random.random() > min(0.9, 0.35 + 0.4 * close + (aff - 50) / 150.0)
         dn = {d[0]: d[1] for d in body_mod.DISHES}
-        if vague:
-            ans = "うーん、なんでも食べますよ。" if opts else "前に話したので全部ですよ。"
+        if vague:                  # 答えは語尾なしの形 (性格ごとのセリフ taste.ask が「です」「かな」などで結ぶ)
+            ans = "これといって好き嫌いはない" if opts else "前に話したので全部"
         else:
             what, val = random.choice(opts)
             self._learn(st, what, val)
-            ans = {"fav": lambda v: "%sが好きです。" % dn[v],
-                   "ng": lambda v: "%sはちょっと苦手で。" % dn[v],
-                   "genre": lambda v: "%sが%sです。" % (body_mod.GENRE_LABEL[v[0]], "好き" if v[1] > 0 else "あまり得意じゃない"),
-                   "koi": lambda v: {1: "濃いめの味が好きです。", -1: "薄味が好きです。", 0: "味付けはふつうがいいです。"}[v],
-                   "kara": lambda v: {1: "辛いのが好きです。", -1: "辛いのは苦手です。", 0: "辛さはふつうがいいです。"}[v]}[what](val)
+            ans = {"fav": lambda v: "%sが好き" % dn[v],
+                   "ng": lambda v: "%sはちょっと苦手" % dn[v],
+                   "genre": lambda v: "%s%s" % (body_mod.GENRE_LABEL[v[0]], "が好き" if v[1] > 0 else "はあまり得意じゃない"),
+                   "koi": lambda v: {1: "濃いめの味が好き", -1: "薄味が好き", 0: "味付けはふつうがいい"}[v],
+                   "kara": lambda v: {1: "辛いのが好き", -1: "辛いのは苦手", 0: "辛さはふつうがいい"}[v]}[what](val)
         fp, _, call = app.pronouns(char)
         line = (app.persona_text(char, "taste.ask") or LINES["taste.ask"]).replace("{fp}", fp).replace("{call}", call).replace("{ans}", ans)
         e = app.note_entry(char, st, now, "_taste_ask", "好きな食べ物を聞いた", "🍽", "「%s」" % line)
