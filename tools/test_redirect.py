@@ -184,6 +184,50 @@ def main():
         assert tr2["how"] == "bike" and tr2["from"] == here and tr2["to"] == "convenience", tr2
         assert geo.rec()["veh"]["bicycle"] == "convenience"
         print("自転車で向かう途中で: OK | %s から自転車でコンビニへ" % here)
+
+        # ---- 5c. 自転車で向かう途中で歩きに変える: 自転車は押して一緒に行き, 着いた先に置く (以前は道の途中に置き去り)
+        P.rec().pop("travel", None)
+        P.rec()["pos"] = home
+        geo.rec()["veh"]["bicycle"] = home
+        with app.lock:
+            P.back(time.time())
+            app.solo.start("out", place="park", how="bike")
+        shift(app, (geo.travel()["arr"] - geo.travel()["t0"]) * 0.5)
+        now = time.time()
+        here = geo.where(now)
+        with app.lock:
+            app.solo.move("convenience", how="walk")
+        tr3 = geo.travel()
+        assert tr3["how"] == "walk" and tr3.get("push") == "bicycle", tr3
+        assert geo.rec()["veh"]["bicycle"] == "convenience"                   # 着いた先に置く
+        assert [t for _, _, t in tr3["segs"]] == ["自転車を押して歩く"], tr3["segs"]
+        shift(app, (tr3["arr"] - tr3["t0"]) * 0.5)
+        now = time.time()
+        mid2 = geo.where(now)
+        assert mid2.startswith("pt:") and mid2 != here and geo.veh_at("bicycle", now) == mid2      # 押している途中は, いっしょにいる
+        assert geo.veh_at("bicycle", tr3["arr"] + 1) == "convenience"
+        # 押している途中でさらに行き先を変える: 自転車はその地点 (乗っても, また押してもよい)
+        with app.lock:
+            app.solo.move("mall", how="walk")
+        tr4 = geo.travel()
+        assert tr4.get("push") == "bicycle" and tr4["from"] == mid2 and geo.rec()["veh"]["bicycle"] == "mall", tr4
+        print("押して歩く: OK | %s で降りてコンビニへ → %s でショッピングモールへ" % (here, mid2))
+        # 停めてある自転車 (店) から歩いて出ても, 押さない
+        P.rec().pop("travel", None)
+        P.rec()["pos"] = "mall"
+        with app.lock:
+            app.solo.move("park", how="walk")
+        assert not geo.travel().get("push") and geo.rec()["veh"]["bicycle"] == "mall"
+
+        # ---- 5d. 遡及: 道の途中に残っていた自転車は, いまいる場所 (移動中なら行き先) へ. 乗っている途中は触らない
+        geo.rec()["veh"]["bicycle"] = "pt:0.500,0.500"
+        assert geo.stray_bike() == "park" and geo.rec()["veh"]["bicycle"] == "park"     # 公園へ歩いている途中
+        P.rec().pop("travel", None)
+        P.rec()["pos"] = "convenience"
+        geo.rec()["veh"]["bicycle"] = "pt:0.500,0.500"
+        assert geo.stray_bike() == "convenience"
+        assert geo.stray_bike() is None                                            # 道の途中に無ければ何もしない
+        print("遡及: OK")
         # 歩いている途中なら, 自転車は置いた所のまま (乗っていない)
         P.rec().pop("travel", None)
         P.rec()["pos"] = "convenience"

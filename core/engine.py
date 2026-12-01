@@ -276,6 +276,7 @@ class App:
         self._tasks_w = None
         self._load_index()
         lifetype_mod.world_step(self)                  # 生活の型: 作り直した予定に, このワールドの記録を合わせる (一度だけ)
+        self._retro_stray_bike()                       # 移動・居場所が使えるようになってから (reload の _migrate では, 起動の最初はまだ無い)
         self._ensure_worker()
 
     # ------------------------------------------------------------------ config
@@ -341,6 +342,7 @@ class App:
             self.wardrobe.seed_usual(c)           # いつもの服・お出かけ着の文の部品を, その色で持たせる (文ごとに一度だけ. S30)
         self._retro_wearable()                    # 持っている服がそろってから
         self._wearable_carry_comp()
+        self._retro_stray_bike()
 
     # 以前の既定の性格の説明文 (キャラにコピーされたものがこのままなら, 今の既定に置き換える. 書き換えていれば触らない)
     OLD_PERSONA_TEXT = {
@@ -453,6 +455,23 @@ class App:
                     self.logq.put("%s [INFO] 以前に渡した%sを、%sの持っている服に足した" % (
                         datetime.now().strftime("%m-%d %H:%M:%S"), oid, who))
         w["retro_wearable_v1"] = True
+        store.save(f, w)
+        self.world = store.deep_merge(store.load(os.path.join(store.DEFAULTS, "world.json"), {}), w)
+
+    def _retro_stray_bike(self):
+        """遡及 (12/1): 以前は, 自転車で向かう途中で歩きに変えると, 自転車が道の途中に残っていた (押して歩かなかった).
+        押して歩いたことにして, いまいる場所 (移動中なら行き先) に置く. 一度だけ (world.stray_bike_v1)."""
+        if not hasattr(self, "presence"):
+            return
+        f = store.wpath("world.json")
+        w = store.load(f, {}) or {}
+        if w.get("stray_bike_v1"):
+            return
+        at = self.geo.stray_bike()
+        if at:
+            self.logq.put("%s [INFO] 道の途中に残っていた自転車を、%sに移した" % (
+                datetime.now().strftime("%m-%d %H:%M:%S"), self.places.label(at)))
+        w["stray_bike_v1"] = True
         store.save(f, w)
         self.world = store.deep_merge(store.load(os.path.join(store.DEFAULTS, "world.json"), {}), w)
 

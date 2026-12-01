@@ -3343,7 +3343,7 @@ async function answerStreet(choice) {
 S.lastInput = Date.now();
 const idleSec = () => Math.round((Date.now() - S.lastInput) / 1000);
 const fmtDur = (sec) => { const m = Math.floor(sec / 60); return m >= 60 ? `${Math.floor(m / 60)}時間${m % 60}分` : `${m}分`; };
-const AWAY = { out: ['🚪', '外出中', 'ただいま'], work: ['💼', '仕事中', '仕事から帰る'], sleep: ['🌙', '就寝中', 'おはよう'],
+const AWAY = { out: ['🚪', '外出中', '帰る'], work: ['💼', '仕事中', '仕事から帰る'], sleep: ['🌙', '就寝中', 'おはよう'],
   left: ['👋', 'そばを離れています', '戻る'] };
 
 function renderAway() {

@@ -198,7 +198,7 @@ class Geo:
                     if now < x["t1"]:
                         return self.midway(now) or x["to"]
             return at
-        if tr["how"] == {"bicycle": "bike", "car": "car"}.get(vid):
+        if tr["how"] == {"bicycle": "bike", "car": "car"}.get(vid) or tr.get("push") == vid:     # 乗っている / 押して歩いている
             return self.midway(now) or tr["to"]
         return at
 
@@ -837,6 +837,8 @@ class Geo:
                    ["ride", max(1.0, tot - a - w - b), "電車・バスに乗っている"], ["walk", b, "降りて歩く"]]
         elif how == "bike" and lg.get("flat"):
             out = [["bike", lg["flat"][0], "自転車に乗っている"], ["walk", lg["flat"][1], "パンクした自転車を押して歩く"]]
+        elif lg.get("push"):
+            out = [["walk", tot, "自転車を押して歩く"]]
         elif how == "taxi":
             w = float(lg.get("wait", 0))
             out = [["wait", w, "タクシーを待つ"], ["taxi", tot - w, "タクシーに乗っている"]]
@@ -962,8 +964,8 @@ class Geo:
                 if x.get("veh"):
                     self.rec().setdefault("veh", {})[x["veh"]] = x["from"] if now <= x["t0"] else here if now < x["t1"] else x["to"]
             self.save()
-        elif tr["how"] in ("bike", "car"):
-            self.rec().setdefault("veh", {})["bicycle" if tr["how"] == "bike" else "car"] = here
+        elif tr["how"] in ("bike", "car") or tr.get("push"):
+            self.rec().setdefault("veh", {})[tr.get("push") or ("bicycle" if tr["how"] == "bike" else "car")] = here
             self.save()
         self.rec_p().pop("travel", None)
         self.rec_p()["pos"] = here
@@ -1055,8 +1057,15 @@ class Geo:
         app.body.add_exercise(ex)
         app.life.tire(tired)
         self.used(lg, to)
+        push = self.pushing(lg, frm)
+        if push:                                 # 道の途中で自転車を降りて歩く: 押して一緒に行き, 着いた先に置く
+            self.rec().setdefault("veh", {})["bicycle"] = to
+            self.save()
+            lg["push"] = "bicycle"
         p["travel"] = {"from": frm, "to": to, "how": lg["how"], "t0": now, "arr": now + lg["min"] * 60, "fare": lg["fare"],
                        "dir": direction, "then": then, "note": lg["note"]}
+        if push:
+            p["travel"]["push"] = "bicycle"
         if lg.get("legs"):                       # 経路の区間 (途中で降りる・置いた乗り物・区間の表示に)
             p["travel"]["legs"] = lg["legs"]
             p["travel"]["arr"] = max(p["travel"]["arr"], lg["legs"][-1]["t1"])
@@ -1067,6 +1076,28 @@ class Geo:
         p["travel"]["segs"] = self.segs(lg, frm, to)
         app.presence.save()
         return p["travel"]
+
+    def pushing(self, lg, frm):
+        """自転車を押して歩くか: 道の途中 (自転車で向かう途中で行き先・行き方を変えた地点) に自転車があり, そこから歩く.
+        店・駅などに停めてある自転車は, 歩いて出ればそこに置いたまま (押さない)."""
+        return (lg["how"] == "walk" and not lg.get("legs") and str(frm).startswith("pt:")
+                and self.app.items.count("bicycle") > 0 and self.rec().get("veh", {}).get("bicycle") == frm)
+
+    def stray_bike(self, now=None):
+        """遡及 (一度だけ): 以前は, 自転車で向かう途中で歩きに変えると, 自転車が道の途中 (pt:) に残っていた.
+        押して歩いたことにして, いまいる場所 (移動中なら行き先) に置く. 移った先を返す (無ければ None)."""
+        v = self.rec().get("veh", {})
+        if not str(v.get("bicycle") or "").startswith("pt:"):
+            return None
+        tr = self.travel()
+        if tr and (tr.get("how") == "bike" or tr.get("push")):
+            return None                          # いま乗っている・押している途中 (道の途中は正しい)
+        at = tr["to"] if tr else self.where(now)
+        if str(at).startswith("pt:"):
+            return None
+        v["bicycle"] = at
+        self.save()
+        return at
 
     def head_home(self, now=None, how=None):
         """出先から家へ向かう (戻るを押した). 着くまで「家へ移動中」."""
