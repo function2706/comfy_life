@@ -3551,7 +3551,6 @@
     "neg": "shopping bag, outdoors"
    }
   ],
-  "cost": 3000,
   "reason_good": "{call}と買い物に行った",
   "home_only": true,
   "with_player": true,

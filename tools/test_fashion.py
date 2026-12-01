@@ -153,6 +153,11 @@ def main():
                 app.items.add("outfit:" + key)
                 res = app.give_item("outfit:" + key, cid)
                 text = (res.get("entry") or {}).get("text", "")
+                head = text.split("\n", 1)[0]
+                if head.startswith("（") and head.endswith("を渡した）"):     # 頭の「（○○を渡した）」を外して, セリフだけ
+                    text = text.split("\n", 1)[1]
+                else:                                   # 付かないのは, セリフに品名が出ているときだけ
+                    assert app.wardrobe_item(app.char(cid), key)["name"].split("（")[0] in text, text
                 assert word in text or any(re.fullmatch(re.sub(r"\\{\w+\\}", ".+", re.escape(x)), text) for x in persona_lines("gift.gift_outfit_" + feel)), (feel, text)   # 共通のセリフか性格別のセリフ
                 assert key in W.owned_ids(store.all_characters()[cid]), "受け取って持っている (%s)" % feel
                 m1 = app.state(cid)["params"]["mood"]

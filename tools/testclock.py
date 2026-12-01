@@ -56,6 +56,9 @@ def fix_noon(engine):
         setattr(season, k + "_real", getattr(season, k))
         setattr(season, k, v)
     season.day_range.cache_clear()
+    from core import wardrobe        # 服の季節 (羽織る・試着の「いまの季節には合わない」) も NOON の秋. 12 月に流すとトレンチコートを断られていた
+    wardrobe.Wardrobe.season_real = wardrobe.Wardrobe.season
+    wardrobe.Wardrobe.season = staticmethod(lambda dt: season.season(NOON))
     App.FORGET_RATE_real, App.FORGET_RATE = App.FORGET_RATE, 0     # うっかり返し忘れはしない (返事が届くのを確かめるテストが揺れないように. 返し忘れは tools/test_hima.py)
     App._noon_fixed = True
 

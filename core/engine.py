@@ -339,6 +339,7 @@ class App:
                 c["clothes"] = d.get("clothes") or wardrobe_mod.starter_entries()
                 store.save_character(c)
             self.wardrobe.seed_usual(c)           # いつもの服・お出かけ着の文の部品を, その色で持たせる (文ごとに一度だけ. S30)
+        self._retro_wearable()                    # 持っている服がそろってから
 
     # 以前の既定の性格の説明文 (キャラにコピーされたものがこのままなら, 今の既定に置き換える. 書き換えていれば触らない)
     OLD_PERSONA_TEXT = {
@@ -427,6 +428,32 @@ class App:
         store.save(pf, ps)
         if getattr(self, "life", None) is not None and self.life.player is not None:
             self.life.player.setdefault("migrated", {})["my_entries"] = len(moved)
+
+    def _retro_wearable(self):
+        """以前は, マフラー・ヘアピン・ネックレスを渡しても物の贈り物のままで, 相手の服にならなかった (着てもらえない).
+        店で買って渡した記録 (家計簿の「マフラー（○○に）」) から, その人の持っている服に足す. 一度だけ (world.retro_wearable_v1).
+        持ち物から渡した分は, 何を渡したかの記録が無いので拾えない."""
+        f = store.wpath("world.json")
+        w = store.load(f, {}) or {}
+        if w.get("retro_wearable_v1"):
+            return
+        lg = (store.load(store.wpath("player.json"), {}) or {}).get("ledger") or {}
+        notes = [x.get("n", "") for x in lg.get("raw") or []] + [x.get("n", "") for b in lg.get("book") or [] for x in b.get("items") or []]
+        by_name = {items_mod.CATALOG[i]["name"]: o for i, o in items_mod.WEARABLE.items()}
+        given = set()
+        for n in notes:
+            m = re.match(r"^(.+?)（(.+)に）$", n)
+            if m and m.group(1) in by_name:
+                given.add((m.group(2), by_name[m.group(1)]))
+        for who, oid in sorted(given):
+            for c in self.chars.values():
+                if c.get("name") == who and oid not in {k.split(":", 1)[0] for k in self.wardrobe.owned_ids(c)}:
+                    self.wardrobe.give_to(c, oid, "player")
+                    self.logq.put("%s [INFO] 以前に渡した%sを、%sの持っている服に足した" % (
+                        datetime.now().strftime("%m-%d %H:%M:%S"), oid, who))
+        w["retro_wearable_v1"] = True
+        store.save(f, w)
+        self.world = store.deep_merge(store.load(os.path.join(store.DEFAULTS, "world.json"), {}), w)
 
     def _migrate_living_cost(self):
         """食事 (自炊・外食・買って食べる) を足したので, 以前の既定の生活費 (食費込みの 3,000 円) を食費抜きの既定に直す.
@@ -1928,12 +1955,18 @@ class App:
                     item_note = items_mod.MISSING.get(aid)
             if gift_item and (not r.get("override") or r.get("taken")):
                 self.items.add(gift_item, -1)        # 受け取ってもらえた (はっきり断られたら手元に残る)
-                if gift_item.startswith("outfit:"):  # 服: その人の持っている服になる (着るかは本人しだい)
-                    self.wardrobe.give_to(char, gift_item.split(":", 1)[1], "player", now)
+                okey = gift_item.split(":", 1)[1] if gift_item.startswith("outfit:") else items_mod.WEARABLE.get(gift_item)
+                if okey:                             # 服・身に着ける品: その人の持っている服になる (着るかは本人しだい)
+                    had = next((k for k in self.wardrobe.owned_ids(char) if k.split(":", 1)[0] == okey), None) \
+                        if ":" not in okey else None
+                    if not had:
+                        self.wardrobe.give_to(char, okey, "player", now)
+                    if ":" not in okey:              # 色の無い部品: その人の色の鍵で (着てと頼むときの鍵. 持っていた物ならそれ)
+                        okey = had or next((k for k in self.wardrobe.owned_ids(char) if k.split(":", 1)[0] == okey), okey)
                     if st.get("carry") is not None:  # 外・お客の間にもらった服は, 持って帰るまで手元に (A59 段 2)
                         got = st["carry"].setdefault("got", [])
-                        if gift_item.split(":", 1)[1] not in got:
-                            got.append(gift_item.split(":", 1)[1])
+                        if okey not in got:
+                            got.append(okey)
             if not r.get("override") and not narrate and (a.get("override") or {}).get("outing"):
                 spl = opts.get("place") if opts.get("place") in (a.get("places") or []) else (a.get("override") or {}).get("place")
                 sf = season_mod.place_fun(spl, datetime.fromtimestamp(now)) if spl else 0.0
@@ -2146,6 +2179,10 @@ class App:
             text = "（%sで%sを手に取って、買ってあげようかと聞いた）\n%s\n（買わずに、棚に戻した）" % (bt["label"], bt["name"], text)
         elif bt:
             text = "（%sで%sを買って、渡した）\n%s" % (bt["label"], bt["name"], text)
+        elif gift_item and not narrate:      # 持ち物から渡した: 何を渡したか (セリフに品名が無いと分からない)
+            gname = (opts.get("extra") or {}).get("item") or ""
+            if gname and gname not in text:
+                text = "（%sを%s）\n%s" % (gname, "差し出した" if r.get("override") and not r.get("taken") else "渡した", text)
         if real_note:
             text += "\n" + self.format_text(real_note, char, scene, dt)
         if item_note:
@@ -2170,6 +2207,8 @@ class App:
             text += "\n" + taxi_note
         if meal_note:
             text += "\n" + meal_note
+        if plan and not departing and not r.get("override"):
+            text += self._pay_line(char, plan)
         with self.lock:
             entry = self._new_entry(cid, now, a, text, deltas, scene2, dt, pos, neg, parts)
             entry["text_src"] = text_src
@@ -3094,6 +3133,18 @@ class App:
             self.save_state(cid)
             out.append({"cid": cid, "name": char.get("name", ""), "text": e["text"], "late": now - pend["t"] > 3600})
         return out
+
+    @staticmethod
+    def _pay_line(char, pl):
+        """費用を誰がいくら払ったかの一行 (黙ってお金が減ったように見せない)."""
+        p, h = -int(pl.get("p", 0)), -int(pl.get("a", 0))
+        if p and h:
+            return "\n（%s円を割り勘にした。あなたは%s円）" % (format(p + h, ","), format(p, ","))
+        if p:
+            return "\n（%s円はあなたが払った）" % format(p, ",")
+        if h:
+            return "\n（%s円は%sが払ってくれた）" % (format(h, ","), char.get("name", ""))
+        return ""
 
     def _act_money(self, char, st, a, r, plan, req, extra):
         """行動に伴うお金の出入り. 断られた (override) ときは動かさない. 動いた額 {p, a} を返す."""
@@ -4138,6 +4189,8 @@ class App:
                         deltas[k] = round(deltas.get(k, 0) + v, 2)
                 if note:
                     text += "\n" + self.format_text(note, char, scene, dt)
+        if pl:
+            text += self._pay_line(char, pl)
         e = self._new_entry(cid, t, a, text, deltas, scene, dt, pos, neg, parts)
         e["arrived"] = True
         st["last_auto"] = {"id": e["id"], "t": now}          # 画面に新しい出来事として出す (出たときの「向かった」のままにしない)

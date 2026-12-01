@@ -59,6 +59,8 @@ _C = [
     ("game", "ゲームソフト", "🎮", "goods", 6000, ["electronics", "mall"], ["games"], True),
     ("necklace", "ネックレス", "💎", "goods", 30000, ["mall"], ["accessories"], True),
 ]
+# 身に着ける品: 渡すと, その人の持っている服 (服の部品) になる (着るかは本人しだい. 外でもらえば, その場で「着て」と頼める)
+WEARABLE = {"scarf": "p_scarf", "hairpin": "p_hairpin", "necklace": "p_necklace"}
 ESSENTIAL_KINDS = ("food", "meal", "detergent", "medicine")      # 必需品 (借金のあいだも買える)
 # 食材の栄養 (自炊で使う. core/body.py) と, 1 個で何回分か (買うと回数ぶん持ち物に入る)
 NUT = {"rice": ("staple", 10), "bread": ("staple", 3), "veggies": ("veg", 3), "meat_fish": ("protein", 3), "eggs_tofu": ("protein", 4)}

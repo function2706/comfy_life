@@ -100,6 +100,9 @@ def main():
             if spot == "eat":
                 ft = app.action("food_talk")
                 fts = {r["text"] for r in ft["reactions"]}
+                pf = os.path.join(store.DEFAULTS, "personas", "%s.json" % char.get("persona_id", ""))
+                plines = (store.load(pf, {}) or {}).get("lines") or {}      # 性格別のセリフ (誠実・丁寧などは置き換わる)
+                fts |= {x for k, v in plines.items() if k.startswith("food_talk.") for x in v}
                 seen = set()
                 for i in range(30):          # 乗り方は話したいと同じ判定 (弾む / ふつう / 乗らない がばらける)
                     st["cooldowns"], st["hima"] = {}, {}
@@ -109,7 +112,8 @@ def main():
                     assert any(t.startswith(x.split("{")[0][:6]) for x in fts), t
                     seen.add(t)
                     assert (st.get("hima") or {}).get("n") == 1, "話の乗り方を判定していない"
-                assert any("話す気分じゃ" in t for t in seen), seen          # 機嫌が悪いと断る
+                refuse = set(plines.get("food_talk.mood_lt_35") or [])
+                assert any("話す気分じゃ" in t or any(t.startswith(x.split("{")[0][:6]) for x in refuse) for t in seen), seen  # 機嫌が悪いと断る
                 assert len(seen) >= 3, seen
                 print("料理の話:", " / ".join(sorted(seen))[:300])
             checked += 1
