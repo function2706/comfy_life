@@ -4792,6 +4792,42 @@
   ],
   "dine.done_ok": [
    "ごちそうさま。まあ、こんなもんか"
+  ],
+  "ap.offer_cook.call": [
+   "{call}、お腹すいてるでしょ。なんか作ってあげよっか"
+  ],
+  "ap.offer_cook.later": [
+   "そう？ 昔からそう言って、あとで騒ぐじゃない"
+  ],
+  "ap.offer_cook.ignore": [
+   "（{name}は返事がないので、勝手に冷蔵庫をのぞきはじめた）"
+  ],
+  "cookby.yes": [
+   "いいよ。いつもの感じでいいよね"
+  ],
+  "cookby.no": [
+   "今日はやだ。{call}が作ってよ"
+  ],
+  "cookby.nofood": [
+   "作ろうと思ったけど、材料ないじゃん。買っときなよ"
+  ],
+  "cookby.duty": [
+   "ご飯にするよ。今日は{dish}"
+  ],
+  "cookby.duty_skip": [
+   "今日は作る気しない。なんか買ってきて"
+  ],
+  "cookby.done_good": [
+   "できたよ。{dish}。今日のは自分でもうまいと思う"
+  ],
+  "cookby.done_ok": [
+   "できた。{dish}、食べよ"
+  ],
+  "cookby.done_bad": [
+   "できたけど、ちょっと失敗した。ま、食べられるでしょ"
+  ],
+  "cookby.mine": [
+   "{call}、夕飯は？ 今日はそっちの番でしょ"
   ]
  }
 }

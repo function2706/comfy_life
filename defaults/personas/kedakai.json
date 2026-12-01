@@ -4484,6 +4484,42 @@
   ],
   "dine.done_ok": [
    "ごちそうさま。まあ、こんなところね"
+  ],
+  "ap.offer_cook.call": [
+   "空腹なのでしょう。何か作ってあげてもいいわ"
+  ],
+  "ap.offer_cook.later": [
+   "そう。なら結構よ"
+  ],
+  "ap.offer_cook.ignore": [
+   "（{name}は返事がないので、小さくため息をついた）"
+  ],
+  "cookby.yes": [
+   "いいわ。少し待っていなさい"
+  ],
+  "cookby.no": [
+   "今日は気が進まないわ"
+  ],
+  "cookby.nofood": [
+   "材料がないわね。これでは作れないわ"
+  ],
+  "cookby.duty": [
+   "夕食にするわ。今日は{dish}よ"
+  ],
+  "cookby.duty_skip": [
+   "今日は作らないわ。何か用意してちょうだい"
+  ],
+  "cookby.done_good": [
+   "できたわ。{dish}よ。今日は満足のいく出来ね"
+  ],
+  "cookby.done_ok": [
+   "できたわ。{dish}。召し上がって"
+  ],
+  "cookby.done_bad": [
+   "できたけれど……失敗したわ。こんなはずではなかったのに"
+  ],
+  "cookby.mine": [
+   "夕食は{call}の担当でしょう。いつまで待たせるつもり？"
   ]
  }
 }

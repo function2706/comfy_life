@@ -4497,6 +4497,42 @@
   ],
   "dine.done_ok": [
    "……ごちそうさま"
+  ],
+  "ap.offer_cook.call": [
+   "……お腹、すいてる？ 何か作る"
+  ],
+  "ap.offer_cook.later": [
+   "……そう"
+  ],
+  "ap.offer_cook.ignore": [
+   "（{name}は何も言わず、しばらくこちらを見ていた）"
+  ],
+  "cookby.yes": [
+   "……ん。待ってて"
+  ],
+  "cookby.no": [
+   "……今日は、無理"
+  ],
+  "cookby.nofood": [
+   "……材料、ない"
+  ],
+  "cookby.duty": [
+   "……ご飯にする。{dish}"
+  ],
+  "cookby.duty_skip": [
+   "……今日は、作れない。何か買ってきて"
+  ],
+  "cookby.done_good": [
+   "……できた。{dish}。うまくいった"
+  ],
+  "cookby.done_ok": [
+   "……できた。{dish}"
+  ],
+  "cookby.done_bad": [
+   "……失敗した。ごめん"
+  ],
+  "cookby.mine": [
+   "……夕飯、まだ？"
   ]
  }
 }

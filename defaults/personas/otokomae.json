@@ -4498,6 +4498,42 @@
   ],
   "dine.done_ok": [
    "ごちそうさま。腹がふくれた"
+  ],
+  "ap.offer_cook.call": [
+   "腹、へってないか？ 何か作るぞ"
+  ],
+  "ap.offer_cook.later": [
+   "そうか。へったら言え"
+  ],
+  "ap.offer_cook.ignore": [
+   "（{name}は返事がないのを見て、黙って座り直した）"
+  ],
+  "cookby.yes": [
+   "おう、任せろ。少し待ってろ"
+  ],
+  "cookby.no": [
+   "すまん、今日は無理だ。動けそうにない"
+  ],
+  "cookby.nofood": [
+   "作ろうと思ったが、材料がないな"
+  ],
+  "cookby.duty": [
+   "飯にするぞ。今日は{dish}だ"
+  ],
+  "cookby.duty_skip": [
+   "すまん、今日は飯を作る気力がない。何か買ってきてくれるか"
+  ],
+  "cookby.done_good": [
+   "できたぞ。{dish}だ。今日はうまくいった"
+  ],
+  "cookby.done_ok": [
+   "できた。{dish}だ。食え"
+  ],
+  "cookby.done_bad": [
+   "できたが……失敗した。すまん"
+  ],
+  "cookby.mine": [
+   "{call}、今日の飯はまだか。腹がへった"
   ]
  }
 }
