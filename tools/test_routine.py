@@ -42,14 +42,14 @@ def main():
             ("18:00", "out"), ("19:00", "meal"), ("19:45", "rest")], bl
 
         # ---- 2. 閉じていた間を, 流れに沿って過ごす: 仕事の給料, 買い物で買うものリストの品を買う, 時系列のまとめ
-        I.set_list("veggies", 1)
+        I.set_list("cabbage", 1)
         L.player_state()["work_log"] = {}
         rep = O.simulate(ts("2026-10-12 06:00"), ts("2026-10-12 22:00"))
         dos = [x["do"] for x in rep["timeline"]]
         assert dos[:7] == ["sleep", "meal", "rest", "work", "meal", "work", "out"], dos
         shop = next(x for x in rep["timeline"] if x["do"] == "out")
         assert shop["place"] == "supermarket" and "スーパー" in shop["label"], shop
-        assert I.count("veggies") >= 1 or "品切れ" in shop["text"] or shop["skipped"], shop     # 野菜は 1 個 3 回分 (夕食の自炊で使う)
+        assert I.count("cabbage") >= 1 or "品切れ" in shop["text"] or shop["skipped"], shop     # キャベツは 1 個 4 回分 (夕食の自炊で使う)
         assert rep["works"] and rep["works"][0]["pay"] > 0
         print("timeline:", [(datetime.fromtimestamp(x["t"]).strftime("%H:%M"), x["text"][:24]) for x in rep["timeline"]])
 

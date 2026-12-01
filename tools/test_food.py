@@ -52,14 +52,39 @@ def main():
             raise AssertionError("食材なしで作れた")
         except ValueError:
             pass
-        I.add("rice", 10)
-        I.add("veggies", 3)
-        I.add("eggs_tofu", 4)
+        from core import body as body_mod, items as items_mod
+
+        def fill(did, n=1):
+            """その献立の枠ごとに, 候補の先頭の食材を n 回分足す."""
+            for slot in next(d for d in body_mod.DISHES if d[0] == did)[2]:
+                I.add(slot[0] if isinstance(slot, tuple) else slot, n)
+        for i in items_mod.FOODS:
+            I.add(i, 2)
         # 献立は料理スキルで足切りしない (作り方は調べられる). 食材があればどれも作れる. 難しさは目安として出る
         L.player_state()["skills"]["cook"] = 10.0
         ds = {d["id"]: d for d in B.dishes()}
-        assert all(d["ok"] for d in ds.values()), ds
+        assert len(ds) >= 30 and all(d["ok"] for d in ds.values()), [d["id"] for d in ds.values() if not d["ok"]]
+        assert set(d["genre"] for d in ds.values()) == set(body_mod.GENRE_LABEL), ds
         assert "初めて" in ds["curry"]["hint"] and "難しそう" in ds["nabe"]["hint"] and "難しそう" not in ds["rice"]["hint"], ds
+        # どの献立も, 枠ごとの候補の先頭だけで作れる (候補の書き方の確かめ)
+        for d in body_mod.DISHES:
+            I.ps()["items"] = {}
+            fill(d[0])
+            assert next(x for x in B.dishes() if x["id"] == d[0])["ok"], d[0]
+        # 足りない食材: 何が足りないかと, 買うものリストに入れる品 (候補のうち 1 回分が安いもの)
+        I.ps()["items"] = {}
+        fill("curry")
+        I.add("onion", -1)
+        I.add("pork", -1)
+        c = next(x for x in B.dishes() if x["id"] == "curry")
+        assert not c["ok"] and "玉ねぎ" in c["why"] and {m["buy"] for m in c["missing"]} == {"onion", "chicken"}, c
+        assert any("のどれか" in m["label"] for m in c["missing"]), c
+        # 代えのきく枠: 豚肉が無くても牛肉で作れる. 使った食材だけ減る
+        I.add("onion", 1)
+        I.add("beef", 1)
+        assert next(x for x in B.dishes() if x["id"] == "curry")["ok"]
+        B.cook_at("curry", time.time())
+        assert I.count("beef") == 0 and I.count("rice") == 0 and I.count("onion") == 0, I.ps()["items"]
         # 腕前が足りないほど崩れやすい (栄養の入り方が落ちる). 調べながら作ったことが書かれる
         def trial(skill, did, n=60):
             got = []
@@ -68,9 +93,7 @@ def main():
                 b["cooked"] = {}
                 b["nutri"] = {k: 20.0 for k in b["nutri"]}
                 b["satiety"] = 20.0
-                I.add("rice", 2)
-                I.add("veggies", 3)
-                I.add("eggs_tofu", 2)
+                fill(did)
                 r = B.cook_at(did, time.time())
                 got.append((sum(b["nutri"].values()) - 60.0, r["text"]))
             return got
@@ -79,23 +102,23 @@ def main():
         assert avg(low) < avg(high) * 0.85, (avg(low), avg(high))
         assert sum("いまいち" in t or "焦がして" in t for _, t in low) > sum("いまいち" in t or "焦がして" in t for _, t in high)
         assert all("調べながら" in t for _, t in low)
+        # 栄養の入り方は, 以前 (野菜炒め = 主食・たんぱく質・野菜 1 回分ずつで 13 × 3) から大きく変わらない
+        mid = avg(trial(40, "stirfry"))
+        assert 30 < mid < 60, mid
         # 作るたびに作り慣れていく (3 回でレパートリー). 慣れると崩れにくい
         L.player_state()["skills"]["cook"] = 20.0
         b["cooked"] = {}
         texts = []
         for _ in range(3):
-            I.add("rice", 1)
-            I.add("veggies", 1)
-            I.add("eggs_tofu", 1)
+            fill("curry")
             texts.append(B.cook("curry")["text"])
         assert "調べながら" in texts[0] and "調べながら" not in texts[1] and "作り慣れてきた" in texts[2], texts
         assert next(d for d in B.dishes() if d["id"] == "curry")["familiar"]
         assert B._skill_for("curry") > B._skill_for("stirfry"), "作り慣れた献立のほうが腕前が出る"
         # 自動で作るとき (行動パターン) は, 作り慣れたもの・腕前に合ったものを選ぶ
         b["nutri"] = {"staple": 30.0, "protein": 30.0, "veg": 30.0}
-        I.add("rice", 3)
-        I.add("veggies", 3)
-        I.add("eggs_tofu", 3)
+        I.ps()["items"] = {}
+        fill("curry")
         pick = B.best_dish([d for d in B.dishes() if d["ok"]])
         assert pick["id"] == "curry", pick
         # 以前のセーブ: 食事の記録から, 作った回数を数える
@@ -105,12 +128,28 @@ def main():
         L.player_state()["skills"]["cook"] = 45.0
         I.ps()["items"] = {}
         I.add("rice", 10)
-        I.add("veggies", 3)
-        I.add("eggs_tofu", 4)
+        I.add("saba", 2)
+        I.add("spinach", 2)
         n0 = dict(b["nutri"])
         r = B.cook("teishoku")
         assert b["satiety"] > 50 and all(b["nutri"][k] > n0[k] for k in n0), (r, b)
-        assert I.count("rice") == 9 and I.count("veggies") == 2 and I.count("eggs_tofu") == 3
+        assert I.count("rice") == 9 and I.count("saba") == 1 and I.count("spinach") == 1
+        # 遡及 (S71): 以前の食材 (野菜・肉と魚・卵と豆腐) は, 回数を保って品ごとに配り直す. 二度は当たらない
+        ps = I.ps()
+        ps["items"] = {"rice": 40, "veggies": 8, "meat_fish": 6, "eggs_tofu": 32, "detergent": 2}
+        ps["bag"] = {"eggs_tofu": 3}
+        ps["shop_list"] = {"veggies": 2, "novel": 1}
+        ps["stock"] = {"eggs_tofu": 4}
+        ps = I.ps()
+        old = set(items_mod.OLD_FOODS)
+        assert not any(o in pool for pool in (ps["items"], ps["bag"], ps["shop_list"], ps["stock"]) for o in old), ps
+        it = ps["items"]
+        assert sum(it.get(i, 0) for i in items_mod.OLD_FOODS["veggies"]) == 8 and it["cabbage"] == 2 and it["negi"] == it["potato"] == 1, it
+        assert it["pork"] == it["chicken"] == it["salmon"] == 2 and it["eggs"] == it["tofu"] == 16 and it["rice"] == 40, it
+        assert ps["bag"] == {"eggs": 2, "tofu": 1} and ps["shop_list"] == {"cabbage": 2, "novel": 1} and ps["stock"] == {"eggs": 4}, ps
+        snap = repr(sorted(it.items()))
+        assert repr(sorted(I.ps()["items"].items())) == snap
+        assert sum(1 for d in B.dishes() if d["ok"]) >= 15 and next(d for d in B.dishes() if d["id"] == "nabe")["ok"], "配り直した食材で, よく作る献立 (鍋など) が作れる"
         print("自炊:", r["text"], "| 腕前が足りない鍋 %.1f / 足りる鍋 %.1f" % (avg(low), avg(high)))
 
         # ---- 3. 外食: 行き先のメニュー. 払ったお金は家計簿の元の記録にも

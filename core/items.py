@@ -6,7 +6,7 @@
   品切れ・値段の上下もあり, お金が足りなければ買えない. リスト以外の衝動買いも少しある
 - 家での行動が持ち物を使う: 料理=食材, お茶=お茶っ葉など, おやつ=お菓子 (無ければありあわせで効き目が落ちる),
   家事=洗剤 (あるとはかどる), 研鑽=その分野の本・教材 (あると伸びやすい. 減らない)
-- 常備数 (stock): 「卵と豆腐は 4 回分は置いておく」のように決めておくと, 使って減って下回ったとき, 足りない分が買うものリストに戻る
+- 常備数 (stock): 「卵は 5 回分は置いておく」のように決めておくと, 使って減って下回ったとき, 足りない分が買うものリストに戻る
   (単位は持ち物の数と同じ. 食材は回分). リストから手で消しても, 次に使って減るまでは戻さない
 - 借金のあいだは必需品 (ESSENTIAL_KINDS: 食材・日用品) しか買わない (リストにあっても見送る. 衝動買いもしない)
 - プレゼントは持ち物から. キャラクターの好き・苦手 (定義の likes / dislikes. 無ければ性格プリセットの既定) と品物の印を照らす
@@ -18,11 +18,33 @@ from . import places as places_mod
 
 # id: (名前, 印, 種類, 値段, 売っている行き先, 好みの印, プレゼントにできるか)
 _C = [
+    # 食材 (S71: 品ごとに. 栄養・分類・何回分かは下の FOODS)
     ("rice", "お米", "🍚", "food", 1800, ["supermarket", "shopping_street", "mall"], ["food"], False),
     ("bread", "パン", "🍞", "food", 320, ["convenience", "supermarket", "station", "shopping_street"], ["food"], False),
-    ("veggies", "野菜", "🥬", "food", 450, ["supermarket", "shopping_street", "mall"], ["food"], False),
-    ("meat_fish", "肉と魚", "🍖", "food", 900, ["supermarket", "shopping_street", "mall"], ["food"], False),
-    ("eggs_tofu", "卵と豆腐", "🥚", "food", 350, ["supermarket", "convenience", "shopping_street"], ["food"], False),
+    ("udon", "うどん", "🍜", "food", 180, ["supermarket", "convenience", "shopping_street", "mall"], ["food"], False),
+    ("soba", "そば", "🍜", "food", 300, ["supermarket", "shopping_street", "mall"], ["food"], False),
+    ("pasta", "パスタ", "🍝", "food", 250, ["supermarket", "shopping_street", "mall"], ["food"], False),
+    ("chukamen", "中華麺", "🍜", "food", 200, ["supermarket", "shopping_street", "mall"], ["food"], False),
+    ("onion", "玉ねぎ", "🧅", "food", 200, ["supermarket", "shopping_street", "mall"], ["food"], False),
+    ("carrot", "人参", "🥕", "food", 180, ["supermarket", "shopping_street", "mall"], ["food"], False),
+    ("cabbage", "キャベツ", "🥬", "food", 200, ["supermarket", "shopping_street", "mall"], ["food"], False),
+    ("daikon", "大根", "🥬", "food", 180, ["supermarket", "shopping_street", "mall"], ["food"], False),
+    ("potato", "じゃがいも", "🥔", "food", 250, ["supermarket", "shopping_street", "mall"], ["food"], False),
+    ("spinach", "ほうれん草", "🥬", "food", 200, ["supermarket", "shopping_street", "mall"], ["food"], False),
+    ("tomato", "トマト", "🍅", "food", 300, ["supermarket", "shopping_street", "mall"], ["food"], False),
+    ("mushroom", "きのこ", "🍄", "food", 150, ["supermarket", "shopping_street", "mall"], ["food"], False),
+    ("negi", "長ねぎ", "🥬", "food", 150, ["supermarket", "shopping_street", "mall"], ["food"], False),
+    ("moyashi", "もやし", "🌱", "food", 40, ["supermarket", "shopping_street", "convenience"], ["food"], False),
+    ("pork", "豚肉", "🥩", "food", 400, ["supermarket", "shopping_street", "mall"], ["food"], False),
+    ("chicken", "鶏肉", "🍗", "food", 350, ["supermarket", "shopping_street", "mall"], ["food"], False),
+    ("beef", "牛肉", "🥩", "food", 700, ["supermarket", "shopping_street", "mall"], ["food"], False),
+    ("mince", "ひき肉", "🥩", "food", 300, ["supermarket", "shopping_street", "mall"], ["food"], False),
+    ("salmon", "鮭", "🐟", "food", 350, ["supermarket", "shopping_street", "mall"], ["food"], False),
+    ("saba", "さば", "🐟", "food", 300, ["supermarket", "shopping_street", "mall"], ["food"], False),
+    ("tuna_can", "ツナ缶", "🥫", "food", 150, ["supermarket", "convenience", "shopping_street", "mall"], ["food"], False),
+    ("eggs", "卵", "🥚", "food", 250, ["supermarket", "convenience", "shopping_street", "mall"], ["food"], False),
+    ("tofu", "豆腐", "⬜", "food", 100, ["supermarket", "convenience", "shopping_street", "mall"], ["food"], False),
+    ("natto", "納豆", "🫘", "food", 100, ["supermarket", "convenience", "shopping_street", "mall"], ["food"], False),
     ("bento", "お弁当", "🍱", "meal", 550, ["convenience", "supermarket", "station"], ["food"], False),
     ("cup_noodle", "カップ麺", "🍜", "meal", 220, ["convenience", "supermarket"], ["food"], False),
     ("tea_leaves", "お茶っ葉", "🍵", "tea", 800, ["supermarket", "shopping_street", "mall", "cafe"], ["tea"], True),
@@ -62,15 +84,29 @@ _C = [
 # 身に着ける品: 渡すと, その人の持っている服 (服の部品) になる (着るかは本人しだい. 外でもらえば, その場で「着て」と頼める)
 WEARABLE = {"scarf": "p_scarf", "hairpin": "p_hairpin", "necklace": "p_necklace"}
 ESSENTIAL_KINDS = ("food", "meal", "detergent", "medicine")      # 必需品 (借金のあいだも買える)
-# 食材の栄養 (自炊で使う. core/body.py) と, 1 個で何回分か (買うと回数ぶん持ち物に入る)
-NUT = {"rice": ("staple", 10), "bread": ("staple", 3), "veggies": ("veg", 3), "meat_fish": ("protein", 3), "eggs_tofu": ("protein", 4)}
+# 食材の栄養 (自炊で使う. core/body.py)・分類 (画面で畳む・絞る. 品切れの代わり)・1 個で何回分か (買うと回数ぶん持ち物に入る)
+FOODS = {
+    "rice": ("staple", "staple", 10), "bread": ("staple", "staple", 3), "udon": ("staple", "staple", 3),
+    "soba": ("staple", "staple", 3), "pasta": ("staple", "staple", 5), "chukamen": ("staple", "staple", 3),
+    "onion": ("veg", "veg", 3), "carrot": ("veg", "veg", 3), "cabbage": ("veg", "veg", 4), "daikon": ("veg", "veg", 4),
+    "potato": ("veg", "veg", 4), "spinach": ("veg", "veg", 2), "tomato": ("veg", "veg", 3), "mushroom": ("veg", "veg", 2),
+    "negi": ("veg", "veg", 3), "moyashi": ("veg", "veg", 1),
+    "pork": ("protein", "meat", 2), "chicken": ("protein", "meat", 2), "beef": ("protein", "meat", 2), "mince": ("protein", "meat", 2),
+    "salmon": ("protein", "fish", 2), "saba": ("protein", "fish", 2), "tuna_can": ("protein", "fish", 1),
+    "eggs": ("protein", "egg", 5), "tofu": ("protein", "egg", 2), "natto": ("protein", "egg", 3),
+}
+FCAT_LABEL = {"staple": "主食", "veg": "野菜", "meat": "肉", "fish": "魚", "egg": "卵・豆腐・納豆"}
+NUT = {i: (n, s) for i, (n, _c, s) in FOODS.items()}
+# 以前の食材 (栄養の 3 つにまとめた品. S71 で品ごとに分けた) → 配り直す先 (回数を順に配る. 先頭が買うものリスト・常備の代わり)
+OLD_FOODS = {"veggies": ("cabbage", "onion", "carrot", "negi", "potato"), "meat_fish": ("pork", "chicken", "salmon"),
+             "eggs_tofu": ("eggs", "tofu")}
 SERVINGS = {"incense": 10, "aroma_oil": 6}          # 1 つ買うと何回分か (お香・アロマ. S61)
 FOOD_KINDS = ("food", "meal", "tea", "sweets")             # 家計簿で「食費」にするもの
 CATALOG = {i: {"id": i, "name": n, "icon": ic, "kind": k, "price": p, "places": pl, "tags": tg, "giftable": gf,
                "essential": k in ESSENTIAL_KINDS}
            for i, n, ic, k, p, pl, tg, gf in _C}
-for _i, (_n, _s) in NUT.items():
-    CATALOG[_i].update(nut=_n, servings=_s)
+for _i, (_n, _c, _s) in FOODS.items():
+    CATALOG[_i].update(nut=_n, fcat=_c, servings=_s)
 for _i, _s in SERVINGS.items():
     CATALOG[_i]["servings"] = _s
 TAG_LABEL = {"food": "食べ物", "tea": "お茶", "sweets": "甘いもの", "practical": "実用品", "books": "本", "flowers": "花",
@@ -102,7 +138,8 @@ FREE_KINDS = ("vehicle", "clothes")      # 場所に縛られない品 (乗り�
 BAG_CAP = 10                             # カバンに入る大きさの合計 (数字は画面に出さない)
 READING_SIZE = 1                         # 読みかけの本
 SIZE_KIND = {"food": 3, "goods": 3, "outfit": 3}       # 種類ごとの大きさ (無ければ 1 = 小)
-SIZE_ID = {"rice": 6, "novel": 1, "hairpin": 1, "necklace": 1, "cake": 3, "fruit": 3, "bread": 1, "eggs_tofu": 3}
+SIZE_ID = {"rice": 6, "novel": 1, "hairpin": 1, "necklace": 1, "cake": 3, "fruit": 3, "bread": 1, "natto": 1, "tuna_can": 1,
+           "mushroom": 1, "pasta": 1, "soba": 1, "moyashi": 1}
 
 
 def size(iid):
@@ -147,9 +184,26 @@ class Items:
         ps.setdefault("stock", {})
         ps.setdefault("bag", {})
         ps.setdefault("bag_bought", {})
+        if any(o in pool for pool in (ps["items"], ps["bag"], ps["bag_bought"], ps["shop_list"], ps["stock"]) for o in OLD_FOODS):
+            self._split_old_foods(ps)
         if ps["bag_bought"] and self._loc() is None and self.home():
             self._unpack(ps)
         return ps
+
+    def _split_old_foods(self, ps):
+        """以前の食材 (野菜・肉と魚・卵と豆腐) を, 品ごとの食材に配り直す (S71. 回数はそのまま. 古い id が無くなるので一度だけ).
+        持ち物・カバン・外で買った物は回数を順に配り, 買うものリスト・常備は代表の品 (OLD_FOODS の先頭) に置き換える."""
+        for old, to in OLD_FOODS.items():
+            for pool in (ps["items"], ps["bag"], ps["bag_bought"]):
+                n = int(pool.pop(old, 0) or 0)
+                for k in range(max(0, n)):
+                    iid = to[k % len(to)]
+                    pool[iid] = pool.get(iid, 0) + 1
+            for pool in (ps["shop_list"], ps["stock"]):
+                n = pool.pop(old, None)
+                if n:
+                    pool[to[0]] = max(pool.get(to[0], 0), int(n))
+        self.save()
 
     def save(self):
         self.app.life.save_player()
@@ -231,7 +285,11 @@ class Items:
         self.save()
 
     def has_kind(self, kind):
-        return next((i for i, n in self.visible().items() if n > 0 and CATALOG.get(i, {}).get("kind") == kind), None)
+        """その種類の品のうち, いま使えるもの (食材は 1 回分の安いものから)."""
+        ids = [i for i, n in self.visible().items() if n > 0 and CATALOG.get(i, {}).get("kind") == kind]
+        if kind == "food":
+            ids.sort(key=lambda i: CATALOG[i]["price"] / float(CATALOG[i].get("servings", 1)))
+        return ids[0] if ids else None
 
     def add(self, iid, n=1):
         ps = self.ps()
@@ -252,19 +310,6 @@ class Items:
         if n < 0:
             self.restock(iid)
         self.save()
-
-    def count_nut(self, nut):
-        """その栄養の食材が何回分あるか (自炊)."""
-        return sum(n for i, n in self.visible().items() if CATALOG.get(i, {}).get("nut") == nut)
-
-    def use_nut(self, nut):
-        """その栄養の食材を 1 回分使う (安いものから). 使えたら品物の id."""
-        ids = sorted((i for i, n in self.visible().items() if n > 0 and CATALOG.get(i, {}).get("nut") == nut),
-                     key=lambda i: CATALOG[i]["price"] / float(CATALOG[i].get("servings", 1)))
-        if ids:
-            self.add(ids[0], -1)
-            return ids[0]
-        return None
 
     # カバンの出し入れ (家にいるときだけ)
     def bag_load(self):
@@ -452,11 +497,11 @@ class Items:
         return bought, missed
 
     def _substitute(self, it, place):
-        """品切れの品の代わり: 同じ種類 (食材なら同じ栄養) で, この店に売っている別の品."""
+        """品切れの品の代わり: 同じ種類 (食材なら同じ分類: 野菜なら別の野菜) で, この店に売っている別の品."""
         for c in CATALOG.values():
             if c["id"] == it["id"] or not sold_at(c, place):
                 continue
-            if (it.get("nut") and c.get("nut") == it.get("nut")) or (not it.get("nut") and c["kind"] == it["kind"] and c["kind"] != "goods"):
+            if (it.get("fcat") and c.get("fcat") == it.get("fcat")) or (not it.get("fcat") and c["kind"] == it["kind"] and c["kind"] != "goods"):
                 return dict(c, price=int(round(c["price"] * places_mod.price_rate(place) * random.uniform(0.9, 1.1) / 10.0)) * 10)
         return None
 
@@ -501,4 +546,4 @@ class Items:
 
     @staticmethod
     def catalog():
-        return {"items": list(CATALOG.values()), "tags": TAG_LABEL}
+        return {"items": list(CATALOG.values()), "tags": TAG_LABEL, "fcats": FCAT_LABEL}

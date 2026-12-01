@@ -92,7 +92,7 @@ class Stats:
 
 SOCIAL_W = {"会話": 5, "ふれあい": 3, "お世話": 3, "あそび": 2, "見る": 1, "移動": 1.5, "お金": 0.3, "会う": 1, "連絡": 1}
 SKIP = {"move_out", "side_job", "gift", "expensive_gift", "end_activity", "go_home", "leave_visit"}
-SHOP_LIST = {"rice": 1, "veggies": 4, "meat_fish": 2, "eggs_tofu": 2, "cup_noodle": 2, "tea_leaves": 1, "detergent": 1, "cookies": 1}
+SHOP_LIST = {"rice": 1, "cabbage": 1, "onion": 1, "carrot": 1, "potato": 1, "moyashi": 2, "pork": 1, "chicken": 1, "salmon": 1, "eggs": 1, "tofu": 1, "cup_noodle": 2, "tea_leaves": 1, "detergent": 1, "cookies": 1}
 
 
 class Player:
@@ -272,8 +272,8 @@ def run(args):
         app.bonds.set_stage = set_stage
         orig_offline = app.offline.simulate
 
-        def offline_sim(t0, t1, start=None):
-            rep = orig_offline(t0, t1, start=start)
+        def offline_sim(t0, t1, start=None, **kw):
+            rep = orig_offline(t0, t1, start=start, **kw)
             if rep:
                 S.n["offline_msgs"] += len(rep.get("messages") or [])
                 S.n["offline_meets"] += len(rep.get("meets") or [])

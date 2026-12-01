@@ -28,32 +28,32 @@ def main():
         sl().clear()
         I.ps()["items"].clear()
 
-        # ---- 1. 決めた時点で足りなければ, すぐリストに (卵と豆腐は 1 個 4 回分: 6 回分なら 2 個)
-        v = I.set_stock("eggs_tofu", 6)
-        assert v["stock"] == {"eggs_tofu": 6} and sl()["eggs_tofu"] == 2, (v["stock"], sl())
+        # ---- 1. 決めた時点で足りなければ, すぐリストに (卵は 1 個 5 回分: 6 回分なら 2 個)
+        v = I.set_stock("eggs", 6)
+        assert v["stock"] == {"eggs": 6} and sl()["eggs"] == 2, (v["stock"], sl())
         print("決めた時点で足りなければリストへ: OK", sl())
 
         # ---- 2. 買って足りれば戻らない. 使って下回ると, 足りない分だけ戻る
         sl().clear()
-        I.add("eggs_tofu", 8)
-        assert I.restock("eggs_tofu") == 0 and "eggs_tofu" not in sl()
-        I.use_nut("protein")
-        I.use_nut("protein")                       # 8 → 6 回分: まだ常備数ちょうど
-        assert "eggs_tofu" not in sl(), sl()
-        I.use_nut("protein")                       # 5 回分: 1 回分足りない → 1 個
-        assert sl()["eggs_tofu"] == 1, sl()
+        I.add("eggs", 8)
+        assert I.restock("eggs") == 0 and "eggs" not in sl()
+        I.add("eggs", -1)
+        I.add("eggs", -1)                       # 8 → 6 回分: まだ常備数ちょうど
+        assert "eggs" not in sl(), sl()
+        I.add("eggs", -1)                       # 5 回分: 1 回分足りない → 1 個
+        assert sl()["eggs"] == 1, sl()
         print("使って下回ると足りない分だけ戻る: OK", sl())
 
         # ---- 3. 手で消したら, 次に減るまでは戻さない. 手で多めにしていれば減らさない
-        I.set_list("eggs_tofu", 0)
-        assert "eggs_tofu" not in sl()
+        I.set_list("eggs", 0)
+        assert "eggs" not in sl()
         I.set_stock("cookies", 0)                  # 別の品に触っても戻らない
-        assert "eggs_tofu" not in sl()
-        I.use_nut("protein")                       # 4 回分
-        assert sl()["eggs_tofu"] == 1
-        I.set_list("eggs_tofu", 5)
-        I.use_nut("protein")
-        assert sl()["eggs_tofu"] == 5, sl()
+        assert "eggs" not in sl()
+        I.add("eggs", -1)                       # 4 回分
+        assert sl()["eggs"] == 1
+        I.set_list("eggs", 5)
+        I.add("eggs", -1)
+        assert sl()["eggs"] == 5, sl()
         print("手で消した・多めにしたリストを尊重: OK")
 
         # ---- 4. 回分でない品 (洗剤) も. 常備数を解除したら戻らない
@@ -72,13 +72,13 @@ def main():
         I.ps()["items"].clear()
         sl().clear()
         I.ps()["money"] = 100000
-        I.set_stock("veggies", 3)
-        assert sl()["veggies"] == 1
+        I.set_stock("cabbage", 3)
+        assert sl()["cabbage"] == 1
         for _ in range(20):                        # 品切れのこともあるので, 買えるまで
             I.shop("supermarket", 1.0)
-            if I.count("veggies") >= 3:
+            if I.count("cabbage") >= 3:
                 break
-        assert I.count("veggies") >= 3 and "veggies" not in sl(), (I.count("veggies"), sl())
+        assert I.count("cabbage") >= 3 and "cabbage" not in sl(), (I.count("cabbage"), sl())
         print("買い物で常備数まで戻る: OK")
 
         # ---- 6. 以前のセーブ (stock の無い player) でも動く

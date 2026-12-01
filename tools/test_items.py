@@ -48,7 +48,7 @@ def main():
         assert I.count("game") == 0 and any("お金が足りなくて" in x for x in m), m
         ps["money"] = 100000
         # 画面を開いての買い物 (一人で) でも
-        I.set_list("veggies", 2)
+        I.set_list("cabbage", 2)
         app.solo.start("shopping", place="shopping_street")
         app.presence.rec()["since"] -= 3600
         r = app.come_back()
@@ -56,10 +56,10 @@ def main():
         print("shopping: OK", r["solo"]["text"])
 
         # ---- 2. 家での行動が持ち物を使う
-        ps["items"] = {"veggies": 1}
+        ps["items"] = {"cabbage": 1}
         st["cooldowns"] = {}
         e = app.act("cook")["entry"]
-        assert I.count("veggies") == 0 and "ありあわせ" not in e["text"], e["text"]
+        assert I.count("cabbage") == 0 and "ありあわせ" not in e["text"], e["text"]
         st["cooldowns"] = {}
         e = app.act("cook")["entry"]
         assert "ありあわせ" in e["text"], "食材が無いと, 簡単なものだけ"
@@ -102,7 +102,7 @@ def main():
         e = app.give_item("necklace", "hina")["entry"]
         assert I.count("necklace") == 1 and "受け取れない" in e["text"], e["text"]
         try:
-            app.give_item("veggies", "hina")
+            app.give_item("cabbage", "hina")
             raise AssertionError("食材をプレゼントできてしまう")
         except ValueError:
             pass

@@ -42,7 +42,7 @@ def main():
         st["override"] = {"activity": "relax", "label": "くつろぎ", "location": "リビング", "until": time.time() + 9e6}
         app.set_params({"mood": 70, "energy": 80, "sleepiness": 0}, "hina")
         app.items.add("rice", 5)
-        app.items.add("veggies", 3)
+        app.items.add("cabbage", 3)
 
         # ---- 1. 研鑽の途中
         S.start("practice", skill="cook")

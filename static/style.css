@@ -1056,3 +1056,8 @@ body.phone-only .chat-close { display: none; }
   .layout.gaming .rv, .layout.gaming .c4-wrap { max-width: 100%; }
   .layout.gaming .hex { max-width: 100%; }
 }
+/* 品物を種類の見出しで畳む (S71) */
+.fold-group { margin: 4px 0 8px; }
+.fold-head { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line, #ddd); padding: 4px 2px; margin: 6px 0 2px; font-weight: 600; color: inherit; cursor: pointer; font-size: .95em; }
+.fold-head.sub { border-bottom: 0; font-weight: 500; padding-left: 12px; margin: 2px 0; font-size: .88em; opacity: .85; }
+.meal-filter { margin: 6px 0; }

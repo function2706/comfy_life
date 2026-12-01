@@ -38,7 +38,7 @@ def main():
         # ---- 1. 借金のあいだは必需品だけ
         ps["money"] = 100000
         assert not L.in_debt()
-        I.set_list("veggies", 1)
+        I.set_list("cabbage", 1)
         I.set_list("novel", 1)
         I.set_list("detergent", 1)
         ps["debt"], ps["debt_t"] = 5000, time.time()
@@ -48,10 +48,10 @@ def main():
             assert all(CATALOG[b["id"]]["essential"] for b in bought)
             assert not any(b.get("impulse") for b in bought), "借金のあいだは衝動買いしない"
             assert not any(b["id"] == "novel" for b in bought)
-            I.set_list("veggies", 1)
+            I.set_list("cabbage", 1)
             I.set_list("detergent", 1)
         assert any("見送った" in m for m in missed)
-        assert I.count("veggies") >= 1 and I.count("novel") == 0
+        assert I.count("cabbage") >= 1 and I.count("novel") == 0
         # 借金が無くなれば, また何でも買える
         ps["debt"] = 0
         for _ in range(5):

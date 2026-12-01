@@ -92,20 +92,20 @@ def main():
         # ---- 3. 外で買った物は家に着いたら片付く (一度だけ). カバンは出さない
         reset({"cookies": 1}, {"novel": 1})
         go_out("shopping_street")
-        I.set_list("veggies", 2)
+        I.set_list("cabbage", 2)
         for _ in range(20):                      # 品切れのくじで買えないこともある
-            I.set_list("veggies", 2)
+            I.set_list("cabbage", 2)
             I.shop("supermarket", 1, time.time())
-            if I.count("veggies"):
+            if I.count("cabbage"):
                 break
-        got = I.count("veggies")
+        got = I.count("cabbage")
         assert got > 0
-        assert ps["bag_bought"].get("veggies", 0) == got and ps["items"].get("veggies", 0) == 0
+        assert ps["bag_bought"].get("cabbage", 0) == got and ps["items"].get("cabbage", 0) == 0
         app.presence.declare("none", time.time())
         for _ in range(3):
-            assert I.count("veggies") == got
-        assert ps["bag_bought"] == {} and ps["items"].get("veggies", 0) == got and ps["bag"] == {"novel": 1}, (ps["items"], ps["bag"])
-        print("unpack: OK 野菜", got)
+            assert I.count("cabbage") == got
+        assert ps["bag_bought"] == {} and ps["items"].get("cabbage", 0) == got and ps["bag"] == {"novel": 1}, (ps["items"], ps["bag"])
+        print("unpack: OK キャベツ", got)
 
         # ---- 4. カバンの出し入れ: 家だけ・上限は詰めるときだけ・乗り物は入らない
         reset({"rice": 2, "novel": 5, "bicycle": 1})
@@ -139,14 +139,14 @@ def main():
         print("bag: OK")
 
         # ---- 5. 閉じていた間の家での行動は家の物. 同居相手が焚くお香は家に置いてある物だけ
-        reset({"veggies": 3, "incense": 2}, {"aroma_oil": 1})
+        reset({"cabbage": 3, "incense": 2}, {"aroma_oil": 1})
         go_out()
-        assert I.count("veggies") == 0
+        assert I.count("cabbage") == 0
         with I.located(True):
-            assert I.count("veggies") == 3 and I.count("aroma_oil") == 1
+            assert I.count("cabbage") == 3 and I.count("aroma_oil") == 1
         with I.located("house"):
             assert I.count("incense") == 2 and I.count("aroma_oil") == 0, "カバンはあなたと一緒に外"
-        assert I.count("veggies") == 0, "囲みを出たら元の居場所"
+        assert I.count("cabbage") == 0, "囲みを出たら元の居場所"
         from core.ambience import SCENT_LABEL
         app.ambience.scentr.put(list(SCENT_LABEL)[0], cid)
         assert ps["items"].get("incense", 0) == 1 and ps["bag"]["aroma_oil"] == 1, "焚いたのは家のお香"
@@ -168,13 +168,13 @@ def main():
         print("flea: OK")
 
         # ---- 7. 常備数は置き場所を問わない数で見る
-        reset({"eggs_tofu": 2}, {"eggs_tofu": 2})
+        reset({"eggs": 2}, {"eggs": 2})
         ps["shop_list"] = {}
-        I.set_stock("eggs_tofu", 4)
-        assert "eggs_tofu" not in ps["shop_list"], "家とカバンで 4 回分ある"
-        I.add("eggs_tofu", -1)
-        assert ps["shop_list"].get("eggs_tofu"), "減って下回ったらリストへ"
-        I.set_stock("eggs_tofu", 0)
+        I.set_stock("eggs", 4)
+        assert "eggs" not in ps["shop_list"], "家とカバンで 4 回分ある"
+        I.add("eggs", -1)
+        assert ps["shop_list"].get("eggs"), "減って下回ったらリストへ"
+        I.set_stock("eggs", 0)
         print("stock: OK")
 
         # ---- 8. 読みかけの本: 開いた所が置き場所. 外では家に置いた本は読めない. 家でカバンに入れれば読める

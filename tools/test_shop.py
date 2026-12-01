@@ -36,7 +36,7 @@ def main():
 
         # ---- 1. 店で品を選び終えると, その場で買い物が済む
         I.set_list("detergent", 1)
-        I.set_list("veggies", 1)
+        I.set_list("cabbage", 1)
         S.start("out", place="supermarket")
         sl = P.rec()["solo"]
         assert 3 < sl.get("shop_need", 0) < 25 and S.shop_tick() is None and "shop_wait" in P.view(time.time())
@@ -96,7 +96,7 @@ def main():
         assert "addable" not in v and S.shop_more_why(), "この店の品がリストに無ければ買い足せない"
         I.set_list("game", 1)                       # スーパーに売っていない品だけ: 買い足せない
         assert "addable" not in P.view(time.time())["shop"] and S.shop_more_why()
-        I.set_list("veggies", 2)
+        I.set_list("cabbage", 2)
         S.shop_ack()                                # 知らせを閉じたあとでも買い足せる
         v = P.view(time.time())["shop"]
         assert v.get("addable") == 1 and v["seen"] and S.shop_more_why() is None, v
@@ -110,14 +110,14 @@ def main():
         except ValueError:
             pass
         assert S.shop_tick() is None, "選び終えるまでは済まない"
-        n_veg = I.count("veggies")
+        n_veg = I.count("cabbage")
         sl["shop_from"] -= sl["shop_need"] * 60 + 1
         res2 = S.shop_tick()
         assert res2["again"] and not res2["seen"] and res2["round_text"] and ("そのあと買い足した" in res2["text"] or not res["bought"]), res2
-        got = [b for b in res2["round"] if b["id"] == "veggies"]
+        got = [b for b in res2["round"] if b["id"] == "cabbage"]
         assert got or "品切れ" in res2["round_text"], res2
         assert res2["total"] == sum(b["price"] for b in res2["bought"]) and res2["bought"][:len(res["bought"])] == res["bought"]
-        assert (I.count("veggies") > n_veg) == bool(got)
+        assert (I.count("cabbage") > n_veg) == bool(got)
         assert S.shop_tick() is None, "一度だけ"
         n = held()
         r = app.come_back()["solo"]
@@ -127,25 +127,25 @@ def main():
         # 買い足しの途中で帰る: 前の買い物だけ (何も足さない)
         I.ps()["shop_list"] = {}
         res = at_shop_done()
-        I.set_list("veggies", 1)
+        I.set_list("cabbage", 1)
         S.shop_more()
         n = held()
         r = app.come_back()["solo"]
         assert held() == n and "買い足しは途中でやめた" in r["text"] and r["money"] == -res["total"], r
-        assert I.ps()["shop_list"].get("veggies") == 1, "リストに残る"
+        assert I.ps()["shop_list"].get("cabbage") == 1, "リストに残る"
         print("買い足し途中:", r["text"])
 
         # 買い足しの途中で閉じた (心拍が途絶えた): 選び終える時間がたっていれば, 閉じたときに済んでいる
         I.ps()["shop_list"] = {}
         res = at_shop_done()
-        I.set_list("veggies", 1)
+        I.set_list("cabbage", 1)
         S.shop_more()
         sl = P.rec()["solo"]
         sl["shop_from"] -= sl["shop_need"] * 60 + 120
         P.rec()["beat"] = time.time() - 60
-        n_veg = I.count("veggies")
+        n_veg = I.count("cabbage")
         app.outdoor.check_gap(time.time() + 7200)
-        assert P.rec()["mode"] == "none" and (I.count("veggies") > n_veg or I.ps()["shop_list"].get("veggies")), P.rec()
+        assert P.rec()["mode"] == "none" and (I.count("cabbage") > n_veg or I.ps()["shop_list"].get("cabbage")), P.rec()
         P.rec()["beat"] = P.rec()["input"] = time.time()
 
         # 家・ほかの外出 (店でない) では買い足せない
