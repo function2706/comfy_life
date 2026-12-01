@@ -595,6 +595,8 @@ class App:
             return {"kind": "exam", "label": "%sの試験" % exam}
         p = self.presence.rec()
         sl = p.get("solo") or {}
+        if p.get("mode") == "busy" and sl.get("kind") == "cook":
+            return {"kind": "cook", "label": "食事" if sl.get("ate") else "料理", "stop": "食事を終える" if sl.get("ate") else "料理をやめる"}
         if p.get("mode") == "busy" and sl.get("kind") in solo_mod.KINDS:
             return {"kind": sl["kind"], "label": solo_mod.KINDS[sl["kind"]]["doing"].replace("中", "")}
         for c in self.chars:
@@ -626,7 +628,7 @@ class App:
             return "%sの最中です（13時まで）" % d["label"]
         if d["kind"] == "game":
             return "%sの途中です（先に終えてから）" % d["label"]
-        return "%sの途中です（先に「%sを終える」で終えてから）" % (d["label"], d["label"])
+        return "%sの途中です（先に「%s」で終えてから）" % (d["label"], d.get("stop") or d["label"] + "を終える")
 
     def out_with(self, now=None):
         """誰かと外で会っている・一緒にお出かけしている・相手の家に来ている途中なら, 一人ですることを始められない理由. 無ければ None.
@@ -1706,6 +1708,8 @@ class App:
         opts = opts or {}
         if aid == "taxi_home":       # タクシーで帰る: 解散して家に帰る (別れぎわの判定・反応は同じ) を, タクシーで (S41)
             aid, opts = "go_home", dict(opts, taxi=True)
+        if aid == "cook" and not opts.get("cooked"):        # ご飯を作る (S74): まず料理の時間. 出来上がったら solo.cook_tick がここへ
+            return self._cook_for(cid)
         with self.lock:
             char = self.char(cid)
             cid = char["id"]
@@ -3553,6 +3557,29 @@ class App:
             self.solo.note("out", text.strip("（）"), now)
             return {"started": "out", "label": "外出中", "act": {"entry": e, "job": None, "llm_error": None}, "text": text}
 
+    def _cook_for(self, cid):
+        """そばにいる相手に「ご飯を作る」: 行動の条件を確かめて, 料理を始める (相手は待つ・手伝いを申し出る. S74)."""
+        with self.lock:
+            char = self.char(cid)
+            cid = char["id"]
+            self.tick(cid)
+            st, now = self.state(cid), time.time()
+            if self.call_now(now):
+                raise ValueError(self.call_block(now))
+            ng = self.guest_ng(self.action("cook"), cid) or self.forfeit.allows(self.action("cook"), cid, now)
+            if ng:                                  # 相手の家にいる (お客の立場 / 手伝いの最中. act と同じ)
+                raise ValueError(ng)
+            av = self.available(char, st, datetime.fromtimestamp(now)).get("cook") or {}
+            if not av.get("ok"):
+                raise ValueError(av.get("why") or "今は「ご飯を作る」できません")
+            if not self.body.at_home(now):
+                raise ValueError("ご飯を作るのは家でします")
+            pr = self.presence.rec()
+            if not self.from_phone():
+                pr["beat"] = pr["input"] = now
+            r = self.solo.cook_start(cid=cid, now=now)
+            return {"entry": r.get("entry"), "job": None, "llm_error": None, "solo": {"text": r["text"]}}
+
     def note_entry(self, char, st, now, aid, name, icon, text, deltas=None):
         """画像を作らない記録 (お金のこと・家のことなど, そばで言われたひとこと). 記録を返す."""
         dt = datetime.fromtimestamp(now)
@@ -3875,6 +3902,7 @@ class App:
             street_auto = self.street.live()                 # 声をかけられたまま返事をしなかった: 無難な対応に
             street = self.outdoor.live() if beat else None     # 外出中の偶然の出会い (心拍のたびに)
             shop_done = self.solo.shop_tick() if beat else None  # 店にいて品を選び終えた: その場で買い物が済む
+            cook_done = self.solo.cook_tick() if beat else None  # 料理が出来上がった・食べ終えた (S74)
             workplace = self.knowsched.at_workplace() if beat else []   # 行き先で, 知り合いが店員として働いていた
             now = time.time()
             company = self.bonds.company(now)
@@ -3918,7 +3946,7 @@ class App:
                 "you": dict(self.life.player_view(), care=round(self.life.skill_soft("care"), 2)), "earn": self.earn.view(now), "kakeibo": self.kakeibo.view(now), "meal": self.body.view(now),
                 "log": log, "log_total": log_total, "jobs": pending,
                 "solo": self.solo.view(), "home": self.home.view(), "replies": replies, "outdoor": self.outdoor.view(), "gap": gap,
-                "street": street, "items": self.items.view(), "shop_done": shop_done, "arrival": arrival, "workplace": workplace,
+                "street": street, "items": self.items.view(), "shop_done": shop_done, "cook_done": cook_done, "arrival": arrival, "workplace": workplace,
                 "appoints": self.appoint.view(), "appoint_events": appoint_events, "closed": closed, "plan": self.planner.view(now),
                 "side_job": self.task_ready(now), "task_active": self.task_active(),
                 "task_paused": bool(self.task_active()) and not self.task_running(), "blocked": self.blocked_view(), "on_call": self.call_view(now), "on_face": self.face_view(now), "ring": self.ring.view(now),
@@ -4546,7 +4574,7 @@ class App:
                 if isinstance(waited, dict) and near == wcid:
                     waited["solo"] = solo
                     return waited
-                if not near:                         # 誰もいない: 出迎えはない. 一人の時間の結果だけ
+                if not near or (solo or {}).get("kind") == "cook":     # 誰もいない / 料理をやめた: 出迎えはない. 一人の時間の結果だけ
                     r = self.my_entry("back", "戻る", "🏠", (solo or {}).get("text") or "（戻ってきた）")
                     r["solo"] = solo
                     return r

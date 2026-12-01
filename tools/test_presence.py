@@ -163,7 +163,8 @@ def main():
             free()
             st["cooldowns"] = {}
             app.set_params({"satiety": 40})
-            r = app.act("cook")
+            app.act("cook")                               # 料理の時間 (S74) がたって出来上がる
+            r = app.solo.cook_tick(time.time() + 3 * 3600)["act"]
             fails += any(w in r["entry"]["text"] for w in ("焦げ", "こげ"))     # 性格プリセットごとに言い方が違う
         print("料理スキル5で30回:", fails, "回失敗 / スキル", L.skill("cook"))
         assert fails >= 3 and L.skill("cook") > 5

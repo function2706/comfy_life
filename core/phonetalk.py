@@ -60,9 +60,9 @@ HELLO_WAIT = (6.0, 10.0)                # 「もしもし？」のあと待つ�
 GAP = (60.0, 210.0)                     # 切れ目の間 (秒. ノリが高いほど短い)
 ASLEEP_KEEP = 30 * 60                   # 寝息のまま, これだけ何も選ばなければ「つないだまま」にしたことに
 LOG_MAX = 40
-NAGARA = ("chores", "rest", "out")      # 通話中もできる一人のこと (外出は歩き・電車・バスのとき. 運転・自転車はできない)
+NAGARA = ("chores", "rest", "out", "cook")      # 通話中もできる一人のこと (外出は歩き・電車・バスのとき. 運転・自転車はできない. 料理は S74)
 NAGARA_HOW = ("walk", "transit", "taxi")
-NAGARA_LABEL = {"chores": "家事", "rest": "ひと休み", "out": "移動"}
+NAGARA_LABEL = {"chores": "家事", "rest": "ひと休み", "out": "移動", "cook": "料理"}
 # 誰かといるときの通話 (A23 段 3)
 WHO_RETURNS = [("honest", "正直に言う", "🙋"), ("dodge", "ごまかす", "🙊")]
 WHO_ASK = ("who_ask", "誰といるの？と聞く", "🕵")

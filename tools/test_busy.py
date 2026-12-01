@@ -64,7 +64,8 @@ def main():
         # ---- 2. 休んでいる途中の自炊はよい
         S.start("rest")
         assert app.blocked("cook") is None and app.blocked("social")
-        app.body.cook("rice")
+        app.body.cook("rice")                      # 休むは先に終えて, 料理を始める (S74)
+        assert app.solo.cooking() and "料理をやめる" in app.blocked("solo"), app.blocked("solo")
         P.rec()["since"] -= 600
         app.come_back()
 

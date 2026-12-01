@@ -22,6 +22,7 @@ import time
 from datetime import date, datetime, timedelta
 
 from . import cond, llm, store
+from . import body as body_mod
 from . import geo as geo_mod
 from . import places as places_mod
 from . import season as season_mod
@@ -36,7 +37,19 @@ KINDS = {
     "read": {"label": "本を読む", "icon": "📖", "mode": "busy", "doing": "読書中", "go": "go_busy"},
     "movie": {"label": "映画を観る", "icon": "🎬", "mode": "busy", "doing": "映画を観ている", "go": "go_busy"},
     "tv": {"label": "テレビを観る", "icon": "📺", "mode": "busy", "doing": "テレビを観ている", "go": "go_busy"},
+    # 料理 (S74): 「食べる」の自炊・お世話の「ご飯を作る」から始める (一人の時間の一覧からは始めない). 時間が来たら出来上がる (cook_tick)
+    "cook": {"label": "料理する", "icon": "🍳", "mode": "busy", "doing": "料理中", "go": "go_busy"},
 }
+COOK_PLAIN = 30.0     # 献立を選ばずに相手に作る (お世話の「ご飯を作る」) ときのふだんの分. 献立を選ぶのは S55
+COOK_KEEP = 5.0       # 始めてこの分までにやめたら, 食材は戻す (まだ手をつけていない)
+COOK_EARLY = 0.75     # 作る分のこの割合を過ぎてやめたら, 少し早めに切り上げて食べる
+# 作ってあげている間の相手のひと言 (性格プリセットで差し替え. core/keys.py)
+LINES = {"cook.wait": "ありがとうございます。楽しみに待ってますね。",
+         "cook.help": "{fp}も何か手伝いましょうか？ 野菜を切るくらいならできますよ。",
+         "cook.peek": "いい匂いがしてきました。あと少しですか？"}
+SCENE_LABEL = {"cook.wait": "作ってあげる / 料理を始めたとき、待つと言う",
+               "cook.help": "作ってあげる / 料理を始めたとき、手伝いを申し出る（申し出るだけ）",
+               "cook.peek": "作ってあげる / 料理の途中に台所をのぞきに来る"}
 # 店で買い物を済ませる時間 (分): 店ごとの, 見て回るふだんの長さ (中央値)・揺れ (長いほうに裾がある. 本屋・モールは長居しがち)・
 # リストの品 1 つあたり (その店に売っているものだけ). コンビニに 15 分いることはまず無く, モールは 30 分ほどいることが多い
 SHOP_BASE = {"convenience": (3, 0.3, 0.5), "station": (3, 0.3, 0.5), "drugstore": (7, 0.35, 0.8), "bookstore": (10, 0.5, 0.8),
@@ -66,11 +79,11 @@ OUT_WITH_OK = ("sleep",)
 # 始める前のひと言 (core/home.py ask)
 SAY = {"rest": "ちょっと休むね", "chores": "ちょっと家事するね", "practice": "ちょっと勉強するね", "read": "ちょっと本読むね",
        "movie": "ちょっと映画観るね", "tv": "ちょっとテレビ観るね", "out": "ちょっと出かけてくるね", "jog": "ちょっと走ってくるね",
-       "task": "ちょっと内職するね"}
+       "task": "ちょっと内職するね", "cook": "ちょっとご飯作るね"}
 START_TEXT = {"rest": "ひと休みすることにした", "chores": "家事を始めた", "practice": "{skill}の練習を始めた",
               "walk": "一人で散歩に出た", "shopping": "一人で買い物に出た", "cafe": "一人でカフェに出かけた",
               "out": "{place}へ出かけた", "jog": "{place}へ走りに出た", "read": "本を読み始めた", "movie": "家で映画を観始めた",
-              "tv": "テレビをつけた"}
+              "tv": "テレビをつけた", "cook": "料理を始めた"}
 OWN_ACTIONS = ("_back", "work", "_return")
 SKILL_LABEL = {"talk": "会話", "touch": "スキンシップ", "cook": "料理", "work": "仕事",
                "house": "家事", "care": "気配り", "groom": "身だしなみ", "budget": "やりくり", "write": "文章"}
@@ -167,6 +180,8 @@ class Solo:
         if kind in ("out", "jog", "work") or kind in LEGACY:      # 家を出る (内職を一時停止したままなら, 先に終える)
             if app.stay_home():
                 raise ValueError(app.stay_home())
+        if kind == "cook":
+            raise ValueError("料理は「食べる」の自炊か、お世話の「ご飯を作る」から始めます")
         if kind in PLAIN:
             return self.start_plain(kind, place, cid, how=how)
         if kind == "kakeibo":
@@ -207,6 +222,166 @@ class Solo:
                 return self.arrive_then("visit", place, now)          # 移動がいらなかった (すぐ着いた)
             return self._at_home_of(place)
         return self._start(kind, skill, place, cid, how, frm, tell)
+
+    # ------------------------------------------------------------------ 料理 (S74)
+    def cook_start(self, did=None, cid=None, now=None):
+        """料理を始める. did: 自炊の献立 (自分のぶん. 食材はここで取り出す). cid: 作ってあげる相手 (お世話の「ご飯を作る」. 献立なし).
+        条件 (家にいる・食材がある・行動の条件) は呼ぶ側で確かめてある. 休んでいる途中なら, 休むは先に終える."""
+        app = self.app
+        now = now or time.time()
+        if app.call_now():
+            why = app.phonetalk.nagara_why("cook")
+            if why:
+                raise ValueError(why)
+        d = app.doing_now()
+        if d and d["kind"] == "rest":
+            app.come_back(quiet=True)
+        p = app.presence.rec()
+        if p.get("mode") != "none" and app.presence.at(now) not in ("here", "idle"):
+            raise ValueError("いまは始められません（%s）" % app.presence.view(now)["label"])
+        told, silent, res, said = None, None, None, None
+        if cid:                                   # 作ってあげる: 相手のひと言が答え (待つ・手伝いを申し出る)
+            need = COOK_PLAIN * (1.0 - body_mod.COOK_SKILLED * min(1.0, app.life.skill("cook") / 100.0)) * body_mod.COOK_TWO \
+                * random.uniform(0.9, 1.15)
+            eat = 0.0                             # 食べる場面は, 出来上がりの「ご飯を作る」の反応で
+            label = "%sのぶんのご飯" % app.chars[cid].get("name", "")
+        else:
+            told, silent = self.tell("cook", None, True)       # そばにいる相手に「ちょっとご飯作るね」(家事と同じ. core/home.py)
+            if told and told["ans"] == "no":
+                return {"started": None, "refused": True, "text": told["text"].strip("（）")}
+            need = app.body.cook_minutes(did)
+            eat = random.uniform(*body_mod.EAT_MIN[False])
+            label = next(x for x in body_mod.DISHES if x[0] == did)[1]
+            near = self.near(None) if (told and told["live"] and told["ans"] == "ok") or not told else None
+            if near:
+                try:
+                    res = app.act("go_busy", near)
+                except ValueError:
+                    res = None
+            said = (told.get("entry") or {}).get("text") if told else None
+        if not res:
+            app.presence.declare("busy", now)
+        p = app.presence.rec()
+        p["solo"] = {"kind": "cook", "skill": None, "t": now, "dish": did, "need": round(need, 1), "eat": round(eat, 1),
+                     "for": cid, "label": label, "used": app.body.take(did) if did else []}
+        app.presence.save()
+        self.untold(silent)
+        text = "%sを作り始めた（%d分ほど）" % (label, max(1, round(need)))
+        self.note("cook", text, now)
+        out = {"started": "cook", "label": "料理中", "act": res, "done": said, "text": text}
+        if cid:
+            out["entry"] = self._cook_line(cid, now, "wait")
+        return out
+
+    def _cook_line(self, cid, now, what):
+        """作ってあげている間の相手のひと言 (wait: 始めたとき. 献身度・好意が高ければ手伝いを申し出る / peek: のぞきに来る)."""
+        app = self.app
+        char, st = app.chars[cid], app.state(cid)
+        pm = st["params"]
+        if what == "wait" and random.random() < min(0.6, max(0.0, (float(app.traits(char).get("attach", 1.0)) - 0.6) * 0.5
+                                                         + (float(pm.get("affection", 50)) - 50) / 120.0)):
+            what = "help"
+        name = char.get("name", "")
+        line = app.persona_text(char, "cook." + what) or LINES["cook." + what]
+        text = "（%sが台所をのぞきに来た）「%s」" % (name, line) if what == "peek" else "「%s」" % line
+        e = app.note_entry(char, st, now, "_cook_" + what, {"wait": "待っている", "help": "手伝いを申し出た", "peek": "台所をのぞきに来た"}[what],
+                           "🍳", text)
+        app.save_state(cid)
+        return e
+
+    def cooking(self):
+        """料理の途中なら, その記録 (presence の solo). 無ければ None."""
+        p = self.app.presence.rec()
+        sl = p.get("solo") or {}
+        return sl if p.get("mode") == "busy" and sl.get("kind") == "cook" else None
+
+    def _cook_back(self, t):
+        """料理を終えて, 何も重ねずに戻る (t に戻った. 心拍の時刻はそのまま)."""
+        p = self.app.presence.rec()
+        keep = {k: p.get(k) for k in ("beat", "input")}
+        ll = self.app.presence.back(t)
+        p.update({k: v for k, v in keep.items() if v})
+        self.app.presence.save()
+        return ll
+
+    def cook_tick(self, now=None):
+        """料理の途中: 作る分がたったら出来上がって食べる → 食べる分がたったら戻る (心拍のたび. 閉じていた間も時刻で).
+        作ってあげているなら, 途中で一度だけ相手がのぞきに来ることがあり, 出来上がったら「ご飯を作る」の反応. 知らせを返す (無ければ None)."""
+        app = self.app
+        now = now or time.time()
+        sl = self.cooking()
+        if not sl:
+            return None
+        done_t = sl["t"] + sl["need"] * 60
+        cid = sl.get("for")
+        if cid:
+            if now < done_t:
+                if "peek" not in sl and now >= sl["t"] + sl["need"] * 30:
+                    pm = app.state(cid)["params"]
+                    sl["peek"] = random.random() < min(0.5, 0.1 + float(pm.get("loneliness", 30)) / 250.0 + float(pm.get("affection", 50)) / 500.0)
+                    app.presence.save()
+                    if sl["peek"] and cid in app.bonds.company(now):
+                        return {"text": None, "entry": self._cook_line(cid, now, "peek")}
+                return None
+            return self._cook_for_done(sl, done_t)
+        out = {}
+        if not sl.get("ate"):
+            if now < done_t:
+                return None
+            r = app.body.cook_at(sl["dish"], done_t, used=sl.get("used") or [])
+            sl["ate"] = done_t
+            app.presence.save()
+            app.life.tire(2)
+            self.note("meal", r["text"], done_t, id="e%d" % int(done_t * 1000), icon="🍳", name="自炊")
+            out["text"] = "🍳 %sができた。%s" % (sl["label"], r["text"])
+        if now >= sl["ate"] + sl["eat"] * 60:
+            self._cook_back(sl["ate"] + sl["eat"] * 60)
+            out["ended"] = True
+        return out or None
+
+    def _cook_for_done(self, sl, done_t):
+        """作ってあげていたご飯ができた: 戻って, 相手に「ご飯を作る」(いまの反応・効き目・費用・画像). 相手がいなければ, 作っただけ."""
+        app = self.app
+        cid = sl["for"]
+        self._cook_back(done_t)
+        name = app.chars[cid].get("name", "")
+        if cid in app.bonds.company(done_t):
+            try:
+                r = app.act("cook", cid, opts={"cooked": True})
+                return {"text": "🍳 %sのぶんのご飯ができた" % name, "act": r}
+            except ValueError:
+                pass
+        text = "%sのぶんのご飯を作ったが、%sはもういなかった" % (name, name)
+        self.note("cook", text, done_t)
+        return {"text": "🍳 " + text}
+
+    def cook_stop(self, sl, t):
+        """料理を途中でやめた (戻る = 「料理をやめる」. 閉じていた間に戻ったときも). 結果 (一人の時間の結果の形) を返す."""
+        app = self.app
+        el = max(0.0, (t - sl["t"]) / 60.0)
+        label = sl.get("label") or "料理"
+        ate = False
+        if sl.get("ate"):
+            text = "食べ終えた"
+        elif sl.get("for"):
+            text = "%sを作るのを途中でやめた" % label
+        elif el < COOK_KEEP:
+            for i in sl.get("used") or []:
+                app.items.add(i, 1)
+            text = "%sを作るのをやめた。まだ手をつける前だったので、食材はしまった" % label
+        elif el >= sl["need"] * COOK_EARLY:
+            done = min(t, sl["t"] + sl["need"] * 60)
+            r = app.body.cook_at(sl["dish"], done, used=sl.get("used") or [], q_mult=1.0 if el >= sl["need"] else 0.9,
+                                 note="" if el >= sl["need"] else "少し早めに切り上げた")
+            app.life.tire(2)
+            self.note("meal", r["text"], done, id="e%d" % int(done * 1000), icon="🍳", name="自炊")
+            text, ate = r["text"], True
+        else:
+            app.home.add(dishes=3)
+            text = "%sを作りかけでやめた。使った食材は戻らない" % label
+        if not sl.get("ate") and not ate:
+            self.note("cook", text, t)
+        return {"kind": "cook", "hours": round(el / 60.0, 2), "place": None, "text": "（%s）" % text, "ate": ate}
 
     # ------------------------------------------------------------------ 出先に置いた乗り物を取りに行く (F14)
     FETCH_HOW = {"bicycle": "bike", "car": "car"}
@@ -616,6 +791,8 @@ class Solo:
                 else "%sに置いている%sを取りに行ったが、乗って帰らなかった" % (where, lab)
             self.note("out", text, ll.get("back", time.time()), hours=0, place=place)
             return {"kind": "out", "hours": 0, "place": place, "text": "（%s）" % text, "fetch": vid}
+        if sl.get("kind") == "cook":            # 料理を途中でやめた (S74)
+            return self.cook_stop(sl, ll.get("back", time.time()))
         h = max(0.0, float(ll.get("h_at", ll.get("h", 0))))     # その場所にいた時間 (移動の時間は入れない)
         shop = sl.get("shop_done")
         if sl["kind"] == "out" and "arr" in ll and ll.get("left", ll["arr"]) - ll["arr"] < 30 and not shop:
@@ -927,7 +1104,7 @@ class Solo:
         return {"current": dict(cur, **{k: ALL_KINDS.get(cur["kind"], KINDS["out"])[k] for k in ("label", "icon", "doing")}) if cur else None,
                 "near": {"cid": near, "name": self.app.chars[near].get("name", "")} if near else None, "plain": plain,
                 "out_with": self.app.out_with(),
-                "kinds": [{"id": k, "label": v["label"], "icon": v["icon"], "mode": v["mode"]} for k, v in KINDS.items()],
+                "kinds": [{"id": k, "label": v["label"], "icon": v["icon"], "mode": v["mode"]} for k, v in KINDS.items() if k != "cook"],
                 "skills": SKILL_LABEL, "diary_today": any(d["day"] == date.today().isoformat() for d in self.diary_list()),
                 "genres": self.app.topics.genres_view(), "novels": self.app.items.count("novel"),
                 "reading": [(x or {}).get("title") for x in self.app.topics.reading()],

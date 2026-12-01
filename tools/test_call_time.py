@@ -227,6 +227,7 @@ def main():
         sorry = back = 0
         for _ in range(40):
             fresh()
+            st.pop("call_back", None)          # 前の回の「またかけるね」を数えない (残っていると, 謝った数より多くなりうる)
             c = call()
             c.pop("beat")
             c["next"] = c["t"] + 3

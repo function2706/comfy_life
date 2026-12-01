@@ -109,9 +109,15 @@ def main():
         L.player_state()["skills"]["cook"] = 20.0
         b["cooked"] = {}
         texts = []
+        def cooked(did):
+            """作り始めて, 時間を進めて出来上がらせる (S74). 出来上がりの文を返す."""
+            B.cook(did)
+            r = app.solo.cook_tick(time.time() + 4 * 3600)
+            assert r and r.get("ended") and not app.solo.cooking(), r
+            return r["text"]
         for _ in range(3):
             fill("curry")
-            texts.append(B.cook("curry")["text"])
+            texts.append(cooked("curry"))
         assert "調べながら" in texts[0] and "調べながら" not in texts[1] and "作り慣れてきた" in texts[2], texts
         assert next(d for d in B.dishes() if d["id"] == "curry")["familiar"]
         assert B._skill_for("curry") > B._skill_for("stirfry"), "作り慣れた献立のほうが腕前が出る"
@@ -131,7 +137,7 @@ def main():
         I.add("saba", 2)
         I.add("spinach", 2)
         n0 = dict(b["nutri"])
-        r = B.cook("teishoku")
+        r = cooked("teishoku")
         assert b["satiety"] > 50 and all(b["nutri"][k] > n0[k] for k in n0), (r, b)
         assert I.count("rice") == 9 and I.count("saba") == 1 and I.count("spinach") == 1
         # 遡及 (S71): 以前の食材 (野菜・肉と魚・卵と豆腐) は, 回数を保って品ごとに配り直す. 二度は当たらない
@@ -150,7 +156,7 @@ def main():
         snap = repr(sorted(it.items()))
         assert repr(sorted(I.ps()["items"].items())) == snap
         assert sum(1 for d in B.dishes() if d["ok"]) >= 15 and next(d for d in B.dishes() if d["id"] == "nabe")["ok"], "配り直した食材で, よく作る献立 (鍋など) が作れる"
-        print("自炊:", r["text"], "| 腕前が足りない鍋 %.1f / 足りる鍋 %.1f" % (avg(low), avg(high)))
+        print("自炊:", r, "| 腕前が足りない鍋 %.1f / 足りる鍋 %.1f" % (avg(low), avg(high)))
 
         # ---- 3. 外食: 行き先のメニュー. 払ったお金は家計簿の元の記録にも
         app.solo.start("out", place="ramen")

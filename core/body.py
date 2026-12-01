@@ -43,44 +43,45 @@ SATIETY_PER_H_SLEEP = 1.5    # 寝ている間
 NUTRI_PER_DAY = 24.0         # 栄養の蓄えの減り (1 日あたり. 4 日ほどで尽きる)
 NUTRI_GAIN = 1.3             # 食べたものの栄養 (表の値) の入り方. そろった食事 2〜3 回で, その日の減りを埋められるくらい
 
-# 自炊の献立 (S71): (id, 名前, 要る食材の枠, 難しさ (料理スキルの目安. 足りなくても作れるが, 崩れやすい), 系統)
+# 自炊の献立 (S71): (id, 名前, 要る食材の枠, 難しさ (料理スキルの目安. 足りなくても作れるが, 崩れやすい), 系統,
+#   一人ぶんを作るのにかかるふだんの分 (S74. ご飯は炊いてある扱い. 腕前・作り慣れで短く, 二人ぶんは少しのびる: cook_minutes))
 # 枠は食材の id か, 代えのきく候補のタプル (どれか 1 つ. 多く持っているものから使う). 調味料は家にある扱い.
 # 栄養は使った食材の nut から (_nut_of). 系統は好物の系統にも使う (A66).
 MEAT = ("pork", "chicken", "beef")
 FISH = ("salmon", "saba")
 DISHES = [
-    ("rice", "ご飯だけ", ("rice",), 0, "easy"),
-    ("tkg", "卵かけご飯", ("rice", "eggs"), 0, "easy"),
-    ("natto_rice", "納豆ご飯", ("rice", "natto"), 0, "easy"),
-    ("toast", "トースト", ("bread",), 0, "easy"),
-    ("toast_egg", "トーストと目玉焼き", ("bread", "eggs"), 3, "easy"),
-    ("miso", "ご飯と味噌汁", ("rice", ("negi", "daikon", "spinach", "mushroom", "onion", "cabbage")), 5, "wa"),
-    ("boiled", "ゆで野菜と目玉焼き", ("eggs", ("spinach", "cabbage", "carrot", "moyashi", "potato")), 5, "easy"),
-    ("sandwich", "サンドイッチ", ("bread", ("eggs", "tuna_can"), ("tomato", "cabbage")), 10, "yo"),
-    ("kake_udon", "かけうどん", ("udon", "negi"), 5, "men"),
-    ("zaru_soba", "ざるそば", ("soba", "negi"), 5, "men"),
-    ("niku_udon", "肉うどん", ("udon", ("beef", "pork"), "negi"), 15, "men"),
-    ("tuna_pasta", "ツナとトマトのパスタ", ("pasta", "tuna_can", "tomato"), 10, "men"),
-    ("yakisoba", "焼きそば", ("chukamen", ("cabbage", "moyashi"), "pork"), 15, "men"),
-    ("napolitan", "ナポリタン", ("pasta", "onion", ("tomato", "mushroom")), 15, "men"),
-    ("meat_pasta", "ミートソースのパスタ", ("pasta", "mince", "onion", "tomato"), 25, "men"),
-    ("stirfry", "野菜炒めとご飯", ("rice", ("cabbage", "moyashi"), ("carrot", "onion", "mushroom"), ("pork", "chicken", "mince")), 15, "chu"),
-    ("chahan", "チャーハン", ("rice", "eggs", ("negi", "onion")), 15, "chu"),
-    ("hoikoro", "回鍋肉とご飯", ("rice", "cabbage", "pork"), 25, "chu"),
-    ("mapo", "麻婆豆腐とご飯", ("rice", "tofu", "mince", "negi"), 30, "chu"),
-    ("gyudon", "牛丼", ("rice", "beef", "onion"), 15, "wa"),
-    ("oyakodon", "親子丼", ("rice", "chicken", "eggs", ("onion", "negi")), 20, "wa"),
-    ("shogayaki", "豚の生姜焼きとご飯", ("rice", "pork", ("cabbage", "onion")), 20, "wa"),
-    ("tonjiru", "豚汁とご飯", ("rice", "pork", "daikon", "carrot", ("negi", "potato")), 25, "wa"),
-    ("nikujaga", "肉じゃがとご飯", ("rice", "potato", "onion", "carrot", ("pork", "beef")), 30, "wa"),
-    ("karaage", "唐揚げとご飯", ("rice", "chicken", "cabbage"), 35, "wa"),
-    ("saba_miso", "さばの味噌煮とご飯", ("rice", "saba", "negi"), 35, "wa"),
-    ("teishoku", "焼き魚の定食", ("rice", FISH, ("daikon", "spinach", "cabbage")), 40, "wa"),
-    ("nabe", "具だくさんの鍋とご飯", ("rice", ("cabbage", "daikon"), ("negi", "mushroom"), ("chicken", "pork", "salmon"), "tofu"), 55, "wa"),
-    ("omurice", "オムライス", ("rice", "eggs", "onion", ("chicken", "mince")), 30, "yo"),
-    ("curry", "カレーライス", ("rice", "potato", "carrot", "onion", MEAT), 25, "yo"),
-    ("hamburg", "ハンバーグとご飯", ("rice", "mince", "onion", "eggs"), 35, "yo"),
-    ("potofu", "ポトフとパン", ("bread", "potato", "carrot", ("cabbage", "onion"), ("chicken", "pork")), 30, "yo"),
+    ("rice", "ご飯だけ", ("rice",), 0, "easy", 3),
+    ("tkg", "卵かけご飯", ("rice", "eggs"), 0, "easy", 3),
+    ("natto_rice", "納豆ご飯", ("rice", "natto"), 0, "easy", 3),
+    ("toast", "トースト", ("bread",), 0, "easy", 5),
+    ("toast_egg", "トーストと目玉焼き", ("bread", "eggs"), 3, "easy", 10),
+    ("miso", "ご飯と味噌汁", ("rice", ("negi", "daikon", "spinach", "mushroom", "onion", "cabbage")), 5, "wa", 15),
+    ("boiled", "ゆで野菜と目玉焼き", ("eggs", ("spinach", "cabbage", "carrot", "moyashi", "potato")), 5, "easy", 15),
+    ("sandwich", "サンドイッチ", ("bread", ("eggs", "tuna_can"), ("tomato", "cabbage")), 10, "yo", 15),
+    ("kake_udon", "かけうどん", ("udon", "negi"), 5, "men", 10),
+    ("zaru_soba", "ざるそば", ("soba", "negi"), 5, "men", 10),
+    ("niku_udon", "肉うどん", ("udon", ("beef", "pork"), "negi"), 15, "men", 15),
+    ("tuna_pasta", "ツナとトマトのパスタ", ("pasta", "tuna_can", "tomato"), 10, "men", 20),
+    ("yakisoba", "焼きそば", ("chukamen", ("cabbage", "moyashi"), "pork"), 15, "men", 15),
+    ("napolitan", "ナポリタン", ("pasta", "onion", ("tomato", "mushroom")), 15, "men", 20),
+    ("meat_pasta", "ミートソースのパスタ", ("pasta", "mince", "onion", "tomato"), 25, "men", 35),
+    ("stirfry", "野菜炒めとご飯", ("rice", ("cabbage", "moyashi"), ("carrot", "onion", "mushroom"), ("pork", "chicken", "mince")), 15, "chu", 20),
+    ("chahan", "チャーハン", ("rice", "eggs", ("negi", "onion")), 15, "chu", 15),
+    ("hoikoro", "回鍋肉とご飯", ("rice", "cabbage", "pork"), 25, "chu", 20),
+    ("mapo", "麻婆豆腐とご飯", ("rice", "tofu", "mince", "negi"), 30, "chu", 25),
+    ("gyudon", "牛丼", ("rice", "beef", "onion"), 15, "wa", 20),
+    ("oyakodon", "親子丼", ("rice", "chicken", "eggs", ("onion", "negi")), 20, "wa", 20),
+    ("shogayaki", "豚の生姜焼きとご飯", ("rice", "pork", ("cabbage", "onion")), 20, "wa", 20),
+    ("tonjiru", "豚汁とご飯", ("rice", "pork", "daikon", "carrot", ("negi", "potato")), 25, "wa", 35),
+    ("nikujaga", "肉じゃがとご飯", ("rice", "potato", "onion", "carrot", ("pork", "beef")), 30, "wa", 45),
+    ("karaage", "唐揚げとご飯", ("rice", "chicken", "cabbage"), 35, "wa", 40),
+    ("saba_miso", "さばの味噌煮とご飯", ("rice", "saba", "negi"), 35, "wa", 30),
+    ("teishoku", "焼き魚の定食", ("rice", FISH, ("daikon", "spinach", "cabbage")), 40, "wa", 25),
+    ("nabe", "具だくさんの鍋とご飯", ("rice", ("cabbage", "daikon"), ("negi", "mushroom"), ("chicken", "pork", "salmon"), "tofu"), 55, "wa", 30),
+    ("omurice", "オムライス", ("rice", "eggs", "onion", ("chicken", "mince")), 30, "yo", 30),
+    ("curry", "カレーライス", ("rice", "potato", "carrot", "onion", MEAT), 25, "yo", 60),
+    ("hamburg", "ハンバーグとご飯", ("rice", "mince", "onion", "eggs"), 35, "yo", 45),
+    ("potofu", "ポトフとパン", ("bread", "potato", "carrot", ("cabbage", "onion"), ("chicken", "pork")), 30, "yo", 50),
 ]
 GENRE_LABEL = {"easy": "かんたん", "wa": "和食", "yo": "洋食", "chu": "中華", "men": "麺"}
 # 栄養の入り方: 使った食材の栄養ごとの数 → 何回分か (同じ栄養の食材を重ねても頭打ち. 主食 1・たんぱく質 1.5・野菜 2 まで)
@@ -130,6 +131,10 @@ ITEM_MEALS = {"bento": ({"staple": 11, "protein": 7, "veg": 2}, 52), "cup_noodle
 FAMILIAR = 3              # 作り慣れる (レパートリーになる) までに作る回数
 FAMILIAR_BONUS = 4.0      # 作った回数 1 回ごとに, 腕前に足す分 (作り慣れるまで)
 FIRST_PENALTY = 8.0       # 初めて (調べながら) のとき, 腕前から引く分. レシピ本があれば半分
+COOK_FIRST = 0.3          # 初めて (調べながら) 作るときに, かかる時間がのびる割合 (S74)
+COOK_SKILLED = 0.25       # 腕前 100 で, かかる時間が縮む割合
+COOK_TWO = 1.2            # 二人ぶん作るときに, のびる割合
+EAT_MIN = {False: (10, 20), True: (15, 25)}     # 食べるのにかかる分 (一人 / 二人)
 BASIC = 5                 # この難しさまでの献立 (ご飯・卵かけご飯・味噌汁など) は, 誰でもはじめから作り慣れている
 
 
@@ -448,7 +453,7 @@ class Body:
         from .items import CATALOG
         have = self.app.items.visible()
         out = []
-        for did, name, need, diff, genre in DISHES:
+        for did, name, need, diff, genre, mins in DISHES:
             got = self._assign(need, have)
             miss = []
             for slot, g in zip(need, got):
@@ -464,12 +469,28 @@ class Body:
                         "slots": [{"label": self._slot_label(x), "use": CATALOG[g]["name"] if g else None} for x, g in zip(need, got)],
                         "nut": _nut_of(use), "diff": diff, "gap": round(gap, 1),
                         "familiar": n >= FAMILIAR, "hint": "・".join(x for x in (fam, hard) if x),
-                        "ok": not miss, "missing": miss,
+                        "ok": not miss, "missing": miss, "min": int(round(self.cook_minutes(did, rand=False))),
                         "why": "%sがない" % "・".join(m["label"] for m in miss) if miss else ""})
         return out
 
+    def cook_minutes(self, did, two=False, rand=True):
+        """作るのにかかる分 (S74): 献立のふだんの分 × (初めて (調べながら) なら +3 割・腕前 0〜100 で最大 −2.5 割) × 二人ぶんなら 1.2 × 揺れ."""
+        d = next(x for x in DISHES if x[0] == did)
+        eff = self._skill_for(did)
+        k = 1.0 + (COOK_FIRST if not self._cooked(did) else 0.0) - COOK_SKILLED * min(1.0, max(0.0, eff / 100.0))
+        return max(2.0, d[5] * k * (COOK_TWO if two else 1.0) * (random.uniform(0.9, 1.15) if rand else 1.0))
+
+    def take(self, did):
+        """献立の食材を 1 回分ずつ取り出す (料理を始めるとき). 取り出した品の id の並びを返す."""
+        d = next(x for x in DISHES if x[0] == did)
+        used = [i for i in self._assign(d[2], self.app.items.visible()) if i]
+        for i in used:
+            self.app.items.add(i, -1)
+        return used
+
     def cook(self, did, now=None):
-        """自炊. 持ち物の食材を使う. 料理スキルで出来ばえ (栄養の入り方)・失敗が変わる. 家でだけ."""
+        """自炊を始める (S74: 献立ごとの時間がかかる. 出来上がったら食べる = solo.cook_tick). 持ち物の食材を使う. 家でだけ.
+        休んでいる途中なら, 休むは先に終える."""
         app = self.app
         now = now or time.time()
         d = next((x for x in DISHES if x[0] == did), None)
@@ -483,10 +504,7 @@ class Body:
         opt = next(x for x in self.dishes() if x["id"] == did)
         if not opt["ok"]:
             raise ValueError("%sは作れません（%s）" % (d[1], opt["why"]))
-        r = self.cook_at(did, now)
-        app.life.tire(2)
-        app.solo.note("meal", r["text"], now, id="e%d" % int(now * 1000), icon="🍳", name="自炊")
-        return r
+        return app.solo.cook_start(did, now=now)
 
     def at_home(self, now=None):
         app = self.app
@@ -592,7 +610,8 @@ class Body:
                         r = self.eat_item_at(meal, t)
                         return "食材がなくて自炊はできず、" + r["text"], True
                     return "食材がなくて、何も作れなかった（食べなかった）", False
-                return self.cook_at(self.best_dish(ok)["id"], t)["text"], True
+                did = self.best_dish(ok)["id"]          # 作る時間ぶん遅れて食べる (S74)
+                return self.cook_at(did, t + self.cook_minutes(did) * 60)["text"], True
             place = b.get("place") or ("teishoku" if how == "out" else "convenience")
             menu = self.menu(place, t)
             if not menu:
@@ -615,33 +634,34 @@ class Body:
         easy = [d for d in ok if d["familiar"] or d["gap"] <= 8] or ok       # 普段は, 作り慣れたもの・腕前に合ったものを作る
         return max(easy, key=lambda d: (sum((100 - n[k]) * w for k, w in d["nut"].items()), d["familiar"], -d["gap"]))
 
-    def cook_at(self, did, t):
+    def cook_at(self, did, t, used=None, q_mult=1.0, note=""):
         """自炊して食べる (行動パターンからも. 家にいる扱い. 在席の確かめはしない).
         出来ばえは腕前 (_skill_for: スキル・作り慣れ・初めて) と難しさの差: 届かないほど崩れやすく, 栄養とお腹の入り方が落ちる.
-        失敗しても食べられる. 作った回数を数える (作り慣れ)."""
+        失敗しても食べられる. 作った回数を数える (作り慣れ).
+        used: 料理を始めたときに取り出した食材 (S74. 無ければ, ここで取り出す). q_mult: 早めに切り上げた (出来ばえが少し落ちる)."""
         d = next(x for x in DISHES if x[0] == did)
         b = self.rec()
         first = not self._cooked(did)
         eff = self._skill_for(did)
         short = max(0.0, d[3] - eff)                 # 腕前の足りない分
-        used = [i for i in self._assign(d[2], self.app.items.visible()) if i]
-        for i in used:
-            self.app.items.add(i, -1)
+        if used is None:
+            used = self.take(did)
         prof = _nut_of(used)
-        q = max(0.5, 0.75 + max(0.0, eff) / 200.0 * random.uniform(0.8, 1.2) - short / 200.0)
+        q = max(0.5, 0.75 + max(0.0, eff) / 200.0 * random.uniform(0.8, 1.2) - short / 200.0) * q_mult
         fail = random.random() < min(0.5, max(0.0, 0.22 - eff / 180.0) + short / 100.0)
         nutri = {k: 13.0 * w * q * (0.8 if fail else 1.0) for k, w in prof.items()}
         self.app.life.train("cook", 0.6 * (1.3 if first or short > 0 else 1.0))      # 慣れないもの・背伸びしたものほど身につく
         self.app.home.add(dishes=8)
         b["cooked"][did] = b["cooked"].get(did, 0) + 1
-        notes = []
+        notes = [note] if note else []
         if first:
             notes.append("作り方を調べながら作った")
         if fail:
             notes.append("うまくいかず、味がいまいちだった" if short > 15 else "少し焦がしてしまった")
         if b["cooked"][did] == FAMILIAR and d[3] > BASIC:
             notes.append("%sは作り慣れてきた" % d[1])
-        return self._eat(t, "cook", d[1], nutri, (30 + 10 * sum(prof.values())) * (0.6 if fail else 1.0), note="。".join(notes))
+        return self._eat(t, "cook", d[1], nutri, (30 + 10 * sum(prof.values())) * (0.6 if fail else 1.0) * min(1.0, q_mult + 0.05),
+                         note="。".join(notes))
 
     def eat_item_at(self, iid, t):
         self.app.items.add(iid, -1)

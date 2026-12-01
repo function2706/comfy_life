@@ -58,10 +58,13 @@ def main():
         # ---- 2. 家での行動が持ち物を使う
         ps["items"] = {"cabbage": 1}
         st["cooldowns"] = {}
-        e = app.act("cook")["entry"]
+        def cook():
+            app.act("cook")                               # 料理の時間 (S74) がたって出来上がる
+            return app.solo.cook_tick(time.time() + 3 * 3600)["act"]["entry"]
+        e = cook()
         assert I.count("cabbage") == 0 and "ありあわせ" not in e["text"], e["text"]
         st["cooldowns"] = {}
-        e = app.act("cook")["entry"]
+        e = cook()
         assert "ありあわせ" in e["text"], "食材が無いと, 簡単なものだけ"
         st["cooldowns"] = {}
         e = app.act("tea")["entry"]

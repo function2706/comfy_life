@@ -123,6 +123,9 @@ def all_keys(actions, minigames, approaches=()):
     from .posing import LINES as PO_LINES, SCENE_LABEL as PO_SCENES     # 相手からのポーズ・見せて・持ちかけ・感想への返し
     for k, t in PO_LINES.items():
         out[k] = {"scene": "ポーズ・見せて / %s" % PO_SCENES[k], "when": "", "text": t}
+    from .solo import LINES as COOK_LINES, SCENE_LABEL as COOK_SCENES     # 作ってあげている間の相手のひと言 (S74)
+    for k, t in COOK_LINES.items():
+        out[k] = {"scene": "料理 / %s" % COOK_SCENES[k].split(" / ", 1)[1], "when": "", "text": t}
     from .home import LINES as HOME_LINES, SCENE_LABEL as HOME_SCENES     # 家の様子への反応 (招いた相手・同居相手)
     for k, t in HOME_LINES.items():
         out[k] = {"scene": "家の様子 / %s" % HOME_SCENES[k], "when": "", "text": t}

@@ -190,7 +190,16 @@ class Presence:
             doing = k.get("doing", "")
             if p["mode"] == "out" and p.get("place"):
                 doing = "%s（%s）" % (doing, self.app.places.label(p["place"]))
+            stop = None
+            if sl["kind"] == "cook":            # 料理 (S74): 何を作っていて, あと何分か. 出来上がったら食事中
+                if sl.get("ate"):
+                    doing, stop = "食事中", "食事を終える"
+                else:
+                    doing = "料理中（%s・あと%d分）" % (sl.get("label", ""), max(1, round((sl["t"] + sl["need"] * 60 - now) / 60)))
+                    stop = "料理をやめる"
             out["solo"] = {"kind": sl["kind"], "skill": sl.get("skill"), "label": doing, "icon": k.get("icon", "")}
+            if stop:
+                out["solo"]["stop"] = stop
             if sl.get("door"):
                 out["door"] = sl["door"]                      # 相手の家を訪ねて, 留守・出てこない・断られた (玄関先. 残件 F17)
             if sl.get("shop_done"):

@@ -215,6 +215,16 @@ class Outdoor:
             app.geo.finish_doing(tr, tr["arr"])
         msgs = []
         start = None
+        cook_end = None
+        if app.solo.cooking():                         # 料理の途中で閉じた (S74): 閉じていても出来上がり, 食べ終えるまで進む
+            ck = app.solo.cook_tick(now) or {}
+            if app.solo.cooking():
+                return None                            # まだ料理・食事の途中 (そのまま続く)
+            cook_end = (p.get("last_left") or {}).get("back")
+            if ck.get("text"):
+                msgs.append(ck["text"].replace("🍳 ", ""))
+            elif ck.get("act"):
+                msgs.append("ご飯を作ってあげた")
         # 誰かとのお出かけ: そのまま解散して, それぞれ家へ (帰り道は閉じた時刻から. 以前は開いた時刻に帰り道を組み, 運賃もそのときに払っていた).
         # 泊まる約束をして家から出てきていたなら, 一緒にその家へ戻る (そのあとは下の「一緒にいる」で)
         for cid in list(app.chars):
@@ -329,6 +339,8 @@ class Outdoor:
                 msgs.append("%sは待ちきれずに、先に帰っていた" % name)
             app.save_state(cid)
         p["pos"] = places_mod.HOME_ME
+        if cook_end:
+            home_at = max(home_at, cook_end)           # 料理を終えてから, 閉じていた間の過ごし方に入る
         # オフラインモード: 閉じていた間は, 予定 (勤務時間) に沿って過ごした
         with app.items.located(home=True):        # 閉じていた間の家での行動は家の物で (いまの居場所ではなく. A59)
             rep = app.offline.simulate(home_at, now, start=start, lead=lead)

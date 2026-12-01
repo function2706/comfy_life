@@ -50,6 +50,7 @@ def main():
         app.set_params({"mood": 60, "sleepiness": 0, "energy": 80, "satiety": 30}, cid)
         d0 = H.rec()["dishes"]
         app.act("cook", cid)
+        app.solo.cook_tick(time.time() + 3 * 3600)        # 料理の時間 (S74) がたって出来上がる
         assert H.rec()["dishes"] > d0
         for k in ("mess", "dishes", "laundry", "trash"):
             H.rec()[k] = 70.0

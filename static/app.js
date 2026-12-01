@@ -337,6 +337,12 @@ async function refresh() {
   for (const m of v.appoint_events || []) toast(`📅 ${m}`, 'ok');
   if (v.closed) toast(v.closed.text, 'ok');
   if (v.arrival) { if (v.arrival.act) handleActResult(v.arrival.act); toast(`📍 ${v.arrival.text.replace(/^（|）$/g, '')}`, 'ok'); }
+  if (v.cook_done) {     // 料理が出来上がった・食べ終えた・作ってあげた相手がのぞきに来た (S74)
+    if (v.cook_done.act) handleActResult(v.cook_done.act);
+    else if (v.cook_done.entry) handleActResult({ entry: v.cook_done.entry });
+    if (v.cook_done.text) toast(v.cook_done.text, 'ok');
+    else if (v.cook_done.ended) toast('🍽 食べ終えた', 'ok');
+  }
   for (const w of v.workplace || []) toast(`🏪 ${w}`, 'ok');
   noteMemos();
   if (v.shop_done) toast(v.shop_done.again ? `🛍 ${v.shop_done.label}で買い足しを終えた（${yen((v.shop_done.round || []).reduce((a, b) => a + b.price, 0))}）`
@@ -345,7 +351,7 @@ async function refresh() {
   // 音は一度の取り直しで 1 つだけ (重なると聞き分けられない): 返信 → 約束・予定 → 終わった の順. 話しかけ・声をかけられたは notifyCall で
   if ((v.replies || []).length) playSound('message');
   else if ((v.appoint_events || []).length) playSound('appoint');
-  else if (v.shop_done || v.arrival) playSound('done');
+  else if (v.shop_done || v.arrival || (v.cook_done && v.cook_done.text)) playSound('done');
   // 入力の途中 (プルダウン・時刻・文字の欄にフォーカスがある) なら, 描き直さない. 描き直すと欄が作り直されて, フォーカスが外れる
   // (プルダウンが勝手に閉じる). 欄を離れたら描き直す (tools/test_focus_keep.py)
   if (editingForm()) { S.renderPending = true; return; }
@@ -644,11 +650,13 @@ function renderSoloTab() {
   // 一人でしていること (研鑽など). 内職を一時停止して始めたときも, こちらで終える (終えるまで内職は再開できない)
   const soloNow = pres.mode === 'busy' && (!v.task_active || pres.solo) ? h('div', { class: 'solo-now' },
     h('span', {}, pres.solo ? `${pres.solo.icon} ${pres.solo.label}…` : '🖥 作業中…'),
-    h('span', { class: 'muted small' }, '終えると、過ごした時間で結果が出ます'),
-    h('button', { class: 'btn primary small', disabled: S.busy, onclick: comeBack }, pres.solo ? `${pres.solo.label.replace(/中$/, '')}を終える` : '作業を終える')) : null;
+    h('span', { class: 'muted small' }, pres.solo && pres.solo.kind === 'cook'
+      ? (pres.solo.stop === '料理をやめる' ? '出来上がったら食べます（途中でやめると、作りかけは食べられません）' : '食べ終えたら戻ります')
+      : '終えると、過ごした時間で結果が出ます'),
+    h('button', { class: 'btn primary small', disabled: S.busy, onclick: comeBack }, pres.solo ? pres.solo.stop || `${pres.solo.label.replace(/中$/, '')}を終える` : '作業を終える')) : null;
   const taskNow = v.task_active ? h('div', { class: 'solo-now' },
     h('span', {}, v.task_paused ? '🧵 内職（一時停止中）' : '🧵 内職中…'),
-    h('span', { class: 'muted small' }, soloNow ? `内職の続きは、${pres.solo.label.replace(/中$/, '')}を終えてから`
+    h('span', { class: 'muted small' }, soloNow ? `内職の続きは、${pres.solo.stop ? pres.solo.stop.replace(/を(やめる|終える)$/, '') : pres.solo.label.replace(/中$/, '')}を終えてから`
       : v.task_paused ? '家事・研鑽・休むなどはできます。出かけるのは、内職を終えてから'
       : '終えるときは、内職の画面で「やめる」か、できあがりまで（✕で一時停止して閉じられます）'),
     h('button', { class: 'btn primary small', disabled: S.busy || !!soloNow, onclick: openTask }, '内職の続きを開く')) : null;
@@ -930,7 +938,7 @@ function openMeal() {
   const eat = async (how, id) => {
     if (S.busy) return;
     S.busy = true;
-    try { const r = await api('/api/meal', { how, id }); toast(r.meal.text, 'ok'); close(); } catch (e) { toast(e.message, 'err'); }
+    try { const r = await api('/api/meal', { how, id }); toast(r.meal.text, r.meal.refused ? 'err' : 'ok'); close(); } catch (e) { toast(e.message, 'err'); }
     finally { S.busy = false; await refresh(); }
   };
   const toList = async (d) => {
@@ -955,7 +963,7 @@ function openMeal() {
     return row(h('span', {}, d.name, h('span', { class: 'muted small' }, `　${d.genre_label}`)),
       h('span', {}, ...d.slots.map((x, i) => h('span', { class: x.use ? '' : 'down' }, (i ? '・' : '') + (x.use || `✗${x.label}`))),
         `（${d.hint || 'ふつう'}）`),
-      d.ok ? h('button', { class: 'btn small', disabled: S.busy || blocked, onclick: () => eat('cook', d.id) }, '作って食べる')
+      d.ok ? h('button', { class: 'btn small', disabled: S.busy || blocked, title: '作り始めて、出来上がったら食べます', onclick: () => eat('cook', d.id) }, `作る（${d.min}分ほど）`)
         : h('button', { class: 'btn small ghost', disabled: S.busy || inList, title: d.why, onclick: () => toList(d) }, inList ? 'リストに入っている' : '足りない物をリストへ'));
   };
   const draw = () => {
@@ -975,7 +983,7 @@ function openMeal() {
         h('div', { class: 'kind-tabs meal-filter' }, chip(F.can, 'いま作れるものだけ', () => { F.can = !F.can; }),
           chip(!F.genre, 'すべて', () => { F.genre = ''; }), ...gl.map(([g, l]) => chip(F.genre === g, l, () => { F.genre = F.genre === g ? '' : g; }))),
         shown.length ? shown.map(dishRow) : h('p', { class: 'muted small' }, F.can ? 'いまの食材で作れる献立はありません。' : '該当する献立はありません。'),
-        h('p', { class: 'hint' }, '献立ごとに要る食材を 1 回分ずつ使います（「〜のどれか」は持っているものから）。✗ は足りない食材で、「足りない物をリストへ」で買うものリストに入れられます。料理スキルと作り慣れで出来がよくなります。')) : '',
+        h('p', { class: 'hint' }, '献立ごとに要る食材を 1 回分ずつ使います（「〜のどれか」は持っているものから）。✗ は足りない食材で、「足りない物をリストへ」で買うものリストに入れられます。作り始めると料理中になり、出来上がったら食べます（〇分ほど は目安。料理スキルと作り慣れで、出来がよく・早くなります）。始めてすぐにやめれば食材はしまえますが、途中でやめると作りかけは食べられません。')) : '',
       M.home && (M.items || []).length ? h('div', { class: 'pgroup' }, h('h4', {}, '買ってきたもの'),
         M.items.map((x) => row(`${x.name} ×${x.count}`, '', h('button', { class: 'btn small', disabled: S.busy, onclick: () => eat('item', x.id) }, '食べる')))) : '',
       !M.home && !M.place ? h('p', { class: 'muted' }, 'いまは食べられるところにいません。') : ''));
