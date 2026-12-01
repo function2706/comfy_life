@@ -242,7 +242,7 @@ class Solo:
         pr["solo"] = {"kind": "out", "skill": None, "t": now, "fetch": vid}
         pr["place"] = at
         app.presence.save()
-        tr = app.geo.depart(at, how, now, then="fetch:" + vid)
+        tr = app.geo.depart(at, how, now, then="fetch:" + vid, frm=places_mod.HOME_ME)    # 家から (pos が無いと place = 行き先から出たことになる)
         if not tr:
             return self.arrive_then("fetch:" + vid, at, now)
         text = "%sを取りに%sへ向かった（%sで%d分ほど）" % (self.FETCH_LABEL[vid], app.places.label(at), geo_mod.HOW_LABEL[tr["how"]],

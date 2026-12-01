@@ -188,6 +188,28 @@ def main():
             app.solo.start("out", place="cafe")
             assert app.solo.fetch_why("bicycle") == "家にいるときに取りに行けます"
             must_fail(lambda: app.solo.fetch("bicycle"), "家にいるときに")
+
+            # ---- 7. 相手の家に置いた自転車: 取りに行っても会わない (呼び鈴も連絡も無いので, 訪問・出会いの判定は無い)
+            #         記録に pos が無くても, 家から歩いて向かう (以前は行き先から出たことになり, 移動なしで着いていた)
+            app.come_back()
+            if pr.get("travel"):
+                g.tick(pr["travel"]["arr"] + 1)
+            pr = app.presence.rec()
+            pr.pop("pos", None)
+            app.bonds.set_stage(cid, "visit")
+            veh["bicycle"] = "home:" + cid
+            st0 = {k: v for k, v in app.state(cid).items()}
+            r = app.solo.fetch("bicycle", how="walk")
+            tr = pr["travel"]
+            assert tr["from"] == HOME and tr["to"] == "home:" + cid and tr["arr"] > tr["t0"] + 60, tr
+            out = g.tick(tr["arr"] + 1)
+            assert app.bonds.with_rec() is None and pr["travel"]["dir"] == "home" and pr["travel"]["how"] == "bike", (app.bonds.with_rec(), pr.get("travel"))
+            out2 = g.tick(pr["travel"]["arr"] + 1)
+            txt = str((out2.get("act") or {}).get("solo"))
+            assert g.veh_at("bicycle") == HOME and "取ってきた" in txt, txt
+            st1 = app.state(cid)
+            assert {k for k in set(st0) | set(st1) if st0.get(k) != st1.get(k)} <= {"seen"}, [k for k in st1 if st0.get(k) != st1.get(k)]
+            print("相手の家から:", txt[:80])
         finally:
             P.open_state = real_open
         print("ALL OK")
