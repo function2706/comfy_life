@@ -149,6 +149,19 @@ COOK_SPREAD = (0.18, 0.05)   # 実際の分の散らばり (標準偏差の割�
 EAT_MIN = {False: (10, 20), True: (15, 25)}     # 食べるのにかかる分 (一人 / 二人)
 BASIC = 5                 # この難しさまでの献立 (ご飯・卵かけご飯・味噌汁など) は, 誰でもはじめから作り慣れている
 
+# 作り置き (S77 = A72): 自炊でまとめて作り (STOCK_MAX 回分まで), その場で 1 回分を食べ, 残りを家に置く (body の stock).
+# 日持ちは使った食材の分類 (items.FOODS) の短いほうで決まり, 煮込みは少し長い. 作ったときに乱数で前後し (見えない),
+# 見えるのは言葉だけ (言葉はふだんの日持ちで判じる = 「まだ大丈夫そう」でも傷んでいることがある).
+# 傷んだものも食べられるが, 箸が進まない (半分ほど) か, お腹を壊す (食材しだい: 魚・肉・卵は重い).
+STOCK_MAX = 6
+NO_STOCK = {"tkg", "toast", "toast_egg", "kake_udon", "zaru_soba", "niku_udon"}     # 作り置きに向かない (のびる・その場のもの)
+KEEP_CAT = {"fish": 1.5, "meat": 2.5, "egg": 2.0, "veg": 3.0, "staple": 3.0}     # 日持ちの日数 (冷蔵. 食材の分類ごと)
+HARM_CAT = {"fish": 0.5, "meat": 0.4, "egg": 0.4, "veg": 0.15, "staple": 0.15}   # 傷んだものでお腹を壊しやすさ
+STEW = {"curry", "nikujaga", "tonjiru", "potofu", "saba_miso", "nabe", "mapo"}     # 煮込み: 日持ちが半日長い
+KEEP_SPREAD = (0.7, 1.3)   # 実際の日持ちの前後 (作ったときに決まる)
+STOCK_Q = 0.9              # 温め直すと, 作りたてより少し落ちる
+BENTO_SIZE = 3             # お弁当にしてカバンに入れたときの大きさ (items.size の中)
+
 
 EXERCISE_PER_DAY = 30.0      # 運動の蓄えの減り (1 日あたり. 30 分ほど歩けば, その日の分になる)
 # 体を動かす量 (1 時間あたり): 何をしているか (在席・一人の時間の中身・行き先) から
@@ -193,6 +206,7 @@ class Body:
         b.setdefault("today", {})
         b.setdefault("exercise", 50.0)
         b.setdefault("lazy_days", 0)          # 運動が足りない日が続いた日数
+        b.setdefault("stock", [])             # 作り置き (S77): [{sid, did, t, q, fail, used, base, keep, harm, n (家), bag (カバン)}]
         if "cooked" not in b:                 # 献立ごとに作った回数 (作り慣れ). 以前のセーブは, 食事の記録から数える
             names = {d[1]: d[0] for d in DISHES}
             b["cooked"] = {}
@@ -355,6 +369,8 @@ class Body:
             why["room_cold"] = min(0.03, 0.003 * td["room_cold"])
         if b.get("lazy_days", 0) >= 4:
             why["exercise"] = 0.015 if b["lazy_days"] < 10 else 0.03
+        if td.get("spoiled"):               # 傷んだ作り置きでお腹を壊した (S77)
+            why["spoiled"] = 0.03
         return 0.006 + sum(why.values()), why
 
     def daily(self, t):
@@ -495,7 +511,11 @@ class Body:
             n, gap = self._cooked(did), diff - self._skill_for(did)
             fam = "作り慣れた" if n >= FAMILIAR else "何度か作った" if n else "初めて・調べながら"
             hard = "難しそう" if gap > 25 else "少し難しそう" if gap > 8 else ""
+            more = self._servings(did, have) if not miss and did not in NO_STOCK else (1 if not miss else 0)
             out.append({"id": did, "name": name, "genre": genre, "genre_label": GENRE_LABEL[genre],
+                        "stock_ok": did not in NO_STOCK, "max_n": more,
+                        "mins": [int(round(self.cook_minutes(did, rand=False, n=k))) for k in range(1, STOCK_MAX + 1)]
+                        if did not in NO_STOCK else [],
                         "need": [self._slot_label(x) for x in need],
                         "slots": [{"label": self._slot_label(x), "use": CATALOG[g]["name"] if g else None} for x, g in zip(need, got)],
                         "nut": _nut_of(use), "diff": diff, "gap": round(gap, 1),
@@ -504,9 +524,23 @@ class Body:
                         "why": "%sがない" % "・".join(m["label"] for m in miss) if miss else ""})
         return out
 
-    def cook_minutes(self, did, two=False, rand=True):
+    def _servings(self, did, have):
+        """いまの食材で, その献立を何回分まで作れるか (STOCK_MAX まで)."""
+        d = next(x for x in DISHES if x[0] == did)
+        left = dict(have)
+        n = 0
+        while n < STOCK_MAX:
+            got = self._assign(d[2], left)
+            if not all(got):
+                break
+            for g in got:
+                left[g] -= 1
+            n += 1
+        return n
+
+    def cook_minutes(self, did, two=False, rand=True, n=1):
         """作るのにかかる分 (S74): 献立のふだんの分 (レシピの目安) × (初めて (調べながら) なら +3 割・腕前 0〜100 で最大 −2.5 割)
-        × 二人ぶんなら 1.2 × 前後 (A73). 前後は腕前しだい: 腕前が低い・初めて・難しさに届かないほど, 散らばりが大きく,
+        × 二人ぶんなら 1.2 (n 回分まとめて作るなら 1 回分ごとに +2 割. S77) × 前後 (A73). 前後は腕前しだい: 腕前が低い・初めて・難しさに届かないほど, 散らばりが大きく,
         手間取ってのびやすい. 腕前が高いほど散らばりは小さい. rand=False は見込み (散らばりの中心)."""
         d = next(x for x in DISHES if x[0] == did)
         eff = self._skill_for(did)
@@ -517,7 +551,8 @@ class Body:
         center = 1.0 + COOK_LAG * (1.0 - s) + gap / 250.0
         spread = COOK_SPREAD[0] - (COOK_SPREAD[0] - COOK_SPREAD[1]) * s + (0.05 if first else 0.0)
         f = max(0.7, min(1.8, random.gauss(center, spread))) if rand else center
-        return max(2.0, d[5] * k * (COOK_TWO if two else 1.0) * f)
+        servings = max(int(n), 2 if two else 1)
+        return max(2.0, d[5] * k * (1.0 + (COOK_TWO - 1.0) * (servings - 1)) * f)
 
     def can_make(self, did, have=None, n=1):
         """その献立を n 人ぶん作れるか: {ok, missing (買う品つき), why}. 同じ品を n 回分使う (二人ぶん = 2 回分ずつ)."""
@@ -544,9 +579,9 @@ class Body:
             self.app.items.add(i, -1)
         return used
 
-    def cook(self, did, now=None):
+    def cook(self, did, now=None, n=1):
         """自炊を始める (S74: 献立ごとの時間がかかる. 出来上がったら食べる = solo.cook_tick). 持ち物の食材を使う. 家でだけ.
-        休んでいる途中なら, 休むは先に終える."""
+        休んでいる途中なら, 休むは先に終える. n: まとめて作る回数 (S77. 1 回分を食べ, 残りは作り置き)."""
         app = self.app
         now = now or time.time()
         d = next((x for x in DISHES if x[0] == did), None)
@@ -557,10 +592,15 @@ class Body:
         why = app.blocked("cook")
         if why:
             raise ValueError(why)
-        opt = next(x for x in self.dishes() if x["id"] == did)
-        if not opt["ok"]:
-            raise ValueError("%sは作れません（%s）" % (d[1], opt["why"]))
-        return app.solo.cook_start(did, now=now)
+        n = int(n or 1)
+        if n < 1 or n > STOCK_MAX:
+            raise ValueError("まとめて作れるのは%d回分までです" % STOCK_MAX)
+        if n > 1 and did in NO_STOCK:
+            raise ValueError("%sは作り置きに向きません" % d[1])
+        can = self.can_make(did, n=n)
+        if not can["ok"]:
+            raise ValueError("%sは作れません（%s）" % (d[1], can["why"]))
+        return app.solo.cook_start(did, now=now, n=n)
 
     def at_home(self, now=None):
         app = self.app
@@ -638,24 +678,214 @@ class Body:
         app.solo.note("meal", r["text"], now, id="e%d" % int(now * 1000), icon="🍱", name="食べる")
         return r
 
-    def eat(self, how, mid, now=None):
+    def eat(self, how, mid, now=None, n=1):
         if how == "cook":
-            return self.cook(mid, now)
+            return self.cook(mid, now, n=n)
         if how == "item":
             return self.eat_item(mid, now)
+        if how == "stock":                    # 作り置き・カバンのお弁当 (S77)
+            return self.eat_stock(mid, now)
         if how == "out" and self.here(now) in EAT_OUT_PLACES:     # 店で食べる: 入るまで待つ → 注文 → 出てくる → 食べる (S75. core/dine.py)
             return self.app.dine.enter(pre=mid or None, now=now)
         return self.eat_at(mid, now=now)
 
+    # ------------------------------------------------------------------ 作り置き (S77)
+    @staticmethod
+    def keep_of(did, used):
+        """作り置きのふだんの日持ち (日) と, 傷んだときにお腹を壊しやすさ: 使った食材の分類のうち短い・重いほう."""
+        from .items import FOODS
+        cats = [FOODS[i][1] for i in used if i in FOODS] or ["staple"]
+        base = min(KEEP_CAT.get(c, 3.0) for c in cats) + (0.5 if did in STEW else 0.0)
+        return base, max(HARM_CAT.get(c, 0.15) for c in cats)
+
+    def stock_add(self, did, t, q, fail, useds):
+        """まとめて作った残りを作り置きにする. useds: 残りの回数ぶんの, 取り出した食材の並び."""
+        if not useds:
+            return None
+        b = self.rec()
+        base, harm = self.keep_of(did, useds[0])
+        e = {"sid": "k%d" % int(t * 1000), "did": did, "t": t, "q": round(float(q), 3), "fail": bool(fail), "used": list(useds[0]),
+             "base": base, "keep": round(base * random.uniform(*KEEP_SPREAD), 2), "harm": harm, "n": len(useds), "bag": 0}
+        while any(x["sid"] == e["sid"] for x in b["stock"]):
+            e["sid"] += "x"
+        b["stock"].append(e)
+        self.app.life.save_player()
+        return e
+
+    @staticmethod
+    def _age(e, t):
+        return (t - float(e["t"])) / 86400.0
+
+    def stock_word(self, e, t):
+        """作り置きの様子の言葉 (ふだんの日持ちで判じる. 実際に傷んでいるかは別)."""
+        a = self._age(e, t) / float(e["base"])
+        return "" if a < 0.6 else "そろそろ食べたほうがよさそう" if a < 1.0 else "傷んでいるかもしれない" if a < 2.0 else "傷んでいそうだ"
+
+    def stock_find(self, sid):
+        e = next((x for x in self.rec()["stock"] if x["sid"] == sid), None)
+        if not e:
+            raise ValueError("その作り置きはもうありません")
+        return e
+
+    def _stock_take(self, e, bag):
+        """作り置きを 1 回分取る (bag: カバンのお弁当から)."""
+        k = "bag" if bag else "n"
+        if int(e.get(k, 0)) <= 0:
+            raise ValueError("その作り置きはもうありません")
+        e[k] = int(e[k]) - 1
+        if int(e.get("n", 0)) <= 0 and int(e.get("bag", 0)) <= 0:
+            b = self.rec()
+            b["stock"] = [x for x in b["stock"] if x is not e]
+
+    def stock_pick(self, t, bag=False, home=True):
+        """行動パターン・相手が食べる作り置き: 傷んでいそうに見えないもののうち, 古いものから. 無ければ None."""
+        ok = [e for e in self.rec()["stock"] if ((home and e.get("n", 0) > 0) or (bag and e.get("bag", 0) > 0))
+              and 0 <= self._age(e, t) < float(e["base"])]      # 作る前の時刻 (閉じていた間の追いつき) には選ばない
+        return min(ok, key=lambda e: e["t"]) if ok else None
+
+    def _eat_stock_at(self, e, t, bag=False):
+        """作り置き (bag: お弁当) を 1 回分食べる (在席の確かめはしない). 傷んでいれば, 箸が進まないか, お腹を壊す (食材しだい)."""
+        d = next(x for x in DISHES if x[0] == e["did"])
+        self._stock_take(e, bag)
+        prof = _nut_of(e.get("used") or [self._opts(s)[0] for s in d[2]])
+        q, fail = float(e["q"]) * STOCK_Q, bool(e.get("fail"))
+        part, notes, sick = 1.0, [], 0
+        age = self._age(e, t)
+        if age >= float(e["keep"]):              # 傷んでいた
+            over = (age - float(e["keep"])) / max(0.5, float(e["keep"]))
+            p_sick = min(0.9, float(e["harm"]) * (0.5 + over))
+            x = random.random()
+            if x < p_sick:
+                sick = 2 if float(e["harm"]) >= 0.4 and random.random() < min(0.5, 0.15 + 0.2 * over) else 1
+                part = 0.6
+            elif x < p_sick + 0.5:
+                part = 0.5
+                notes.append("なんだか味が変で、あまり箸が進まなかった")
+            else:
+                q *= 0.85
+                notes.append("少し味が落ちていた")
+        nutri = {k: 13.0 * w * q * (0.8 if fail else 1.0) * part for k, w in prof.items()}
+        label = ("お弁当（%s）" if bag else "作り置きの%s") % d[1]
+        r = self._eat(t, "stock", label, nutri, fill(prof, fail) * part, note="。".join(notes))
+        if sick:
+            b = self.rec()
+            hl = b["health"]
+            if int(hl["level"]) < sick:
+                if not int(hl["level"]):
+                    hl["since"] = t
+                hl["level"] = sick
+            b["today"]["spoiled"] = 1
+            self.app.life.save_player()
+            r["text"] += "。そのあと、お腹を壊してしまったみたいだ"
+            self.app.solo.note("health", "お腹を壊した（%s）" % HEALTH_WORD[int(hl["level"])], t)
+        return dict(r, sick=sick)
+
+    def eat_stock(self, sid, now=None):
+        """作り置きを食べる (家: 家の分から. 無ければカバンのお弁当 / 外: カバンのお弁当だけ)."""
+        app = self.app
+        now = now or time.time()
+        e = self.stock_find(sid)
+        home = self.at_home(now)
+        if not home:
+            if not e.get("bag"):
+                raise ValueError("その作り置きは家にあります")
+            cur = app.outdoor.current(now)
+            if not cur or cur.get("moving"):
+                raise ValueError("いまはお弁当を広げられません")
+            if cur.get("place") in EAT_OUT_PLACES or app.dine.solo_now():
+                raise ValueError("お店の中でお弁当は食べられません")
+        bag = not home or not e.get("n")
+        r = self._eat_stock_at(e, now, bag=bag)
+        if home:
+            app.home.add(dishes=3)              # 温め直した器の洗い物 (少し)
+        app.solo.note("meal", r["text"], now, id="e%d" % int(now * 1000), icon="🍱" if bag else "🍲", name="作り置き")
+        return r
+
+    def stock_bag(self, sid, put=True):
+        """作り置きをお弁当にしてカバンに入れる (put) / カバンから出して家に戻す. 家にいるときだけ."""
+        from .items import BAG_CAP
+        e = self.stock_find(sid)
+        if not self.app.items.home():
+            raise ValueError("カバンの中身を入れ替えられるのは、家にいるときだけです")
+        name = next(x[1] for x in DISHES if x[0] == e["did"])
+        if put:
+            if int(e.get("n", 0)) <= 0:
+                raise ValueError("家にその作り置きはありません")
+            if self.app.items.bag_load() + BENTO_SIZE > BAG_CAP:
+                raise ValueError("カバンに入りません")
+            e["n"] -= 1
+            e["bag"] = int(e.get("bag", 0)) + 1
+            text = "%sをお弁当に詰めて、カバンに入れた" % name
+        else:
+            if int(e.get("bag", 0)) <= 0:
+                raise ValueError("カバンにそのお弁当は入っていません")
+            e["bag"] -= 1
+            e["n"] = int(e.get("n", 0)) + 1
+            text = "%sのお弁当をカバンから出した" % name
+        self.app.life.save_player()
+        return {"text": text}
+
+    def stock_drop(self, sid, now=None):
+        """作り置きを 1 回分捨てる (家の分から. 無ければカバンのお弁当). 家でだけ."""
+        now = now or time.time()
+        e = self.stock_find(sid)
+        if not self.at_home(now):
+            raise ValueError("捨てるのは家でします")
+        name = next(x[1] for x in DISHES if x[0] == e["did"])
+        self._stock_take(e, bag=not e.get("n"))
+        self.app.life.save_player()
+        text = "作り置きの%sを捨てた" % name
+        self.app.solo.note("meal", text, now)
+        return {"text": text}
+
+    def stock_serve(self, sid, now=None):
+        """作り置きを相手に出す (S77): 2 回分以上あれば二人で食べ (あなたも 1 回分食べる), 1 回分なら相手のぶんだけ.
+        相手の手ごたえに使う食事 (taste.serve の meal) を返す. 傷んでいれば出来ばえが落ち, 失敗の扱い."""
+        now = now or time.time()
+        e = self.stock_find(sid)
+        if int(e.get("n", 0)) <= 0:
+            raise ValueError("家にその作り置きはありません")
+        bad = self._age(e, now) >= float(e["keep"])
+        meal = {"did": e["did"], "koi": 0, "kara": 0, "q": round(float(e["q"]) * STOCK_Q * (0.6 if bad else 1.0), 3),
+                "fail": bool(e.get("fail")) or bad, "stock": True, "two": int(e["n"]) >= 2}
+        if meal["two"]:
+            r = self._eat_stock_at(e, now)
+            meal["you"] = r["text"]
+            self.app.solo.note("meal", r["text"], now, id="e%d" % int(now * 1000), icon="🍲", name="作り置き")
+        self._stock_take(e, bag=False)
+        self.app.home.add(dishes=3 if meal["two"] else 2)
+        self.app.life.save_player()
+        return meal
+
+    def stock_view(self, now=None):
+        now = now or time.time()
+        out = []
+        for e in sorted(self.rec()["stock"], key=lambda x: x["t"]):
+            d = next(x for x in DISHES if x[0] == e["did"])
+            out.append({"sid": e["sid"], "name": d[1], "n": int(e.get("n", 0)), "bag": int(e.get("bag", 0)),
+                        "word": self.stock_word(e, now), "made": e["t"]})
+        return out
+
     # ------------------------------------------------------------------ 行動パターン (オフライン) の食事
-    def routine_meal(self, b, t):
-        """行動パターンの「食事」1 回. 予定どおりにいかないこともある. (書くこと, 食べられたか)."""
+    def routine_meal(self, b, t, out=False):
+        """行動パターンの「食事」1 回. 予定どおりにいかないこともある. (書くこと, 食べられたか).
+        out: 出先にいるまま (お弁当. S77)."""
         how = b.get("how") or "cook"
         try:
-            if how == "cook":
+            if how == "bento" and out:                   # 出先でカバンのお弁当 (S77)
+                e = self.stock_pick(t, bag=True, home=False)
+                if not e:
+                    return "お弁当を持っていなかった（食べなかった）", False
+                return self._eat_stock_at(e, t, bag=True)["text"], True
+            if how in ("cook", "bento"):
                 made = self.app.cookby.routine(t)        # 夕飯が同居相手の担当なら, 相手が作ったものを (S72)
                 if made:
                     return made, True
+                e = self.stock_pick(t, bag=True)         # 作り置きがあれば, 先にそれを (S77. 食材は使わない)
+                if e:
+                    r = self._eat_stock_at(e, t, bag=not e.get("n"))
+                    self.app.home.add(dishes=3)
+                    return r["text"], True
                 ok = [d for d in self.dishes() if d["ok"]]
                 if not ok:
                     meal = next((i for i in ITEM_MEALS if self.app.items.count(i) > 0), None)
@@ -765,7 +995,7 @@ class Body:
             "最近あまり体を動かしていない" if ex < EXERCISE_LOW else "よく体を動かしている" if ex > 75 else ""
         health["cap"] = round(self.stamina_cap())
         return {"health": health, "hunger": self.hunger_word(b["satiety"]), "satiety_low": b["satiety"] < 30, "nutri": self.nutri_words(),
-                "home": self.at_home(now), "dishes": self.dishes(), "items": items,
+                "home": self.at_home(now), "dishes": self.dishes(), "items": items, "stock": self.stock_view(now), "stock_max": STOCK_MAX,
                 "place": place, "place_label": self.app.places.label(place) if place else "",
                 "menu": self.menu(place, now) if place else [],
                 "dine_ok": place in EAT_OUT_PLACES, "crowd_word": self.app.dine.wait_word(place, now) if place in EAT_OUT_PLACES else "",

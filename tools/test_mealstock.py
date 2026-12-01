@@ -1,0 +1,300 @@
+"""作り置き (S77 = A72) の確認 (一時データ, 画像生成なし).
+- まとめて作る: 回数ぶん食材が減る・時間は 1 回分ごとに +2 割・出来上がりで 1 回分を食べ, 残りが作り置き (一度だけ).
+  向かない献立・上限を超える回数・食材が足りない回数は始められない. 始めてすぐやめれば, 残りの回数ぶんの食材も戻る
+- あとで食べる: 食事の記録とお腹が動く・数が減る・無くなれば消える. 洗い物が少し出る
+- 日持ち: 言葉はふだんの日持ちで (日数は出さない). 傷んだものは, 箸が進まない (半分) か, お腹を壊す (体調. 食材で重さが違う)
+- お弁当: 家でカバンに詰める (カバンの大きさに入る)・出先ではカバンのお弁当だけ食べられる・店の中では食べない
+- 行動パターン: 自炊の枠は作り置きを先に (食材を使わない)・お弁当の枠は出先ならカバンから, 無ければ食べない
+- 相手に出す: 時間はかからない. 2 つ以上なら二人で食べ, 1 つなら相手のぶんだけ. 受け止めは作ったご飯と同じ形
+- 同居相手: 留守の食事どきに作り置きを食べることがある (食事どきごとに一度だけ). 一緒になったら言うか黙っているか
+- 閉じて開き直す: 作り置きは残る. 出来上がりを二度見ても増えない
+
+    python tools/test_mealstock.py
+"""
+import os
+import random
+import shutil
+import sys
+import tempfile
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from core import body as body_mod, engine, items as items_mod, store  # noqa: E402
+from testclock import fix_noon  # noqa: E402
+
+fix_noon(engine)
+
+
+def main():
+    random.seed(77)
+    tmp = tempfile.mkdtemp(prefix="kurashi_test_")
+    store.DATA = tmp
+    try:
+        app = engine.App()
+        app.save_settings({"auto_generate": False})
+        B, L, I, S, P = app.body, app.life, app.items, app.solo, app.presence
+        L.player_state()["money"] = 100000
+        L.player_state()["skills"]["cook"] = 40.0
+        st = app.state("hina")
+        st["override"] = {"activity": "relax", "label": "くつろぎ", "location": "リビング", "until": 9e12}
+        app.set_params({"mood": 70, "sleepiness": 0, "energy": 80, "satiety": 30, "affection": 60, "trust": 60})
+        b = B.rec()
+
+        def fill(did, n=1):
+            for slot in next(d for d in body_mod.DISHES if d[0] == did)[2]:
+                I.add(slot[0] if isinstance(slot, tuple) else slot, n)
+
+        def start(did, now, n=1):
+            for _ in range(20):
+                st.pop("ask_out", None)
+                r = B.cook(did, now, n=n)
+                if r.get("started"):
+                    return r
+                assert r.get("refused"), r
+            raise AssertionError("何度言っても料理を始められない")
+
+        def reset():
+            if P.rec().get("mode") != "none":
+                P.back()
+            I.ps()["items"] = {}
+            I.ps()["bag"] = {}
+            b["stock"] = []
+            b["satiety"] = 30.0
+            b["health"] = {"level": 0, "since": None}
+            b["today"] = {}
+
+        def raises(fn, word=""):
+            try:
+                fn()
+            except ValueError as e:
+                assert word in str(e), (word, str(e))
+                return str(e)
+            raise AssertionError("通ってしまった: " + word)
+
+        # ---- 1. まとめて作る
+        reset()
+        b["cooked"]["curry"] = 3
+        one = B.cook_minutes("curry", rand=False)
+        assert abs(B.cook_minutes("curry", rand=False, n=3) / one - 1.4) < 1e-6
+        assert abs(B.cook_minutes("curry", rand=False, two=True) / one - body_mod.COOK_TWO) < 1e-6, "二人ぶんは今までどおり"
+        fill("curry", 3)
+        d = next(x for x in B.dishes() if x["id"] == "curry")
+        assert d["stock_ok"] and d["max_n"] == 3 and len(d["mins"]) == body_mod.STOCK_MAX and d["mins"][0] == d["min"], d
+        raises(lambda: B.cook("curry", time.time(), n=4), "足りない")
+        raises(lambda: B.cook("curry", time.time(), n=body_mod.STOCK_MAX + 1), "まで")
+        fill("tkg", 2)
+        raises(lambda: B.cook("tkg", time.time(), n=2), "向きません")
+        assert next(x for x in B.dishes() if x["id"] == "tkg")["mins"] == []
+        t0 = time.time()
+        start("curry", t0, n=3)
+        sl = S.cooking()
+        assert "3回分" in sl["label"] and len(sl["more"]) == 2 and not I.count("potato"), (sl, I.ps()["items"])
+        n_meals = len(b["meals"])
+        r = S.cook_tick(t0 + sl["need"] * 60 + 5)
+        assert r and "作り置き" in r["text"] and len(b["meals"]) == n_meals + 1, r
+        assert len(b["stock"]) == 1 and b["stock"][0]["n"] == 2 and b["stock"][0]["did"] == "curry", b["stock"]
+        S.cook_tick(t0 + sl["need"] * 60 + 30)
+        assert len(b["stock"]) == 1 and b["stock"][0]["n"] == 2, "出来上がりを二度見ても増えない"
+        S.cook_tick(t0 + (sl["need"] + sl["eat"]) * 60 + 5)
+        assert not S.cooking()
+        e = b["stock"][0]
+        assert e["base"] == body_mod.KEEP_CAT["meat"] + 0.5 and e["harm"] == body_mod.HARM_CAT["meat"], e      # カレーは煮込み・肉
+        assert e["base"] * body_mod.KEEP_SPREAD[0] - 0.01 <= e["keep"] <= e["base"] * body_mod.KEEP_SPREAD[1] + 0.01
+        print("まとめて作る: OK |", r["text"])
+
+        # 始めてすぐやめれば, 残りの回数ぶんの食材も戻る / 途中なら戻らない / 終わり近くなら食べて残りは作り置き
+        reset()
+        fill("curry", 2)
+        start("curry", t0, n=2)
+        P.rec()["since"] = t0
+        res = S.finish(P.back(t0 + 120))
+        assert "しまった" in res["text"] and I.count("carrot") == 2 and not b["stock"], (res, I.ps()["items"])
+        start("curry", t0, n=2)
+        sl = S.cooking()
+        res = S.finish(P.back(t0 + sl["need"] * 60 * 0.9))
+        assert res["ate"] and "作り置き" in res["text"] and b["stock"][0]["n"] == 1, res
+        print("やめる: OK")
+
+        # ---- 2. あとで食べる
+        reset()
+        fill("nikujaga", 3)
+        start("nikujaga", t0, n=3)
+        sl = S.cooking()
+        S.cook_tick(t0 + (sl["need"] + sl["eat"]) * 60 + 5)
+        e = b["stock"][0]
+        assert e["n"] == 2
+        e["t"] = time.time() - 3600
+        b["satiety"] = 20.0
+        dishes0 = app.home.rec().get("dishes", 0) if hasattr(app.home, "rec") else None
+        r = B.eat("stock", e["sid"])
+        assert "作り置きの肉じゃが" in r["text"] and b["satiety"] > 20 and e["n"] == 1 and b["meals"][-1]["how"] == "stock", r
+        B.eat("stock", e["sid"])
+        assert not b["stock"], "無くなれば消える"
+        raises(lambda: B.eat("stock", e["sid"]), "もうありません")
+        print("あとで食べる: OK |", r["text"], "| 洗い物", dishes0)
+
+        # ---- 3. 日持ちの言葉と, 傷んだものを食べたとき
+        now = time.time()
+        e = B.stock_add("saba_miso", now, 0.9, False, [["rice", "saba", "negi"]] * 6)
+        assert e["base"] == body_mod.KEEP_CAT["fish"] + 0.5 and e["harm"] == body_mod.HARM_CAT["fish"]
+        words = [B.stock_word(e, now + e["base"] * k * 86400) for k in (0.2, 0.8, 1.2, 2.5)]
+        assert words == ["", "そろそろ食べたほうがよさそう", "傷んでいるかもしれない", "傷んでいそうだ"], words
+        assert all(str(int(e["base"])) not in w for w in words), "日数は出さない"
+        assert B.stock_pick(now + e["base"] * 1.2 * 86400) is None, "傷んでいそうに見えるものは選ばない"
+        assert B.stock_pick(now - 3600) is None, "作る前の時刻には選ばない"
+        outcome = {"sick": 0, "half": 0, "ok": 0}
+        for i in range(400):
+            b["stock"] = []
+            b["health"] = {"level": 0, "since": None}
+            b["today"] = {}
+            dish, used = ("saba_miso", ["rice", "saba", "negi"]) if i % 2 else ("miso", ["rice", "daikon"])
+            e = B.stock_add(dish, now - 10 * 86400, 0.9, False, [used])
+            r = B._eat_stock_at(e, now)
+            k = "sick" if r["sick"] else "half" if "箸が進まなかった" in r["text"] else "ok"
+            outcome[k] += 1
+            outcome.setdefault(dish + "_sick", 0)
+            outcome[dish + "_sick"] += 1 if r["sick"] else 0
+            if r["sick"]:
+                assert b["health"]["level"] >= 1 and b["today"].get("spoiled") and "spoiled" in B.risk(now)[1], b["health"]
+        assert outcome["sick"] and outcome["half"], outcome
+        assert outcome["saba_miso_sick"] > outcome["miso_sick"], ("魚は野菜より壊しやすい", outcome)
+        b["stock"] = []
+        e = B.stock_add("miso", now - 3600, 0.9, False, [["rice", "daikon"]])
+        r = B._eat_stock_at(e, now)
+        assert not r["sick"] and "箸" not in r["text"], "傷む前なら何も起きない"
+        print("日持ち: OK |", outcome)
+
+        # ---- 4. お弁当
+        reset()
+        e = B.stock_add("curry", now - 3600, 0.9, False, [["rice", "potato", "carrot", "onion", "pork"]] * 4)
+        load0 = I.bag_load()
+        B.stock_bag(e["sid"])
+        assert e["bag"] == 1 and e["n"] == 3 and I.bag_load() == load0 + body_mod.BENTO_SIZE
+        B.stock_bag(e["sid"])
+        B.stock_bag(e["sid"])
+        raises(lambda: B.stock_bag(e["sid"]), "入りません")          # 10 に 3 ずつ: 3 つまで
+        B.stock_bag(e["sid"], put=False)
+        assert e["bag"] == 2 and e["n"] == 2
+        keep = (B.at_home, app.outdoor.current)
+        try:
+            B.at_home = lambda now=None: False
+            app.outdoor.current = lambda now=None: {"place": "park", "moving": False}
+            raises(lambda: B.stock_drop(e["sid"]), "家で")
+            r = B.eat("stock", e["sid"])
+            assert "お弁当（カレーライス）" in r["text"] and e["bag"] == 1 and e["n"] == 2, r
+            app.outdoor.current = lambda now=None: {"place": "teishoku", "moving": False}
+            raises(lambda: B.eat("stock", e["sid"]), "お店の中")
+            app.outdoor.current = lambda now=None: {"place": "park", "moving": True}
+            raises(lambda: B.eat("stock", e["sid"]), "広げられません")
+            e2 = B.stock_add("miso", now - 3600, 0.9, False, [["rice", "daikon"]])
+            app.outdoor.current = lambda now=None: {"place": "park", "moving": False}
+            raises(lambda: B.eat("stock", e2["sid"]), "家にあります")
+        finally:
+            B.at_home, app.outdoor.current = keep
+        print("お弁当: OK |", r["text"])
+
+        # ---- 5. 行動パターン
+        reset()
+        fill("curry", 2)
+        e = B.stock_add("nikujaga", now - 3600, 0.9, False, [["rice", "potato", "onion", "carrot", "pork"]])
+        text, ok = B.routine_meal({"do": "meal", "how": "cook"}, now)
+        assert ok and "作り置きの肉じゃが" in text and not b["stock"] and I.count("pork") == 2, (text, I.ps()["items"])
+        text, ok = B.routine_meal({"do": "meal", "how": "bento"}, now, out=True)
+        assert not ok and "お弁当を持っていなかった" in text, text
+        e = B.stock_add("curry", now - 3600, 0.9, False, [["rice", "potato", "carrot", "onion", "pork"]] * 2)
+        B.stock_bag(e["sid"])
+        text, ok = B.routine_meal({"do": "meal", "how": "bento"}, now, out=True)
+        assert ok and "お弁当（カレーライス）" in text and e["bag"] == 0 and e["n"] == 1, text
+        text, ok = B.routine_meal({"do": "meal", "how": "bento"}, now)          # 家にいれば, 作り置きを
+        assert ok and "作り置きのカレーライス" in text and not b["stock"], text
+        from core import offline
+        nb = offline.normalize({"do": "meal", "how": "bento", "place": "park"})
+        assert nb["how"] == "bento" and "place" not in nb
+        assert app.activity.leaves_home({"do": "meal", "how": "bento", "src": "routine"})
+        print("行動パターン: OK")
+
+        # ---- 6. 相手に出す
+        reset()
+        e = B.stock_add("curry", now - 3600, 0.9, False, [["rice", "potato", "carrot", "onion", "pork"]] * 2)
+        menu = app.taste.menu("hina")
+        assert [x["sid"] for x in menu["stock"]] == [e["sid"]]
+        b["meals"].append({"t": 0, "how": "x", "label": "印"})       # 食事の記録は 60 件で頭打ちなので, 印のあとを見る
+        r = app.act("cook", "hina", opts={"stock": e["sid"]})
+        assert "作り置きのカレーライスを温めて二人で食べた" in r["entry"]["text"] and not b["stock"], r["entry"]
+        assert b["meals"][-2]["label"] == "印" and b["meals"][-1]["label"] == "作り置きのカレーライス", b["meals"][-2:]
+        assert not S.cooking(), "作る時間はかからない"
+        e = B.stock_add("curry", now - 3600, 0.9, False, [["rice", "potato", "carrot", "onion", "pork"]])
+        r = app.act("cook", "hina", opts={"stock": e["sid"]})
+        assert "温めて出した" in r["entry"]["text"] and b["meals"][-1]["label"] == "作り置きのカレーライス" and b["meals"][-2]["label"] == "印"             and not b["stock"], (r["entry"]["text"], b["meals"][-2:])
+        raises(lambda: app.act("cook", "hina", opts={"stock": e["sid"]}), "もうありません")
+        print("相手に出す: OK |", r["entry"]["text"][:60])
+
+        # ---- 7. 同居相手が留守に食べる
+        reset()
+        app.bonds.set_stage("hina", "live")
+        char = app.char("hina")
+        keep = (app.scene_at, app.bonds.home_together)
+        try:
+            app.scene_at = lambda c, s, dt: {"activity": "lunch", "away": False, "label": "お昼ごはん"}
+            app.bonds.home_together = lambda cid, t=None: False
+            e = B.stock_add("curry", now - 86400 * 0.5, 0.9, False, [["rice", "potato", "carrot", "onion", "pork"]] * 6)
+            assert not app.cookby.nibble(char, st, now) or True
+            n_before = e["n"]
+            app.cookby.nibble(char, st, now + 60)
+            assert e["n"] >= n_before - 1 and st.get("stock_meal"), "同じ食事どきには二度見ない"
+            ate = 0
+            for day in range(1, 200):
+                st.pop("stock_ate", None)
+                if not B.stock_pick(now + day * 86400):        # 無い・古くなった: 作り直す
+                    b["stock"] = []
+                    e = B.stock_add("curry", now + day * 86400 - 3600, 0.9, False, [["rice", "potato", "carrot", "onion", "pork"]] * 6)
+                if app.cookby.nibble(char, st, now + day * 86400):
+                    ate += 1
+                    assert st["stock_ate"]["did"] == "curry"
+            assert 10 < ate < 100, ate
+            app.bonds.home_together = lambda cid, t=None: True
+            st.pop("stock_meal", None)
+            assert not app.cookby.nibble(char, st, now + 300 * 86400), "一緒にいるときは黙って食べない"
+            app.bonds.home_together = lambda cid, t=None: False
+            st.pop("stock_meal", None)
+            b["stock"] = []
+            B.stock_add("curry", now + 400 * 86400 - 10 * 86400, 0.9, False, [["rice", "pork"]])
+            assert not app.cookby.nibble(char, st, now + 400 * 86400), "傷んでいそうなものは食べない"
+        finally:
+            app.scene_at, app.bonds.home_together = keep
+        said = []
+        say = app.cookby._say
+        app.cookby._say = lambda *a, **k: said.append(say(*a, **k))
+        try:
+            for _ in range(40):
+                st["stock_ate"] = {"t": time.time() - 3600, "did": "curry"}
+                app.cookby.tick(char, st, time.time())
+                assert "stock_ate" not in st, "一緒になったら, 言うか黙っているか決まる"
+        finally:
+            app.cookby._say = say
+        told = len(said)
+        assert 10 < told < 38 and "カレーライス" in said[0]["text"], (told, said[:1])
+        st["stock_ate"] = {"t": time.time() - 4 * 86400, "did": "curry"}
+        app.cookby.tick(char, st, time.time())
+        assert "stock_ate" not in st, "日がたてば, もう言わない"
+        print("同居相手: OK | 200 日の昼で %d 回食べた・40 回中 %d 回言った" % (ate, told))
+
+        # ---- 8. 閉じて開き直す: 作り置きは残る
+        reset()
+        e = B.stock_add("curry", now - 3600, 0.9, False, [["rice", "potato", "carrot", "onion", "pork"]] * 2)
+        B.stock_bag(e["sid"])
+        L.save_player()
+        app2 = engine.App()
+        b2 = app2.body.rec()
+        assert len(b2["stock"]) == 1 and b2["stock"][0]["n"] == 1 and b2["stock"][0]["bag"] == 1, b2["stock"]
+        assert app2.items.bag_load() >= body_mod.BENTO_SIZE
+        v = app2.body.view()
+        assert v["stock"][0]["name"] == "カレーライス" and v["stock_max"] == body_mod.STOCK_MAX
+        print("開き直す: OK")
+        print("ALL OK")
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    main()

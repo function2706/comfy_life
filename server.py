@@ -183,7 +183,7 @@ def route(method, path, q, body):
     else:
         b = body or {}
         if path == "/api/act":
-            opts = {k: b[k] for k in ("place", "pose", "poses", "pick", "dish", "koi", "kara") if b.get(k)}
+            opts = {k: b[k] for k in ("place", "pose", "poses", "pick", "dish", "koi", "kara", "stock") if b.get(k)}
             return a.act(b["action"], cid, opts=opts or None)
         if path == "/api/cook/menu":             # 作ってあげる献立の欄 (S55): 二人ぶん作れるか・知っている好物と味付け
             with a.lock:
@@ -232,7 +232,15 @@ def route(method, path, q, body):
                 return a.body.medicine()
         if path == "/api/meal":
             with a.lock:
-                return {"meal": a.body.eat(b["how"], b["id"])}
+                return {"meal": a.body.eat(b["how"], b["id"], n=b.get("n") or 1)}
+        if path == "/api/stock":                  # 作り置き (S77): op = bag (お弁当にしてカバンへ) / unbag (カバンから出す) / drop (捨てる)
+            with a.lock:
+                op = b.get("op")
+                if op == "drop":
+                    return a.body.stock_drop(b["id"])
+                if op in ("bag", "unbag"):
+                    return a.body.stock_bag(b["id"], put=op == "bag")
+                raise ValueError("できない操作です")
         if path == "/api/dine/order":             # 店で注文する (S75): pick (id) / auto (おまかせ) / same (相手と同じもの)
             with a.lock:
                 return a.dine.order(b.get("id"), how=b.get("how") or "pick")

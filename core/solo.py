@@ -224,10 +224,11 @@ class Solo:
         return self._start(kind, skill, place, cid, how, frm, tell)
 
     # ------------------------------------------------------------------ 料理 (S74)
-    def cook_start(self, did=None, cid=None, now=None, koi=0, kara=0):
+    def cook_start(self, did=None, cid=None, now=None, koi=0, kara=0, n=1):
         """料理を始める. did: 献立 (食材はここで取り出す). cid: 作ってあげる相手 (お世話の「ご飯を作る」).
         献立と相手の両方なら, 二人ぶん作って一緒に食べる (S55. koi / kara: 味付けの加減 -1〜1). 相手だけなら献立なし (ありあわせ).
-        条件 (家にいる・食材がある・行動の条件) は呼ぶ側で確かめてある. 休んでいる途中なら, 休むは先に終える."""
+        条件 (家にいる・食材がある・行動の条件) は呼ぶ側で確かめてある. 休んでいる途中なら, 休むは先に終える.
+        n: 自分の自炊でまとめて作る回数 (S77. 1 回分を食べ, 残りは出来上がりで作り置きに)."""
         app = self.app
         now = now or time.time()
         if app.call_now():
@@ -256,9 +257,10 @@ class Solo:
             told, silent = self.tell("cook", None, True)       # そばにいる相手に「ちょっとご飯作るね」(家事と同じ. core/home.py)
             if told and told["ans"] == "no":
                 return {"started": None, "refused": True, "text": told["text"].strip("（）")}
-            need = app.body.cook_minutes(did)
+            n = max(1, int(n or 1)) if did else 1
+            need = app.body.cook_minutes(did, n=n)
             eat = random.uniform(*body_mod.EAT_MIN[False])
-            label = next(x for x in body_mod.DISHES if x[0] == did)[1]
+            label = next(x for x in body_mod.DISHES if x[0] == did)[1] + ("（%d回分）" % n if n > 1 else "")
             near = self.near(None) if (told and told["live"] and told["ans"] == "ok") or not told else None
             if near:
                 try:
@@ -273,6 +275,8 @@ class Solo:
                      "for": cid, "label": label, "used": app.body.take(did) if did else []}
         if used2:
             p["solo"].update(used2=used2, koi=int(koi), kara=int(kara))
+        if did and not cid and int(n or 1) > 1:     # まとめて作る (S77): 残りの回数ぶんの食材も, ここで取り出す
+            p["solo"]["more"] = [app.body.take(did) for _ in range(int(n) - 1)]
         app.presence.save()
         self.untold(silent)
         text = "%sを作り始めた（%d分ほど）" % (label, max(1, round(need)))
@@ -340,14 +344,23 @@ class Solo:
                 return None
             r = app.body.cook_at(sl["dish"], done_t, used=sl.get("used") or [])
             sl["ate"] = done_t
+            extra = self._cook_keep(sl, done_t, r)
             app.presence.save()
             app.life.tire(2)
-            self.note("meal", r["text"], done_t, id="e%d" % int(done_t * 1000), icon="🍳", name="自炊")
-            out["text"] = "🍳 %sができた。%s" % (sl["label"], r["text"])
+            self.note("meal", r["text"] + extra, done_t, id="e%d" % int(done_t * 1000), icon="🍳", name="自炊")
+            out["text"] = "🍳 %sができた。%s%s" % (sl["label"], r["text"], extra)
         if now >= sl["ate"] + sl["eat"] * 60:
             self._cook_back(sl["ate"] + sl["eat"] * 60)
             out["ended"] = True
         return out or None
+
+    def _cook_keep(self, sl, t, r):
+        """まとめて作った残りを作り置きにする (S77. 一度だけ). 書き足す言葉を返す."""
+        more = sl.pop("more", None)
+        if not more:
+            return ""
+        self.app.body.stock_add(sl["dish"], t, r["q"], r["fail"], more)
+        return "。残りの%d回分は作り置きにした" % len(more)
 
     def _cook_for_done(self, sl, done_t):
         """作ってあげていたご飯ができた: 戻って, 相手に「ご飯を作る」(いまの反応・効き目・費用・画像). 相手がいなければ, 作っただけ."""
@@ -388,7 +401,7 @@ class Solo:
         elif sl.get("for"):
             text = "%sを作るのを途中でやめた" % label
         elif el < COOK_KEEP:
-            for i in sl.get("used") or []:
+            for i in (sl.get("used") or []) + [x for u in sl.get("more") or [] for x in u]:
                 app.items.add(i, 1)
             text = "%sを作るのをやめた。まだ手をつける前だったので、食材はしまった" % label
         elif el >= sl["need"] * COOK_EARLY:
@@ -396,8 +409,9 @@ class Solo:
             r = app.body.cook_at(sl["dish"], done, used=sl.get("used") or [], q_mult=1.0 if el >= sl["need"] else 0.9,
                                  note="" if el >= sl["need"] else "少し早めに切り上げた")
             app.life.tire(2)
-            self.note("meal", r["text"], done, id="e%d" % int(done * 1000), icon="🍳", name="自炊")
-            text, ate = r["text"], True
+            extra = self._cook_keep(sl, done, r)
+            self.note("meal", r["text"] + extra, done, id="e%d" % int(done * 1000), icon="🍳", name="自炊")
+            text, ate = r["text"] + extra, True
         else:
             app.home.add(dishes=3)
             text = "%sを作りかけでやめた。使った食材は戻らない" % label

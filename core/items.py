@@ -315,7 +315,10 @@ class Items:
     def bag_load(self):
         ps = self.ps()
         r = ps.get("reading")
-        return sum(size(i) * n for i, n in ps["bag"].items() if n > 0) + (READING_SIZE if r and r.get("where", "bag") == "bag" else 0)
+        from .body import BENTO_SIZE
+        bento = sum(int(e.get("bag", 0)) for e in (ps.get("body") or {}).get("stock") or [])     # 作り置きのお弁当 (S77)
+        return sum(size(i) * n for i, n in ps["bag"].items() if n > 0) + (READING_SIZE if r and r.get("where", "bag") == "bag" else 0) \
+            + bento * BENTO_SIZE
 
     def bag_put(self, iid, n=1):
         """家の物をカバンに入れる (n > 0) / カバンから出す (n < 0)."""

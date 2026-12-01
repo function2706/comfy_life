@@ -25,6 +25,9 @@ from . import taste as taste_mod
 
 GROW = 15.0                 # 作った回数で伸びる腕前の上限
 GROW_N = 25.0               # 伸び方 (回数. 1 − e^(−n/これ))
+NIBBLE = 0.2               # 同居相手が, あなたの留守の食事どきに作り置きを食べる見込み (S77. 遠慮がちなほど下がる)
+NIBBLE_TELL = 0.6          # 食べたことを, あとで一緒になったときに言う見込み
+NIBBLE_FORGET = 3 * 86400  # これより前のことは, もう言わない
 LATE = 3 * 3600             # 分担の夕飯の時刻から, これより遅れて気づいた (閉じていた) ら, その日は何もしない (閉じていた間は routine で)
 DINNER = (18.0, 19.5)       # 相手の担当: 夕飯を作り始める時刻 (時)
 CHECK = (20.5, 21.5)        # あなたの担当: 夕飯がまだかを気にする時刻 (時)
@@ -42,6 +45,7 @@ LINES = {
     "cookby.done_ok": "できました。{dish}です。どうぞ。",
     "cookby.done_bad": "できました……けど、ちょっと失敗しちゃいました。ごめんなさい。",
     "cookby.mine": "{call}、今日の夕飯はまだですか？ {fp}、お腹すいちゃいました。",
+    "cookby.stock_ate": "そういえば、作り置きの{dish}、ひとつもらいました。お腹がすいてしまって。",
 }
 SCENE_LABEL = {"cookby.yes": "ご飯を作ってもらう / 頼まれて引き受ける",
                "cookby.no": "ご飯を作ってもらう / 頼まれて断る",
@@ -51,7 +55,8 @@ SCENE_LABEL = {"cookby.yes": "ご飯を作ってもらう / 頼まれて引き�
                "cookby.done_good": "ご飯を作ってもらう / できた。うまくできた（{dish} = 献立）",
                "cookby.done_ok": "ご飯を作ってもらう / できた。ふつう（{dish} = 献立）",
                "cookby.done_bad": "ご飯を作ってもらう / できたが、失敗した（{dish} = 献立）",
-               "cookby.mine": "ご飯を作ってもらう / 夕飯はあなたの担当なのに、夜になっても作ってもらえていない"}
+               "cookby.mine": "ご飯を作ってもらう / 夕飯はあなたの担当なのに、夜になっても作ってもらえていない",
+               "cookby.stock_ate": "作り置き / あなたの留守に、家の作り置きを一つ食べたことを、あとで言う（{dish} = 献立）"}
 POS = "cooking, kitchen, apron, stove, frying pan"
 
 
@@ -208,7 +213,7 @@ class CookBy:
         return t
 
     def _say(self, char, st, now, key, pre="", post="", extra=None, deltas=None):
-        e = self.app.note_entry(char, st, now, "_cookby_" + key, "ご飯を作ってもらう", "🍳",
+        e = self.app.note_entry(char, st, now, "_cookby_" + key, "作り置き" if key == "stock_ate" else "ご飯を作ってもらう", "🍳",
                                 "%s「%s」%s" % (pre, self.line(char, key, extra), post), deltas)
         return e
 
@@ -251,9 +256,41 @@ class CookBy:
             app.home.add(dishes=8)
         return r
 
+    def nibble(self, char, st, t):
+        """同居相手が, あなたの留守の食事どき (家での朝・昼・夕ごはん) に, 家の作り置きを食べることがある (S77).
+        食事どきごとに一度だけ見る. 傷んでいそうに見えるものは食べない. 食べたことは, あとで言うことも黙っていることもある."""
+        app = self.app
+        cid = char["id"]
+        if app.bonds.living() != cid or not any(e.get("n", 0) > 0 for e in app.body.rec().get("stock") or []):
+            return False
+        s = app.scene_at(char, st, datetime.fromtimestamp(t))
+        if s.get("away") or s.get("activity") not in ("breakfast", "lunch", "dinner"):
+            return False
+        key = "%s:%s" % (_day(t), s["activity"])
+        if st.get("stock_meal") == key:
+            return False
+        st["stock_meal"] = key
+        if app.bonds.home_together(cid, t):        # 一緒にいるときは黙って食べない
+            return False
+        e = app.body.stock_pick(t)
+        modest = max(0.3, 1.0 - 0.05 * max(0.0, float(app.traits(char).get("modesty", 0))))
+        if not e or random.random() >= NIBBLE * modest:
+            return False
+        app.body._stock_take(e, bag=False)
+        app.life.save_player()
+        st["stock_ate"] = {"t": t, "did": e["did"]}
+        app.trace.add("cookby", "留守に作り置きを食べた: %s" % _dish(e["did"])[1], cid, t)
+        return True
+
     def tick(self, char, st, now):
         """出来上がり (時刻が来たら) と, 同居の分担の夕飯. 何か起きたら True."""
         changed = False
+        ate = st.get("stock_ate")
+        if ate and (now - float(ate["t"]) > NIBBLE_FORGET or self.app.bonds.together(char["id"], now)):
+            st.pop("stock_ate", None)             # 一緒になったら, 言うか黙っているか (S77)
+            changed = True
+            if now - float(ate["t"]) <= NIBBLE_FORGET and random.random() < NIBBLE_TELL:
+                self._say(char, st, now, "stock_ate", extra={"dish": _dish(ate["did"])[1]})
         cb = st.get("cook_by")
         if cb and float(cb["until"]) <= now:
             self._done(char, st, cb, now)

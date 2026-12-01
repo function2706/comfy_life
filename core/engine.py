@@ -1239,6 +1239,7 @@ class App:
             self.life.step(char, st, t, t + STEP_SEC, STEP_SEC / 3600.0)   # お金の出入り・キャラ側の出来事
             self.bonds.step(char, st, t + STEP_SEC, STEP_SEC / 3600.0)     # ほかの人との仲に気づく (嫉妬)
             self.wardrobe.step(char, st, t + STEP_SEC, STEP_SEC / 3600.0)  # ときどき自分で服を買う
+            self.cookby.nibble(char, st, t + STEP_SEC)                     # 同居相手が留守に作り置きを食べる (S77)
             t += STEP_SEC
             changed = True
         st["last_tick"] = t
@@ -3605,6 +3606,14 @@ class App:
             theirs = self.bonds.mode(cid) == "visit"
             if not theirs and not self.body.at_home(now):
                 raise ValueError("ご飯を作るのは家でします")
+            if opts.get("stock"):                    # 作り置きを温めて出す (S77): 作る時間はかからない. 受け止めは作ったご飯と同じ
+                if theirs:
+                    raise ValueError("作り置きは家にあります")
+                if self.presence.rec().get("mode") != "none" and self.presence.at(now) not in ("here", "idle"):
+                    raise ValueError("いまは出せません（%s）" % self.presence.view(now)["label"])
+                meal = self.body.stock_serve(opts["stock"], now)
+                self.cookby.fed_her(cid, now)       # 夕飯があなたの担当の日は, これで済み (S72)
+                return self.act("cook", cid, opts={"cooked": True, "meal": meal})
             if theirs and self.presence.rec().get("mode") != "none":
                 raise ValueError("いまは始められません")
             did = opts.get("dish")

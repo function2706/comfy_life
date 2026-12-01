@@ -174,6 +174,7 @@ class Taste:
                             min=int(round(app.body.cook_minutes(d["id"], two=True, rand=False))),
                             fav=d["id"] in k["fav"], ng=d["id"] in k["ng"]))
         return {"dishes": out, "hints": self.hints(char, st), "koi": [list(x) for x in KOI], "kara": [list(x) for x in KARA],
+                "stock": [dict(x, fav=x["name"] in [d[1] for d in body_mod.DISHES if d[0] in k["fav"]]) for x in app.body.stock_view() if x["n"] > 0],
                 "can_ask": time.time() - float(k.get("asked", 0)) >= ASK_COOL}
 
     # ------------------------------------------------------------------ 味の手ごたえ
@@ -257,7 +258,11 @@ class Taste:
                 t = t.replace("{%s}" % kk, v)
             return t
 
-        text = "（%sを二人で食べた）「%s」" % (name, line("cook." + take, fix=FIX[bad]))
+        if meal.get("stock"):                    # 作り置きを温めて出した (S77)
+            text = "（作り置きの%sを温めて%s）「%s」" % (name, "二人で食べた" if meal.get("two") else "出した",
+                                                line("cook." + take, fix=FIX[bad]))
+        else:
+            text = "（%sを二人で食べた）「%s」" % (name, line("cook." + take, fix=FIX[bad]))
         fx = dict(EFFECTS[take])
         hungry = float(st["params"].get("satiety", 50)) < 30
         if hungry and take in ("joy", "ok", "touched"):          # お腹がすいていたときのご飯は, よく効く

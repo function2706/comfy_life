@@ -33,7 +33,7 @@ DAY_KEYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
 DO_LABEL = activity_mod.PLAN_LABEL       # 語彙は core/activity.py の DO
 CHORE_PARTS = {"": "全部", "mess": "部屋の片付け", "dishes": "洗い物", "laundry": "洗濯", "trash": "ゴミ出し"}
 JOG_AT = ("park", "riverside", "town")
-MEAL_HOW = {"cook": "自炊", "out": "外食", "buy": "買って食べる"}
+MEAL_HOW = {"cook": "自炊", "out": "外食", "buy": "買って食べる", "bento": "お弁当（出先で）"}     # お弁当: 出先ならカバンのお弁当, 家なら作り置き (S77)
 # 食べに行く・買って食べる店 (店ごと. 店が複数ある種類は「いちばん近い○○」も. A10)
 MEAL_PLACES = {"out": with_branches(["teishoku", "ramen", "fastfood", "family", "restaurant", "cafe"]) + [NEAR + "cafe"],
                "buy": with_branches(["convenience", "supermarket", "station"]) + [NEAR + "convenience", NEAR + "supermarket"]}
@@ -74,7 +74,7 @@ def normalize(b):
         b["place"] = "park"
     if b.get("do") == "meal":                 # 食事: 自炊 / 外食 (食べに行く店) / 買って食べる (コンビニなど)
         b["how"] = b.get("how") if b.get("how") in MEAL_HOW else "cook"
-        if b["how"] == "cook":
+        if b["how"] in ("cook", "bento"):
             b.pop("place", None)
         elif b.get("place") not in MEAL_PLACES[b["how"]]:
             b["place"] = MEAL_PLACES[b["how"]][0]
@@ -270,7 +270,8 @@ class Offline:
             fixed = nb[0] if nb and nb[2]["do"] in ("exam", "appoint") else None     # 次が時刻の決まったこと (試験・約束): 残業はその前まで
             # 出先にいるまま続ける: 同じ場所での次の行動 (昼休みのあとも職場) / 出先のすぐあとの食事 (近くで食べる)
             stay = bool(back_leg) and (self._dest(b) == back_leg[1] or (
-                b["do"] == "meal" and b.get("how") in ("out", "buy") and max(s, t) - t < 1800))
+                b["do"] == "meal" and b.get("how") in ("out", "buy") and max(s, t) - t < 1800) or (
+                b["do"] == "meal" and b.get("how") == "bento"))     # お弁当: 出先にいるまま, カバンのお弁当を (S77)
             frm, held = HOME_ME, None
             nd = None if stay or geo_mod.INSTANT else self._dest(b)
             if not stay and back_leg and nd and nd != back_leg[1] and max(s, t) - t < 1800:
@@ -340,7 +341,7 @@ class Offline:
             if do == "meal":
                 how = b.get("how") or "cook"
                 ent["label"] = "%s（%s%s）" % (self._meal_name(s), MEAL_HOW[how], "・" + app.places.label(b["place"]) if b.get("place") else "")
-                text, ok = app.body.routine_meal(b, s)
+                text, ok = app.body.routine_meal(b, s, out=bool(stay and back_leg))
                 ent.update(text=text, skipped=not ok)
                 recover(s, e, None)
                 t = max(t, e)

@@ -176,12 +176,13 @@ class Activity:
 
     @staticmethod
     def leaves_home(a):
-        """予定の Activity が家を空けるものか (仕事・アルバイト・外出・ジョギング・試験・外での約束・外食 / 買って食べる)."""
+        """予定の Activity が家を空けるものか (仕事・アルバイト・外出・ジョギング・試験・外での約束・外食 / 買って食べる /
+        お弁当 (出先で食べる. S77))."""
         if not a:
             return False
         if a.get("src") == "promise":
             return a.get("place") != HOME_ME
-        return bool((DO.get(a.get("do")) or {}).get("away")) or (a.get("do") == "meal" and a.get("how") in ("out", "buy"))
+        return bool((DO.get(a.get("do")) or {}).get("away")) or (a.get("do") == "meal" and a.get("how") in ("out", "buy", "bento"))
 
     # ------------------------------------------------------------------ 相手
     def char(self, cid, t=None):
