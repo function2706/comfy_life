@@ -3396,10 +3396,17 @@ function renderAway() {
 }
 
 // 相手の家を訪ねて, 留守・出てこない・断られた (F17): 玄関先にいることと, 相手のひとことを残す (閉じるまで). 次は 帰る・ほかへ・メッセージ
-const DOOR_LABEL = { absent: '留守だった', asleep: '出てこなかった', no_answer: '出てこなかった', refused: '今日は上がれなかった' };
+const DOOR_LABEL = { front: '着いた', absent: '留守だった', asleep: '出てこなかった', no_answer: '出てこなかった', refused: '今日は上がれなかった' };
 function doorCard(p) {
   const d = p.door;
   if (!d || p.mode !== 'out' || p.travel) return '';
+  if (d.kind === 'front') return h('div', { class: 'shop-card done' },     // 着いただけ: 鳴らすまでは相手は知らない
+    h('div', { class: 'shop-head' }, h('b', {}, `🚪 ${d.name}の家の前`), h('span', { class: 'muted small' }, fmtTime(d.t))),
+    h('div', { class: 'row', style: 'gap:6px;justify-content:center;margin-top:6px;flex-wrap:wrap' },
+      h('button', { class: 'btn small primary', disabled: S.busy, onclick: ringDoor }, '🔔 インターホンを鳴らす'),
+      h('button', { class: 'btn small', disabled: S.busy, onclick: comeBack }, '帰る'),
+      h('button', { class: 'btn small', disabled: S.busy, onclick: openMap }, 'ほかへ行く'),
+      h('button', { class: 'btn small', disabled: S.busy, onclick: () => openChat(d.cid) }, `📱 ${d.name}にメッセージ`)));
   if (d.seen) return h('div', { class: 'shop-card done small' }, `🚪 ${d.name}の家の前（${DOOR_LABEL[d.kind] || ''}）`);
   return h('div', { class: 'shop-card done' },
     h('div', { class: 'shop-head' }, h('b', {}, `🚪 ${d.name}の家の前（${DOOR_LABEL[d.kind] || ''}）`), h('span', { class: 'muted small' }, fmtTime(d.t))),
@@ -3853,6 +3860,14 @@ function renderMap() {
       ...Object.keys(G).filter((g) => by[g]).map((g) => h('div', { style: 'margin-bottom:4px' }, h('div', { class: 'muted small' }, G[g]),
         h('div', { style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:2px 8px' },
           ...by[g].sort((a, b) => dist(a) - dist(b)).map(listItem)))))));
+}
+
+async function ringDoor() {          // 相手の家の前でインターホンを鳴らす (core/solo.py door_ring. 迎えてくれれば相手の家で過ごす)
+  if (S.busy) return;
+  S.busy = true;
+  try { const r = await api('/api/door/ring', {}); handleActResult(r.act || r); }
+  catch (e) { toast(e.message, 'err'); }
+  finally { S.busy = false; await refresh(); }
 }
 
 async function comeBack(how) {

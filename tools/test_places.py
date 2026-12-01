@@ -86,10 +86,38 @@ def main():
 
         # ---- 4. 約束なしに相手の家を訪ねる
         st["override"] = {"activity": "outing", "label": "出かけている", "location": "街", "until": time.time() + 9e6, "outing": True}
+        n_log = len(app.log(cid))
         r = S.start("out", place="home:" + cid)
+        if app.presence.rec().get("travel"):
+            app.geo.tick(app.presence.rec()["travel"]["arr"] + 1)
+        d = app.presence.view(time.time()).get("door") or {}
+        assert d.get("kind") == "front" and app.presence.rec()["mode"] == "out", (r, d)       # 着いただけ: まだ判定しない
+        assert len(app.log(cid)) == n_log and B.mode(cid) is None, "鳴らす前に相手が気づいた"
+        r = S.door_ring()
         assert r["started"] == "out" and "留守" in r["text"] and app.presence.rec()["mode"] == "out", r
         assert B.mode(cid) is None
+        try:
+            S.door_ring()
+            raise AssertionError("一度着いて二度鳴らせた")
+        except ValueError:
+            pass
         app.come_back()
+        # 鳴らさずに帰る: 相手の記録・値は何も動かない
+        st["override"] = {"activity": "relax", "label": "くつろぎ", "location": "部屋", "until": time.time() + 9e6}
+        p0, n_log = dict(st["params"]), len(app.log(cid))
+        S.start("out", place="home:" + cid)
+        if app.presence.rec().get("travel"):
+            app.geo.tick(app.presence.rec()["travel"]["arr"] + 1)
+        assert (app.presence.view(time.time()).get("door") or {}).get("kind") == "front"
+        app.come_back()
+        if app.presence.rec().get("travel"):
+            app.geo.tick(app.presence.rec()["travel"]["arr"] + 1)
+        assert len(app.log(cid)) == n_log and st["params"] == p0 and B.mode(cid) is None, "鳴らさずに帰ったのに判定された"
+        try:
+            S.door_ring()
+            raise AssertionError("家にいるのに鳴らせた")
+        except ValueError:
+            pass
         st["override"] = {"activity": "relax", "label": "くつろぎ", "location": "部屋", "until": time.time() + 9e6}
         got = {"visit": 0, "out": 0}
         for i in range(40):

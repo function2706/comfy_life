@@ -296,7 +296,37 @@ class Solo:
                 return {"started": "out", "label": "%sへ" % app.places.label(place), "act": None, "done": done}
             if app.appoint.due_at(place, now):                # 約束の訪問: 玄関先で約束の時刻を待つ
                 return app.appoint.arrive_home_of(place, now)
-            return app.drop_in(places_mod.home_of(place), now)
+            return self._at_door(place, now)                  # 約束なし: 家の前まで. 会うかどうかはインターホンを鳴らしてから
+
+    def _at_door(self, place, now=None):
+        """約束なしに相手の家の前に着いた. まだ鳴らしていないので, 相手は来たことを知らない (判定なし).
+        次は インターホンを鳴らす (door_ring) / 帰る / ほかへ / メッセージ."""
+        app = self.app
+        now = now or time.time()
+        cid = places_mod.home_of(place)
+        name = (app.chars.get(cid) or {}).get("name", "")
+        text = "（%sの家の前に着いた）" % name
+        app.presence.declare("out", now)
+        pr = app.presence.rec()
+        pr["solo"] = {"kind": "out", "skill": None, "t": now,
+                      "door": {"cid": cid, "name": name, "kind": "front", "text": text, "t": now, "seen": False}}
+        pr["place"] = pr["pos"] = place
+        app.presence.save()
+        self.note("out", text.strip("（）"), now)
+        return {"started": "out", "label": "%sの家の前" % name, "act": None, "done": text, "text": text}
+
+    def door_ring(self, now=None):
+        """家の前でインターホンを鳴らす: ここで初めて, 在宅か・出てくるか・迎えてくれるかの判定 (App.drop_in). 着くごとに一度."""
+        app = self.app
+        now = now or time.time()
+        pr = app.presence.rec()
+        d = (pr.get("solo") or {}).get("door") or {}
+        if pr.get("mode") != "out" or app.geo.moving(now) or d.get("kind") != "front" \
+                or app.geo.where(now) != "home:" + str(d.get("cid")):
+            raise ValueError("相手の家の前にいるときに鳴らせます")
+        pr["mode"] = "none"                    # 玄関先から訪ねる (arrive_then の visit と同じ. 出てこなければ drop_in がまた外出にする)
+        pr.pop("solo", None)
+        return app.drop_in(d["cid"], now)
 
     def _start(self, kind, skill, place, cid, how, frm, tell=True):
         app = self.app
