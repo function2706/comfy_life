@@ -4349,6 +4349,27 @@
   ],
   "favor.money_back": [
    "わかりました。では、代わりに何かさせてください"
+  ],
+  "ap.leave_time_guest.call": [
+   "もうこんな時間ですね。そろそろ失礼します"
+  ],
+  "ap.leave_time_visit.call": [
+   "もうこんな時間ですね。そろそろ、でしょうか"
+  ],
+  "leave.timeup_guest": [
+   "今日は楽しかったです。お邪魔しました"
+  ],
+  "leave.timeup_guest_flat": [
+   "では、今日はこれで失礼します"
+  ],
+  "leave.timeup_visit": [
+   "来てくださってありがとうございました。お気をつけて"
+  ],
+  "leave.timeup_visit_flat": [
+   "では、今日はこのへんで"
+  ],
+  "leave.go_visit": [
+   "すみません、今日はここまでにさせてください。また来てくださいね"
   ]
  }
 }

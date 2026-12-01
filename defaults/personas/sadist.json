@@ -4369,6 +4369,27 @@
   ],
   "favor.money_back": [
    "ふうん、欲のないこと。じゃあ、別のことで返してあげる"
+  ],
+  "ap.leave_time_guest.call": [
+   "そろそろ時間ね。帰るわ"
+  ],
+  "ap.leave_time_visit.call": [
+   "そろそろ時間よ。今日はこのへんで帰りなさい"
+  ],
+  "leave.timeup_guest": [
+   "今日は退屈しなかったわ。また呼びなさいね"
+  ],
+  "leave.timeup_guest_flat": [
+   "じゃあ、帰るわ"
+  ],
+  "leave.timeup_visit": [
+   "来てくれてよかったわ。また来なさい"
+  ],
+  "leave.timeup_visit_flat": [
+   "じゃあ、今日はここまでね"
+  ],
+  "leave.go_visit": [
+   "悪いけど、今日はここまでよ。続きはまた今度"
   ]
  }
 }

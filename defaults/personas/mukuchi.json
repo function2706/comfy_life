@@ -4413,6 +4413,27 @@
   ],
   "favor.money_back": [
    "……わかった。別の形で、返す"
+  ],
+  "ap.leave_time_guest.call": [
+   "……そろそろ、帰る"
+  ],
+  "ap.leave_time_visit.call": [
+   "……そろそろ、時間"
+  ],
+  "leave.timeup_guest": [
+   "……今日、よかった。またね"
+  ],
+  "leave.timeup_guest_flat": [
+   "……じゃあ、帰る"
+  ],
+  "leave.timeup_visit": [
+   "……来てくれて、よかった。気をつけて"
+  ],
+  "leave.timeup_visit_flat": [
+   "……じゃあ、ここまで"
+  ],
+  "leave.go_visit": [
+   "……今日は、ここまで。ごめん。また来て"
   ]
  }
 }

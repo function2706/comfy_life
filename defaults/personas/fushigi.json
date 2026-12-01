@@ -4371,6 +4371,27 @@
   ],
   "favor.money_back": [
    "そう。じゃあ、別の形にするね"
+  ],
+  "ap.leave_time_guest.call": [
+   "外、暗くなってきた。そろそろ帰る時間かな"
+  ],
+  "ap.leave_time_visit.call": [
+   "窓の外の色が変わったね。そろそろ時間かな"
+  ],
+  "leave.timeup_guest": [
+   "今日ここにいたこと、覚えておくね。またね"
+  ],
+  "leave.timeup_guest_flat": [
+   "じゃあ、帰るね"
+  ],
+  "leave.timeup_visit": [
+   "来てくれてうれしかった。帰り道、気をつけてね"
+  ],
+  "leave.timeup_visit_flat": [
+   "じゃあ、今日はここまで"
+  ],
+  "leave.go_visit": [
+   "ごめんね、今日はここまでにしたい気分。また来て"
   ]
  }
 }

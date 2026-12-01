@@ -4400,6 +4400,27 @@
   ],
   "favor.money_back": [
    "……あっそう。じゃあ、別の形で返すから"
+  ],
+  "ap.leave_time_guest.call": [
+   "……もうこんな時間じゃない。そろそろ帰るわ"
+  ],
+  "ap.leave_time_visit.call": [
+   "もうこんな時間じゃない。そろそろ帰ったら？"
+  ],
+  "leave.timeup_guest": [
+   "……今日は、まあ楽しかったわ。お邪魔したわね"
+  ],
+  "leave.timeup_guest_flat": [
+   "じゃあ、帰るわ"
+  ],
+  "leave.timeup_visit": [
+   "……来てくれて、ありがと。気をつけて帰りなさいよ"
+  ],
+  "leave.timeup_visit_flat": [
+   "じゃあ、今日はここまでね"
+  ],
+  "leave.go_visit": [
+   "悪いけど、今日はここまで。……また来ればいいでしょ"
   ]
  }
 }

@@ -4399,6 +4399,27 @@
   ],
   "favor.money_back": [
    "そう。なら、ほかのことで礼をするわ"
+  ],
+  "ap.leave_time_guest.call": [
+   "あら、もうこんな時間。そろそろお暇するわ"
+  ],
+  "ap.leave_time_visit.call": [
+   "もうこんな時間ね。今日はこのあたりにしておきましょうか"
+  ],
+  "leave.timeup_guest": [
+   "今日は楽しかったわ。また招いてちょうだい"
+  ],
+  "leave.timeup_guest_flat": [
+   "では、今日はこれで失礼するわ"
+  ],
+  "leave.timeup_visit": [
+   "来てくれて嬉しかったわ。帰り道、気をつけてね"
+  ],
+  "leave.timeup_visit_flat": [
+   "では、今日はここまでね"
+  ],
+  "leave.go_visit": [
+   "ごめんなさい、やはり今日はここまでにさせて。また改めて"
   ]
  }
 }

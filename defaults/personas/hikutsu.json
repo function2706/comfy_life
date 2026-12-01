@@ -4366,6 +4366,27 @@
   ],
   "favor.money_back": [
    "そ、そうですか……。じゃあ、別の形で、必ずお返しします……"
+  ],
+  "ap.leave_time_guest.call": [
+   "あの……長居しちゃってすみません。そろそろ帰ります"
+  ],
+  "ap.leave_time_visit.call": [
+   "あの……そろそろ、時間なので……"
+  ],
+  "leave.timeup_guest": [
+   "今日は……お邪魔しました。ありがとうございました"
+  ],
+  "leave.timeup_guest_flat": [
+   "じゃあ……帰ります"
+  ],
+  "leave.timeup_visit": [
+   "あの、来てくれて、ありがとうございました。気をつけて"
+  ],
+  "leave.timeup_visit_flat": [
+   "じゃあ……今日はこのへんで"
+  ],
+  "leave.go_visit": [
+   "すみません、今日はもう……ここまででいいですか。また、来てください"
   ]
  }
 }

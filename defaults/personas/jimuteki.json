@@ -4413,6 +4413,27 @@
   ],
   "favor.money_back": [
    "わかったわ。なら、別の形で返すわね"
+  ],
+  "ap.leave_time_guest.call": [
+   "予定の時間ね。そろそろ失礼するわ"
+  ],
+  "ap.leave_time_visit.call": [
+   "そろそろ時間よ。明日もあるでしょう"
+  ],
+  "leave.timeup_guest": [
+   "今日はありがとう。いい時間だった。それじゃ"
+  ],
+  "leave.timeup_guest_flat": [
+   "じゃあ、帰るわね"
+  ],
+  "leave.timeup_visit": [
+   "来てくれてありがとう。気をつけて帰って"
+  ],
+  "leave.timeup_visit_flat": [
+   "じゃあ、今日はここまでね"
+  ],
+  "leave.go_visit": [
+   "悪いけど、今日はここまでにして。また時間を作るから"
   ]
  }
 }

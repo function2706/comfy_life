@@ -4414,6 +4414,27 @@
   ],
   "favor.money_back": [
    "わかった。なら、ほかのことで返させてもらう"
+  ],
+  "ap.leave_time_guest.call": [
+   "いい時間だ。そろそろ引き上げるとするか"
+  ],
+  "ap.leave_time_visit.call": [
+   "いい時間だ。そろそろお開きにしようか"
+  ],
+  "leave.timeup_guest": [
+   "今日はいい時間だった。邪魔したな"
+  ],
+  "leave.timeup_guest_flat": [
+   "じゃあ、帰る"
+  ],
+  "leave.timeup_visit": [
+   "来てくれてありがとう。気をつけて帰れよ"
+  ],
+  "leave.timeup_visit_flat": [
+   "じゃあ、今日はここまでだ"
+  ],
+  "leave.go_visit": [
+   "悪い、今日はここまでにさせてくれ。また来い"
   ]
  }
 }
