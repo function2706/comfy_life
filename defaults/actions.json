@@ -4985,7 +4985,7 @@
    {
     "text": "いいんですか？ じゃあ、ちょっとだけおじゃまします。",
     "when": "",
-    "pos": "smile, walking together, street, evening",
+    "pos": "smile, standing in entrance, taking off shoes, looking around, shy",
     "neg": ""
    },
    {
@@ -5012,7 +5012,7 @@
    }
   ],
   "reason_good": "{call}の家に寄らせてもらった",
-  "pos": "outdoors, street",
+  "pos": "indoors, apartment, entrance",
   "neg": ""
  },
  {
@@ -5060,7 +5060,7 @@
    }
   ],
   "reason_good": "{call}を家に招いた",
-  "pos": "outdoors, street",
+  "pos": "indoors, entrance, doorway",
   "neg": ""
  },
  {

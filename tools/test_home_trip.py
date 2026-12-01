@@ -115,7 +115,9 @@ def main():
         assert last.get("deltas"), "着いたときに効き目が出る"
         assert app.geo.where() == home, app.geo.where()
         assert not (st.get("override") or {}).get("home_trip"), st.get("override")
-        print("着いた: OK |", last["text"].replace("\n", " / "))
+        tags = [x.strip() for x in last["pos"].split(",")]
+        assert "street" not in tags and "outdoors" not in tags and "entrance" in tags, "着いた絵は家 (道のままにしない): %s" % last["pos"]
+        print("着いた: OK |", last["text"].replace("\n", " / "), "|", last["pos"])
         B.end(go_home=False)
 
         # ---- 3. うちに寄っていく？ → 一緒にあなたの家まで → 来客 (一時シーンは着いたあとも残る)
@@ -129,7 +131,26 @@ def main():
         assert B.mode(cid) == "guest", B.with_rec()
         assert (st.get("override") or {}).get("activity") == "guest" and st["override"]["until"] > time.time(), st.get("override")
         assert app.geo.where() == "home:me" and not app.outdoor.current()
-        print("うちへ: OK |", app.log(cid)[-1]["text"].replace("\n", " / "))
+        last = app.log(cid)[-1]
+        tags = [x.strip() for x in last["pos"].split(",")]
+        assert "street" not in tags and "outdoors" not in tags and "indoors" in tags, "着いた絵は家 (道のままにしない): %s" % last["pos"]
+        # 来ている間は「切り上げる」は出ない (押すと来客の一時シーンが消え, 家にいるはずの相手が予定の場所に戻っていた)
+        av = app.person_view(cid)["available"]
+        assert not av["end_activity"]["ok"], av["end_activity"]
+        try:
+            app.act("end_activity", cid)
+            raise AssertionError("来客中に切り上げられた")
+        except ValueError:
+            pass
+        assert (st.get("override") or {}).get("activity") == "guest"
+        # 家で一緒にゲーム: 「切り上げる」で終えられる. 何を切り上げるか (ゲーム中・あと何分) を添える
+        st["cooldowns"] = {}
+        app.act("game", cid)
+        av = app.person_view(cid)["available"]["end_activity"]
+        assert av["ok"] and av.get("what", "").startswith("ゲーム中・あと"), av
+        app.act("end_activity", cid)
+        assert not app.person_view(cid)["available"]["end_activity"]["ok"]
+        print("うちへ: OK |", last["text"].replace("\n", " / "), "|", last["pos"], "|", av["what"])
         B.end(go_home=False)
 
         # ---- 4. 途中で「家に帰る」(切り上げ) は, いままでどおり押せる (解散)

@@ -615,6 +615,7 @@ function cmdButton(a) {
       : (a.places || []).length > 1 ? pickPlace(a) : (!(st.confirm || a.confirm) || confirm(st.confirm || a.confirm)) && doAct(a.id)) },     // st.confirm: 引き止められている (別れぎわ)
     h('span', { class: 'ic' }, a.icon || '•'), h('span', {}, a.name),
     pl && !((a.places || []).length > 1) ? h('small', { class: 'muted' }, pl.open === false ? `${pl.label}・${pl.note}` : pl.label) : null,
+    st.what ? h('small', { class: 'muted' }, st.what) : null,     // 「切り上げる」: いましていること (ゲーム中・あと20分 など)
     st.cooldown ? h('span', { class: 'cd' }, '♻') : null);
 }
 
@@ -4764,7 +4765,7 @@ function parseRules(s, key) {
 function paramKeysHint() {
   return h('div', { class: 'keys' },
     h('div', {}, 'パラメータ id: ', SE.params.map((p, i) => [i ? '、' : '', h('code', {}, p.id), `(${p.name})`])),
-    h('div', {}, '条件キー: ', ['activity', 'location', 'phase', 'free', 'away', 'asleep', 'busy', 'hour', 'time', 'weekday', 'day', 'weekend', 'absent', 'repeat', 'outfit', 'outing', 'overriding', 'month', 'season', 'stage', 'apart', 'met_14d', 'gap_d', 'ready', 'gift_feel', 'money_feel']
+    h('div', {}, '条件キー: ', ['activity', 'location', 'phase', 'free', 'away', 'asleep', 'busy', 'hour', 'time', 'weekday', 'day', 'weekend', 'absent', 'repeat', 'outfit', 'outing', 'overriding', 'cuttable', 'month', 'season', 'stage', 'apart', 'met_14d', 'gap_d', 'ready', 'gift_feel', 'money_feel']
       .map((k, i) => [i ? ' ' : '', h('code', {}, k)])),
     h('div', {}, '条件の書き方: ', h('code', {}, 'free=true, mood>=50, phase=night|midnight'), '（カンマで AND、| で OR、time は 07:30 形式）'),
     h('div', {}, '効果の書き方: ', h('code', {}, 'mood:+5, stress:-10'), '（1時間あたりの値はスケジュール・一時シーン）'));

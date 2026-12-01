@@ -641,7 +641,7 @@ class App:
         dt = dt or datetime.now()
         ctx = {"phase": self.phase_at(dt).get("id", ""), "hour": dt.hour, "time": dt.hour * 60 + dt.minute,
                "weekday": dt.weekday(), "day": DAY_KEYS[dt.weekday()], "weekend": dt.weekday() >= 5,
-               "month": dt.month, "season": SEASONS[dt.month], "outing": False, "overriding": False,
+               "month": dt.month, "season": SEASONS[dt.month], "outing": False, "overriding": False, "cuttable": False,
                "away": False, "asleep": False, "busy": False, "free": True, "apart": True, "company": len(self.bonds.company())}
         ctx.update(self.life.money_ctx(None))
         ctx.update(self.presence.ctx(dt.timestamp()))
@@ -1066,6 +1066,9 @@ class App:
             "trip": scene.get("trip") or "none", "spot": self._spot(st, scene, dt.timestamp()),
             # 行動による一時的な過ごし方 (ゲーム・映画・散歩など) の最中か. 寝ているのは除く
             "overriding": scene.get("source") == "override" and not scene["asleep"],
+            # そのうち, コマンドで始めた「一緒にすること」(ゲーム・映画・テレビ・お風呂など) の最中か (「切り上げる」で終えられる).
+            # 来客・相手の家・頼みごと・手伝い・お出かけの一時シーンは含まない (それぞれ別の終え方がある)
+            "cuttable": bool(self.cut_label(st, dt.timestamp())) and not scene["asleep"],
             "month": dt.month, "season": SEASONS[dt.month],
         })
         ctx.update(self.life.money_ctx(st))                    # my_money / her_money / invest_value / profit
@@ -1490,7 +1493,7 @@ class App:
                                                        for p in (a.get("places") or [ovp.get("place") or places_mod.from_location(ovp.get("location"))]))
             out[a["id"]] = {"ok": cond.check(self._when(a, ctx), ctx) and not (a.get("home_only") and ctx["outing"]) and not shut
                             and (not ctx["apart"] or (self.bonds.allowed_apart(a, char["id"]) and not self.appoint.needs(a, char["id"])))
-                            and not self.guest_ng(a, char["id"]) and not self.touch_ng(a, char),
+                            and not self.guest_ng(a, char["id"]) and not self.touch_ng(a, char) and not self.cut_ng(a, ctx),
                             "closed": shut,
                             "cooldown": max(0, int(last + cd - now)) if cd else 0}
             ovp = a.get("override") or {}
@@ -1517,6 +1520,9 @@ class App:
                     out[a["id"]].setdefault("confirm", "タクシーを呼んで、ここで帰りますか？（%s円ほど・あなた持ち）" % format(q["fare"], ","))
                 except ValueError as e:
                     out[a["id"]].update(ok=False, why=str(e))
+            if self.cut_kind(a) and out[a["id"]]["ok"]:      # 「切り上げる」: 何を切り上げるか (いましていること・あと何分の予定か)
+                left = max(1, round(((st.get("override") or {}).get("until", now) - now) / 60))
+                out[a["id"]]["what"] = "%s・あと%s" % (self.cut_label(st, now), "%d分" % left if left < 90 else "%.1f時間" % (left / 60.0))
             if a["id"] == "rest_out" and out[a["id"]]["ok"] and self.resting(oov, now) and move_on:
                 out[a["id"]].update(ok=False, why="いまひと休みしているところです")
             if not out[a["id"]]["ok"] and "why" not in out[a["id"]]:
@@ -1524,6 +1530,16 @@ class App:
                 if why:
                     out[a["id"]]["why"] = why
         return out
+
+    @staticmethod
+    def cut_kind(a):
+        """「切り上げる」の形のコマンドか (一時的な過ごし方を終えるだけ. 家に帰る・送る・家に寄るなどは別)."""
+        return bool(a.get("end_override")) and not a.get("bond") and "outing=true" not in (a.get("when") or "").replace(" ", "")
+
+    def cut_ng(self, a, ctx):
+        """「切り上げる」なのに, 切り上げられるもの (コマンドで始めた一緒にすること) の最中でない.
+        来客・相手の家・頼みごとの一時シーンを消すと, 家にいるはずの相手が予定の場所に戻ってしまうため (条件が古い overriding のままの世界でも)."""
+        return self.cut_kind(a) and not ctx.get("outing") and not ctx.get("cuttable")
 
     @staticmethod
     def moving_ok(a):
@@ -1686,6 +1702,8 @@ class App:
                     raise ValueError("%sは着替えを持ってきていません（帽子・アクセサリーの着脱だけ）" % char.get("name", "相手"))
             if not replay and not cond.check(when, ctx):
                 raise ValueError("今は「%s」できません（%s）" % (a.get("name", aid), when))
+            if not replay and self.cut_ng(a, ctx):
+                raise ValueError("いまは切り上げるもの（一緒にしているゲーム・映画など）がありません")
             ovp = (a.get("override") or {})
             if ovp.get("outing") and not replay:      # お出かけの行き先が閉まっていたら行けない (約束でも, 着いた時刻で)
                 pl = opts.get("place") if opts.get("place") in (a.get("places") or []) else ovp.get("place")
@@ -3872,10 +3890,25 @@ class App:
             }
             return out
 
+    def cut_label(self, st, now):
+        """「切り上げる」で終えられる一時的な過ごし方の最中なら, その名前 (ゲーム中・映画鑑賞中 など). でなければ None.
+        コマンドの override (お出かけでないもの) で始めたものだけ."""
+        ov = st.get("override") or {}
+        if ov.get("outing") or ov.get("until", 0) <= now or not ov.get("from_action"):
+            return None
+        try:
+            ap = self.action(ov["from_action"]).get("override") or {}
+        except KeyError:
+            return None
+        if not ap or ap.get("outing"):
+            return None
+        return ov.get("label") or ap.get("label") or None
+
     def _guest_override(self, aid, now):
         """あなたの家に遊びに来ている間の, 相手の一時シーン (帰るまで)."""
         return {"activity": "guest", "label": "あなたの家に遊びに来ている", "location": "あなたの家",
                 "until": (self.bonds.with_rec() or {}).get("until", now + 3 * 3600), "from_action": aid,
+                "outfit": "@outing",          # 出かけてきた服のまま (着替えは持ってきていない)
                 "pos": "indoors, apartment, living room", "neg": ""}
 
     def _outing_travel(self, cid, ov, pl, now, how=None):
@@ -4180,6 +4213,10 @@ class App:
         r = rs[x["ri"]] if x.get("ri") is not None and x["ri"] < len(rs) else None
         t = min(now, ov.get("arr", now))
         dt = datetime.fromtimestamp(t)
+        if dt.timestamp() < t:         # datetime に直すと端数が切り捨てられ, 着く直前 (移動中: 道を歩いている絵) になっていた
+            dt = datetime.fromtimestamp(math.ceil(t * 1e6) / 1e6)
+            if dt.timestamp() < t:
+                dt = datetime.fromtimestamp(t + 1e-5)
         cid = char["id"]
         scene = self.scene_at(char, st, dt)
         pos, neg, parts = self.build_prompt(char, st, dt, a, r)
@@ -4222,6 +4259,8 @@ class App:
                         deltas[k] = round(deltas.get(k, 0) + v, 2)
                 if note:
                     text += "\n" + self.format_text(note, char, scene, dt)
+            scene = self.scene_at(char, st, dt)              # 絵は上がったあとの場面で (上がる前は, 相手の予定の場面のまま)
+            pos, neg, parts = self.build_prompt(char, st, dt, a, r)
         if pl:
             text += self._pay_line(char, pl)
         e = self._new_entry(cid, t, a, text, deltas, scene, dt, pos, neg, parts)
