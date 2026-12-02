@@ -77,6 +77,8 @@ PITCH_SAID = {"greet": "挨拶した", "praise": "褒めた", "tease": "から�
               "tell_bday": "自分の誕生日を伝えた", "congrats": "「おめでとう」と言った"}
 # 相手から話しかけてきて, 応じたらそのまま会話になる働きかけ (S56. 映画・テレビの最中にも出る)
 TALK_START = ("chat", "bored", "show", "date_look", "date_fun", "vent", "good_news")
+# 会話していないときに言うと, 相手が乗れば会話の始まりになるもの (問い詰めるは重い話なので, 一言のやりとりのまま)
+OPENERS = tuple(k for k in PITCH if k != "confront")
 KABURI = 4.0                     # 相手が話し出す, この秒数のうちに振ると「かぶった」
 NARRATION = {"asleep": "（うとうとして、そのまま眠ってしまった）", "keep": "（起こさないように、そっとしておいた）",
              "cover": "（起こさないように、何か掛けてあげた）", "wake": "（肩を軽くたたいて、起こした）"}

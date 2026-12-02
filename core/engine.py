@@ -2541,14 +2541,14 @@ class App:
             self.facetalk.interrupt(time.time(), "other")
         return result
 
-    def face_pitch(self, aid, fn, now=None):
-        """会って話している途中に, 外の「話しかける」(褒める・お礼・話題を振る など) を振る (S56. core/facetalk.py).
-        判定・反応・効き目は fn (engine.act / anniv.say / topics.tell) のまま. 話は終わらず, 相手の答えは考える間のあと.
-        話していなければ, ふつうのコマンドとして fn をそのまま."""
+    def face_pitch(self, aid, fn, now=None, cid=None):
+        """「話しかける」(褒める・お礼・話題を振る など. S56. core/facetalk.py). 判定・反応・効き目は fn (engine.act /
+        anniv.say / topics.tell) のまま. 会って話している途中なら, 話は終わらず (振る), 相手の答えは考える間のあと.
+        話していなければ, 言ったことが最初のひとことになり, 相手が乗れば (「話したい」と同じ判定) そのまま会話になる."""
         with self.lock:
             pre = self.facetalk.pitch_begin(aid, now or time.time())
         if pre is None:
-            return fn()
+            return self._talk_open(aid, fn(), cid)
         self.facetalk.hold = True
         try:
             r = fn()
@@ -2564,6 +2564,27 @@ class App:
             else:
                 r["face"] = out.get("face")
         return r
+
+    def _talk_open(self, aid, r, cid):
+        """会話していないときに「話しかける」の中身を言った: 言ったことは届いている (r). 相手が乗れば (hima.judge の hit / ok),
+        その反応を最初の切れ目にして会話になる. 乗らない・断られた・離れた・問い詰めた (重い話) なら一言で終わる."""
+        if aid not in facetalk_mod.OPENERS or not isinstance(r, dict) or r.get("face") or r.get("face_ended"):
+            return r
+        e = r.get("entry") or {}
+        with self.lock:
+            char = self.char(cid)
+            cid = char["id"]
+            st = self.state(cid)
+            now = time.time()
+            if not e or e.get("override") or self.facetalk.rec() or not self.bonds.together(cid) or st.get("game"):
+                return r
+            res, hv = hima_mod.judge(self, char, st, now)
+            self.trace.add("talk", "話しかけた (%s): %s" % (aid, hima_mod.LABEL[res]), cid, now, **hv)
+            if res not in ("hit", "ok"):
+                return r
+            self.facetalk.begin(char, st, facetalk_mod.FaceTalk.said_from(e) or "……うん。", e, now)
+            self.save_state(cid)
+            return dict(r, face=self.facetalk.view(now))
 
     def face_end(self, now=None):
         with self.lock:

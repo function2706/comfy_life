@@ -34,7 +34,8 @@ def main():
         app.scheduled_scene = lambda c, d: dict(sched(c, d), away=False, busy=False, asleep=False)
         FT = app.facetalk
         real_judge = H.judge
-        engine.hima_mod.judge = lambda a, c, s, now: (real_judge(a, c, s, now), ("hit", {}))[1]
+        HJ = {"res": "hit"}
+        engine.hima_mod.judge = lambda a, c, s, now: (real_judge(a, c, s, now), (HJ["res"], {}))[1]
         app.make_icon = lambda *a, **k: None
         skills = app.life.player_state()["skills"]
 
@@ -224,10 +225,32 @@ def main():
         app.trace.add = orig_trace
         assert len(flows) >= 2 and flows[1] < flows[0], flows
         print("同じものを続けて: 流れ", flows)
-        # 外 (会話していない) なら, ふつうのコマンドのまま
-        fresh()
-        r = app.face_pitch("praise", lambda: app.act("praise", cid))
-        assert r.get("entry") and not FT.rec() and "face" not in r
+        # 外 (会話していない) なら, 言ったことが最初のひとことになり, 相手が乗れば (話したいと同じ判定) 会話になる.
+        # 乗らなければ一言で終わる (言ったことは届く). 問い詰めるは重い話なので, 一言のやりとりのまま
+        for res, want in (("hit", True), ("ok", True), ("flat", False)):
+            fresh()
+            HJ["res"] = res
+            n0 = len(app.log(cid))
+            r = app.face_pitch("praise", lambda: app.act("praise", cid), cid=cid)
+            assert r.get("entry") and len(app.log(cid)) > n0, r.keys()
+            assert bool(FT.rec()) == want and bool(r.get("face")) == want, (res, r.keys())
+            if want:
+                c = FT.rec()
+                assert c["by"] == "me" and c.get("beat") and c["beat"]["text"] == F.FaceTalk.said_from(r["entry"]), c.get("beat")
+        HJ["res"] = "hit"
+        for aid, fn in (("thank", None), ("ask_bday", lambda: app.anniv.say("ask_bday", cid))):
+            fresh()
+            if aid == "thank":
+                app.manners.favor(st, "met", time.time())
+                from core import memquiz
+                q = memquiz.ask(app, cid, "thanks", time.time())
+                pick = (q or {}).get("choices", [{}])[0].get("id") if q else None
+                assert pick, q
+                fn = lambda: app.act("thank", cid, opts={"pick": pick})       # noqa: E731
+            r = app.face_pitch(aid, fn, cid=cid)
+            assert FT.rec() and r.get("face"), (aid, r.keys())
+        assert "confront" in F.PITCH and "confront" not in F.OPENERS
+        print("会話の外で話しかける: 弾む・ふつう → 会話になる / 乗らない → 一言で終わる")
 
         # ---- 6. 話がかぶったとき: 返さずに振る (skip)・相手が話し出す直前 (kaburi)・相手の答えにかぶせた (over)
         seen = {}
@@ -250,8 +273,7 @@ def main():
                 assert not any(x["text"] == "言いかけ" for x in c["log"]), c["log"][-3:]
                 assert any(x["text"] == P.NARRATION["cutoff"] for x in c["log"])
             if c and col == "kaburi":
-                assert any(x["who"] == "her" and x["text"] in (F.LINES["face.kaburi_yield"], F.LINES["face.kaburi_drop"],
-                                                               F.LINES["face.kaburi_both"]) for x in c["log"]), c["log"][-4:]
+                assert any(x["who"] == "her" and x["text"] in [FT.line(char, "face.kaburi_" + k) for k in ("yield", "drop", "both")] for x in c["log"]), c["log"][-4:]
         print("かぶり方:", sorted(seen))
 
         # ---- 7. 相手から話しかけてきて, 応じたら会話になる (話そう / 聞いてほしい = 沈んだ話)

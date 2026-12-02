@@ -1326,12 +1326,15 @@ function renderCommands() {
     // 話しかける (S56): 話したい・褒める・お礼・話題を振る などは「話しかける ▾」1 つにまとめる (会話の途中なら, 会話の中で振る)
     const talks = list.filter((a) => a.id === 'talk' || FACE_PITCH.has(a.id));
     const rest = list.filter((a) => !talks.includes(a));
-    const talkBtn = talks.length ? h('button', { class: 'cmd' + (S.talkOpen ? ' on' : ''), onclick: () => { S.talkOpen = !S.talkOpen; renderCommands(); } },
-      h('span', { class: 'ic' }, '💬'), h('span', {}, S.view.on_face ? '話しかける（会話の中で）' : '話しかける'), h('small', { class: 'muted' }, S.talkOpen ? '▴' : '▾')) : null;
+    // 言ったことが最初のひとことになり, 相手が乗ればそのまま会話になる. 会話の途中は, 会話の欄の「こちらから振る」だけ (入口を 1 か所に)
+    const talkOn = talks.length && !S.view.on_face;
+    const talkBtn = talkOn ? h('button', { class: 'cmd' + (S.talkOpen ? ' on' : ''), onclick: () => { S.talkOpen = !S.talkOpen; renderCommands(); } },
+      h('span', { class: 'ic' }, '💬'), h('span', {}, '話しかける'), h('small', { class: 'muted' }, S.talkOpen ? '▴' : '▾')) : null;
+    if (!talkBtn && !rest.length) continue;
     out.push(h('div', { class: 'cat' },
       h('div', { class: 'cat-title' }, cat || 'その他'),
       h('div', { class: 'cmds' }, ...(talkBtn ? [talkBtn] : []), ...rest.map(cmdButton)),
-      talks.length && S.talkOpen ? h('div', { class: 'cmds talk-sub' }, talks.filter((a) => !(S.view.on_face && a.id === 'talk')).map(cmdButton)) : null));
+      talkOn && S.talkOpen ? h('div', { class: 'cmds talk-sub' }, talks.map(cmdButton)) : null));
   }
   if (!cats.size) out.push(h('p', { class: 'muted' }, '今できることはなさそうだ…'));
   out.push(h('button', { class: 'cmds-hidden-toggle', onclick: () => { S.showHidden = !S.showHidden; renderCommands(); } },
