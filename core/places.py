@@ -372,7 +372,7 @@ class Places:
                          "fee": 0}}
         fav = app.appoint.favor_homes() if hasattr(app, "appoint") else set()     # 頼まれごとの約束がある相手の家 (連絡先でも)
         for cid, c in app.chars.items():
-            if app.bonds.stage(cid) == "visit" or (cid in fav and app.bonds.stage(cid) == "contact"):
+            if (app.bonds.stage(cid) == "visit" and app.moving.knows(cid)) or (cid in fav and app.bonds.stage(cid) in ("contact", "visit")):
                 out["home:" + cid] = {"label": "%sの家" % c.get("name", cid), "icon": "🚪", "group": "home", "outdoor": False,
                                       "crowd": {}, "does": ["visit"], "fee": 0, "owner": cid}
         return out

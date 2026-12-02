@@ -424,6 +424,7 @@ class Life:
                 self.app.apply_effects(st, {"stress": 10, "mood": -5})      # 自分の生活費が苦しい
             self.money_concern(char, st, t1)
             self.app.asktalk.daily(char, st, t1)            # あなたに借りている相手: 苦しくなくなったら自分から返す (core/asktalk.py)
+            self.app.moving.daily(char, st, t1)             # 引っ越し: 当日・準備中・まれに決める・新しい家を教える (core/moving.py)
         if datetime.fromtimestamp(t0).date() != datetime.fromtimestamp(t1).date():
             self.app.attach.daily(char, st, t1)                  # 献身度・依存度の日ごとの動き
             self.app.waves.daily(char, st, t1)                   # 生活の波 (時期) の移りと, あなたへの慣れ・新鮮さ

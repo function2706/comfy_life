@@ -111,7 +111,11 @@ class Bonds:
         if self.stage(cid) not in ("live", "visit"):
             return
         w = self.with_rec() or {}
+        was_live = self.stage(cid) == "live"
         self.set_stage(cid, stage, now)
+        if was_live and hasattr(self.app, "moving") and cid in self.app.chars:
+            self.app.moving.left(cid, now)          # 出ていった先は新しい家 (知らない家として始まる. S47)
+            self.app.save_state(cid)
         if w.get("cid") == cid:                     # 相手の家にいたなら, そこから家へ (家で一緒だったなら, 相手が出ていく)
             self.end(go_home=w.get("mode") == "visit")
 
@@ -250,6 +254,8 @@ class Bonds:
         self.save()
         if mode == "visit" and hasattr(self.app, "athome") and not back:
             self.app.athome.entered(cid, now)       # 家に上げてもらった: 慣れ (core/visit.py. 出かけた先から戻ったのは数えない)
+        if mode == "visit" and hasattr(self.app, "moving") and cid in self.app.chars:
+            self.app.moving.tell(cid, now, "上がった")      # 一緒に家に来た: 場所が分かる (S47)
 
     def end(self, go_home=True):
         """別れる. go_home: 外で会っていた / 相手の家にいたなら, そこから家へ移動する (同居を始めたときなどは移動しない)."""
@@ -367,37 +373,22 @@ class Bonds:
         b = a.get("bond")
         if b == "to_visit" and self.stage(cid) == "contact":
             self.set_stage(cid, "visit", now)
-        elif b == "to_live":
-            w = self.with_rec() or {}
-            self.set_stage(cid, "live", now)
-            self.end(go_home=False)
-            self._live_start_together(cid, w, now)
+        elif b == "to_live":                        # すぐには住まない: 越してくる予定 (当日に live. core/moving.py. S47)
+            char, st = self.app.chars[cid], self.app.state(cid)
+            text = self.app.moving.move_in(char, st, now)
+            self.app.save_state(cid)
+            self.app.her_says(cid, "「%s」" % text, "引っ越しの日", "📦", now + 1)
             if hasattr(self.app, "circle"):         # ほかに付き合っている人がいたら, あなたを選んで別れる (core/circle.py 段 4)
-                self.app.circle.chose_you(self.app.chars[cid], self.app.state(cid), now)
-        elif b == "end_live" and self.stage(cid) == "live":
-            self.move_out(cid, now, "visit")
+                self.app.circle.chose_you(char, st, now)
+        elif b == "end_live" and self.stage(cid) == "live":       # その場では消えず, 荷物をまとめて数日のうちに出ていく (S47)
+            self.app.moving.move_out(self.app.chars[cid], self.app.state(cid), now, "visit")
+            self.app.save_state(cid)
         elif b == "visit_start":
             self.start(cid, "visit", now)
         elif b == "guest_start":
             self.start(cid, "guest", now)
         elif b == "visit_end":
             self.end()
-
-    def _live_start_together(self, cid, w, now):
-        """一緒に住むと決まったその場: 会っていた相手は, そのまま家で一緒にいる (同居相手は自分の予定で出かけるので,
-        予定が外出の時間帯だと, 招いていた相手がその場から消えていた). 予定が外なら, 元の会っている時間と 2 時間の短い方まで
-        「家で一緒に過ごしている」で上書きする (予定で家にいる時間なら, 上書きしない)."""
-        if w.get("cid") != cid or cid not in self.app.chars:
-            return
-        char, st = self.app.chars[cid], self.app.state(cid)
-        if not self.app.scene_at(char, st, _dt.datetime.fromtimestamp(now))["away"]:
-            return
-        until = min(float(w.get("until") or now + 7200), now + 7200)
-        if until <= now:
-            return
-        st["override"] = {"activity": "host", "label": "家で一緒に過ごしている", "location": "自宅", "until": until,
-                          "pos": "indoors, at home, relaxed", "neg": ""}
-        self.app.save_state(cid)
 
     # ------------------------------------------------------------------ 条件・表示
     def deep(self, cid):
@@ -436,7 +427,8 @@ class Bonds:
                 "home_visits": self.app.athome.fam(cid, st, now)[1] if hasattr(self.app, "athome") else 0,
                 # 泊まる約束をしたまま二人で出かけている: 戻る家 (visit / guest / none). その家に「寄る」話はしない (戻るのは「帰る」で)
                 "stay_back": self.stay_back(cid, now) or "none",
-                "money_feel": self.gift_feel(char, st, now, money=True)}
+                "money_feel": self.gift_feel(char, st, now, money=True),
+                "move_plan": bool((st.get("home") or {}).get("plan"))}      # 引っ越しの予定がある (S47)
 
     def allowed_apart(self, a, cid=None):
         if cid and self.stage(cid) == "known":     # 連絡先を知らない: 連絡も誘いもできない

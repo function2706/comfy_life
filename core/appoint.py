@@ -182,8 +182,8 @@ class Appoint:
             x.update(t=start, until=start + random.randint(2, 4) * 86400, plants=True, fixed=True, rounds=COUNTER_MAX)
             line = "favor_ask_plants"
             extra.update({"from": fmt_when(x["t"], now).split(" ")[0], "to": fmt_when(x["until"], now).split(" ")[0]})
-        elif kind == "move":
-            t = self._free_time(char, now, days=(2, 6), hours=(9, 10, 13)) or self._day_time(now, 3, 10)
+        elif kind == "move":                      # 本当の引っ越し (core/moving.py): 当日の 10 時に決まっている
+            t = f.get("at") or self._free_time(char, now, days=(2, 6), hours=(9, 10, 13)) or self._day_time(now, 3, 10)
             x.update(t=t, fixed=True, rounds=COUNTER_MAX)
             line = "favor_ask_move"
         elif random.random() < 0.4:                 # いつなら空いているか, こちらに聞いてくる
@@ -195,6 +195,7 @@ class Appoint:
         f["appoint"] = x["id"]
         f["until"] = max(f.get("until", 0), (x.get("until") or x["t"]) + 86400)
         self.all().append(x)
+        self._her_home(x, now)
         self.save()
         text = app.chat.line(char, line, extra)
         if app.bonds.together(cid):                  # そばにいる: 対面で頼まれる (記録にも残す)
@@ -259,7 +260,7 @@ class Appoint:
         if pid == places_mod.HOME_ME:
             return [app.action("invite_home")] if app.bonds.stage(cid) == "visit" else []
         if places_mod.is_home(pid):
-            return [app.action("visit_home")] if places_mod.home_of(pid) == cid and app.bonds.stage(cid) == "visit" else []
+            return [app.action("visit_home")] if places_mod.home_of(pid) == cid and app.bonds.stage(cid) == "visit"                 and app.moving.knows(cid) else []       # 家の場所を知らなければ誘えない (S47)
         out = []
         for a in app.actions:
             ov = a.get("override") or {}
@@ -346,6 +347,8 @@ class Appoint:
             return "一緒に暮らしています"
         if stage != "visit":
             return "家に行ける仲になってから"
+        if not app.moving.knows(cid):
+            return "家の場所を知りません"
         if app.bonds.together(cid):
             return "いまそばにいます"
         for x in self.open_with(cid):
@@ -924,6 +927,7 @@ class Appoint:
             x = {"id": uuid.uuid4().hex[:8], "cid": cid, "t": day.timestamp(), "place": pid, "do": a["id"], "by": "her",
                  "status": "offered", "made": now}
             self.all().append(x)
+            self._her_home(x, now)
             self.save()
             text = app.chat.line(char, self.invite_key(pid), {"when": fmt_when(x["t"], now), "place": app.places.label(pid)})
             app.chat.add(cid, "her", text + "（%s）" % self.invite_label(pid, a), kind="appoint_invite", t=now, appoint=x["id"])
@@ -942,6 +946,11 @@ class Appoint:
         app.trace.add("appoint", "いつなら空いているかを聞いてきた", char["id"], now,
                       mismatch=round(app.regard.free_mismatch(char, st, now), 2))
         return None
+
+    def _her_home(self, x, now):
+        """相手が自分の家に誘った・頼んだ: 誘いの文に場所が添うので, 家の場所を知る (S47. core/moving.py)."""
+        if x.get("place") == "home:" + x["cid"]:
+            self.app.moving.tell(x["cid"], now, "誘い")
 
     def _home_opts(self, cid):
         """家に行ける仲なら, 家での約束も誘える (相手の家に呼ぶ / あなたの家に行きたい)."""
@@ -998,6 +1007,7 @@ class Appoint:
         x = {"id": uuid.uuid4().hex[:8], "cid": cid, "t": t, "place": "home:" + cid, "do": "visit_home", "by": "her",
              "status": "offered", "made": now, "now": True, "care": True, "want": list(want)}
         self.all().append(x)
+        self._her_home(x, now)
         self.save()
         key = "care_call_want" if want else "care_call"
         text = app.chat.line(char, key, {"items": app.care.want_text(want)})
@@ -1051,6 +1061,7 @@ class Appoint:
         x = {"id": uuid.uuid4().hex[:8], "cid": cid, "t": t, "place": pid, "do": a["id"], "by": "her",
              "status": "offered", "made": now, "now": True}
         self.all().append(x)
+        self._her_home(x, now)
         self.save()
         text = app.chat.line(char, self.invite_key(pid, now=True), {"when": fmt_when(t, now), "place": app.places.label(pid)})
         full = text + "（%s・%s）" % (self.invite_label(pid, a), fmt_when(t, now))

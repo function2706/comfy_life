@@ -25,6 +25,7 @@ KINDS = {
     "lend_offer": ("困ってるなら貸そうか", "🤝", "「困ってるなら貸そうか」と言った"),
     "borrow_ask": ("少し貸してと頼む", "🙏", "「少し貸して」と頼んだ"),
     "ask_repay": ("貸したお金のことを言う", "💸", "貸したお金を返してほしいと言った"),
+    "ask_home": ("家の場所を聞く", "🏠", "新しい家の場所を聞いた"),        # 家の場所を知らないときだけ (core/moving.py. S47)
 }
 ASKS = ("ask_money", "ask_work", "ask_like", "ask_family")
 NOSY_SPAN = 12 * 3600
@@ -118,6 +119,8 @@ class AskTalk:
             out.append("borrow_ask")
         if self.lent(cid):
             out.append("ask_repay")
+        if self.app.moving.can_ask(cid, st):
+            out.append("ask_home")
         return out
 
     def view(self, char, st):
@@ -263,6 +266,8 @@ class AskTalk:
                 ex["who"] = ci.who_label(char, st, x["pid"])
                 return "ask.family", {"trust": 1.5 * k}, ex
             return "ask.family_none", {}, ex
+        if kind == "ask_home":
+            return self.app.moving.asked(char, st, now)
         if kind == "lend_offer":
             if self.lent(cid):
                 raise ValueError("まだ貸したお金が返ってきていません")
@@ -338,7 +343,7 @@ class AskTalk:
             key, eff, extra = self.judge(char, st, kind, now)
             eff, _ = app.bonds.realize(char, st, eff, "_ask_" + kind, now)
             deltas = app.apply_effects(st, app.trait_effects(char, eff))
-            text = self.line(char, key, extra) if key in LINES else self._other_line(char, key, extra)
+            text = self.line(char, key, extra) if key in LINES else self.app.moving.line(char, key, extra) if key.startswith("moving.")                 else self._other_line(char, key, extra)
             note = ""
             if key == "lend.take":
                 note = "\n（%s円を貸した）" % extra["amount"]

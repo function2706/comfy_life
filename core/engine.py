@@ -37,6 +37,7 @@ from . import aim as aim_mod
 from . import phonetalk as phonetalk_mod
 from . import facetalk as facetalk_mod
 from . import asktalk as asktalk_mod
+from . import moving as moving_mod
 from . import ring as ring_mod
 from . import replyspeed as replyspeed_mod
 from . import saveedit as saveedit_mod
@@ -280,6 +281,7 @@ class App:
         self.phonetalk = phonetalk_mod.PhoneTalk(self)
         self.facetalk = facetalk_mod.FaceTalk(self)      # 会って話している途中 (A23 段 4)
         self.asktalk = asktalk_mod.AskTalk(self)          # 会話の中で聞く・お金の貸し借り (S84)
+        self.moving = moving_mod.Moving(self)             # 相手の引っ越し・家の場所を知っているか (S47)
         self.ring = ring_mod.Ring(self)                  # 相手からかかってくる電話 (A23 段 2)
         self.calview = calview_mod.CalView(self)
         self.debugdump = debugdump_mod.DebugDump(self)
@@ -3231,6 +3233,7 @@ class App:
                         "owed": int((ps.get("loans") or {}).get(cid, 0)),
                         "lent": self.asktalk.lent(cid),                  # 相手があなたに借りている (S84)
                         "job": st.get("job_known"),                      # 聞いた仕事 (S84. core/asktalk.py)
+                        "home": self.moving.view(cid, st, now),          # 引っ越し・家の場所を知らない (S47. core/moving.py)
                         "forfeit": self.forfeit.view(c, st, now) if st.get("forfeit") else None,   # 罰ゲームの約束・一日の禁止・券
                         "living_policy": c.get("living_policy") or "split" if b["stage"] == "live" else None,
                         "pay_policy": c.get("pay_policy") or "auto",

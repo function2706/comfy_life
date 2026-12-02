@@ -238,13 +238,17 @@ def main():
         rr["people"] = [person("p1", "佐藤", "friend", "warm", 70, now, interest=70, pull=60)]
         rr["partner"] = {"pid": "p1", "since": now, "secret": False, "found": None}
         app.bonds.apply({"bond": "to_live"}, cid, now)
+        assert app.bonds.stage(cid) == "visit" and app.moving.plan(cid)["to"] == "me"      # 受けた日は予定だけ (S47)
+        app.moving.daily(char, st, app.moving.plan(cid)["t"] + 60)
         assert app.bonds.stage(cid) == "live" and rr["partner"] is None and rr["people"][0]["kind"] == "ex"
         print("あなたを選ぶ: OK")
 
         # ---- 11. あなたからの「同居をやめる」(コマンド move_out) と, 冷え切った同居で相手から出ていく
         st["cooldowns"] = {}
         app.act("move_out", cid)
-        assert app.bonds.stage(cid) == "visit" and not app.bonds.living()
+        assert app.bonds.stage(cid) == "live" and app.moving.plan(cid)["to"] == "out"     # 当日まで同居のまま (S47)
+        app.moving.daily(char, st, app.moving.plan(cid)["t"] + 60)
+        assert app.bonds.stage(cid) == "visit" and not app.bonds.living() and not app.moving.knows(cid)
         app.bonds.set_stage(cid, "live")
         st["params"]["affection"] = 10
         C.COLD_OUT_P, cp = 1.0, C.COLD_OUT_P

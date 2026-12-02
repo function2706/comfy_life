@@ -4801,6 +4801,7 @@ function renderPeople() {
           row('見た目の印象', look),
           row('誕生日', p.bday || '？（まだ知らない）'),
           job ? row('仕事', `${job.text}（${ago(job.t)}に聞いた）`) : '',
+          p.home ? row('家', p.home) : '',                          // 引っ越し・家の場所を知らない (S47)
           p.my_bday_told ? row('あなたの誕生日', `伝えてある（${p.my_bday_told}）`) : '',
           p.free_told ? row('伝えた空き時間', `${p.free_told.text}（${ago(p.free_told.t)}）`) : '',
           row('好きなもの', likes.length ? likes.map((k) => `${KNOWN_LABEL[k.kind]}: ${k.text}`).join('・') : '？（まだ知らない）'),

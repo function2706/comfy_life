@@ -52,13 +52,14 @@ KINDS = {
     "tell_free": ("空いている時間を伝える", "🗓", "（空いている時間を伝えた）"),     # どの枠かを選ぶ (core/regard.py の tell_free. A60)
     "congrats": ("おめでとう", "🎉", "（おめでとうと送った）"),
     "late": ("遅れる", "⏰", "（約束に遅れると伝えた）"),
-    "where_appoint": ("今どこ？", "📍", "（今どこにいるか聞いた）"),     # 待ち合わせの相手に (core/appoint.py の where_target. 約束の 30 分前から)          # 何分遅れるかを選ぶ (core/appoint.py の tell_late. 遅れそうな約束があるときだけ)
+    "where_appoint": ("今どこ？", "📍", "（今どこにいるか聞いた）"),
+    "ask_home": ("新しい家どこ？", "🏠", "（新しい家の場所を聞いた）"),       # 家の場所を知らない家に行ける仲だけ (core/moving.py. S47)     # 待ち合わせの相手に (core/appoint.py の where_target. 約束の 30 分前から)          # 何分遅れるかを選ぶ (core/appoint.py の tell_late. 遅れそうな約束があるときだけ)
 }
 # 送る欄の分類 (A2): (id, 印, 名前, 種類). スタンプは種類を選ぶ欄, 「返事まだ？」は返事待ちのときだけ (画面)
 GROUPS = [
     ("chat", "💬", "話す", ["greet_morning", "greet_night", "otsukare", "ask_how", "what_doing", "who_with", "ask_single", "you_ok", "take_care", "smalltalk", "topic", "tease", "flirt"]),
     ("feel", "🙏", "気持ち", ["thanks", "apology", "consult", "congrats"]),
-    ("invite", "📅", "誘う・約束", ["invite", "late", "where_appoint", "tell_free", "ask_bday", "tell_bday"]),
+    ("invite", "📅", "誘う・約束", ["invite", "late", "where_appoint", "tell_free", "ask_bday", "tell_bday", "ask_home"]),
     ("photo", "📷", "写真", ["photo", "ask_selfie"]),
     ("call", "☎", "電話", ["may_call"]),
 ]
@@ -523,6 +524,8 @@ class Chat:
             if not x:
                 raise ValueError(self.app.appoint.where_why(cid))
             extra = dict(extra or {}, appoint=x["id"])
+        if kind == "ask_home" and not self.app.moving.can_ask(cid):
+            raise ValueError("いまは聞くことがありません")
         if kind == "tell_bday" and not self.app.anniv.my_birthday():
             raise ValueError("あなたの誕生日が決まっていません（設定 → あなた）")
         if kind in react.IDS or kind in react.AP_KINDS:
@@ -589,6 +592,12 @@ class Chat:
             return "fight_cold", {"mood": -0.5}, {}
         if kind in ("ask_bday", "tell_bday", "congrats"):      # 誕生日・おめでとう (送った日で見る)
             return app.anniv.reply(char, st, kind, ctx.get("_sent") or now)
+        if kind == "ask_home":                  # 新しい家どこ？ (教える / 濁す / しつこい. core/moving.py. S47)
+            if app.moving.knows(cid, st):        # 読むまでに教えてもらっていた: 場所だけ返す
+                return "moving.ask_ok", {}, {"place": app.moving.place_text(cid)}
+            if not app.moving.can_ask(cid, st):
+                return "moving.ask_vague", {}, {}
+            return app.moving.asked(char, st, now)
         if kind == "tell_free":                 # 空いている時間 (覚えるのは読んだとき. engine._deliver_due. A60)
             if sent - float(app.regard.habit(char, st).get("free_asked") or 0) < regard_mod.FREE_ASK_REPLY:
                 return "free_told_asked", {"mood": 2, "trust": 1}, extra
@@ -714,6 +723,8 @@ class Chat:
             return app.topics.phone_line(char, key[6:], extra)
         if key == "fight_cold":
             return app.quarrel.line(char, "cold", phone=True)
+        if key.startswith("moving."):            # 引っ越し・家の場所 (core/moving.py): 会って話すのと同じセリフを 📱 で
+            return "📱『%s』" % app.moving.line(char, key, extra)
         if key in ANNIV_SCENES:                  # 誕生日・記念日: 会ったときと同じセリフを 📱 で
             return app.anniv.line(char, key, extra, phone=True)
         if key == "too_often_mild":              # 好感度が下がらないだけで, 言うことは同じ
@@ -761,6 +772,7 @@ class Chat:
         rg, tg = react.group(app, cid, st, time.time()) if not app.bonds.together(cid) else (None, None)
         late_ok = not app.bonds.together(cid) and bool(app.appoint.late_target(cid))       # 遅れそうな約束があるときだけ「遅れる」
         where_ok = not app.bonds.together(cid) and bool(app.appoint.where_target(cid))     # 待ち合わせの前後だけ「今どこ？」
+        home_ok = not app.bonds.together(cid) and app.moving.can_ask(cid)                  # 家の場所を知らないときだけ (S47)
         return {"id": cid, "name": app.chars[cid].get("name", ""), "face": self.face(cid), "items": self.with_photos(cid, d["items"][-200:]),
                 "seen_t": d["seen_t"], "waiting": bool(st.get("msg_pending")), "together": app.bonds.together(cid),
                 "promise": st.get("date_promise", 0) if st.get("date_promise", 0) > time.time() else 0,
@@ -769,7 +781,8 @@ class Chat:
                 "visit_now": {"why": app.appoint.now_why(cid)} if app.bonds.stage(cid) == "visit" else None,     # 今から家に行っていい？ (A25)
                 "call_ask": app.ring.ask_view(st, time.time()),          # 電話していい？ (A23 段 2. core/ring.py)
                 "kinds": [{"id": k, "label": v[0], "icon": v[1]} for k, v in KINDS.items()],
-                "groups": ([rg] if rg else []) + [{"id": g, "icon": ic, "label": lb, "kinds": [k for k in ks if (k != "late" or late_ok) and (k != "where_appoint" or where_ok)]}
+                "groups": ([rg] if rg else []) + [{"id": g, "icon": ic, "label": lb, "kinds": [k for k in ks if (k != "late" or late_ok) and (k != "where_appoint" or where_ok)
+                                                                                                and (k != "ask_home" or home_ok)]}
                                                   for g, ic, lb, ks in GROUPS],
                 "late_ok": late_ok,
                 "react": {"t": tg["t"]} if rg else None,     # 返していない相手のメッセージ (「返す」のまとまりを出す)

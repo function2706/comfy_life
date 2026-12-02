@@ -5081,7 +5081,7 @@
   "name": "一緒に住まない？",
   "icon": "🏡",
   "category": "会う",
-  "when": "stage=visit, apart=false, living_other=false, asleep=false, busy=false",
+  "when": "stage=visit, apart=false, living_other=false, asleep=false, busy=false, move_plan=false",
   "cooldown": 1440,
   "bond": "to_live",
   "effects": {
@@ -5129,7 +5129,7 @@
   "name": "同居をやめる",
   "icon": "📦",
   "category": "会う",
-  "when": "stage=live, apart=false",
+  "when": "stage=live, apart=false, move_plan=false",
   "cooldown": 0,
   "bond": "end_live",
   "confirm": "同居をやめますか？（大きく心象が下がります）",

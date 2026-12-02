@@ -47,7 +47,7 @@ GIGS = {
               "clients": ["地域の情報サイト", "小さな会社のブログ", "お店の紹介ページ", "町内会の会報"]},
 }
 # 頼まれごと (知り合いから): (種類, 名前, 時間, 疲れ). 日時の決め方は core/appoint.py (favor_offer):
-#   move = 相手が日時を決めてくる (その日しか無理) / plants = 相手の留守中の数日のうちに, 自分で家へ行く (会わない) /
+#   move = 相手の本当の引っ越し (core/moving.py が当日の 10 時で頼む. ランダムには来ない) / plants = 相手の留守中の数日のうちに, 自分で家へ行く (会わない) /
 #   ほか = 相手が案を出すことも, こちらに都合を聞いてくることもある (「別の日時なら」でやりとり)
 FAVORS = [("move", "引っ越しの手伝い", 4.0, 30), ("clean", "大掃除の手伝い", 3.0, 20), ("furniture", "家具の組み立て", 2.0, 12),
           ("plants", "留守中の植木の水やり", 0.5, 2), ("pc", "パソコンの設定", 1.0, 4), ("carry", "荷物運び", 1.5, 14)]
@@ -387,7 +387,7 @@ class Earn:
             fv = app.attach.factor(char, st, "devotion")            # 自分優先なほど, よく頼んでくる
             if random.random() >= (0.012 + float(st["params"].get("affection", 50)) / 5000.0) * max(0.3, 1 - 0.6 * fv):
                 continue
-            kind, name, h, tire = random.choice(FAVORS)
+            kind, name, h, tire = random.choice([x for x in FAVORS if x[0] != "move"])   # 引っ越しは本当の引っ越しのときだけ (core/moving.py)
             f = {"id": "f%d%s" % (int(t * 1000), cid), "cid": cid, "kind": kind, "label": name, "h": h, "tire": tire, "t": t,
                  "until": t + 3 * 86400}
             fs.append(f)

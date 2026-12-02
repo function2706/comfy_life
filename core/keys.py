@@ -98,6 +98,9 @@ def all_keys(actions, minigames, approaches=()):
     from .asktalk import LINES as AK_LINES, SCENE_LABEL as AK_SCENES     # 会話で聞く・お金の貸し借り (S84)
     for k, t in AK_LINES.items():
         out[k] = {"scene": "聞く・お金の貸し借り / %s" % AK_SCENES[k], "when": "", "text": t}
+    from .moving import LINES as MV_LINES, SCENE_LABEL as MV_SCENES     # 引っ越し・家の場所 (S47. メッセージでは 📱 で包む)
+    for k, t in MV_LINES.items():
+        out[k] = {"scene": "引っ越し / %s" % MV_SCENES[k], "when": "", "text": t}
     from .shopwant import LINES as SW_LINES, SCENE_LABEL as SW_SCENES     # 一緒にいる店で「何か欲しい？」・相手から買ってくれる
     for k, t in SW_LINES.items():
         out[k] = {"scene": "一緒に買い物 / %s" % SW_SCENES[k.split(".", 1)[1]], "when": "", "text": t}

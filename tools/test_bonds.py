@@ -170,7 +170,13 @@ def main():
         app.act("visit_home", opts=APPT)
         app.set_params({"affection": 85, "trust": 85, "mood": 70})
         app.act("ask_live")
-        assert B.stage("hina") == "live" and B.mode("hina") == "home" and B.living() == "hina"
+        pl = app.moving.plan("hina")                  # 受けた日は予定だけ. 当日に越してくる (S47)
+        assert B.stage("hina") == "visit" and pl and pl["to"] == "me", pl
+        assert not app.person_view()["available"]["ask_live"]["ok"], "予定のあいだは, もう一度は聞けない"
+        app.act("leave_visit")
+        st["override"] = {"activity": "relax", "label": "くつろぎ", "location": "自宅", "until": 9e12}
+        app.moving.daily(app.char("hina"), st, pl["t"] + 60)
+        assert B.stage("hina") == "live" and B.mode("hina") == "home" and B.living() == "hina", (B.stage("hina"), B.mode("hina"))
         # デート: 仲が浅くても誘える. 受ける気持ちが低ければ断られ, お出かけにならず, お金も動かない
         st["cooldowns"] = {}
         free()
@@ -238,7 +244,11 @@ def main():
         # ---- 7. 同居をやめる / キャラを消す
         app.set_params({"mood": 70, "trust": 70, "affection": 70})
         app.act("move_out")
+        pl = app.moving.plan("hina")
+        assert B.stage("hina") == "live" and pl and pl["to"] == "out", "当日までは同居のまま (荷物をまとめている. S47)"
+        app.moving.daily(hina, st, pl["t"] + 60)
         assert B.stage("hina") == "visit" and B.living() is None and B.mode("hina") is None
+        assert not app.moving.knows("hina"), "出ていった先の家は知らない" 
         assert st["params"]["trust"] < 60
         # 同居していない相手: 同居前提のセリフを出さない / 相手の家から出かければ別れる
         from datetime import datetime
