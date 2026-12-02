@@ -1450,9 +1450,10 @@ class PhoneTalk:
         return {"call": self.view(now)}
 
     def _rival(self, cid, other, st, now):
-        """cid から見て other が恋敵か (どちらもあなたと深い仲). 少し前に気づいたばかりなら重ねない."""
+        """cid から見て other が恋敵か (cid にあなたとの関係の自覚があり, other もあなたと深い仲. 友達なら重さは軽い: bonds.rival_w).
+        少し前に気づいたばかりなら重ねない."""
         app = self.app
-        if not (app.bonds.deep(cid) and app.bonds.deep(other)):
+        if app.bonds.rival_w(cid, other, now) <= 0:
             return False
         seen = (st.get("jealous") or {}).get(other)
         return seen is None or now - seen >= float(app.bonds.cfg()["renotice_days"]) * 86400

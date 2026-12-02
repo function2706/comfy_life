@@ -20,6 +20,113 @@ APPT = {"appointment": "test"}      # 約束して会えたことにする (約�
 
 
 
+def jealousy_matrix(app, hina, mio):
+    """S78 の総当たり: A (ひな) の自覚あり / なし × X (みお) が恋愛 / 友達 / 浅い × 会った時間 0 / 少し / 多い × A と同居か
+    × A のそばで X にメッセージ. 気づく見込みと重さの向きが合う."""
+    B = app.bonds
+    A, X = hina["id"], mio["id"]
+    sa, sx = app.state(A), app.state(X)
+    now = time.time()
+    day = B.with_day(now)
+    aware0, stage0 = app.circle.aware, B.stage
+    sa_keep = {k: sa.get(k) for k in ("jealous", "with_log")}
+    MET = {"none": {}, "few": {day: {"meet": 60, "awake": 600, "awake_with": 60}},
+           "many": {day: {"visit": 900, "awake": 600, "awake_with": 480}}}
+    try:
+        for a_aw in (True, False):
+            for xk in ("romance", "friend", "shallow"):
+                for met in ("none", "few", "many"):
+                    for live in (True, False):
+                        app.circle.aware = (lambda ch, st, a_aw=a_aw, xk=xk: (a_aw if ch["id"] == A else xk == "romance"))
+                        B.stage = (lambda cid, live=live, xk=xk: ("live" if live else "visit") if cid == A else
+                                   ("visit" if xk != "shallow" else "contact"))
+                        app.set_params({"affection": 80 if xk != "shallow" else 30}, X)
+                        sx["with_log"] = dict(MET[met])
+                        sa["with_log"] = {day: {"meet": 120, "awake": 600, "awake_with": 120}}
+                        w = B.rival_w(A, X, now)
+                        r = B.seen_rate(A, X, now) if w > 0 else 0.0
+                        tag = (a_aw, xk, met, live)
+                        if not a_aw or xk == "shallow":
+                            assert w == 0, ("自覚の無い人・浅い相手には嫉妬しない", tag, w)
+                            continue
+                        if xk == "romance":
+                            assert w == 1.0, tag
+                        else:
+                            assert B.FRIEND_W <= w <= B.FRIEND_W_MAX and w < 1.0, (tag, w)
+                            assert (w > B.FRIEND_W) == (met == "many"), ("A より多く会っているほど重い", tag, w)
+                        if met == "none":
+                            assert r < 0.05, ("会っても連絡してもいなければ, ほぼ気づかない", tag, r)
+                        else:
+                            assert r > 0.05, tag
+                        # 時間で気づく: 会っていなければ (一週間たっても) 気づかない. 多ければ気づく
+                        app.world.setdefault("bonds", {})["jealousy_per_day"] = 0.6
+                        sa["jealous"] = {}
+                        hit = 0
+                        for i in range(24 * 7):
+                            B.step(hina, sa, now + i * 3600, 1.0)
+                            if X in sa["jealous"]:
+                                hit = 1
+                                break
+                        if met == "none":
+                            assert not hit, ("会っていないのに気づいた", tag)
+        # 会った量は単調: 多いほど気づきやすい / 同居だと見込みが高い
+        app.circle.aware = lambda ch, st: True
+        B.stage = lambda cid: "visit"
+        rates = []
+        for met in ("none", "few", "many"):
+            sx["with_log"] = dict(MET[met])
+            rates.append(B.seen_rate(A, X, now))
+        assert rates[0] < rates[1] < rates[2], rates
+        # 重さ: 恋愛 > 友達 (同じ受け止めで)
+        app.set_params({"affection": 80}, X)
+        sx["with_log"] = {}
+        B.know_k = lambda *a, **k: 1.0
+        app.set_params({"mood": 60, "trust": 60})
+        dr = B.notice(hina, sa, X, now)
+        app.circle.aware = lambda ch, st: ch["id"] == A
+        app.set_params({"mood": 60, "trust": 60})
+        df = B.notice(hina, sa, X, now)
+        assert dr["mood"] < df["mood"] < 0, ("友達は軽い (でも 0 ではない)", dr, df)
+        del B.know_k
+        # そばでのメッセージ: A と一緒にいる最中に X へ送ると, 見られることがある (自覚がなければ見られても嫉妬しない)
+        B.stage = stage0
+        for a_aw in (True, False):
+            app.circle.aware = (lambda ch, st, a_aw=a_aw: a_aw if ch["id"] == A else True)
+            comp = B.company
+            B.company = lambda t=None: [A]
+            seen = 0
+            for i in range(200):
+                sa["jealous"] = {}
+                seen += bool(B.seen_msg(X, now))
+            B.company = comp
+            if a_aw:
+                assert 10 < seen < 150, seen
+            else:
+                assert seen == 0, seen
+        # 知っている相手: 受け止めの掛け目は平均 1 のまわりで, 知らない相手より散らばりが大きい (好意の高低では決めない)
+        rnd = random.Random(3)
+        known, unknown = [], []
+        for i in range(300):
+            o = "x%d" % i
+            app.relations.setdefault(A, {})[o] = {"knows": True, "affinity": rnd.uniform(0, 100)}
+            sa["params"]["mood"] = rnd.uniform(20, 80)
+            known.append(B.know_k(A, o, sa))
+            app.relations[A].pop(o)
+            unknown.append(B.know_k(A, o, sa))
+        mk, mu = sum(known) / len(known), sum(unknown) / len(unknown)
+        sd = lambda xs, m: (sum((x - m) ** 2 for x in xs) / len(xs)) ** 0.5
+        assert abs(mk - 1) < 0.12 and abs(mu - 1) < 0.05, (mk, mu)
+        assert sd(known, mk) > 2 * sd(unknown, mu), (sd(known, mk), sd(unknown, mu))
+        print("jealousy matrix (S78): OK")
+    finally:
+        app.circle.aware = aware0
+        B.stage = stage0
+        B.__dict__.pop("stage", None)
+        for k, v in sa_keep.items():
+            sa[k] = v
+        app.world.setdefault("bonds", {})["jealousy_per_day"] = 0.6
+
+
 def main():
     random.seed(7)
     tmp = tempfile.mkdtemp(prefix="kurashi_test_")
@@ -228,8 +335,9 @@ def main():
         dc = B.notice(hina, st, mio["id"], time.time())
         assert da["mood"] < dc["mood"] < 0, (da, dc)
         hina["persona_id"] = ""
-        # 時間経過でも気づく (気づいてから日が浅ければ繰り返さない)
+        # 時間経過でも気づく (気づいてから日が浅ければ繰り返さない). 気づくのは行動から: 最近みおと会っている
         st["jealous"] = {}
+        sm["with_log"] = {B.with_day(time.time()): {"meet": 300, "awake": 600, "awake_with": 300}}
         app.world.setdefault("bonds", {})["jealousy_per_day"] = 200
         st["last_tick"] = time.time() - 3600
         app.tick("hina")
@@ -240,6 +348,7 @@ def main():
         assert st["jealous"][mio["id"]] == t0, "すぐには繰り返さない"
         app.world["bonds"]["jealousy_per_day"] = 0.6
         print("jealousy: OK")
+        jealousy_matrix(app, hina, mio)
 
         # ---- 7. 同居をやめる / キャラを消す
         app.set_params({"mood": 70, "trust": 70, "affection": 70})

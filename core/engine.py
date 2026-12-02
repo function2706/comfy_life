@@ -1872,6 +1872,7 @@ class App:
             apart = ctx["apart"]
             if apart and a.get("category") == "連絡" and not opts.get("deliver") and opts.get("msg_kind") != "apology":
                 self._phoned(st, now, char, opts.get("msg_kind"), phone=bool(a.get("phone")))      # スマホで連絡した (謝るメッセージは数えない)
+                self.bonds.seen_msg(char["id"], now)        # 一緒にいる人に, その連絡を見られる (嫉妬. S78)
             if apart and a.get("reply_later", aid == "message") and not opts.get("deliver"):
                 # 離れている相手へのメッセージは, 送るだけ. 返信は相手の状況しだいで, しばらくしてから (来ないことも)
                 return self._send_later(char, st, a, now, dt, scene, ctx, opts.get("msg_kind"), opts.get("msg_extra"))

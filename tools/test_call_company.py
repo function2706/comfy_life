@@ -125,12 +125,16 @@ def main():
         print("一人のとき: そばの人なし")
 
         # ---- 2. 正直に言う / ごまかす × 仲 (恋敵か): 相手の受け止めと, そばの人の反応
+        aware0 = app.circle.aware
+
         def who_call(ans, deep, mode="meet"):
             nonlocal now
             for _ in range(60):
                 now += 3 * 86400                                    # 気づき直しの間 (renotice_days) をあける
                 fresh(now, aff_a=80 if deep else 40, aff_b=80 if deep else 40)
                 with_a(mode, now)
+                # 嫉妬するのは, あなたとの関係に自覚のある人だけ (S78). 恋敵の場面では, 電話の相手 B に自覚があることにする
+                app.circle.aware = (lambda ch, st: ch["id"] == b) if deep else aware0
                 c = PT.begin(cb, sb, "もしもし", True, now)
                 if not c["noticed"]:
                     PT.hangup(now + 30)
@@ -187,6 +191,7 @@ def main():
         assert sa["params"]["mood"] < pa["mood"] and sa["params"]["loneliness"] > pa["loneliness"], (pa, sa["params"])
         print("長い通話: そばの人 「%s」" % e[-1]["text"])
         hits = 0
+        app.circle.aware = lambda ch, st: ch["id"] == a          # そばにいる A に自覚がある (嫉妬するのは自覚のある人だけ. S78)
         for i in range(20):
             now += 3 * 86400
             fresh(now, aff_a=85, aff_b=85)
@@ -195,6 +200,7 @@ def main():
             c.pop("who_q", None)
             PT.hangup(now + 30)
             hits += b in (sa.get("jealous") or {})
+        app.circle.aware = aware0
         assert 0 < hits, hits
         print("恋敵との電話: そばの人が気づいた %d / 20" % hits)
         # 電話が終わる前にそばの人が帰っていたら, 何も言わない

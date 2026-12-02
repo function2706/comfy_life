@@ -718,11 +718,91 @@ class Bonds:
             self.app.life.add_reason(st, "player", "bad", "%sとしばらく会っていなくて、少し距離ができた" % self.app.pronouns(char)[2],
                                      t, told=False, action="_drift")
 
+    # 嫉妬 (S78): 嫉妬するのはあなたとの関係に自覚のある人だけ (circle.aware). 恋敵の重さは, 相手 X も自覚あり (恋愛) なら 1,
+    # 深い仲でも自覚なし (友達) なら FRIEND_W, ただし最近 X と会った時間が A より多いほど重く (FRIEND_W_MAX まで).
+    # 気づきやすさは時間でなく行動から: 最近 14 日に X と会った時間 (泊まり > 相手の家・招く > 外で会う) と連絡の量.
+    FRIEND_W, FRIEND_W_MAX = 0.3, 0.6
+    SEEN_DAYS = 14
+    SEEN_HALF = 600.0          # 気づきやすさが半分になる, 14 日の「会った・連絡した」の量 (分に換算)
+    MIN_W = {"meet": 1.0, "visit": 1.5, "guest": 1.5, "home": 0.5}      # 起きていて一緒にいた 1 分の重み (形ごと)
+    NIGHT_MIN, NIGHT_W = 120, 600.0      # 眠っている間も一緒に 120 分以上いた日 = 泊まり. 1 晩をこの分に数える
+    MSG_W, CALL_W = 5.0, 20.0            # あなたが送ったメッセージ 1 通・電話 1 本を, この分に数える
+
+    def aware(self, cid):
+        """cid があなたとの関係に自覚を持っているか (嫉妬するのはこの人だけ)."""
+        circle = getattr(self.app, "circle", None)
+        return bool(circle) and cid in self.app.chars and circle.aware(self.app.chars[cid], self.app.state(cid))
+
+    def met_mins(self, cid, now, days=None):
+        """最近 days 日にあなたが cid と会った量 (分. 泊まり > 相手の家・招く > 外で会う > 家で同居)."""
+        since = self.with_day(now - (days or self.SEEN_DAYS) * 86400)
+        tot = 0.0
+        for d, v in self.with_log(self.app.state(cid)).items():
+            if d <= since or not isinstance(v, dict):
+                continue
+            forms = {m: float(v.get(m, 0)) for m in self.MIN_W}
+            allw = sum(forms.values())
+            aw = float(v.get("awake_with", 0))
+            if allw > 0:
+                tot += sum(self.MIN_W[m] * forms[m] for m in forms) * (aw / allw)      # 起きていた分を形の割合で
+            if allw - aw >= self.NIGHT_MIN and (forms["visit"] + forms["guest"]) > 0:
+                tot += self.NIGHT_W
+        return tot
+
+    def contact_mins(self, cid, now, days=None):
+        """最近 days 日にあなたから cid へ送ったメッセージ・かけた電話の量 (分に換算)."""
+        since = now - (days or self.SEEN_DAYS) * 86400
+        chat = getattr(self.app, "chat", None)
+        if not chat:
+            return 0.0
+        tot = 0.0
+        for it in chat.load(cid)["items"]:
+            if it.get("t", 0) <= since:
+                continue
+            if it.get("who") == "me":
+                tot += self.MSG_W
+            elif it.get("who") == "sys" and it.get("kind") == "call":
+                tot += self.CALL_W
+        return tot
+
+    def rival_w(self, cid, other, now):
+        """cid から見た other の恋敵としての重さ (0 = 嫉妬しない). cid に自覚がなければ 0."""
+        if other == cid or other not in self.app.chars or not self.deep(other) or not self.aware(cid):
+            return 0.0
+        if self.aware(other):
+            return 1.0
+        mx, ma = self.met_mins(other, now), self.met_mins(cid, now)
+        lean = max(0.0, min(1.0, (mx - ma) / max(mx, 1.0))) if mx > ma else 0.0     # こっちより優先されている
+        return self.FRIEND_W + (self.FRIEND_W_MAX - self.FRIEND_W) * lean
+
+    def know_k(self, cid, other, st, wide=1.0):
+        """受け止めの掛け目 (平均 1). other を知っていれば振れ幅が大きい: 「あの人なら」と軽い / 「よりによって」と重い.
+        向きは組ごとの決まった形と, そのときの機嫌で決める (好意の高低では決めない). 好意が高い (近い) ほど振れ幅だけが広い."""
+        r = self.app.relation(cid, other)
+        if not r["knows"]:
+            return 1 + 0.15 * random.uniform(-1, 1)
+        spread = (0.3 + 0.5 * max(0.0, min(100.0, r["affinity"])) / 100.0) * wide
+        pair = random.Random("rival:%s:%s" % (cid, other)).uniform(-1, 1)
+        mood = max(-1.0, min(1.0, (50 - float(st["params"].get("mood", 50))) / 50.0))
+        x = max(-1.0, min(1.0, 0.7 * pair + 0.3 * mood))
+        return max(0.0, 1 + spread * x)
+
+    def seen_rate(self, cid, other, now):
+        """cid が, あなたと other の仲に 1 日に気づく見込みの元 (行動から. 会っても連絡してもいなければほぼ 0)."""
+        amt = self.met_mins(other, now) + self.contact_mins(other, now)
+        f = amt / (amt + self.SEEN_HALF)
+        mo, mc = self.mode(other), self.mode(cid)
+        if mo and mc:
+            f *= 3            # 三人でいる (目の前)
+        elif mo:
+            f *= 1.5          # いま other と会っている最中
+        return f
+
     def step(self, char, st, t, h):
-        """時間経過: ご無沙汰で冷める. あなたと深い仲のキャラが, あなたとほかの人との深い仲に気づくかどうか."""
+        """時間経過: ご無沙汰で冷める. あなたとの関係に自覚のあるキャラが, あなたとほかの人との仲に (あなたの行動から) 気づくかどうか."""
         cid = char["id"]
         self.cool_down(char, st, t, h)
-        if len(self.app.chars) < 2 or not self.deep(cid):
+        if len(self.app.chars) < 2 or not self.aware(cid):
             return
         c = self.cfg()
         j = self.jealousy(char)
@@ -730,29 +810,53 @@ class Bonds:
         for o in self.rivals(cid):
             if t - known.get(o, -1e18) < float(c["renotice_days"]) * 86400:
                 continue
-            rate = float(c["jealousy_per_day"]) / 24.0 * j
+            if self.rival_w(cid, o, t) <= 0:
+                continue
+            rate = float(c["jealousy_per_day"]) / 24.0 * j * self.seen_rate(cid, o, t)
             rate *= 3 if self.stage(cid) == "live" else 1          # 一緒に暮らしていると気づきやすい
             rate *= 2 if self.stage(o) == "live" else 1
             rate *= 1.5 if self.app.relation(cid, o)["knows"] else 1
-            if random.random() >= 1 - math.exp(-rate * h):
+            if rate <= 0 or random.random() >= 1 - math.exp(-rate * h):
                 continue
             self.notice(char, st, o, t, again=o in known)
 
+    def seen_msg(self, other, now):
+        """あなたが other にメッセージを送った・電話をかけた: そばにいる人 (自覚あり) に見られるくじ. 見られたら気づく."""
+        out = []
+        comp = [c for c in self.company(now) if c != other]
+        for cid in comp:
+            ch, st = self.app.chars.get(cid), self.app.state(cid)
+            if not ch or self.rival_w(cid, other, now) <= 0:
+                continue
+            seen = (st.get("jealous") or {}).get(other)
+            if seen is not None and now - seen < float(self.cfg()["renotice_days"]) * 86400:
+                continue
+            nosy = max(0.3, min(1.5, 0.8 + 0.8 * (float(self.app.traits(ch).get("jealousy", 1.0)) - 1.0)))
+            p = 0.2 * nosy * (1.5 if len(comp) == 1 else 1.0) * (1.5 if self.stage(cid) == "live" else 1.0)
+            if random.random() < min(0.6, p):
+                self.notice(ch, st, other, now, again=seen is not None, k=0.6)
+                out.append(cid)
+        return out
+
     def notice(self, char, st, other, t, again=False, k=1.0):
-        """char が, あなたと other の親しさに気づく. k: 気づき方の重さ (電話越しに知った など, 軽め)."""
+        """char が, あなたと other の親しさに気づく. k: 気づき方の重さ (電話越しに知った など, 軽め).
+        重さは恋敵の重さ (rival_w) と受け止めの掛け目 (know_k) で決まる."""
         cid = char["id"]
         j = self.jealousy(char)
-        k = k * j * (1.5 if self.stage(cid) == "live" else 1) * (0.5 if again else 1)
+        w = self.rival_w(cid, other, t) or self.FRIEND_W
+        kk = self.know_k(cid, other, st)
+        k = k * j * w * kk * (1.5 if self.stage(cid) == "live" else 1) * (0.5 if again else 1)
         eff = {"mood": -8 * k, "trust": -6 * k, "affection": -3 * k}
         deltas = self.app.apply_effects(st, self.app.trait_effects(char, eff))
         st.setdefault("jealous", {})[other] = t
         name = self.app.chars[other].get("name", other)
-        self.app.regard.sign(char, st, "rival", t, k=0.5 if again else 1.0)
+        self.app.regard.sign(char, st, "rival", t, k=(0.5 if again else 1.0) * w)
         call = self.app.pronouns(char)[2]
         tell = "%sが%sと親しくしている" % (call, name) + ("のが、まだ続いている" if again else "")
         self.app.life.add_reason(st, "player", "bad", tell, t, told=False, delta=deltas.get("mood", 0), action="_jealous")
-        r = self.app.relation(cid, other)
-        self.app.change_affinity(cid, other, -10 * j if r["knows"] else -5 * j)
+        # other への好意の下がり方: 知っていれば振れ幅が広いだけ (平均は同じ. 友達だから小さい / 大きい, とはしない)
+        drop = 6 * j * w * (self.know_k(cid, other, st, wide=1.25) if self.app.relation(cid, other)["knows"] else 1.0)
+        self.app.change_affinity(cid, other, -drop)
         return deltas
 
     # ------------------------------------------------------------------ 自撮り
