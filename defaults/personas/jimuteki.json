@@ -4713,6 +4713,51 @@
   ],
   "phone.kaburi_both": [
    "重なったわね。では、{fp}から"
+  ],
+  "moving.plan_renew": [
+   "{when}に引っ越すことになったわ。いまの部屋の更新があるの"
+  ],
+  "moving.plan_space": [
+   "{when}に引っ越すわ。いまの部屋では手狭になったの"
+  ],
+  "moving.plan_commute": [
+   "{when}に引っ越すわ。通勤の時間を減らしたいの"
+  ],
+  "moving.plan_rent": [
+   "{when}に引っ越すことにしたわ。家賃を下げたいの"
+  ],
+  "moving.plan_mood": [
+   "{when}に引っ越すわ。気分を変えるのも、たまには必要だと思って"
+  ],
+  "moving.tell": [
+   "新しい家の場所を伝えていなかったわね。{place}よ"
+  ],
+  "moving.tell_day": [
+   "今日から新しい家よ。場所を送っておくわ。{place}"
+  ],
+  "moving.ask_ok": [
+   "新しい家？ {place}よ。来るときは前もって言って"
+  ],
+  "moving.ask_vague": [
+   "まだ片付いていないの。落ち着いたら伝えるわ"
+  ],
+  "moving.ask_pester": [
+   "この前も聞かれたわね。そのうち伝えるわ"
+  ],
+  "moving.in_set": [
+   "じゃあ、{when}に越すわね。荷物は計画どおりにまとめておくわ"
+  ],
+  "moving.in_delay": [
+   "引っ越しの日、{when}にずらしてもいいかしら。解約の手続きが遅れているの"
+  ],
+  "moving.in_cancel": [
+   "……一緒に住む話、もう少し考えさせて。ごめんなさい"
+  ],
+  "moving.in_day": [
+   "今日からよろしく。荷ほどきは今週中に済ませるわ"
+  ],
+  "moving.out_day": [
+   "荷物は全部運んだわ。……今までありがとう"
   ]
  }
 }

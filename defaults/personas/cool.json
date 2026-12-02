@@ -4702,6 +4702,51 @@
   ],
   "phone.kaburi_both": [
    "かぶったわね。じゃあ、{fp}から"
+  ],
+  "moving.plan_renew": [
+   "{when}に引っ越す。いまの部屋、更新だから"
+  ],
+  "moving.plan_space": [
+   "{when}に引っ越す。部屋が狭くなってきた"
+  ],
+  "moving.plan_commute": [
+   "{when}に引っ越す。通うのが面倒だから、近くにした"
+  ],
+  "moving.plan_rent": [
+   "{when}に引っ越す。家賃を下げたい"
+  ],
+  "moving.plan_mood": [
+   "{when}に引っ越す。気分を変えたくなっただけ"
+  ],
+  "moving.tell": [
+   "新しい家の場所、言ってなかった。{place}"
+  ],
+  "moving.tell_day": [
+   "今日から新しい家。場所、送っとく。{place}"
+  ],
+  "moving.ask_ok": [
+   "新しい家？ {place}。来たければ来れば"
+  ],
+  "moving.ask_vague": [
+   "まだ片付いてない。そのうち"
+  ],
+  "moving.ask_pester": [
+   "この前も聞いたよね。そのうち言う"
+  ],
+  "moving.in_set": [
+   "じゃあ、{when}に越す。荷物はまとめておく"
+  ],
+  "moving.in_delay": [
+   "引っ越しの日、{when}にずらしていい？ 解約が長引いてる"
+  ],
+  "moving.in_cancel": [
+   "……一緒に住む話、少し考えたい。悪いけど"
+  ],
+  "moving.in_day": [
+   "今日からよろしく。段ボールは触らないで"
+  ],
+  "moving.out_day": [
+   "荷物、全部運んだ。……今までありがとう"
   ]
  }
 }

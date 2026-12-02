@@ -4713,6 +4713,51 @@
   ],
   "phone.kaburi_both": [
    "……あ、ごめん。どうぞ"
+  ],
+  "moving.plan_renew": [
+   "{when}に引っ越す。更新だから"
+  ],
+  "moving.plan_space": [
+   "{when}に引っ越す。部屋、狭い"
+  ],
+  "moving.plan_commute": [
+   "{when}に引っ越す。近くにした"
+  ],
+  "moving.plan_rent": [
+   "{when}に引っ越す。家賃、下げたい"
+  ],
+  "moving.plan_mood": [
+   "{when}に引っ越す。……なんとなく"
+  ],
+  "moving.tell": [
+   "新しい家。{place}"
+  ],
+  "moving.tell_day": [
+   "今日から新しい家。{place}"
+  ],
+  "moving.ask_ok": [
+   "{place}。……来ていいよ"
+  ],
+  "moving.ask_vague": [
+   "……まだ、片付いてない"
+  ],
+  "moving.ask_pester": [
+   "……この前も聞いた"
+  ],
+  "moving.in_set": [
+   "{when}に越す。荷物、まとめておく"
+  ],
+  "moving.in_delay": [
+   "引っ越し、{when}にずらしたい。解約が、まだ"
+  ],
+  "moving.in_cancel": [
+   "……一緒に住む話、少し考えたい。ごめん"
+  ],
+  "moving.in_day": [
+   "……今日から、よろしく"
+  ],
+  "moving.out_day": [
+   "……荷物、運んだ。今まで、ありがとう"
   ]
  }
 }
