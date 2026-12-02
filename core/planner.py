@@ -1,13 +1,18 @@
 """あなたの予定 (日ごと): 画面を閉じている間 (オフライン) の過ごし方を, ふだんの画面 (「一人で」タブの「予定」) で組む.
 
 保存 (player.json の plan):
-  items:    [{id, date "YYYY-MM-DD", at "HH:MM", do, place?, how?, skill?}]  1 つの予定は, 次の予定の時刻 (同じ日のうち) まで続く.
+  items:    [{id, date "YYYY-MM-DD", at "HH:MM", do, place?, how?, skill?, copy?}]  1 つの予定は, 次の予定の時刻 (同じ日のうち) まで続く.
+            その日に初めて予定を入れると, まずその曜日の行動パターンを写し (copy), 入れた時刻を上書きする (_fill).
+            予定の前後も行動パターンの続きになり, いる場所と予定の行き先・行き方が食い違わない.
+  copied:   1 = 以前のセーブの, 予定を組んだ日にも行動パターンを写した (一度だけ).
             過ぎた日の分は消える. 組める先の日数は, 段取りのスキル (仕事・やりくりの平均) しだい (horizon_days).
   fallback: [{do, place?, how?, skill?}]  未指定時コマンド (優先度の高い順).
   auto:     {street: chat/nod/decline (声をかけられた) | None, reply: cheerful/curt/... | None}  自動の応答の方針 (無料).
 決まる順番 (閉じていた間, 予定の時刻・予定と予定の空き時間ごと): 予定のコマンド → できなければ (閉まっている・お金/体力が足りない・
 時間外など) 未指定時コマンドを優先度の高い順に → それも無い・どれもできなければ設定の行動パターン → それもできなければ何もしない.
-空き時間は未指定時コマンドから. 何も組んでいなければ, 今までどおり設定の行動パターンだけ. 相手との約束の時刻は約束が先.
+予定を組んだ日は行動パターンを写すので, ふつう空き時間は無い (写す前の以前のセーブ・最初の行より前だけ: 未指定時コマンドから).
+何も組んでいなければ, 今までどおり設定の行動パターンだけ. 相手との約束の時刻は約束が先.
+挿入 (insert): 着く時刻と長さで入れ, 行き帰りの移動と「戻る」行は自動. 閉じていた間は, 実際にいる所から逆算して出る (offline.simulate).
 画面を開いている間に予定の時刻が来たら, 知らせて記録するだけ (何もしない. 誘導もしない).
 """
 import time
@@ -39,7 +44,28 @@ class Planner:
         p.setdefault("items", [])
         p.setdefault("fallback", [])
         p.setdefault("auto", {"street": None, "reply": None})
+        if not p.get("copied"):                  # 以前のセーブ: 予定を組んだ日に, 行動パターンを写していない (一度だけ, 空いた時刻に写す)
+            p["copied"] = 1
+            for d in sorted({x["date"] for x in p["items"]}):
+                self._fill(p, d)
         return p
+
+    def _fill(self, p, date, now=None):
+        """その日の行動パターンを予定に写す (同じ時刻に予定があれば, そちらのまま). 予定は時刻ごとに行動パターンを上書きする形になり,
+        1 つの予定が日の終わりまで続いたり, 予定の前後でいる場所が食い違ったりしない. 写したあとは, ふつうの予定 (書き換え・消せる)."""
+        from .offline import DAY_KEYS
+        now = now or time.time()
+        day = datetime.strptime(date, "%Y-%m-%d")
+        have = {x["at"] for x in p["items"] if x["date"] == date}
+        for b in self.app.offline.cfg()["days"][DAY_KEYS[day.weekday()]]:
+            if b["at"] in have or b.get("do") not in PLAN_DO:
+                continue
+            x = dict({k: v for k, v in b.items() if k in ("do", "place", "how", "skill", "go")}, id=uuid.uuid4().hex[:8], date=date,
+                     at=b["at"], copy=True)
+            if self.item_t(x) <= now:
+                x["noticed"] = True                # 過ぎた時刻の分は知らせない
+            p["items"].append(x)
+        p["items"].sort(key=lambda y: (y["date"], _hm(y["at"])))
 
     def save(self):
         self.app.life.save_player()
@@ -113,16 +139,173 @@ class Planner:
             raise ValueError("その時刻は%sとの約束があります" % self.app.chars.get(x["cid"], {}).get("name", ""))
         item = dict(self._norm(b), id=uuid.uuid4().hex[:8], date=date, at=at)
         p = self.rec()
+        replace = self._real(p, replace, now)
+        if not any(y["date"] == date and y["id"] != replace for y in p["items"]):
+            self._fill(p, date, now)               # その日の最初の予定: まず行動パターンを写して, その時刻を上書きする
         p["items"] = sorted([y for y in p["items"] if not (y["date"] == date and y["at"] == at) and y["id"] != replace] + [item],
                             key=lambda y: (y["date"], _hm(y["at"])))
         self.save()
         return self.view(now)
 
+    def _real(self, p, iid, now=None):
+        """画面の行の id: まだ写していない日の行動パターンの行 (r:日付:時刻) なら, その日を写して, 写した行の id に."""
+        if not (isinstance(iid, str) and iid.startswith("r:")):
+            return iid
+        _, date, at = iid.split(":", 2)
+        if not any(y["date"] == date for y in p["items"]):
+            self._fill(p, date, now)
+        return next((y["id"] for y in p["items"] if y["date"] == date and y["at"] == at), None)
+
     def remove(self, iid, now=None):
         p = self.rec()
-        p["items"] = [x for x in p["items"] if x["id"] != iid]
+        iid = self._real(p, iid, now)
+        x = next((y for y in p["items"] if y["id"] == iid), None)
+        # 挿入した予定を消すときは, あとの「戻る」行も (戻る行だけ消したら, 挿入した予定が次まで続く)
+        p["items"] = [y for y in p["items"] if y["id"] != iid and not (x and x.get("arrive") and y.get("of") == iid)]
         self.save()
         return self.view(now)
+
+    # ------------------------------------------------------------------ 挿入
+    RESUME_MIN = 30          # 戻ってからの残りがこれより短ければ, 戻らずに次の予定へ (分)
+
+    def _where(self, b):
+        """その予定のあいだ, いる所 (家でのことなら家)."""
+        return (self.app.offline._dest(b) if b else None) or HOME_ME
+
+    def leg_min(self, a, b, how, t):
+        """a → b の移動の見込み (分. 揺らぎなし). 決めた行き方ができなければおまかせ, それも無理ならタクシー (閉じていた間と同じ順)."""
+        if a == b:
+            return 0.0, None
+        geo = self.app.geo
+        for h in ([how] if how else []) + [None, "taxi"]:
+            try:
+                lg = geo.leg(a, b, h, t, rand=False)
+                return float(lg["min"]), lg
+            except ValueError:
+                continue
+        return 0.0, None
+
+    def depart(self, frm, b, t_arr):
+        """着く時刻 t_arr に間に合う出る時刻 (見込み): 出る時刻で引き直して, 一度詰める (電車・バスは時刻で変わる)."""
+        to = self._where(b)
+        m, _ = self.leg_min(frm, to, b.get("go"), t_arr - 1800)
+        m2, lg = self.leg_min(frm, to, b.get("go"), t_arr - m * 60)
+        return t_arr - max(m, m2) * 60, lg
+
+    def insert(self, date, at, dur, b, now=None, dry=False):
+        """予定の挿入: date の at に (行き先に) 着いて, dur 分してから, その時刻にしていたことへ戻る.
+        行き帰りの移動は, 閉じていた間に実際にいる所から決める (着く時刻から逆算して出る). 入れる前の下見 (dry) では, その日の流れを
+        移動つきで返す. 決め事: 戻ってからの残りが RESUME_MIN 分より短ければ戻らずに次の予定へ / 終わりまでにある予定は上書き /
+        出る時刻がもう過ぎていれば入れられない / 約束・試験にかかれば入れられない / 日をまたいでは入れられない."""
+        now = now or time.time()
+        self.purge(now)
+        if date not in self.dates(now):
+            raise ValueError("その日の予定はまだ組めません（%d日先まで）" % self.horizon_days())
+        try:
+            t_arr = datetime.strptime("%s %s" % (date, at), "%Y-%m-%d %H:%M").timestamp()
+            dur = int(dur)
+        except (ValueError, TypeError):
+            raise ValueError("時刻か長さが違います")
+        if dur < 15:
+            raise ValueError("長さは 15 分から入れられます")
+        end_day = (datetime.strptime(date, "%Y-%m-%d") + timedelta(days=1)).timestamp()
+        t_end = t_arr + dur * 60
+        if t_end > end_day:
+            raise ValueError("日をまたいでは入れられません（%s までに終わるように）" % "24:00")
+        item = dict(self._norm(b), id=uuid.uuid4().hex[:8], date=date, at=at, arrive=True,
+                    end=datetime.fromtimestamp(t_end).strftime("%H:%M") if t_end < end_day else "24:00")
+        p = self.rec()
+        items = [dict(y) for y in p["items"] if y["date"] == date]
+        if not items:                              # まだ写していない日: 行動パターンを写したものから
+            tmp = {"items": []}
+            self._fill(tmp, date, now)
+            items = tmp["items"]
+        items.sort(key=lambda y: _hm(y["at"]))
+        before = [y for y in items if self.item_t(y) <= t_arr]
+        cur = before[-1] if before else None       # 着く時刻にしていたこと (A)
+        frm = self._where(cur)
+        t_dep, lg_go = self.depart(frm, item, t_arr)
+        if t_dep < now:
+            raise ValueError("出る時刻（%s ごろ）がもう過ぎています" % datetime.fromtimestamp(t_dep).strftime("%H:%M"))
+        for a in self.app.appoint.all():
+            if a["status"] in ("set", "waiting") and a["t"] - APPOINT_LEAD < t_end and a["t"] + APPOINT_SPAN > t_dep:
+                raise ValueError("%sとの約束（%s）にかかります。約束が先です" % (
+                    self.app.chars.get(a["cid"], {}).get("name", ""), datetime.fromtimestamp(a["t"]).strftime("%H:%M")))
+        from .quals import EXAM_H, QUALS
+        for qid, ap in self.app.quals.rec()["apps"].items():
+            if ap.get("status") not in ("applied", "taken") or qid not in QUALS:
+                continue
+            d = datetime.fromisoformat(ap["exam"])
+            if d.replace(hour=EXAM_H[0]).timestamp() < t_end and d.replace(hour=EXAM_H[1]).timestamp() > t_dep:
+                raise ValueError("%sの試験（%d〜%d時）にかかります" % (QUALS[qid]["label"], EXAM_H[0], EXAM_H[1]))
+        notes = []
+        inside = [y for y in items if t_arr <= self.item_t(y) < t_end]          # 上書きされて消える予定 (着く時刻ちょうども)
+        after = [y for y in items if self.item_t(y) >= t_end]
+        back_to = (inside[-1] if inside else cur)  # 終わる時刻にしていたはずのこと (A か, 上書きした最後の予定)
+        resume = None
+        if back_to and not (after and after[0]["at"] == item["end"]):
+            nxt_t = self.item_t(after[0]) if after else end_day
+            m, _ = self.leg_min(self._where(item), self._where(back_to), back_to.get("go"), t_end)
+            left = (nxt_t - t_end) / 60.0 - m
+            if left >= self.RESUME_MIN:
+                resume = dict({k: v for k, v in back_to.items() if k in ("do", "place", "how", "skill", "go")},
+                              id=uuid.uuid4().hex[:8], date=date, at=item["end"], of=item["id"], resume=True)
+            else:
+                notes.append("戻っても%sは%d分ほどしかないので、戻らずに%s" % (
+                    self.label(back_to), max(0, round(left)), "次の予定へ向かいます" if after else "その日を終えます"))
+        if cur and t_dep < self.item_t(cur):
+            notes.append("出る時刻（%s ごろ）が%s（%s）より前なので、%sはせずに、その前から出ます" % (
+                datetime.fromtimestamp(t_dep).strftime("%H:%M"), self.label(cur), cur["at"], self.label(cur)))
+        new = [y for y in items if y not in inside] + [item] + ([resume] if resume else [])
+        new.sort(key=lambda y: _hm(y["at"]))
+        res = {"rows": self.day_rows_of(new, date), "removed": [dict(at=y["at"], label=self.label(y)) for y in inside],
+               "depart": datetime.fromtimestamp(t_dep).strftime("%H:%M"), "notes": notes,
+               "go": {"how": lg_go["how"], "min": round(lg_go["min"]), "fare": lg_go["fare"]} if lg_go else None}
+        if dry:
+            return res
+        p["items"] = sorted([y for y in p["items"] if y["date"] != date] + new, key=lambda y: (y["date"], _hm(y["at"])))
+        self.save()
+        out = self.view(now)
+        out["inserted"] = res
+        return out
+
+    def day_rows_of(self, items, date):
+        """その日の流れ (画面の表): 予定の行と, あいだの移動の見込み (行き先が変わるところ. 挿入した予定は着く時刻から逆算して出る)."""
+        rows, here, last = [], HOME_ME, None
+        items = sorted(items, key=lambda y: _hm(y["at"]))
+        for i, x in enumerate(items):
+            to = self._where(x)
+            t = self.item_t(x)
+            if to != here:
+                if x.get("arrive"):
+                    t_dep, lg = self.depart(here, x, t)
+                else:
+                    m, lg = self.leg_min(here, to, x.get("go"), t)
+                    t_dep = t
+                if lg and lg["min"] >= 1:
+                    # 並びは行き先の予定の前 (sort). 着く時刻から逆算して出るのが前の予定の始まりより前なら, 前の予定はしない
+                    if last is not None and x.get("arrive") and t_dep <= self.item_t(rows[last]):
+                        rows[last]["skip"] = True
+                    rows.append({"kind": "move", "at": datetime.fromtimestamp(t_dep).strftime("%H:%M"), "sort": x["at"],
+                                 "end": datetime.fromtimestamp(t_dep + lg["min"] * 60).strftime("%H:%M"),
+                                 "how": lg["how"], "min": round(lg["min"]), "fare": lg["fare"],
+                                 "from": here, "to": to})
+                here = to
+            rows.append(dict(x, kind="item", label=self.label(x), sort=x["at"]))
+            last = len(rows) - 1
+        return rows
+
+    def day_rows(self, date, now=None):
+        """画面に出すその日の流れ. まだ予定を入れていない日は, 行動パターンを写したときの形 (行の id は r:日付:時刻)."""
+        p = self.rec()
+        items = [y for y in p["items"] if y["date"] == date]
+        if items:
+            return self.day_rows_of(items, date), True
+        tmp = {"items": []}
+        self._fill(tmp, date, now)
+        for y in tmp["items"]:
+            y["id"] = "r:%s:%s" % (date, y["at"])
+        return self.day_rows_of(tmp["items"], date), False
 
     def set_fallback(self, items, now=None):
         self.rec()["fallback"] = [self._norm(b) for b in items or []][:8]
@@ -175,7 +358,11 @@ class Planner:
                   "at": datetime.fromtimestamp(x["t"]).strftime("%H:%M"), "name": self.app.chars.get(x["cid"], {}).get("name", ""),
                   "place": self.app.places.label(x["place"])}
                  for x in self.app.appoint.all() if x["status"] in ("set", "waiting") and x["t"] > now]
-        return {"items": [dict(x, label=self.label(x)) for x in p["items"]],
+        days = {}
+        for d in self.dates(now):
+            rows, planned = self.day_rows(d, now)
+            days[d] = {"rows": rows, "planned": planned}
+        return {"items": [dict(x, label=self.label(x)) for x in p["items"]], "days": days,
                 "fallback": [dict(x, label=self.label(x)) for x in p["fallback"]],
                 "auto": p["auto"], "dates": self.dates(now), "horizon": self.horizon_days(),
                 "skill": round(self.plan_skill(), 1), "appoints": appts,
@@ -192,7 +379,7 @@ class Planner:
             if t <= now and not x.get("noticed"):
                 x["noticed"] = True
                 changed = True
-                if now - t < 15 * 60:          # 閉じていた間に過ぎた分は, 戻ったときの報告に任せる
+                if now - t < 15 * 60 and not (x.get("copy") or x.get("resume")):    # 写した行動パターンの行は知らせない          # 閉じていた間に過ぎた分は, 戻ったときの報告に任せる
                     msg = "予定の時刻になった（%s %s）" % (x["at"], self.label(x))
                     self.app.solo.note("plan", msg, now)
                     out.append(msg)

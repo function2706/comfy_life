@@ -45,6 +45,7 @@ def main():
         def moves(go, place="mall"):
             P.rec()["items"] = []
             P.add(day, "11:00", dict({"do": "out", "place": place}, **({"go": go} if go else {})))
+            P.rec()["items"] = [x for x in P.rec()["items"] if not x.get("copy")]     # 写した行動パターンの行は外して, 入れた予定だけで確かめる
             L.player_state()["stamina"], L.player_state()["money"] = 100, 50000
             app.presence.rec()["pos"] = "home:me"
             rep = O.simulate(at(day, "10:50"), at(day, "13:30"))
@@ -52,10 +53,10 @@ def main():
 
         # ---- 1. 名前に行き方が付く. 違う値は捨てる
         P.add(day, "11:00", {"do": "out", "place": "mall", "go": "taxi"})
-        x = P.view()["items"][0]
+        x = next(y for y in P.view()["items"] if y["at"] == "11:00")
         assert x["go"] == "taxi" and x["label"].endswith("・タクシーで"), x
         P.add(day, "11:00", {"do": "out", "place": "mall", "go": "rocket"})
-        assert "go" not in P.rec()["items"][0], P.rec()["items"][0]
+        assert "go" not in next(y for y in P.rec()["items"] if y["at"] == "11:00")
         print("名前: OK |", x["label"])
 
         # ---- 2. 閉じていた間は, 決めた行き方で
@@ -84,6 +85,7 @@ def main():
         assert all(m["dep"] < goal for m in r["modes"].values())
         P.rec()["items"] = []
         P.add(day, dep, {"do": "out", "place": "aquarium", "go": "transit"})
+        P.rec()["items"] = [x for x in P.rec()["items"] if not x.get("copy")]     # 写した行動パターンの行は外して, 入れた予定だけで確かめる
         L.player_state()["stamina"], L.player_state()["money"] = 100, 50000
         app.presence.rec()["pos"] = "home:me"
         ev = (geo.EV_DELAY, geo.EV_JAM)

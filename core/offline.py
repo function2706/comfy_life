@@ -279,13 +279,22 @@ class Offline:
 
         sick_day = None                            # 体調が悪くて早退した日: その日はもう出かけず, 家で休む
 
+        dep_at = None                              # 次が挿入した予定 (着く時刻が決まっている): 逆算した出る時刻
         for (s, e, b), nb in _peek(source):
+            if b.get("arrive") and dep_at is not None:
+                s = min(s, dep_at)                # 着く時刻に間に合うように, 前の行動を切り上げて出る
+            dep_at = None
             if sick_day and datetime.fromtimestamp(s).date() == sick_day and b["do"] not in ("sleep", "meal", "rest", "exam", "appoint"):
                 # 以前は早退したあとも, 昼休みのあとの勤めにまた職場へ行き, 空き時間は研鑽などをしていた
                 b = {"do": "rest", "_sick": True}
             if is_near(b.get("place")):           # 「いちばん近い○○」: いまいる所 (出先か家) から近い, 開いている店に決める (A10)
                 b = dict(b, place=nearest(app, b["place"], back_leg[1] if back_leg else HOME_ME, max(s, t)))
             fixed = nb[0] if nb and nb[2]["do"] in ("exam", "appoint") else None     # 次が時刻の決まったこと (試験・約束): 残業はその前まで
+            if nb and nb[2].get("arrive") and not geo_mod.INSTANT:
+                # 次は着く時刻で入れた予定 (挿入): いまの行動の場所から逆算して出る. 仕事の途中でも抜ける (残業もその前まで)
+                dep_at, _ = app.planner.depart(self._dest(b) or HOME_ME, nb[2], nb[0])
+                e = max(min(e, dep_at), s)
+                fixed = dep_at if fixed is None else min(fixed, dep_at)
             # 出先にいるまま続ける: 同じ場所での次の行動 (昼休みのあとも職場) / 出先のすぐあとの食事 (近くで食べる)
             stay = bool(back_leg) and (self._dest(b) == back_leg[1] or (
                 b["do"] == "meal" and b.get("how") in ("out", "buy") and max(s, t) - t < 1800) or (
@@ -481,7 +490,7 @@ class Offline:
             why = None
             meta = {"orig": P.label(x), "at": x["at"]} if x else {"orig": None, "at": None}
             if kind == "plan":
-                b = {k: v for k, v in x.items() if k in ("do", "place", "how", "skill", "go")}
+                b = {k: v for k, v in x.items() if k in ("do", "place", "how", "skill", "go", "arrive")}
                 why = P.cannot(b, s, stamina_now())
                 if not why:
                     yield s, e, dict(b, _plan=dict(meta, src="plan", cut=self._cut(b, s, e, t1)))

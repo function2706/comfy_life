@@ -68,7 +68,8 @@ def main():
         rep = O.simulate(t0, t1)
         tl = rep["timeline"]
         first = tl[0]
-        assert first["plan"]["src"] == "fallback" and first["plan"]["why"] == "予定なし" and first["do"] == "practice", first
+        # 予定を入れた日は行動パターンを写すので, 最初の予定の前も行動パターンの続き (以前は「予定なし」で未指定時コマンドだった)
+        assert first["plan"]["src"] == "plan" and first["plan"]["orig"] == "寝る" and first["do"] == "sleep", first
         night = next(x for x in tl if x["plan"] and x["plan"].get("at") == "03:00")
         assert night["plan"]["src"] == "fallback" and "閉まっていた" in night["plan"]["why"] and night["do"] == "practice", night
         shop = next(x for x in tl if x["plan"] and x["plan"].get("at") == "09:00")
@@ -182,9 +183,99 @@ def main():
         P.set_auto(None, None)
         rep = O.simulate(at(tom, "15:00"), at(tom, "20:00"))
         assert rep and not any(t.get("plan") for t in rep["timeline"] if t["do"] != "appoint")
+        print("何も組んでいない日: OK")
+
+        copy_and_insert(app, at, tom, day3, now)
         print("ALL OK")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+def copy_and_insert(app, at, tom, day3, now):
+    """予定を入れた日は行動パターンを写す (時刻ごとの上書き) / 挿入 (着く時刻と長さ. 行き帰りの移動つき, 終わったら元へ) /
+    以前のセーブ (写していない) への一度だけの遡及 / まだ写していない日の行 (r:日付:時刻) の書き換え・消し."""
+    P, O = app.planner, app.offline
+    app.appoint.all()[:] = []
+    app.appoint.save()
+    wk = O.cfg()["days"][["mon", "tue", "wed", "thu", "fri", "sat", "sun"][datetime.strptime(tom, "%Y-%m-%d").weekday()]]
+    routine_at = [b["at"] for b in wk]
+    # 1. 1 つ入れると, その曜日の行動パターンを写してから, その時刻を上書き (以前は, その予定が日の終わりまで続いた)
+    P.rec()["items"] = []
+    P.add(tom, "14:00", {"do": "out", "place": "park"})
+    xs = [x for x in P.rec()["items"] if x["date"] == tom]
+    assert sorted(set(routine_at) | {"14:00"}) == [x["at"] for x in xs], [x["at"] for x in xs]
+    assert all(x.get("copy") for x in xs if x["at"] != "14:00") and not next(x for x in xs if x["at"] == "14:00").get("copy")
+    nxt = min(_m(a) for a in routine_at if _m(a) > _m("14:00"))
+    sl = [(s, e, k, x) for s, e, k, x in P.slots(at(tom, "14:00"), at(tom, "23:59")) if k == "plan"]
+    assert sl[0][3]["at"] == "14:00" and sl[0][1] == at(tom, "%02d:%02d" % divmod(nxt, 60)), "次の行動パターンの行で終わる"
+    print("写して上書き: OK", len(xs), "行")
+    # 2. まだ写していない日の行 (画面の r:日付:時刻): 消す・書き換えると, その日を写してから
+    rows, planned = P.day_rows(day3, now)
+    assert not planned and all(r["id"].startswith("r:") for r in rows if r["kind"] == "item")
+    r0 = next(r for r in rows if r["kind"] == "item" and r["at"] != "00:00")
+    P.remove(r0["id"])
+    ats = [x["at"] for x in P.rec()["items"] if x["date"] == day3]
+    assert r0["at"] not in ats and len(ats) == len([r for r in rows if r["kind"] == "item"]) - 1, ats
+    rows, planned = P.day_rows(day3, now)
+    assert planned
+    print("まだ写していない日の行: OK")
+    # 3. 挿入: 着く時刻と長さ. 終わったらその時刻にしていたことへ戻る (戻る行). 間の予定は上書き. 挿入を消すと戻る行も
+    P.rec()["items"] = []
+    P.add(tom, "10:00", {"do": "rest"})
+    P.add(tom, "16:00", {"do": "chores"})
+    # 10〜16 時は自分の予定だけに (写した行動パターンの昼ご飯などが, 挿入の終わりと重なると「戻る」行が要らなくなるので)
+    P.rec()["items"] = [x for x in P.rec()["items"] if not (x["date"] == tom and "10:00" < x["at"] < "16:00")]
+    pv = P.insert(tom, "11:00", 60, {"do": "out", "place": "mall"}, now=now, dry=True)
+    assert [x for x in P.rec()["items"] if x.get("arrive")] == [], "下見では入れない"
+    kinds = [(r["kind"], r["at"]) for r in pv["rows"]]
+    assert ("item", "11:00") in kinds and ("item", "12:00") in kinds, kinds
+    i_ins = kinds.index(("item", "11:00"))
+    assert pv["rows"][i_ins - 1]["kind"] == "move" and pv["rows"][i_ins - 1]["to"] == "mall", "行きの移動が前に"
+    back = next(r for r in pv["rows"] if r["kind"] == "item" and r["at"] == "12:00")
+    assert back["do"] == "rest" and back.get("resume"), back
+    P.insert(tom, "11:00", 60, {"do": "out", "place": "mall"}, now=now)
+    ins = next(x for x in P.rec()["items"] if x.get("arrive"))
+    assert ins["end"] == "12:00" and any(x.get("of") == ins["id"] for x in P.rec()["items"])
+    # 閉じていた間: 着く時刻から逆算して出る (家 → モールは時間がかかるので, 11 時より前に家を出る). 移動の時間を本当に使う
+    from core import geo as geo_mod
+    inst, geo_mod.INSTANT = geo_mod.INSTANT, False
+    try:
+        rep = O.simulate(at(tom, "10:00"), at(tom, "13:30"))
+    finally:
+        geo_mod.INSTANT = inst
+    tl = rep["timeline"]
+    go = next(x for x in tl if x["do"] == "move" and "モール" in x["text"] and x["t"] < at(tom, "11:00"))
+    mall = next(x for x in tl if x["do"] == "out")
+    assert go["t"] < at(tom, "11:00") - 60 and mall["t"] <= at(tom, "11:00") + 30 * 60, (go, mall)
+    assert any(x["do"] == "rest" and x["t"] >= at(tom, "12:00") for x in tl), "終わったら元の予定へ戻る"
+    P.remove(ins["id"])
+    assert not any(x.get("arrive") or x.get("of") for x in P.rec()["items"]), "挿入を消すと戻る行も"
+    # 長すぎる挿入: 間の予定は上書き (消える行を返す). 日をまたぐ・出る時刻が過ぎた・約束にかかるは入れられない
+    pv = P.insert(tom, "15:00", 120, {"do": "out", "place": "park"}, now=now, dry=True)
+    assert any(r["at"] == "16:00" for r in pv["removed"]), pv["removed"]
+    for args, word in (((tom, "23:00", 120), "日をまたいで"), ((tom, "00:10", 15), "過ぎて")):
+        try:
+            P.insert(args[0], args[1], args[2], {"do": "out", "place": "park"}, now=at(tom, "00:05") if word == "過ぎて" else now, dry=True)
+            raise AssertionError("入れられてしまった: " + word)
+        except ValueError as e:
+            assert word in str(e), e
+    # 戻ってからが短い (30 分未満): 戻らずに次の予定へ
+    pv = P.insert(tom, "15:00", 45, {"do": "out", "place": "park"}, now=now, dry=True)
+    assert any("戻らずに" in n for n in pv["notes"]) and not any(r.get("resume") for r in pv["rows"] if r["kind"] == "item"), pv["notes"]
+    print("挿入: OK", go["text"][:30])
+    # 4. 以前のセーブ (写していない): 一度だけ, 空いた時刻に写す (同じ時刻は予定のまま. 二度は写さない)
+    ps = app.life.player_state()
+    ps["plan"] = {"items": [{"id": "o1", "date": tom, "at": "14:00", "do": "out", "place": "park"}], "fallback": [], "auto": {"street": None, "reply": None}}
+    xs = [x for x in P.rec()["items"] if x["date"] == tom]
+    assert len(xs) == len(set(routine_at) | {"14:00"}) and next(x for x in xs if x["at"] == "14:00")["id"] == "o1"
+    n = len(P.rec()["items"])
+    assert len(P.rec()["items"]) == n and P.rec()["copied"] == 1
+    print("以前のセーブ: OK")
+
+
+def _m(hm):
+    h, m = hm.split(":")
+    return int(h) * 60 + int(m)
 
 
 if __name__ == "__main__":

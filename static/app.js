@@ -5401,16 +5401,19 @@ function planDest(b) {
   return null;
 }
 // 予定の経路の下見: その日時に家から出たら (時刻表どおり). 決めた行き方の目安と, 電車・バスの経路
-function planRouteBox(f) {
+function planRouteBox(f, P) {
   const to = planDest(f);
   if (!to || f.do === 'jog') return '';
+  // 出るのは, その日の直前の予定の行き先から (無ければ家. 到着時刻から決めるのと同じ)
+  const prev = ((P && P.items) || []).filter((x) => x.at < f.at && x.id !== S.planEdit).sort((a, b) => (a.at < b.at ? -1 : 1)).pop();
+  const from = (prev && planDest(prev)) || 'home:me';
   const [y, m, d] = f.date.split('-').map(Number), [hh, mm] = f.at.split(':').map(Number);
   const at = new Date(y, m - 1, d, hh, mm).getTime() / 1000;
-  const key = [to, at].join('|');
+  const key = [to, at, from].join('|');
   const R = S.planRoute && S.planRoute.key === key ? S.planRoute : null;
   if (!R) {
     S.planRoute = { key, res: null };
-    api('/api/route', { to, at, by: 'depart', from: 'home:me' }).then((res) => { if (S.planRoute.key === key) { S.planRoute.res = res; softRender(renderSoloTab); } })
+    api('/api/route', { to, at, by: 'depart', from }).then((res) => { if (S.planRoute.key === key) { S.planRoute.res = res; softRender(S.planDlg && S.planDlg.open ? drawPlan : renderSoloTab); } })
       .catch(() => { /* 下見なので */ });
     return h('div', { class: 'muted small' }, '経路を調べています…');
   }
@@ -5423,103 +5426,148 @@ function planRouteBox(f) {
   const rs = !want ? all : want === 'transit' ? all.filter((r) => r.key === 'route:0')
     : want === 'route:1' ? (all.filter((r) => r.key === 'route:1').length ? all.filter((r) => r.key === 'route:1') : all.filter((r) => r.key === 'route:0')) : [];
   return h('div', { class: 'plan-route' },
-    h('div', { class: 'muted small' }, `家から${md2(f.date)} ${f.at}に出たら（${mapName(to)}へ）:`,
+    h('div', { class: 'muted small' }, `${from === 'home:me' ? '家' : mapName(from)}から${md2(f.date)} ${f.at}に出たら（${mapName(to)}へ）:`,
       ...Object.entries(M).filter(([k]) => NAME[k] && !rail && (!want || want === k)).map(([k, x]) =>
         h('span', { style: 'margin-left:6px' }, `${NAME[k]} ${x.min}分${x.fare ? `・${x.fare}円` : ''}${x.ok ? '' : '（行けない）'}`))),
     rs.length ? routeList(rs, null) : rail ? h('div', { class: 'muted small' }, 'その時刻に使える電車・バスの経路がありません（閉じている間は、おまかせで行きます）') : '');
 }
 const md2 = (d) => { const [, m, dd] = d.split('-'); return `${+m}/${+dd}`; };
-// 到着時刻から決める: その日の直前の予定の行き先 (無ければ家) から, 到着時刻までに着く出発を調べ, 決めたらその時刻・行き方で予定に入れる
-function planArriveBox(f, P, add) {
-  const to = planDest(f);
-  if (!to || f.do === 'jog') return '';
-  const q = S.planArrive = S.planArrive && S.planArrive.to === to && S.planArrive.date === f.date ? S.planArrive : { to, date: f.date, at: '', res: null };
-  const [y, m, d] = f.date.split('-').map(Number);
-  const prev = (P.items || []).filter((x) => x.date === f.date && planDest(x) && (!q.at || x.at < q.at)).sort((a, b) => (a.at < b.at ? -1 : 1)).pop();
-  const from = prev ? planDest(prev) : 'home:me';
-  const tm = h('input', { type: 'time', value: q.at, onchange: (ev) => { q.at = ev.target.value; } });
-  const run = async () => {
-    if (!q.at) { toast('着きたい時刻を入れてください', 'err'); return; }
-    const [hh, mm] = q.at.split(':').map(Number);
-    try { q.res = await api('/api/route', { to, at: new Date(y, m - 1, d, hh, mm).getTime() / 1000, by: 'arrive', from }); q.from = from; } catch (e) { toast(e.message, 'err'); }
-    renderSoloTab();
-  };
-  const hm = (t) => new Date(t * 1000).toTimeString().slice(0, 5);
-  const pick = (dep, go) => {
-    if (new Date(dep * 1000).toDateString() !== new Date(y, m - 1, d).toDateString()) { toast('前の日に出ることになるので、その日の予定には入れられません', 'err'); return; }
-    add(hm(dep), go);
-  };
-  const R = q.res;
-  const NAME = { walk: '🚶 歩いて', bike: '🚲 自転車で', car: '🚗 車で', taxi: '🚕 タクシーで' };
-  return h('div', { class: 'plan-route' },
-    h('div', { class: 'row small', style: 'gap:6px;align-items:center;flex-wrap:wrap' },
-      h('span', { class: 'muted' }, `到着時刻から決める（${mapName(from)}から${mapName(to)}へ）:`), tm, h('span', { class: 'muted' }, 'までに着く'),
-      h('button', { class: 'btn small', onclick: run }, '🔍 調べる')),
-    R ? [R.note ? h('div', { class: 'small' }, R.note) : '',
-      ...(R.routes || []).map((r) => h('div', {}, routeList([r], null),
-        h('button', { class: 'btn small primary', disabled: S.busy, onclick: () => pick(r.dep, r.key === 'route:1' ? 'route:1' : 'transit') }, `この電車・バスで ${hm(r.dep)} に出る予定にする`))),
-      ...Object.entries(R.modes || {}).filter(([k]) => NAME[k]).map(([k, x]) => h('div', { class: 'row small', style: 'gap:6px;align-items:center' },
-        h('span', {}, `${NAME[k]} ${x.min}分${x.fare ? `・${x.fare}円` : ''}（${hm(x.dep)}に出る）`),
-        h('button', { class: 'btn small', disabled: S.busy, onclick: () => pick(x.dep, k) }, 'この行き方で予定にする')))] : '');
-}
 const CHORE_PARTS = [['', '全部'], ['mess', '部屋の片付け'], ['dishes', '洗い物'], ['laundry', '洗濯'], ['trash', 'ゴミ出し']];
 const STREET_POLICY = [['', '無難に（会釈・通り過ぎる）'], ['chat', '応じて立ち話する'], ['nod', '軽く会釈する'], ['decline', '急いでいると断る']];
 const REPLY_POLICY = [['', '返さない（あとで手で返す）'], ['cheerful', '明るく乗る'], ['expand', '話を広げる'], ['worry', '心配する'], ['tease', 'からかう'], ['curt', '素っ気なく']];
+// 予定の欄 (「一人で」タブ): 件数と開くボタンだけ. 組むのは専用の画面 (openPlan) で
 function planSection(v) {
   const P = v.plan;
   if (!P) return null;
-  const redraw = () => renderSoloTab();
-  const f = S.planForm = S.planForm || { date: P.dates[1] || P.dates[0], at: '09:00', do: 'out', place: 'supermarket' };
-  if (S.planEdit && !P.items.some((y) => y.id === S.planEdit)) S.planEdit = null;      // 書き換え中の予定が消えた (過ぎた・消した)
-  const editing = !!S.planEdit;
-  if (!P.dates.includes(f.date)) f.date = P.dates[0];
-  const fb = S.fbForm = S.fbForm || { do: 'rest' };
+  if (S.planDlg && S.planDlg.open) drawPlan();
+  const n = P.items.filter((x) => !x.copy && !x.resume).length;
+  return h('div', { class: 'cat' }, h('div', { class: 'cat-title' }, '🗓 予定（画面を閉じている間）'),
+    h('div', { class: 'cmds' }, h('button', { class: 'cmd', onclick: () => openPlan(), title: `${P.horizon}日先まで、その日の流れを見ながら組めます` },
+      h('span', { class: 'ic' }, '🗓'), h('span', {}, '予定を組む'), n ? h('small', { class: 'muted' }, `${n}件`) : null)));
+}
+function openPlan() {
+  if (!S.planDlg) { S.planDlg = h('dialog', { class: 'modal plan-dlg' }); document.body.append(S.planDlg); }
+  drawPlan();
+  if (!S.planDlg.open) S.planDlg.showModal();
+}
+const PLAN_HOW = { walk: '🚶 歩いて', run: '🏃 走って', bike: '🚲 自転車で', car: '🚗 車で', transit: '🚃 電車・バスで', taxi: '🚕 タクシーで' };
+const PLAN_DUR = [15, 30, 45, 60, 90, 120, 180, 240, 300, 360];
+const planDurLabel = (m) => (m < 60 ? `${m}分` : `${Math.floor(m / 60)}時間${m % 60 ? '半' : ''}`);
+// 予定の画面: 左にその日の流れ (行動パターンを写した行・挿入・移動の見込み・約束), 右に組む欄 (挿入する / 置き換える / 未指定時 / 自動の応答)
+function drawPlan() {
+  const dlg = S.planDlg;
+  const P = (S.view || {}).plan;
+  if (!dlg || !P) return;
+  const redraw = () => softRender(drawPlan);
   const md = (d) => { const [, m, dd] = d.split('-'); return `${+m}/${+dd}`; };
+  const wd = (d) => '日月火水木金土'[new Date(d + 'T00:00').getDay()];
+  const day = S.planDay = P.dates.includes(S.planDay) ? S.planDay : (P.dates[1] || P.dates[0]);
+  const D = (P.days || {})[day] || { rows: [], planned: false };
+  const mode = S.planMode = S.planMode || 'insert';
+  const f = S.planForm = S.planForm || { at: '09:00', do: 'out', place: 'supermarket' };
+  const g = S.planIns = S.planIns || { at: '14:00', dur: 60, do: 'out', place: 'supermarket' };
+  if (S.planEdit && !D.rows.some((y) => y.id === S.planEdit)) S.planEdit = null;      // 書き換え中の行が消えた (過ぎた・消した・日を替えた)
+  const fb = S.fbForm = S.fbForm || { do: 'rest' };
   const call = async (path, body) => { if (S.busy) return false; S.busy = true; let ok = false; try { await api(path, body); ok = true; } catch (e) { toast(e.message, 'err'); } finally { S.busy = false; await refresh(); } return ok; };
-  const [apLead, apSpan] = P.appoint_block || [30, 120];      // サーバと同じ幅 (planner.appoint_at: 約束の 30 分前〜2 時間後). 以前は前後 150 分で, 約束のかなり前から入れられなかった
-  const clash = P.appoints.find((a) => {
-    const d = (+f.at.slice(0, 2) * 60 + +f.at.slice(3)) - (+a.at.slice(0, 2) * 60 + +a.at.slice(3));
-    return a.date === f.date && d >= -apLead && d < apSpan;
-  });
-  const byDate = P.dates.map((d) => [d, P.items.filter((x) => x.date === d), P.appoints.filter((a) => a.date === d)]);
   const order = (i, dir) => { const xs = P.fallback.map((x) => ({ do: x.do, place: x.place, how: x.how, skill: x.skill, go: x.go })); const j = i + dir; if (j < 0 || j >= xs.length) return; [xs[i], xs[j]] = [xs[j], xs[i]]; call('/api/plan/fallback', { items: xs }); };
-  return h('details', { class: 'cat plan', open: !!S.planOpen, ontoggle: (ev) => { S.planOpen = ev.target.open; } },
-    h('summary', { class: 'cat-title' }, `🗓 予定（画面を閉じている間）${P.items.length ? `　${P.items.length}件` : ''}`),
-    h('p', { class: 'hint' }, `${P.horizon}日先まで組めます（段取りのスキル ${P.skill}。上がると先まで）。予定のコマンドができなければ、未指定時コマンドを上から順に、それもできなければ設定の行動パターン。予定を組んでいない日は設定の行動パターンどおり、予定を組んだ日も仕事・アルバイトの時間は働きます。約束の時刻は約束が先です。画面を開いているときは、時刻になっても知らせるだけです。`),
-    ...byDate.map(([d, xs, as]) => (xs.length || as.length) ? h('div', { class: 'plan-day' }, h('b', {}, md(d)),
-      ...as.map((a) => h('div', { class: 'plan-row muted' }, `📅 ${a.at} ${a.name}との約束（${a.place}）`)),
-      ...xs.map((x) => h('div', { class: 'plan-row' + (S.planEdit === x.id ? ' editing' : '') }, h('span', {}, `${x.at} ${x.label}`),
-        h('span', {}, h('button', { class: 'btn small ghost', disabled: S.busy, title: '下の欄に読み込んで書き換える',
-          onclick: () => { S.planEdit = x.id; S.planForm = { date: x.date, at: x.at, do: x.do, place: x.place, how: x.how, skill: x.skill, go: x.go }; redraw(); } }, '✎'),
-        h('button', { class: 'btn small ghost danger', disabled: S.busy, onclick: () => { if (S.planEdit === x.id) S.planEdit = null; call('/api/plan/remove', { id: x.id }); } }, '×'))))) : ''),
-    h('div', { class: 'row plan-form', style: 'flex-wrap:wrap;gap:6px' },
-      h('select', { onchange: (ev) => { f.date = ev.target.value; redraw(); } }, P.dates.map((d, i) => h('option', { value: d, selected: d === f.date }, `${md(d)}${i === 0 ? '（今日）' : i === 1 ? '（明日）' : ''}`))),
-      h('input', { type: 'time', value: f.at, onchange: (ev) => { f.at = ev.target.value; redraw(); } }), ...commandPicker(f, redraw),
-      h('button', { class: 'btn small primary', disabled: S.busy || !!clash, why: clash ? `${clash.at}に${clash.name}との約束があります` : '', title: clash ? `${clash.at}に${clash.name}との約束があります` : '',
-        onclick: async () => { const rep = editing ? S.planEdit : undefined;
-          if (await call('/api/plan/add', { date: f.date, at: f.at, replace: rep, item: { do: f.do, place: f.place, how: f.how, skill: f.skill, go: f.go } }) && rep) { S.planEdit = null; redraw(); } } }, editing ? '✔ 書き換える' : '＋予定に足す'),
-      editing ? h('button', { class: 'btn small ghost', onclick: () => { S.planEdit = null; redraw(); } }, 'やめる') : ''),
-    clash ? h('div', { class: 'muted small' }, `⚠ ${clash.at}に${clash.name}との約束（${clash.place}）があります。約束が先です`) : '',
-    planRouteBox(f),
-    planArriveBox(f, P, async (at, go) => {
-      const rep = editing ? S.planEdit : undefined;
-      if (await call('/api/plan/add', { date: f.date, at, replace: rep, item: { do: f.do, place: f.place, how: f.how, skill: f.skill, go } })) {
-        toast(`${at} に出る予定を入れました`, 'ok'); S.planEdit = null; f.at = at; f.go = go; S.planArrive = null; redraw();
-      }
-    }),
-    h('div', { class: 'sect' }, '未指定時コマンド（上から順に）'),
-    ...P.fallback.map((x, i) => h('div', { class: 'plan-row' }, h('span', {}, `${i + 1}. ${x.label}`),
-      h('span', {}, h('button', { class: 'btn small ghost', onclick: () => order(i, -1) }, '↑'), h('button', { class: 'btn small ghost', onclick: () => order(i, 1) }, '↓'),
-        h('button', { class: 'btn small ghost danger', onclick: () => call('/api/plan/fallback', { items: P.fallback.filter((_, j) => j !== i).map((y) => ({ do: y.do, place: y.place, how: y.how, skill: y.skill, go: y.go })) }) }, '×')))),
-    h('div', { class: 'row', style: 'flex-wrap:wrap;gap:6px' }, ...commandPicker(fb, redraw),
-      h('button', { class: 'btn small', disabled: S.busy, onclick: () => call('/api/plan/fallback', { items: P.fallback.map((y) => ({ do: y.do, place: y.place, how: y.how, skill: y.skill, go: y.go })).concat([{ do: fb.do, place: fb.place, how: fb.how, skill: fb.skill, go: fb.go }]) }) }, '＋足す')),
-    h('div', { class: 'sect' }, '自動の応答（閉じている間）'),
-    h('p', { class: 'hint' }, 'その場にいないので、手で選ぶより効き目は弱く、相手の様子を読み違えることもあります。'),
-    h('div', { class: 'row', style: 'flex-wrap:wrap;gap:6px' },
-      h('label', { class: 'small' }, '出先でばったり ', h('select', { onchange: (ev) => call('/api/plan/auto', { street: ev.target.value, reply: P.auto.reply || '' }) },
-        STREET_POLICY.map(([k, l]) => h('option', { value: k, selected: (P.auto.street || '') === k }, l)))),
-      h('label', { class: 'small' }, '届いたメッセージ ', h('select', { onchange: (ev) => call('/api/plan/auto', { street: P.auto.street || '', reply: ev.target.value }) },
-        REPLY_POLICY.map(([k, l]) => h('option', { value: k, selected: (P.auto.reply || '') === k }, l))))));
+  const pick = (x) => { S.planEdit = x.id; S.planMode = 'replace'; S.planForm = { at: x.at, do: x.do, place: x.place, how: x.how, skill: x.skill, go: x.go }; S.planPreview = null; redraw(); };
+  const insAt = (x) => { S.planMode = 'insert'; g.at = x.at; S.planPreview = null; redraw(); };
+  // 左: その日の流れ
+  const appts = P.appoints.filter((a) => a.date === day).map((a) => ({ kind: 'appoint', at: a.at, label: `${a.name}との約束（${a.place}）` }));
+  // 並び: 移動は行き先の予定の前 (sort). 約束はその時刻に
+  const rows = [...D.rows, ...appts.map((a) => Object.assign(a, { sort: a.at }))].sort((a, b) => (a.sort < b.sort ? -1 : a.sort > b.sort ? 1 : (a.kind === 'move' ? -1 : 1)));
+  const tag = (x) => [x.arrive ? h('span', { class: 'plan-tag ins' }, '挿入') : x.resume ? h('span', { class: 'plan-tag' }, '戻る')
+    : x.copy ? h('span', { class: 'plan-tag dim' }, '行動パターン') : h('span', { class: 'plan-tag mine' }, '予定'),
+  x.skip ? h('span', { class: 'plan-tag warn', title: '次の挿入に間に合うように出るので、この予定はしません' }, '出かけるのでしない') : ''];
+  const rowEl = (x, live) => {
+    if (x.kind === 'move') {
+      return h('div', { class: 'plan-row move' }, h('span', { class: 'plan-at' }, `${x.at}〜${x.end}`),
+        h('span', { class: 'plan-what' }, `${PLAN_HOW[x.how] || x.how} ${x.min}分${x.fare ? `・${x.fare}円` : ''}（${mapName(x.from)} → ${mapName(x.to)}）`));
+    }
+    if (x.kind === 'appoint') return h('div', { class: 'plan-row appoint' }, h('span', { class: 'plan-at' }, x.at), h('span', { class: 'plan-what' }, `📅 ${x.label}`));
+    const at = h('span', { class: 'plan-at' }, x.end ? `${x.at}〜${x.end}` : x.at), what = h('span', { class: 'plan-what' }, x.label, ' ', tag(x));
+    if (!live) return h('div', { class: 'plan-row' }, at, what);
+    return h('div', { class: 'plan-row pickable' + (S.planEdit === x.id ? ' editing' : ''), onclick: () => pick(x), title: 'クリックで右の欄に読み込んで書き換える' }, at, what,
+      h('span', { class: 'plan-btns' },
+        h('button', { class: 'btn small ghost', disabled: S.busy, title: 'この時刻に着くように挿入する', onclick: (ev) => { ev.stopPropagation(); insAt(x); } }, '＋挿入'),
+        h('button', { class: 'btn small ghost danger', disabled: S.busy, title: '消す（前の行がこの時刻まで続きます）',
+          onclick: (ev) => { ev.stopPropagation(); if (S.planEdit === x.id) S.planEdit = null; call('/api/plan/remove', { id: x.id }); } }, '×')));
+  };
+  const left = h('div', { class: 'plan-left' },
+    h('div', { class: 'plan-days' }, P.dates.map((d, i) => h('button', { class: 'btn' + (d === day ? ' primary' : ' ghost'),
+      onclick: () => { S.planDay = d; S.planEdit = null; S.planPreview = null; redraw(); } },
+      `${md(d)}（${wd(d)}）${i === 0 ? '今日' : i === 1 ? '明日' : ''}`))),
+    h('div', { class: 'hint' }, D.planned ? 'この日は予定を組んであります。行をクリックすると右の欄で書き換えられます。移動の行は見込みです。'
+      : 'この日はまだ行動パターンどおりです。行を書き換える・消す・挿入すると、その曜日の行動パターンを写してから変えます。'),
+    h('div', { class: 'plan-list' }, rows.map((x) => rowEl(x, true))));
+  // 右: 組む欄
+  const tab = (id, label) => h('button', { class: 'btn' + (mode === id ? ' primary' : ' ghost'), onclick: () => { S.planMode = id; S.planPreview = null; redraw(); } }, label);
+  let body;
+  if (mode === 'insert') {
+    const key = JSON.stringify([day, g]);
+    const pv = S.planPreview && S.planPreview.key === key ? S.planPreview : null;
+    const req = () => ({ date: day, at: g.at, dur: +g.dur, item: { do: g.do, place: g.place, how: g.how, skill: g.skill, go: g.go } });
+    const reset = () => { S.planPreview = null; redraw(); };
+    body = [h('p', { class: 'hint' }, '着く時刻と長さを決めて、その間だけ別のことを入れます。行き帰りの移動は自動で入り、終わったら元の予定に戻ります（戻っても 30 分ないときは、そのまま次の予定へ）。仕事の途中でも抜けられます。'),
+      h('div', { class: 'plan-fields' },
+        h('label', {}, '着く時刻 ', h('input', { type: 'time', value: g.at, onchange: (ev) => { g.at = ev.target.value; reset(); } })),
+        h('label', {}, '長さ ', h('select', { onchange: (ev) => { g.dur = +ev.target.value; reset(); } },
+          PLAN_DUR.map((m) => h('option', { value: m, selected: +g.dur === m }, planDurLabel(m)))))),
+      h('div', { class: 'plan-fields' }, ...commandPicker(g, reset)),
+      h('div', { class: 'row', style: 'gap:8px;margin-top:10px' },
+        h('button', { class: 'btn', disabled: S.busy, onclick: async () => {
+          try { S.planPreview = { key, res: await api('/api/plan/insert', Object.assign(req(), { dry: true })) }; } catch (e) { S.planPreview = { key, err: e.message }; }
+          redraw(); } }, '🔍 下見する'),
+        h('button', { class: 'btn primary', disabled: S.busy || !(pv && pv.res), title: pv && pv.res ? '' : '先に下見してください',
+          onclick: async () => { const dep = pv.res.depart; if (await call('/api/plan/insert', req())) { toast(`${g.at} に着くように入れました（${dep} ごろ出る）`, 'ok'); S.planPreview = null; redraw(); } } }, '✔ この形で入れる')),
+      pv && pv.err ? h('div', { class: 'plan-warn' }, `⚠ ${pv.err}`) : '',
+      pv && pv.res ? h('div', { class: 'plan-preview' },
+        h('div', {}, h('b', {}, `${pv.res.depart} ごろ出ます`), pv.res.go ? `（${PLAN_HOW[pv.res.go.how] || pv.res.go.how} ${pv.res.go.min}分${pv.res.go.fare ? `・${pv.res.go.fare}円` : ''}）` : ''),
+        ...pv.res.notes.map((n) => h('div', { class: 'plan-warn' }, `⚠ ${n}`)),
+        pv.res.removed.length ? h('div', { class: 'plan-warn' }, `⚠ 上書きされて消える行: ${pv.res.removed.map((r) => `${r.at} ${r.label}`).join('、')}`) : '',
+        h('div', { class: 'muted small', style: 'margin-top:6px' }, '入れたあとのその日の流れ（見込み）:'),
+        h('div', { class: 'plan-list' }, pv.res.rows.map((x) => rowEl(x, false)))) : ''];
+  } else if (mode === 'replace') {
+    const editing = !!S.planEdit;
+    const [apLead, apSpan] = P.appoint_block || [30, 120];
+    const clash = P.appoints.find((a) => { const d = (+f.at.slice(0, 2) * 60 + +f.at.slice(3)) - (+a.at.slice(0, 2) * 60 + +a.at.slice(3)); return a.date === day && d >= -apLead && d < apSpan; });
+    body = [h('p', { class: 'hint' }, editing ? '左で選んだ行を書き換えます。出かける予定の時刻は出る時刻で、次の行の時刻まで続きます。'
+      : 'その時刻からすることを入れます（同じ時刻の行は上書き）。次の行の時刻まで続きます。左の行をクリックすると、その行を書き換えられます。'),
+      h('div', { class: 'plan-fields' }, h('label', {}, '時刻 ', h('input', { type: 'time', value: f.at, onchange: (ev) => { f.at = ev.target.value; redraw(); } }))),
+      h('div', { class: 'plan-fields' }, ...commandPicker(f, redraw)),
+      clash ? h('div', { class: 'plan-warn' }, `⚠ ${clash.at}に${clash.name}との約束（${clash.place}）があります。約束が先です`) : '',
+      h('div', { class: 'row', style: 'gap:8px;margin-top:10px' },
+        h('button', { class: 'btn primary', disabled: S.busy || !!clash, onclick: async () => {
+          const rep = editing ? S.planEdit : undefined;
+          if (await call('/api/plan/add', { date: day, at: f.at, replace: rep, item: { do: f.do, place: f.place, how: f.how, skill: f.skill, go: f.go } })) { S.planEdit = null; redraw(); } } },
+        editing ? '✔ 書き換える' : '＋入れる'),
+        editing ? h('button', { class: 'btn ghost', onclick: () => { S.planEdit = null; redraw(); } }, 'やめる') : ''),
+      planRouteBox(Object.assign({ date: day }, f), { items: D.rows.filter((x) => x.kind === 'item') })];
+  } else if (mode === 'fallback') {
+    body = [h('p', { class: 'hint' }, '予定のコマンドができなかったとき（閉まっていた・お金や体力が足りない・時間外など）に、上から順に試します。どれもできなければ設定の行動パターン、それもできなければ家で過ごします。'),
+      ...P.fallback.map((x, i) => h('div', { class: 'plan-row' }, h('span', { class: 'plan-what' }, `${i + 1}. ${x.label}`),
+        h('span', { class: 'plan-btns' }, h('button', { class: 'btn small ghost', onclick: () => order(i, -1) }, '↑'), h('button', { class: 'btn small ghost', onclick: () => order(i, 1) }, '↓'),
+          h('button', { class: 'btn small ghost danger', onclick: () => call('/api/plan/fallback', { items: P.fallback.filter((_, j) => j !== i).map((y) => ({ do: y.do, place: y.place, how: y.how, skill: y.skill, go: y.go })) }) }, '×')))),
+      h('div', { class: 'plan-fields' }, ...commandPicker(fb, redraw),
+        h('button', { class: 'btn small', disabled: S.busy, onclick: () => call('/api/plan/fallback', { items: P.fallback.map((y) => ({ do: y.do, place: y.place, how: y.how, skill: y.skill, go: y.go })).concat([{ do: fb.do, place: fb.place, how: fb.how, skill: fb.skill, go: fb.go }]) }) }, '＋足す'))];
+  } else {
+    body = [h('p', { class: 'hint' }, 'その場にいないので、手で選ぶより効き目は弱く、相手の様子を読み違えることもあります。'),
+      h('div', { class: 'plan-fields' },
+        h('label', {}, '出先でばったり ', h('select', { onchange: (ev) => call('/api/plan/auto', { street: ev.target.value, reply: P.auto.reply || '' }) },
+          STREET_POLICY.map(([k, l]) => h('option', { value: k, selected: (P.auto.street || '') === k }, l))))),
+      h('div', { class: 'plan-fields' },
+        h('label', {}, '届いたメッセージ ', h('select', { onchange: (ev) => call('/api/plan/auto', { street: P.auto.street || '', reply: ev.target.value }) },
+          REPLY_POLICY.map(([k, l]) => h('option', { value: k, selected: (P.auto.reply || '') === k }, l)))))];
+  }
+  const right = h('div', { class: 'plan-right' }, h('div', { class: 'plan-tabs' },
+    tab('insert', '⤵ 挿入する'), tab('replace', '✎ 置き換える'), tab('fallback', '未指定時コマンド'), tab('auto', '自動の応答')), ...body);
+  const marks = scrollMarks();            // 30 秒ごとの描き直しでも, 左右の欄のスクロール位置を残す (tools/test_focus_keep.py)
+  dlg.replaceChildren(
+    h('div', { class: 'modal-head' }, h('b', {}, '🗓 予定（画面を閉じている間）'),
+      h('span', { class: 'muted small' }, `${P.horizon}日先まで（段取りのスキル ${P.skill}）。約束の時刻は約束が先。画面を開いている間は、時刻になっても知らせるだけです。`),
+      h('button', { class: 'btn small ghost', style: 'margin-left:auto', onclick: () => dlg.close() }, '✕ 閉じる')),
+    h('div', { class: 'plan-body' }, left, right));
+  scrollBack(marks);
 }
 
 function routineEditor(days) {

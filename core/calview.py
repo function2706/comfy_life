@@ -67,7 +67,10 @@ class CalView:
         P = app.planner
         P.purge(now)
         for it in P.rec().get("items") or []:
-            put(it["date"], {"kind": "plan", "at": it["at"], "text": P.label(it), "id": it["id"]})
+            if it.get("copy") or it.get("resume"):      # 写した行動パターンの行・挿入のあとに戻る行は, 自分で入れた予定ではない
+                continue
+            put(it["date"], {"kind": "plan", "at": it["at"], "text": P.label(it) + ("（%sまで）" % it["end"] if it.get("end") else ""),
+                             "id": it["id"]})
         # 知っている相手の予定 (今日から先の, 曜日の合う日)
         from .engine import day_match
         for cid, char in app.chars.items():

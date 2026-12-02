@@ -2564,6 +2564,8 @@ class App:
                 if lim < end:
                     end, cut = lim, "約束がある"
         for x in self.planner.rec().get("items") or []:
+            if x.get("copy") or x.get("resume"):   # 写した行動パターンの行は数えない (予定を組んでいない日と同じに)
+                continue
             try:
                 t = self.planner.item_t(x)
             except (KeyError, ValueError):

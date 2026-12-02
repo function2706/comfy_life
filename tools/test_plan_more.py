@@ -47,6 +47,7 @@ def main():
                  ("10:00", {"do": "read"}), ("12:00", {"do": "movie"}), ("15:00", {"do": "practice", "skill": "qual:boki"})]
         for hm, b in items:
             P.add(tom, hm, b)
+        P.rec()["items"] = [x for x in P.rec()["items"] if not x.get("copy")]     # 写した行動パターンの行は外して, 入れた予定だけで確かめる
         labels = [x["label"] for x in P.view()["items"]]
         assert labels == ["家事（洗濯）", "ジョギング（河川敷）", "本を読む", "映画を観る", "研鑽（簿記検定の勉強）"], labels
         try:

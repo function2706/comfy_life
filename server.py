@@ -498,6 +498,9 @@ def route(method, path, q, body):
         if path == "/api/plan/add":
             with a.lock:
                 return a.planner.add(b["date"], b["at"], b.get("item") or {}, replace=b.get("replace"))
+        if path == "/api/plan/insert":
+            with a.lock:
+                return a.planner.insert(b["date"], b["at"], b.get("dur") or 60, b.get("item") or {}, dry=bool(b.get("dry")))
         if path == "/api/plan/remove":
             with a.lock:
                 return a.planner.remove(b["id"])

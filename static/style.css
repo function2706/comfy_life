@@ -981,11 +981,38 @@ a.btn { color: inherit; }
 
 /* 途中のことがあって, 始められない理由 */
 .blocked-note { margin: 0 0 10px; padding: 7px 10px; border-radius: 10px; background: #3a3322; color: #f0dfb0; font-size: 12.5px; }
-.plan .plan-day { margin: 6px 0; }
-.plan .plan-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 2px 0 2px 10px; }
-.plan .plan-row.editing { background: var(--panel3); border-radius: 6px; }
-.plan summary { cursor: pointer; }
-.plan select, .plan input[type=time] { width: auto; max-width: 100%; }
+/* 予定の画面 (drawPlan): 左にその日の流れ, 右に組む欄. 狭い画面では上下に */
+.modal.plan-dlg { width: min(1200px, 98vw); height: min(900px, 94dvh); }
+.plan-dlg .modal-head { flex-wrap: wrap; row-gap: 4px; }
+.plan-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 0; font-size: 15px; }
+.plan-left, .plan-right { overflow: auto; padding: 14px 16px; min-height: 0; }
+.plan-left { border-right: 1px solid var(--line); }
+.plan-days, .plan-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.plan-list { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; }
+.plan-dlg .plan-row { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 8px; }
+.plan-dlg .plan-row.pickable { cursor: pointer; }
+.plan-dlg .plan-row.pickable:hover { background: var(--panel2); }
+.plan-dlg .plan-row.editing { background: var(--panel3); outline: 1px solid var(--accent, #c9a); }
+.plan-dlg .plan-row.move { color: var(--muted); font-size: 13.5px; padding: 3px 10px 3px 24px; }
+.plan-dlg .plan-row.appoint { background: #3a3322; color: #f0dfb0; }
+.plan-at { flex: 0 0 104px; font-variant-numeric: tabular-nums; }
+.plan-what { flex: 1; min-width: 0; }
+.plan-btns { display: flex; gap: 4px; flex: 0 0 auto; }
+.plan-tag { display: inline-block; font-size: 11.5px; padding: 1px 7px; border-radius: 9px; background: var(--panel3); margin-left: 4px; vertical-align: 1px; }
+.plan-tag.dim { opacity: .6; }
+.plan-tag.ins { background: #2f4a3a; color: #cfeedd; }
+.plan-tag.mine { background: #33405a; color: #d6e2ff; }
+.plan-tag.warn { background: #3a3322; color: #f0dfb0; }
+.plan-fields { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 8px 0; }
+.plan-dlg select, .plan-dlg input[type=time] { font-size: 15px; padding: 5px 8px; width: auto; max-width: 100%; }
+.plan-preview { margin-top: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel2); }
+.plan-warn { margin: 6px 0; color: #f0dfb0; }
+@media (max-width: 760px) {
+  .plan-body { grid-template-columns: 1fr; overflow: auto; }
+  .plan-left { border-right: 0; border-bottom: 1px solid var(--line); overflow: visible; }
+  .plan-right { overflow: visible; }
+  .plan-at { flex-basis: 84px; }
+}
 .chat-reply { padding: 8px 10px; border-top: 1px solid var(--line); background: var(--panel2); display: flex; flex-direction: column; gap: 6px; }
 #task-chat { position: relative; }
 
