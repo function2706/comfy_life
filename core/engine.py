@@ -1219,7 +1219,11 @@ class App:
                     target += season_mod.winter_blue(self, char, dt)  # 冬の日の短さ: 気分の沈みやすい性格だけ (S39)
                     if not scene["away"] and (self.bonds.mode(char["id"], t) in ("home", "guest") or self.guest_here(char["id"])):      # あなたの家の室温 (冷暖房しだい. S39. 留守番の間も)
                         target += season_mod.room_mood(self, char, self.home.room_now(t)[0])
-                d += (target - v) * min(1.0, float(dr.get("rate", 0)) * float(t_speed.get(pid, 1)) * h)
+                speed = float(dr.get("rate", 0)) * float(t_speed.get(pid, 1))
+                if pid == "stress":         # ストレス耐性: たまりやすい人ほど速くたまり, 遅く抜ける (A61)
+                    k = self.stress_k(char, st)
+                    speed *= k if target > v else 1.0 / k
+                d += (target - v) * min(1.0, speed * h)
             if d < 0 and pid in FLOORED:
                 # 時間だけで冷める分 (寂しさが続く など) は, ご無沙汰で冷めるのと同じ下限に近づくほど鈍り, そこで止まる.
                 # 下がりきるのは, はっきりした出来事 (嫉妬・ひどいことをされた など) があったときだけ
@@ -1521,6 +1525,41 @@ class App:
             good = (float(v) > 0) != bool(pd.get("invert"))
             out[k] = float(v) * float((gain if good else hurt).get(k, 1))
         return out
+
+    def stress_k(self, char, st):
+        """ストレスのたまりやすさ (1 がふつう. 大きいほど速くたまり, 遅く抜ける. A61).
+        性格 (hurt.stress × rate.stress. 個体の揺れは traits に入っている) × いまの状態 (疲れ・寝不足・体調が悪いと下がる耐性)."""
+        tr = self.traits(char)
+        k = float((tr.get("hurt") or {}).get("stress", 1)) * float((tr.get("rate") or {}).get("stress", 1))
+        p = st["params"]
+        s = 1.0
+        if p.get("energy", 60) < 30:
+            s += 0.15
+        if p.get("sleepiness", 0) >= 70:
+            s += 0.1
+        if p.get("health", 80) < 40:
+            s += 0.2
+        return round(k * s, 3)
+
+    # 外出とストレス (A61): 外好き (outdoorsy) で, お出かけのストレスを下げる効き目が変わる. 低い人は人の多い所・長いお出かけで逆にたまる
+    OUT_LOAD = 15.0           # 外好き 0 の人が, 人の多さ +1 (ふつう 0.5 を超えた分) の所に 2 時間いたときにたまる分
+
+    def out_stress(self, char, eff, place, minutes, t):
+        """お出かけの効き目 eff のストレスを, 外好き × 行き先の人の多さ × 長さで直したものを返す (行き先が無ければそのまま)."""
+        pl = places_mod.PLACES.get(place or "")
+        if not pl:
+            return eff
+        o = season_mod.sense(self, char)["outdoorsy"]
+        eff = dict(eff)
+        v = float(eff.get("stress", 0))
+        if v < 0:                 # 下げる効き目: 外好きでない人ほど小さく, 外好きな人は少しよく効く
+            v *= max(0.3, 1.0 + (1.25 if o < 1 else 0.5) * (o - 1.0))
+        crowd = float(pl["crowd"].get(self.phase_at(datetime.fromtimestamp(t)).get("id", "noon"), 0.8))
+        hours = max(0.5, min(2.0, float(minutes or 60) / 120.0))
+        v += self.OUT_LOAD * max(0.0, 1.0 - o) * max(0.0, crowd - 0.5) * hours     # 人混み・長い外出がしんどい
+        if v:
+            eff["stress"] = round(v, 2)
+        return eff
 
     def pick_reaction(self, act, ctx, invited=False):
         """invited: 相手から誘ったことに応じた (働きかけの accept.action). 言い出したのは相手なので, 断る反応 (override.
@@ -2119,6 +2158,9 @@ class App:
                 sf = season_mod.place_fun(spl, datetime.fromtimestamp(now)) if spl else 0.0
                 if sf:                                 # 行き先の季節の向き不向き (海は夏・星は冬・公園は春秋. S39)
                     eff["mood"] = eff.get("mood", 0) + sf
+                aov = a.get("override") or {}
+                eff = self.out_stress(char, eff, spl if spl in places_mod.PLACES else places_mod.from_location(aov.get("location")),
+                                      aov.get("minutes", 60), now)      # 外好き × 人の多さ × 長さ (A61)
             social = a.get("category") not in ("system", "あなたの予定") or a.get("request_answer") or aid in ("_pose", "_show", "_tryon", "_wear")
             if social and not narrate:
                 # 現実的に: 好感度・信頼の上がり方は揺らぎ, 鈍り, 繰り返せばうんざりされる. 交流した日も記録する

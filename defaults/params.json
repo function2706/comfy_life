@@ -35,8 +35,9 @@
    {"when": "mood<15, asleep=false", "label": "落ち込み", "pos": "sad, teary eyes, downcast eyes", "neg": "smile"}
   ]},
  {"id": "stress", "name": "ストレス", "group": "mental", "min": 0, "max": 100, "init": 20, "rate": 0, "invert": true,
-  "drift": {"target": 15, "rate": 0.05, "mods": [
-   {"when": "away=true", "add": 25}, {"when": "energy<20", "add": 15}, {"when": "sleepiness>=80", "add": 10}]},
+  "drift": {"target": 15, "rate": 0.1, "mods": [
+   {"when": "away=true", "add": 25}, {"when": "energy<20", "add": 15}, {"when": "sleepiness>=80", "add": 10},
+   {"when": "wave=busy", "add": 30}, {"when": "wave=down", "add": 15}]},
   "tags": [{"when": "stress>=65, asleep=false", "label": "ストレス", "pos": "stressed, furrowed brow, troubled expression", "neg": ""}]},
  {"id": "boredom", "name": "退屈", "group": "mental", "min": 0, "max": 100, "init": 30, "rate": 3, "invert": true,
   "rate_rules": [{"when": "asleep=true", "rate": -1}, {"when": "away=true", "rate": -1}, {"when": "busy=true", "rate": -2}],

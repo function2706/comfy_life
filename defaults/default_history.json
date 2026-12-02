@@ -72,6 +72,7 @@
    "9e7e96755fefbc1fdde5280b4493c80b"
   ],
   "ask_live": [
+   "470a824b0be3de197c60e44d83bdcc9e",
    "65ff4b2ab6a3b09bee8056f1a968a0ab",
    "6bc70dbf61559fe845e687815b709f6b",
    "504e81ff85c693a225249c4d76cea6bd"
@@ -311,6 +312,7 @@
    "479a359e6a27e9804b99cae91c69765d"
   ],
   "move_out": [
+   "73d78a518800cb3b56c4618961485200",
    "7aa44d1048751c4b1e43b129217a34b2"
   ],
   "movie": [
@@ -577,6 +579,15 @@
   ],
   "leave_call": [
    "7b9a7684a9c5bd911a8dd8cd0dcc9032"
+  ],
+  "leave_door_guest": [
+   "e8fbc96786b60b6fae6001efd172708f"
+  ],
+  "leave_door_meet": [
+   "279065352ff7b4fc9c2df7deba2b893d"
+  ],
+  "leave_door_visit": [
+   "da1939649dc88e3321d23f2fbc9d8198"
   ],
   "leave_early": [
    "887d2b32c239f64e6b2c81fd4cf449c2"
@@ -861,7 +872,8 @@
    "24961087b9049f7b750d902135618412"
   ],
   "stress": [
-   "a6db7d380549dd618739fa39e38ba317"
+   "a6db7d380549dd618739fa39e38ba317",
+   "c65309e56b72a271e460eedca38095dc"
   ],
   "trust": [
    "c60d091dac0658c933aaf927a45eb347"
