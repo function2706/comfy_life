@@ -32,6 +32,7 @@ from . import lifetype as lifetype_mod
 from . import visit as visit_mod
 from . import care as care_mod
 from . import clean as clean_mod
+from . import shoesin as shoesin_mod
 from . import facetalk as facetalk_mod
 from . import stay as stay_mod
 from . import parting as parting_mod
@@ -779,6 +780,7 @@ class App:
         o = self.wardrobe.worn(char, st, outing=s["outing"])     # 着せた一式か, 部品の組み合わせ (S30)
         if o and s["outing"] and not o.get("outing_ok"):
             o = None          # 部屋着・パジャマなどは外に着ていかない (お出かけ着のまま)
+        s["shoes_in"] = bool(o and not s["outing"] and not s["fixed_outfit"] and (st.get("dress") or {}).get("shoes_in"))
         if not o and dt is not None and s.get("plain_outfit") and not s["fixed_outfit"] and not s["asleep"]:
             o = self.wardrobe.self_pick(char, st, dt, outing=s["outing"])
             s["self_picked"] = bool(o)
@@ -1167,6 +1169,7 @@ class App:
         scene = self.scene_at(char, st, dt)
         if scene["asleep"] and st.get("dress") and char.get("dress_reset_on_sleep", True):
             st["dress"] = None   # 寝たら翌日はスケジュール通りの服に戻る
+        shoesin_mod.step(self, char, st, dt.timestamp(), h, scene)     # 家の中の靴: 脱ぐきっかけ・床の汚れ / 下ろしたての靴を外で履いた (S68)
         if scene["asleep"] and (st.get("outer") or st.get("tryon") or st.get("carry")):
             st.pop("outer", None)    # その場で羽織ってくれたアウターも, その日かぎり
             st.pop("tryon", None)
@@ -1378,6 +1381,8 @@ class App:
         """家の中 (外出でない・屋外の場面でない) で全身が写るなら, 足元の部品: 靴は描かず (neg), 脚に何も無ければ裸足.
         外にいるときは今までどおり (靴の部品・一式の靴を描く). 当たらなければ None."""
         tags = split_tags(pos)
+        if scene.get("shoes_in"):                 # 家の中でも靴を履いてもらっている (S68): 靴をそのまま描く
+            return None
         if scene.get("outing") or not any(self.FEET_RE.search(t) for t in tags) or any(t.lower() in ("outdoors", "street") for t in tags):
             return None
         slip = any(self.SLIPPER_RE.search(t) for t in tags)
@@ -1903,8 +1908,11 @@ class App:
             outfit = None
             coord = None
             off = []
+            shoes_ask = None
             if isinstance(dress, dict):              # 部品の組み合わせ (S30): {"coord": {区分: 鍵}, "off": [外した装飾]}
                 coord = self.wardrobe.norm_coord(char, dress.get("coord") or {})
+                if dress.get("shoes_in"):            # 「家でも靴を履いてもらう」(S68): 靴の欄の靴か, 一式の自分の靴
+                    shoes_ask = shoesin_mod.target(self.wardrobe, char, coord, coord.get("set"))
                 off = self.wardrobe.norm_off(char, coord.get("set"), dress.get("off"))      # コスプレの装飾を外す (S62)
                 if list(coord) == ["set"]:           # ドレス類・コスプレだけ: 一式を着るのと同じ (条件・反応の outfit もその服)
                     dress, coord = coord["set"], None
@@ -1933,6 +1941,10 @@ class App:
                     if outfit else "ok"
                 ctx["dress_bold"] = int((outfit or {}).get("bold") or 0)
                 ctx["dress_temp"] = self.wardrobe.temp_feel(char, outfit, dt) if outfit else ""      # 寒すぎる服 (S38)
+                ctx["shoes_feel"] = ctx["shoes_place"] = ""
+                if shoes_ask and ctx["dress_feel"] in ("ok", "eager", "shy") and ctx["dress_temp"] != "cold":
+                    # 家の中でも靴を: 応じるかは本人しだい (不潔耐性・マナー・遊び好き・場所・靴の種類. core/shoesin.py)
+                    ctx["shoes_feel"], ctx["shoes_place"] = shoesin_mod.feel(self, char, st, shoes_ask[1], now, own_set=shoes_ask[2])
             pose = None
             if aid in ("_pose", "_show"):             # ポーズを取って / ○○を見せて (大人だけ. 受け入れは着せ替えと同じ考え方)
                 # 姿勢・手・見せるものの組み合わせ (S44. opts.poses. 1 つだけなら opts.pose でもよい)
@@ -2253,6 +2265,8 @@ class App:
                 st["dress"] = ({"coord": coord, "t": now} if coord else {"id": dress, "t": now}) if dress else None
                 if st["dress"] and off:
                     st["dress"]["off"] = off
+                if st["dress"] and shoes_ask and ctx.get("shoes_feel") in shoesin_mod.OK_FEELS:
+                    st["dress"]["shoes_in"] = shoes_ask[0]      # 家の中でも靴を履いている (寝る・お風呂・外に出る・着替えで消える)
             if tryon and not r.get("override"):           # 羽織ってくれた (家に帰る・寝るまで. 外にいる間の服装に重なる)
                 self._wear_apply(char, st, {"on": True, "slot": "outer", "key": tryon["key"]}, now)
                 if tryon["key"] not in st["carry"].setdefault("got", []):
@@ -4756,6 +4770,7 @@ class App:
                                if self.guest_here(char["id"]) else "外では着替えられません。家か、%sの家にいるときに" % char.get("name", "相手"))
         return {"current": (st.get("dress") or {}).get("id", "") or ("coord" if (st.get("dress") or {}).get("coord") else ""), "wearing": scene["dress"], "self": bool(scene.get("self_picked")),
                 "off": list((st.get("dress") or {}).get("off") or []),
+                "shoes_in": (st.get("dress") or {}).get("shoes_in") or "",       # 家の中でも靴を履いてもらっている (S68)
                 "outer": scene.get("outer"), "outer_hand": scene.get("outer_hand"), "place_ok": place_ok,
                 "wear": self.wear_view(char, st, scene) if self.bonds.together(char["id"]) else None,     # 外での着脱 (A59 段 2)
                 "outfit": scene["outfit"], "fixed": scene["fixed_outfit"], "can": can, "why": why,

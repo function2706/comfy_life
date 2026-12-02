@@ -14,6 +14,7 @@
 - 服の棚で選んだ服が描き直しで戻らない・コーデの下書きの色の見本 / 買うものリストの服の区分のタブと色の丸 / 服の一覧の売る色 (S35・S37)・一式の靴の欄 (S54)・コスプレの装飾の欄と分け方 (S62)
 - 設定のキャラクター → 服の好みのプルダウンと色の丸 (S36)
 - 誰かと → お願いのポーズ: 部位ごとに選んだものが描き直しで戻らない (S44)
+- 誰かと → お願いのコーデの「家でも靴を履いてもらう」のチェックが描き直しで外れない (S68)
 - 欄を離れたら, 待っていた描き直しをする
 
     python tools/test_focus_keep.py
@@ -187,6 +188,35 @@ f.onload = () => setTimeout(async () => {
         S.poseSel = null;
       }
     }
+    // 4f3. 家でも靴を履いてもらう (S68): 靴を下書きに入れるとチェックが出て, 付けたチェックが描き直しで外れない
+    try {
+      let t = w.eval('T()');
+      if (t && !(t.wardrobe || []).some((o) => o.slot === 'shoes')) {        // 靴を持っていなければ持たせる
+        const c = (await (await w.fetch('/api/character?id=' + encodeURIComponent(t.character))).json()).character;
+        c.clothes = (c.clothes || []).concat([{ id: 'p_sneakers', from: 'player', t: Date.now() / 1000 }]);
+        await w.api('/api/character/save', { data: c });
+        await w.refresh(); t = w.eval('T()');
+      }
+      const own = (t && t.wardrobe) || [], sh = own.find((o) => o.slot === 'shoes');
+      if (!sh) out.push('shoes-in:NONE(' + (t ? (t.wardrobe || []).map((o) => o.slot).join('_') : 'no-T') + ')');
+      else {
+        w.renderDress();
+        const cd = S.coordDraft[t.character] || {};
+        const slot = sh.slot === 'shoes' ? 'shoes' : 'set', prev = cd[slot];
+        cd[slot] = sh.key; w.renderDress();
+        const box = () => [...d.querySelectorAll('#tab-dress label')].find((l) => l.textContent.includes('家でも靴'));
+        const b0 = box();
+        if (!b0) out.push('shoes-in:NG(no box)');
+        else {
+          b0.querySelector('input').click();
+          await w.refresh(); await w.refresh();
+          const b1 = box();
+          out.push('shoes-in' + (b1 && b1.querySelector('input').checked ? ':OK' : ':NG'));
+        }
+        if (prev) cd[slot] = prev; else delete cd[slot];
+        S.shoesIn = {}; w.renderDress();
+      }
+    } catch (e) { out.push('shoes-in:ERR(' + e.message + ')'); }
     // スマホ幅 (375px) で, 着せ替えの部品の欄・色の見本・持っている服が, タブの欄から横にはみ出さない
     f.style.width = '375px'; await sleep(600); w.renderDress(); await sleep(100);
     const td = d.querySelector('#tab-dress'), tr = td.getBoundingClientRect().right;
@@ -345,7 +375,7 @@ def main():
                 try:                              # Edge の版によっては画面なしの起動が返らない: 次のブラウザへ
                     out = run_browser([br, "--headless", "--disable-gpu", "--no-first-run",
                                           "--user-data-dir=" + os.path.join(tmp, "prof%d_%d" % (k, again)),
-                                          "--virtual-time-budget=60000", "--dump-dom", url], timeout=90)
+                                          "--virtual-time-budget=60000", "--dump-dom", url], timeout=300)
                 except subprocess.TimeoutExpired:
                     out = ""
                 if "LOST (" not in out:
@@ -366,7 +396,7 @@ def main():
     print("focus keep:", res)
     items = res.split()
     bad = [x for x in items if not (x.endswith(":OK") or x.endswith(":NONE"))]
-    assert items and not bad and {"map-select:OK", "map-time:OK", "map-top:OK", "resume:OK", "gal-who:OK"} <= set(items) and any(x.startswith("plan") for x in items)         and any(x.startswith("chat") and x.endswith(":OK") for x in items)         and sum(1 for x in items if x.startswith("scroll-") and x.endswith(":OK")) >= 5 and "scroll-plan1:OK" in items         and {"quiz-apology:OK", "quiz-thanks:OK"} <= set(items) and "sound0:OK" in items         and {"owned:OK", "shop-tabs:OK", "sell-colors:OK", "outfit-shoes:OK", "outfit-deco:OK", "outfit-group:OK", "coord-swatch:OK", "guest-coord:OK", "narrow-shop:OK", "narrow-dress:OK"} <= set(items)         and sum(1 for x in items if x.startswith("forfeit") and x.endswith(":OK")) >= 5, res
+    assert items and not bad and {"map-select:OK", "map-time:OK", "map-top:OK", "resume:OK", "gal-who:OK"} <= set(items) and any(x.startswith("plan") for x in items)         and any(x.startswith("chat") and x.endswith(":OK") for x in items)         and sum(1 for x in items if x.startswith("scroll-") and x.endswith(":OK")) >= 5 and "scroll-plan1:OK" in items         and {"quiz-apology:OK", "quiz-thanks:OK"} <= set(items) and "sound0:OK" in items         and {"owned:OK", "shop-tabs:OK", "sell-colors:OK", "outfit-shoes:OK", "outfit-deco:OK", "outfit-group:OK", "coord-swatch:OK", "shoes-in:OK", "guest-coord:OK", "narrow-shop:OK", "narrow-dress:OK"} <= set(items)         and sum(1 for x in items if x.startswith("forfeit") and x.endswith(":OK")) >= 5, res
     print("ALL OK")
 
 

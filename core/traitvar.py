@@ -5,7 +5,7 @@
 (全性格の最小〜最大. rate・gain などの中身を持たない性格は既定の 1 / drift は 0 として数える) から決め, 幅の 1/3 未満にする:
 - 倍率の値 (1 がふつう. rate・gain・hurt・drift_speed の中身, approach・jealousy・heat など) と 0〜1 の値 (carer・punctual など):
   掛け算. 幅は ±8% と 性格どうしの幅の 1/4 の小さい方 (0〜1 の値は 1 を超えない)
-- 符号のある値 (caution・neat・modesty・money・play と drift の中身): 足し算. 幅は性格どうしの幅の 7% (neat なら ±1 ほど)
+- 符号のある値 (caution・neat・manners・modesty・money・play と drift の中身): 足し算. 幅は性格どうしの幅の 7% (neat なら ±1 ほど)
 - chrono は揺らさない (寝起きの人ごとのずれは lifetype が自前で持つ. 二重にしない)
 揺れは 0 のまわりに寄る (標準偏差は幅の半分) ので, 隣り合う性格の並びはほとんど入れ替わらない.
 
@@ -17,7 +17,7 @@ ON = True
 MULT = 0.08                 # 倍率の値の揺れ (片側の上限)
 MULT_W = 0.25               # 倍率の値の揺れは, 性格どうしの幅のこれ以下
 SIGNED_W = 0.07             # 符号のある値の揺れ (性格どうしの幅に対して)
-SIGNED = {"caution", "neat", "modesty", "money", "play"}
+SIGNED = {"caution", "neat", "manners", "modesty", "money", "play"}
 UNIT = {"carer", "greed", "punctual", "pride"}      # 0〜1 の値
 SKIP = {"chrono"}
 LIMIT = {"play": (-1.0, 1.0)}

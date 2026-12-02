@@ -6030,6 +6030,106 @@
     "neg": "smile"
    },
    {
+    "key": "shoes_eager_own",
+    "text": "家の中で靴？ ……ふふ、なんだか悪いことしてるみたいで楽しいですね。",
+    "when": "shoes_feel=eager, shoes_place=own",
+    "priority": 2,
+    "effects": {
+     "mood": 3,
+     "heart": 3
+    },
+    "pos": "smile, looking down at feet",
+    "neg": ""
+   },
+   {
+    "key": "shoes_eager_ours",
+    "text": "部屋の中で靴、一回やってみたかったんです。外国のおうちみたいですね。",
+    "when": "shoes_feel=eager, shoes_place=ours",
+    "priority": 2,
+    "effects": {
+     "mood": 3,
+     "heart": 3
+    },
+    "pos": "smile, looking down at feet",
+    "neg": ""
+   },
+   {
+    "key": "shoes_ok_own",
+    "text": "靴も、ですか？ 自分の部屋ですし、まあいいですけど。",
+    "when": "shoes_feel=ok, shoes_place=own",
+    "priority": 2,
+    "effects": {},
+    "pos": "looking down at feet",
+    "neg": ""
+   },
+   {
+    "key": "shoes_ok_ours",
+    "text": "ここで靴ですか？ ……じゃあ、ちょっとだけ。",
+    "when": "shoes_feel=ok, shoes_place=ours",
+    "priority": 2,
+    "effects": {},
+    "pos": "looking down at feet",
+    "neg": ""
+   },
+   {
+    "key": "shoes_reluctant_own",
+    "text": "……自分の部屋で靴って、落ち着かないんですけど。少しだけですよ。",
+    "when": "shoes_feel=reluctant, shoes_place=own",
+    "priority": 2,
+    "effects": {
+     "mood": -3
+    },
+    "pos": "pout, looking down at feet",
+    "neg": "smile"
+   },
+   {
+    "key": "shoes_reluctant_ours",
+    "text": "部屋の中で靴は気が引けるんですけど……少しだけなら。",
+    "when": "shoes_feel=reluctant, shoes_place=ours",
+    "priority": 2,
+    "effects": {
+     "mood": -2
+    },
+    "pos": "troubled, looking down at feet",
+    "neg": ""
+   },
+   {
+    "key": "shoes_refuse_own",
+    "text": "服は着ますけど、靴は玄関に置いてきますね。床が汚れちゃうので。",
+    "when": "shoes_feel=refuse, shoes_place=own",
+    "priority": 2,
+    "effects": {
+     "mood": -1
+    },
+    "pos": "shaking head",
+    "neg": ""
+   },
+   {
+    "key": "shoes_refuse_ours",
+    "text": "服はいいですけど、靴は脱いでおきます。家の中で靴は、さすがに。",
+    "when": "shoes_feel=refuse, shoes_place=ours",
+    "priority": 2,
+    "effects": {
+     "mood": -1
+    },
+    "pos": "shaking head",
+    "neg": ""
+   },
+   {
+    "key": "shoes_angry",
+    "text": "靴の話、何度目ですか。家の中では履きません。",
+    "when": "shoes_feel=angry",
+    "priority": 3,
+    "override": true,
+    "effects": {
+     "mood": -6,
+     "affection": -1,
+     "trust": -1
+    },
+    "pos": "annoyed, glaring",
+    "neg": "smile"
+   },
+   {
     "text": "今日は冷えるので、それはちょっと……。風邪ひいちゃいます。",
     "when": "dress_temp=cold",
     "priority": 3,

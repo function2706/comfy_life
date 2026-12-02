@@ -27,6 +27,7 @@
   "gift": 0.9,
   "money": -5,
   "neat": -7,
+  "manners": -9,
   "carer": 0.1,
   "chrono": 0.5,
   "punctual": 0.6,

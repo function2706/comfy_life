@@ -1759,8 +1759,11 @@ function closetTo(tab) {
   if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 const coordPick = (t, d) => Object.fromEntries(Object.entries(coordDraft(t, d)).filter(([, k]) => k && ownItem(t, k).key));
+// 家の中でも靴を履いてもらう頼み (S68): 家にいて, 靴の欄に靴があるか一式に自分の靴があるときだけ. 応じるかは本人しだい
+const coordShoes = (t, d) => { const cd = coordPick(t, d); return !!(d.place_ok && (cd.shoes || (cd.set && ownItem(t, cd.set).shoes))); };
 const coordAsk = (t, d) => h('button', { class: 'btn small primary', disabled: !d.can || S.busy || !Object.keys(coordPick(t, d)).length,
-  onclick: () => doAct('_dress', { coord: coordPick(t, d), off: S.coordOff[t.character] || [] }) }, 'この組み合わせで頼む');
+  onclick: () => doAct('_dress', { coord: coordPick(t, d), off: S.coordOff[t.character] || [],
+    shoes_in: coordShoes(t, d) && !!(S.shoesIn || {})[t.character] }) }, 'この組み合わせで頼む');
 function coordComposer(t, d, parts) {
   const cd = coordDraft(t, d);
   const off = S.coordOff[t.character];
@@ -1808,7 +1811,10 @@ function coordComposer(t, d, parts) {
     gap.length ? h('div', { class: 'small coord-gap' }, `※ ${gap.join('・')}組み合わせです`) : '',
     h('div', { class: 'row', style: 'margin-top:4px;flex-wrap:wrap' },
       coordAsk(t, d),
-      h('span', { class: 'muted small', style: 'margin-left:8px' }, '靴は外にいるときだけ（家の中ではソックス・タイツか裸足）、ランジェリーは上に何も着ていないときだけ絵に出ます')));
+      coordShoes(t, d) ? h('label', { class: 'small', style: 'margin-left:8px', title: '頼まなければ、家の中では靴を脱いでいます。履いてくれるかは本人しだい（寝る・お風呂・出かける・着替えで脱ぎます）' },
+        h('input', { type: 'checkbox', checked: !!(S.shoesIn || {})[t.character],
+          onchange: (e) => { S.shoesIn = Object.assign(S.shoesIn || {}, { [t.character]: e.target.checked }); } }), ' 家でも靴を履いてもらう') : '',
+      h('span', { class: 'muted small', style: 'margin-left:8px' }, (d.shoes_in ? 'いまは家の中でも靴を履いている。' : '') + '靴は外にいるときだけ（家の中ではソックス・タイツか裸足。頼めば家でも）、ランジェリーは上に何も着ていないときだけ絵に出ます')));
 }
 // 服の棚で選んだ服の操作 (お願い): 部品・ドレス類・コスプレはコーデに入れる・外す. 一式 (組み合わせられない服) は着てもらう. アウターは見るだけ
 function dressDetail(t, d, o) {
@@ -5868,7 +5874,7 @@ SEC.personas = () => {
         fld('性格・口調の説明（LLM 用）', inp(p, 'persona', { type: 'textarea', rows: 3 }), null, 'spanall'),
         fld('傾向（パラメータの動き方）', inp(p, 'traits', { type: 'textarea', rows: 4, fmt: (v) => JSON.stringify(v || {}, null, 0),
           parse: (x) => (x.trim() ? JSON.parse(x) : {}) }),
-          'rate 基本変化の倍率 / drift 自然回帰の目標の加算 / drift_speed 戻る速さの倍率 / gain うれしい方向・hurt つらい方向の変化の倍率（パラメータ id ごと）/ approach 話しかけてくる多さ / absence 黙って離れられたときの堪え方 / jealousy ほかの人との仲に気づいたときの嫉妬の強さ / caution 段階の提案への慎重さ（ready に加算）/ gift 贈り物の効き目の倍率 / money お金・高価な物の受け止め方（money_feel に加算）/ neat きれい好き（-10〜10。家の散らかりを気にする・片付いていると好印象を持ちやすい）/ carer 世話焼き（0〜1。散らかっていると片付けを手伝い出す） / punctual 時間を守る（0〜1。低いほど約束に遅れたり来なかったりする）/ repay お礼の律儀さ（0.3〜1.6。手伝ってもらったお礼をお金で返そうとする傾向。近い仲では 1 以下ならまずお金にしない）/ greed 強欲度（0〜1。手伝ってあげたときに見返りを求める傾向。懐が寂しいと強まり、近い仲・献身的なら弱まる）/ savings 最初の貯金の傾向（倍率。10 万円に掛けて、人それぞれ大きく揺らす）/ reply 返信の早さ（0.4〜1.6。話しかけてくる多さとは別。早いほど、たまたまスマホを手にしていてすぐ返すことが多く、待ちも短い）/ reply_spread 返す間隔のばらつき（既定 0.9。大きいほど、たまに何時間も空く）',
+          'rate 基本変化の倍率 / drift 自然回帰の目標の加算 / drift_speed 戻る速さの倍率 / gain うれしい方向・hurt つらい方向の変化の倍率（パラメータ id ごと）/ approach 話しかけてくる多さ / absence 黙って離れられたときの堪え方 / jealousy ほかの人との仲に気づいたときの嫉妬の強さ / caution 段階の提案への慎重さ（ready に加算）/ gift 贈り物の効き目の倍率 / money お金・高価な物の受け止め方（money_feel に加算）/ neat きれい好き（-10〜10。家の散らかりを気にする・片付いていると好印象を持ちやすい）/ manners マナー重視（-10〜10。家の中で靴を頼まれたときに嫌がる・気兼ねする）/ carer 世話焼き（0〜1。散らかっていると片付けを手伝い出す） / punctual 時間を守る（0〜1。低いほど約束に遅れたり来なかったりする）/ repay お礼の律儀さ（0.3〜1.6。手伝ってもらったお礼をお金で返そうとする傾向。近い仲では 1 以下ならまずお金にしない）/ greed 強欲度（0〜1。手伝ってあげたときに見返りを求める傾向。懐が寂しいと強まり、近い仲・献身的なら弱まる）/ savings 最初の貯金の傾向（倍率。10 万円に掛けて、人それぞれ大きく揺らす）/ reply 返信の早さ（0.4〜1.6。話しかけてくる多さとは別。早いほど、たまたまスマホを手にしていてすぐ返すことが多く、待ちも短い）/ reply_spread 返す間隔のばらつき（既定 0.9。大きいほど、たまに何時間も空く）',
           'spanall')),
       h('div', { class: 'sect' }, 'セリフ'),
       h('p', { class: 'hint' }, '各場面のセリフを1行に1通り書くと、その中からランダムに選ばれます。空欄の場面は共通のセリフになります。一人称は {fp}（言いよどみは {fp_st}）、あなたを呼ぶところは {call} と書くと、キャラクターの設定で固定した一人称・呼び方にも対応します。その他の置換文字は共通のセリフと同じものが使えます。'),

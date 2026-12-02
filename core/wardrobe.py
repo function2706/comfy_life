@@ -602,7 +602,7 @@ class Wardrobe:
             if not o:
                 continue
             o = paint(o, x.get("color") or self._color(char, o))
-            o = dict(o, owned_from=x.get("from", "default"), owned_t=x.get("t") or 0)
+            o = dict(o, owned_from=x.get("from", "default"), owned_t=x.get("t") or 0, owned_out=bool(x.get("out")))
             for k in ("pos", "neg"):
                 if (x.get(k) or "").strip():
                     o[k] = x[k]
@@ -632,6 +632,19 @@ class Wardrobe:
         if char is not c:
             char["clothes"] = c["clothes"]
         return True
+
+    def mark_out(self, char, key):
+        """持っている靴を「外で履いた」にする (下ろしたてでなくなる. S68). 書いたら True."""
+        oid, color = split_key(key)
+        c = store.all_characters().get(char["id"]) or char
+        for x in c.get("clothes") or []:
+            if x.get("id") == oid and (not x.get("color") or x.get("color") == color) and not x.get("out"):
+                x["out"] = True
+                store.save_character(c)
+                if char is not c:
+                    char["clothes"] = c["clothes"]
+                return True
+        return False
 
     # ------------------------------------------------------------------ 部品の組み合わせ (コーデ) と色
     @staticmethod
@@ -732,13 +745,15 @@ class Wardrobe:
         return [o for o in out if o["key"] in keep]
 
     @staticmethod
-    def drawn(parts, outing, off=()):
-        """描く部品: 靴は外にいるときだけ, ランジェリーはトップスもワンピース (ドレス類・コスプレ) も無いときだけ.
-        ドレス類・コスプレは装飾 (off で外したものを除く) を足し, 靴の部品を重ねていなければ自分の靴 (外にいるときだけ)."""
+    def drawn(parts, outing, off=(), shoes_in=False):
+        """描く部品: 靴は外にいるときだけ (家の中でも履いてもらう頼み shoes_in があれば家でも. S68),
+        ランジェリーはトップスもワンピース (ドレス類・コスプレ) も無いときだけ.
+        ドレス類・コスプレは装飾 (off で外したものを除く) を足し, 靴の部品を重ねていなければ自分の靴 (靴を描くときだけ)."""
+        feet = outing or bool(shoes_in)
         covered = any(o["slot"] in ("top", "onepiece", "set") for o in parts)
         shoes = any(o["slot"] == "shoes" for o in parts)
-        return [dressed(o, outing and not shoes, off) if o["slot"] == "set" else o for o in parts
-                if not (o["slot"] == "shoes" and not outing) and not (o["slot"] == "lingerie" and covered)]
+        return [dressed(o, feet and not shoes, off) if o["slot"] == "set" else o for o in parts
+                if not (o["slot"] == "shoes" and not feet) and not (o["slot"] == "lingerie" and covered)]
 
     def coord_bold(self, char, coord, outing=False):
         """コーデの大胆さ: 描かれる部品のいちばん大胆なもの."""
@@ -750,10 +765,11 @@ class Wardrobe:
         want = set(off or []) if isinstance(off, (list, tuple)) else set()
         return [x["pos"] for x in (o or {}).get("deco") or [] if x["pos"] in want]
 
-    def coord_view(self, char, coord, outing=False, off=()):
-        """コーデを, 一式の服と同じ形の 1 着に (pos・名前・大胆さ・外に着ていけるか). off: 外した装飾 (S62)."""
+    def coord_view(self, char, coord, outing=False, off=(), shoes_in=False):
+        """コーデを, 一式の服と同じ形の 1 着に (pos・名前・大胆さ・外に着ていけるか). off: 外した装飾 (S62).
+        shoes_in: 家の中でも靴を履いている (S68)."""
         parts = self.coord_items(char, coord)
-        d = self.drawn(parts, outing, off)
+        d = self.drawn(parts, outing, off, shoes_in)
         top = any(o["slot"] in ("top", "onepiece", "set") for o in parts)
         low = any(o["slot"] in ("bottom", "onepiece", "set") for o in parts)
         worn = [o for o in parts if not (o["slot"] == "lingerie" and top)]       # 上に着ていれば下着は外から見えない
@@ -833,10 +849,11 @@ class Wardrobe:
     def worn(self, char, st, outing=False):
         """いま着せている服 (st.dress. 一式なら持っている 1 着, コーデなら coord_view). 無ければ None."""
         d = st.get("dress") or {}
+        inn = bool(d.get("shoes_in"))                # 家の中でも靴を履いてもらっている (S68)
         if d.get("coord"):
-            v = self.coord_view(char, d["coord"], outing, d.get("off") or ())
+            v = self.coord_view(char, d["coord"], outing, d.get("off") or (), inn)
             return v if v["pos"] else None
-        return dressed(self.item(char, d.get("id")), outing, d.get("off") or ()) if d.get("id") else None
+        return dressed(self.item(char, d.get("id")), outing or inn, d.get("off") or ()) if d.get("id") else None
 
     # ------------------------------------------------------------------ 移行
     def migrate(self):
