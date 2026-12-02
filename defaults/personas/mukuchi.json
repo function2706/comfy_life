@@ -4620,6 +4620,24 @@
   ],
   "face.kaburi_both": [
    "……あ、ごめん。どうぞ"
+  ],
+  "phone.recall": [
+   "……さっきの、続き"
+  ],
+  "phone.recall_ok": [
+   "……うん、それ"
+  ],
+  "phone.recall_miss": [
+   "……違う"
+  ],
+  "phone.recall_forgot": [
+   "……途中のやつ"
+  ],
+  "face.back_ok": [
+   "……覚えてたんだ"
+  ],
+  "face.back_miss": [
+   "……してない"
   ]
  }
 }

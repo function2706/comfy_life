@@ -4693,6 +4693,24 @@
   ],
   "face.kaburi_both": [
    "あら、重なっちゃったわね。じゃあ、{fp}から"
+  ],
+  "phone.recall": [
+   "そういえば、さっきの話の続きなんだけど"
+  ],
+  "phone.recall_ok": [
+   "そうそう、それよ。それでね"
+  ],
+  "phone.recall_miss": [
+   "あら、それじゃないのよ"
+  ],
+  "phone.recall_forgot": [
+   "途中になっちゃったお話よ"
+  ],
+  "face.back_ok": [
+   "覚えててくれたのね。うれしいわ"
+  ],
+  "face.back_miss": [
+   "あら、そんな話したかしら"
   ]
  }
 }

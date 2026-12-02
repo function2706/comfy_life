@@ -5069,6 +5069,24 @@
   ],
   "face.kaburi_both": [
    "あ、かぶった。じゃあ{fp}から言うね"
+  ],
+  "phone.recall": [
+   "そういえば、さっきの話の続き"
+  ],
+  "phone.recall_ok": [
+   "正解。ちゃんと聞いてたんだ"
+  ],
+  "phone.recall_miss": [
+   "はずれ。聞いてなかったでしょ"
+  ],
+  "phone.recall_forgot": [
+   "途中になったやつ。忘れるの早くない？"
+  ],
+  "face.back_ok": [
+   "覚えてたんだ。ちょっと見直した"
+  ],
+  "face.back_miss": [
+   "そんな話、してないけど？"
   ]
  }
 }

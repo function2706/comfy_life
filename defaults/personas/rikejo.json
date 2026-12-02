@@ -4570,6 +4570,24 @@
   ],
   "face.kaburi_both": [
    "同時だったね。じゃあ、{fp}から話す"
+  ],
+  "phone.recall": [
+   "さっきの話の続きなんだけど"
+  ],
+  "phone.recall_ok": [
+   "そう、それ。記憶は正確だね"
+  ],
+  "phone.recall_miss": [
+   "違う。聞いてなかったでしょ"
+  ],
+  "phone.recall_forgot": [
+   "途中で中断した話だよ"
+  ],
+  "face.back_ok": [
+   "覚えてたんだ。ありがと"
+  ],
+  "face.back_miss": [
+   "その話はしてないよ"
   ]
  }
 }

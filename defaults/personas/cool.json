@@ -4609,6 +4609,24 @@
   ],
   "face.kaburi_both": [
    "かぶったわね。じゃあ、{fp}から"
+  ],
+  "phone.recall": [
+   "さっきの話の続きだけど"
+  ],
+  "phone.recall_ok": [
+   "そう、それ"
+  ],
+  "phone.recall_miss": [
+   "違う。聞いてなかったでしょ"
+  ],
+  "phone.recall_forgot": [
+   "途中になった話。忘れた？"
+  ],
+  "face.back_ok": [
+   "覚えてたのね。少しうれしい"
+  ],
+  "face.back_miss": [
+   "そんな話、してない"
   ]
  }
 }

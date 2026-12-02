@@ -4620,6 +4620,24 @@
   ],
   "face.kaburi_both": [
    "重なったわね。では、{fp}から"
+  ],
+  "phone.recall": [
+   "さっきの話の続きなんだけど"
+  ],
+  "phone.recall_ok": [
+   "そう、それよ。続けるわね"
+  ],
+  "phone.recall_miss": [
+   "それじゃないわ。聞いていなかったの？"
+  ],
+  "phone.recall_forgot": [
+   "途中になった話よ"
+  ],
+  "face.back_ok": [
+   "覚えていたのね。助かるわ"
+  ],
+  "face.back_miss": [
+   "その話はしていないわ"
   ]
  }
 }
