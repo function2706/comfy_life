@@ -301,7 +301,7 @@ class Life:
 
     def stamina_mult(self):
         """体力が減っていると, キャラへの行動のうれしい効き目が落ちる (体力 0 で 0.6 倍)."""
-        return 0.6 + 0.4 * self.stamina() / 100.0
+        return 0.6 + 0.4 * min(100.0, self.stamina()) / 100.0      # 上限は運動で 100 を超えることがある (A63)
 
     def recent_work(self, days=3):
         log = self.player_state().get("work_log") or {}

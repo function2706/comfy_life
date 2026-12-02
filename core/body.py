@@ -28,6 +28,8 @@
 運動 (exercise 0〜100): 数日分の「体を動かした量」. 1 日に EXERCISE_PER_DAY ずつ減り, 体を動かすと増える
 (ぶらぶら歩く外出・ジョギング (一人の行動. 公園・河川敷・街で)・誰かとのお出かけ・家事・店を見て回る. 仕事は少しだけ).
 足りない日が続くと (運動不足), 体力の上限が下がり, 体力が戻りにくく, 体調を崩しやすい. 自覚できる言葉でだけ出す (「体がなまっている気がする」).
+よく動いた日 (蓄えが EXERCISE_FIT 以上で終わった日) が続くと (fit_days. A63), 体力の上限が 1 日 1 ずつ上がり (最大 +FIT_CAP),
+体調を崩しにくくなる. やめれば 1 日 2 ずつ戻る (続けている間だけの得). 通勤の歩きだけではまず届かない.
 """
 import random
 import time
@@ -185,6 +187,8 @@ EXERCISE_PER_DAY = 30.0      # 運動の蓄えの減り (1 日あたり. 30 分�
 # 体を動かす量 (1 時間あたり): 何をしているか (在席・一人の時間の中身・行き先) から
 MOVE_PER_H = {"jog": 120.0, "walk": 66.0, "outing": 48.0, "shop": 36.0, "see": 40.0, "chores": 24.0, "work": 2.0, "other": 12.0}
 EXERCISE_LOW = 20.0          # これを下回る日が続くと運動不足
+EXERCISE_FIT = 75.0          # これ以上で終わった日が続くと, 体が軽い (A63)
+FIT_CAP = 10                 # 続けて動いた得: 体力の上限の上がり幅 (運動不足の −25 と対)
 HEALTH_WORD = {0: "", 1: "少しだるい", 2: "熱っぽい。風邪をひいたみたいだ", 3: "寝込むほどつらい。病院へ行ったほうが良さそうだ"}
 HOT_OUT, COLD_OUT = 31.0, 3.0     # これより暑い / 寒い外にいた時間を数える (S38)
 HEALTH_MULT = {"stamina": (1.0, 0.85, 0.65, 0.35), "work": (1.0, 0.92, 0.75, 0.5), "train": (1.0, 0.85, 0.6, 0.3)}
@@ -224,6 +228,7 @@ class Body:
         b.setdefault("today", {})
         b.setdefault("exercise", 50.0)
         b.setdefault("lazy_days", 0)          # 運動が足りない日が続いた日数
+        b.setdefault("fit_days", 0)           # よく動いた日が続いた日数 (A63)
         b.setdefault("stock", [])             # 作り置き (S77): [{sid, did, t, q, fail, used, base, keep, harm, n (家), bag (カバン)}]
         if "cooked" not in b:                 # 献立ごとに作った回数 (作り慣れ). 以前のセーブは, 食事の記録から数える
             names = {d[1]: d[0] for d in DISHES}
@@ -316,8 +321,9 @@ class Body:
         b["exercise"] = max(0.0, min(100.0, b["exercise"] + float(points)))
 
     def stamina_cap(self):
-        """体力の上限: 運動不足が続くと下がる (最大 25)."""
-        return 100.0 - min(25.0, 3.0 * self.rec().get("lazy_days", 0))
+        """体力の上限: 運動不足が続くと下がる (最大 25). よく動く日が続くと上がる (最大 FIT_CAP. A63)."""
+        b = self.rec()
+        return 100.0 - min(25.0, 3.0 * b.get("lazy_days", 0)) + min(float(FIT_CAP), float(b.get("fit_days", 0)))
 
     def level(self):
         return int(self.rec()["health"]["level"])
@@ -389,7 +395,8 @@ class Body:
             why["exercise"] = 0.015 if b["lazy_days"] < 10 else 0.03
         if td.get("spoiled"):               # 傷んだ作り置きでお腹を壊した (S77)
             why["spoiled"] = 0.03
-        return 0.006 + sum(why.values()), why
+        fit = b.get("fit_days", 0)            # 続けて動いている: 崩しにくい (A63)
+        return (0.006 + sum(why.values())) * (0.75 if fit >= 10 else 0.85 if fit >= 5 else 1.0), why
 
     def daily(self, t):
         """日付が変わったとき: 体調が崩れる・こじれる・治る (その日の過ごし方と, 薬・病院しだい. 補正はしない)."""
@@ -420,6 +427,7 @@ class Body:
                 note = "体調が悪くなった"
         hl["why"] = sorted(why, key=why.get, reverse=True)[:3]
         b["lazy_days"] = b.get("lazy_days", 0) + 1 if b["exercise"] < EXERCISE_LOW else max(0, b.get("lazy_days", 0) - 2)
+        b["fit_days"] = b.get("fit_days", 0) + 1 if b["exercise"] >= EXERCISE_FIT else max(0, b.get("fit_days", 0) - 2)
         ps = self.app.life.player_state()
         ps["stamina"] = min(float(ps.get("stamina", 100)), self.stamina_cap())
         b["today"] = {}
@@ -1038,7 +1046,8 @@ class Body:
                   "medicine": self.app.items.count(MEDICINE), "med": hl.get("med_until", 0) > now}
         ex = b["exercise"]
         health["exercise"] = "体がなまっている気がする" if b.get("lazy_days", 0) >= 3 else \
-            "最近あまり体を動かしていない" if ex < EXERCISE_LOW else "よく体を動かしている" if ex > 75 else ""
+            "最近あまり体を動かしていない" if ex < EXERCISE_LOW else "体が軽い。続けて動いているおかげだ" if b.get("fit_days", 0) >= 5 else \
+            "よく体を動かしている" if ex > EXERCISE_FIT else ""
         health["cap"] = round(self.stamina_cap())
         return {"health": health, "hunger": self.hunger_word(b["satiety"]), "satiety_low": b["satiety"] < 30, "nutri": self.nutri_words(),
                 "home": self.at_home(now), "dishes": self.dishes(), "items": items, "stock": self.stock_view(now), "stock_max": STOCK_MAX,

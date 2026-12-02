@@ -398,7 +398,7 @@ python tools/minigame_lab.py --port 8792 --no-browser
 
 ### 運動（あなた）
 
-`core/body.py` の `exercise`（0〜100。数日分の体を動かした量）。`body.step` で 1 日 `EXERCISE_PER_DAY`（30）ずつ減り、いましていることの `move_rate`（1 時間あたり `MOVE_PER_H`: ジョギング 120・ぶらぶら歩く外出 66・誰かとのお出かけ 48・見て回る 40・店 36・家事 24・その他の外出 12・仕事 2）で増える。ジョギングは一人の行動 `solo.KINDS["jog"]`（行き先 `solo.JOG_PLACES`: 公園・河川敷・街。体力を 1 時間に 8 使う）。行動パターンの外出・家事・仕事は `offline._move` でまとめて足す（`body.add_exercise`）。日付が変わるとき（`body.daily`）、運動が 20 未満なら `lazy_days`（運動不足の日数）が増え、足りていれば 2 日ずつ戻る。運動不足が続くと: 体力の上限 `stamina_cap`（100 − 3 × 日数、最大 25 下がる）・体力の戻り（3 日以上で 0.9 倍）・体調の崩しやすさ（4 日以上で `risk` の `exercise`）。画面には言葉だけ（`state_view.meal.health.exercise`）。
+`core/body.py` の `exercise`（0〜100。数日分の体を動かした量）。`body.step` で 1 日 `EXERCISE_PER_DAY`（30）ずつ減り、いましていることの `move_rate`（1 時間あたり `MOVE_PER_H`: ジョギング 120・ぶらぶら歩く外出 66・誰かとのお出かけ 48・見て回る 40・店 36・家事 24・その他の外出 12・仕事 2）で増える。ジョギングは一人の行動 `solo.KINDS["jog"]`（行き先 `solo.JOG_PLACES`: 公園・河川敷・街。体力を 1 時間に 8 使う）。行動パターンの外出・家事・仕事は `offline._move` でまとめて足す（`body.add_exercise`）。日付が変わるとき（`body.daily`）、運動が 20 未満なら `lazy_days`（運動不足の日数）が増え、足りていれば 2 日ずつ戻る。運動不足が続くと: 体力の上限 `stamina_cap`（100 − 3 × 日数、最大 25 下がる）・体力の戻り（3 日以上で 0.9 倍）・体調の崩しやすさ（4 日以上で `risk` の `exercise`）。よく動いた日（運動 75 以上で終わった日）が続くと `fit_days` が増え（A63。75 未満の日は 2 ずつ戻る）、体力の上限が 1 日 1 ずつ上がり（最大 +10 で 110）、5 日以上で `risk` が 0.85 倍・10 日以上で 0.75 倍になる。通勤の歩き（往復 20 分ほど）だけでは届かない。画面には言葉だけ（`state_view.meal.health.exercise`）。
 
 ### 体調（あなた）
 

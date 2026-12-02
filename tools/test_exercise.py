@@ -86,6 +86,43 @@ def main():
         # ---- 3. 行動パターンの外出・家事でも体を動かす
         assert app.offline._move("out", "park") == body_mod.MOVE_PER_H["walk"] and app.offline._move("chores", None) > 0
         assert app.offline._move("sleep", None) == 0
+
+        # ---- 4. よく動く日が続くと, 体力の上限が上がり (+10 まで), 崩しにくい. やめれば 2 ずつ戻る (A63)
+        b["lazy_days"] = b["fit_days"] = 0
+        b["nutri"] = {"staple": 30.0, "protein": 70.0, "veg": 70.0}
+        b["today"] = {"slept": 7.5}
+        r0, _ = B.risk(t)
+        for i in range(14):
+            b["exercise"] = 90.0
+            b["today"] = {"slept": 7.5}
+            B.daily(t)
+            if i == 3:
+                assert B.stamina_cap() == 104, B.stamina_cap()
+        assert b["fit_days"] == 14 and B.stamina_cap() == 110, (b["fit_days"], B.stamina_cap())
+        assert "体が軽い" in B.view()["health"]["exercise"]
+        b["nutri"] = {"staple": 30.0, "protein": 70.0, "veg": 70.0}
+        b["today"] = {"slept": 7.5}
+        r1, _ = B.risk(t)
+        assert abs(r1 - r0 * 0.75) < 1e-9, (r0, r1)
+        app.life.player_state()["stamina"] = 108.0
+        assert app.life.stamina_mult() == 1.0
+        for _ in range(3):
+            b["exercise"] = 50.0                 # ふつうの日 (足りなくはない): 2 ずつ戻る
+            B.daily(t)
+        assert b["fit_days"] == 8 and b["lazy_days"] == 0 and B.stamina_cap() == 108 and app.life.stamina() <= 108
+        for _ in range(4):
+            b["exercise"] = 50.0
+            B.daily(t)
+        assert b["fit_days"] == 0 and B.stamina_cap() == 100
+        # 通勤の歩き (往復 20 分ほど) だけでは届かない / 毎日 30 分走れば届く / 週 2 回の 30 分では続かない
+        for name, plan, want in (("通勤だけ", [20 / 60.0 * 66] * 7, False), ("毎日ジョギング 30 分", [20 / 60.0 * 66 + 60] * 7, True)):
+            b["exercise"], b["fit_days"] = 50.0, 0
+            for _ in range(4):
+                for add in plan:
+                    b["exercise"] = max(0.0, min(100.0, b["exercise"] - body_mod.EXERCISE_PER_DAY + add))
+                    B.daily(t)
+            print("%s: 4 週目の終わりの運動 %.0f・続いた日 %d" % (name, b["exercise"], b["fit_days"]))
+            assert (b["fit_days"] >= 10) == want, (name, b["fit_days"])
         print("ALL OK")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
