@@ -4537,6 +4537,57 @@
   ],
   "cookby.stock_ate": [
    "{dish}、食べちゃった！ {fp}のぶんかなって思って"
+  ],
+  "aim.exact": [
+   "{t}ごろに帰ろうかなって思ってるよ"
+  ],
+  "aim.vague": [
+   "{t}くらいかなあ。わかんないけど"
+  ],
+  "aim.none": [
+   "決めてないよー"
+  ],
+  "aim.again": [
+   "さっき言ったよ？ {t}ごろ"
+  ],
+  "aim.later": [
+   "{t}ごろまでいられるって！"
+  ],
+  "aim.earlier": [
+   "ごめんね、{t}ごろには帰らなきゃいけなくなっちゃった"
+  ],
+  "more.still": [
+   "まだ帰らないよ！"
+  ],
+  "more.yes": [
+   "うん、もうちょっといる！"
+  ],
+  "more.no": [
+   "ごめんね、今日はもう帰るね"
+  ],
+  "more.cant": [
+   "このあと用事があるの、ごめんね"
+  ],
+  "more.heavy": [
+   "そんなにいっぱい言われると、ちょっと困っちゃう"
+  ],
+  "ap.leave_door_guest.call": [
+   "じゃあ、帰るね！ 今日楽しかった"
+  ],
+  "ap.leave_door_visit.call": [
+   "今日はここまで！ また来てね"
+  ],
+  "ap.leave_door_meet.call": [
+   "じゃあ、ここでバイバイ！ 楽しかったね"
+  ],
+  "ap.leave_door_guest.ignore": [
+   "（返事がないので、{name}は鼻歌を歌いながら靴を履いた）"
+  ],
+  "ap.leave_door_visit.ignore": [
+   "（返事がないので、{name}はぱたぱたと玄関まで見送りに出た）"
+  ],
+  "ap.leave_door_meet.ignore": [
+   "（返事がないので、{name}はぶんぶん手を振って歩き出した）"
   ]
  }
 }

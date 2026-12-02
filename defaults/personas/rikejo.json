@@ -4486,6 +4486,57 @@
   ],
   "cookby.stock_ate": [
    "作り置きの{dish}、一食ぶん食べた。残りの数、把握しておいて"
+  ],
+  "aim.exact": [
+   "{t}ごろに帰る予定"
+  ],
+  "aim.vague": [
+   "{t}くらいかな。誤差はあるけど"
+  ],
+  "aim.none": [
+   "決めてない。そのときの状況で"
+  ],
+  "aim.again": [
+   "さっき言ったよ。{t}ごろ"
+  ],
+  "aim.later": [
+   "予定がずれて、{t}ごろまでいられそう"
+  ],
+  "aim.earlier": [
+   "ごめん、{t}ごろには帰らないといけなくなった"
+  ],
+  "more.still": [
+   "まだ帰らないよ。時間はある"
+  ],
+  "more.yes": [
+   "じゃあ、もう少しだけ延長ね"
+  ],
+  "more.no": [
+   "ごめん、今日はもう帰る"
+  ],
+  "more.cant": [
+   "このあと予定があるんだ。ごめん"
+  ],
+  "more.heavy": [
+   "何度も言われると、ちょっと負担かも"
+  ],
+  "ap.leave_door_guest.call": [
+   "じゃあ、帰るね。今日はありがとう"
+  ],
+  "ap.leave_door_visit.call": [
+   "今日はここまでにしよう。気をつけて"
+  ],
+  "ap.leave_door_meet.call": [
+   "じゃあ、ここで解散。充実してた"
+  ],
+  "ap.leave_door_guest.ignore": [
+   "（返事がないので、{name}は時計を見てから靴を履いた）"
+  ],
+  "ap.leave_door_visit.ignore": [
+   "（返事がないので、{name}は玄関まで見送りに出た）"
+  ],
+  "ap.leave_door_meet.ignore": [
+   "（返事がないので、{name}はスマホで時刻を確かめて歩き出した）"
   ]
  }
 }

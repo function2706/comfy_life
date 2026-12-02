@@ -4475,6 +4475,57 @@
   ],
   "cookby.stock_ate": [
    "作り置きの{dish}、食べた。勝手に悪かったな。次は{fp}が何か作っておくよ"
+  ],
+  "aim.exact": [
+   "{t}ごろには帰るつもりだ"
+  ],
+  "aim.vague": [
+   "{t}くらいかな。細かくは決めてない"
+  ],
+  "aim.none": [
+   "決めてないな"
+  ],
+  "aim.again": [
+   "さっき言ったろ。{t}ごろだ"
+  ],
+  "aim.later": [
+   "{t}ごろまでいられそうだ"
+  ],
+  "aim.earlier": [
+   "悪い、{t}ごろには帰らないといけなくなった"
+  ],
+  "more.still": [
+   "まだ帰らないよ"
+  ],
+  "more.yes": [
+   "わかった、もう少しだけな"
+  ],
+  "more.no": [
+   "悪いけど、今日はもう帰るよ"
+  ],
+  "more.cant": [
+   "このあと用事があるんだ。悪い"
+  ],
+  "more.heavy": [
+   "何度も言われると、さすがに困るな"
+  ],
+  "ap.leave_door_guest.call": [
+   "じゃあ、帰るよ。今日はありがとう"
+  ],
+  "ap.leave_door_visit.call": [
+   "今日はここまでにしよう。気をつけて帰れよ"
+  ],
+  "ap.leave_door_meet.call": [
+   "じゃあ、ここで解散だ。楽しかった"
+  ],
+  "ap.leave_door_guest.ignore": [
+   "（返事がないので、{name}は手早く靴を履いた）"
+  ],
+  "ap.leave_door_visit.ignore": [
+   "（返事がないので、{name}は玄関まで見送りに出た）"
+  ],
+  "ap.leave_door_meet.ignore": [
+   "（返事がないので、{name}は軽く手を上げて歩き出した）"
   ]
  }
 }
