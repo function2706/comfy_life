@@ -4714,6 +4714,33 @@
   ],
   "clean.smell_soft": [
    "……一応聞きますけど、風呂まだですよね"
+  ],
+  "_dress.shoes_eager_own": [
+   "部屋で靴ですか。……まあ、たまには変なことするのも悪くないですね"
+  ],
+  "_dress.shoes_eager_ours": [
+   "家の中で靴って、妙な気分ですね。ちょっと面白いですけど"
+  ],
+  "_dress.shoes_ok_own": [
+   "靴もですか？ {fp}の部屋ですし、別にいいですよ"
+  ],
+  "_dress.shoes_ok_ours": [
+   "ここでですか？ 少しならいいですけど"
+  ],
+  "_dress.shoes_reluctant_own": [
+   "自分の部屋で靴ですか……汚れるのは{fp}なんですけどね。すぐ脱ぎますよ"
+  ],
+  "_dress.shoes_reluctant_ours": [
+   "部屋の中で靴は気が引けますね……まあ、今だけなら"
+  ],
+  "_dress.shoes_refuse_own": [
+   "服は着ますけど、靴は脱いでおきます。掃除するの、{fp}なんで"
+  ],
+  "_dress.shoes_refuse_ours": [
+   "服はいいですけど、靴は脱いでおきます。家の中なんで"
+  ],
+  "_dress.shoes_angry": [
+   "靴の話、何回目ですか。家の中では履かないですって"
   ]
  }
 }

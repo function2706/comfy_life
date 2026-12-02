@@ -4765,6 +4765,33 @@
   ],
   "clean.smell_soft": [
    "……お風呂は、まだなのかしら"
+  ],
+  "_dress.shoes_eager_own": [
+   "お部屋で靴だなんて……なんだか、いけないことをしているみたい。ふふ"
+  ],
+  "_dress.shoes_eager_ours": [
+   "おうちの中で靴なんて、はじめて。旅行先のホテルにいるみたい"
+  ],
+  "_dress.shoes_ok_own": [
+   "靴も？ ……{fp}のお部屋だもの、いいわ"
+  ],
+  "_dress.shoes_ok_ours": [
+   "ここで履くの？ ……少しだけなら"
+  ],
+  "_dress.shoes_reluctant_own": [
+   "自分のお部屋で靴は、落ち着かないの。すぐ脱ぐわね"
+  ],
+  "_dress.shoes_reluctant_ours": [
+   "お部屋の中で靴は、とても気が引けるわ……今だけよ"
+  ],
+  "_dress.shoes_refuse_own": [
+   "お洋服は着るわ。でも靴は脱いでおくわね。汚れてしまうもの"
+  ],
+  "_dress.shoes_refuse_ours": [
+   "お洋服はいいわ。でも靴は脱いでおくわね。お部屋の中で靴は、だめよ"
+  ],
+  "_dress.shoes_angry": [
+   "靴のお話、何度目かしら……。家の中では履かないわ"
   ]
  }
 }

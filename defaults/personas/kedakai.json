@@ -4758,6 +4758,33 @@
   ],
   "clean.smell_soft": [
    "……失礼を承知で言うけれど、お風呂はまだかしら"
+  ],
+  "_dress.shoes_eager_own": [
+   "部屋で靴だなんて、はしたないけれど……たまには、悪くないわね"
+  ],
+  "_dress.shoes_eager_ours": [
+   "家の中で靴。舞踏会の控え室みたいね。いいわ、付き合ってあげる"
+  ],
+  "_dress.shoes_ok_own": [
+   "靴も？ ……{fp}の部屋だもの、{fp}が決めていいわね。いいわ"
+  ],
+  "_dress.shoes_ok_ours": [
+   "ここで？ ……少しだけよ"
+  ],
+  "_dress.shoes_reluctant_own": [
+   "自分の部屋で靴なんて、本当は嫌なのよ。すぐ脱ぐわ"
+  ],
+  "_dress.shoes_reluctant_ours": [
+   "部屋の中で靴は気が引けるわ。今だけよ"
+  ],
+  "_dress.shoes_refuse_own": [
+   "服は着てあげる。でも靴はお断りよ。{fp}の部屋を汚すつもりはないわ"
+  ],
+  "_dress.shoes_refuse_ours": [
+   "服はいいわ。靴は脱いでおくわ。家の中で靴なんて、ありえないもの"
+  ],
+  "_dress.shoes_angry": [
+   "靴の話は何度目かしら。家の中では履かないと言ったはずよ"
   ]
  }
 }

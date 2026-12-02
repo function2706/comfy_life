@@ -4718,6 +4718,33 @@
   ],
   "clean.smell_soft": [
    "ねえ、お風呂まだだっけ？"
+  ],
+  "_dress.shoes_eager_own": [
+   "部屋で靴？ なんかいいね、旅行先のホテルみたい"
+  ],
+  "_dress.shoes_eager_ours": [
+   "家の中で靴って、ちょっと楽しいね。このまま出かけられちゃう"
+  ],
+  "_dress.shoes_ok_own": [
+   "靴も？ いいよー。{fp}の部屋だし、気にしない気にしない"
+  ],
+  "_dress.shoes_ok_ours": [
+   "ここで？ いいよ、別に"
+  ],
+  "_dress.shoes_reluctant_own": [
+   "自分の部屋で靴は、ちょっと変な感じかな。まあいいか"
+  ],
+  "_dress.shoes_reluctant_ours": [
+   "部屋の中で靴は、ちょっと気になるけど……今だけね"
+  ],
+  "_dress.shoes_refuse_own": [
+   "服は着るけど、靴は脱いでくるね。汚れちゃうし"
+  ],
+  "_dress.shoes_refuse_ours": [
+   "服はいいけど、靴は脱いでおくね。家の中ではちょっとね"
+  ],
+  "_dress.shoes_angry": [
+   "また靴の話？ さすがに家の中では履かないよ"
   ]
  }
 }

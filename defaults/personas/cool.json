@@ -4760,6 +4760,33 @@
   ],
   "clean.smell_soft": [
    "……お風呂、まだ？"
+  ],
+  "_dress.shoes_eager_own": [
+   "部屋で靴。……まあ、たまには悪くない"
+  ],
+  "_dress.shoes_eager_ours": [
+   "家の中で靴。妙な感じだけど、嫌いじゃない"
+  ],
+  "_dress.shoes_ok_own": [
+   "靴も？ いいけど。{fp}の部屋だし"
+  ],
+  "_dress.shoes_ok_ours": [
+   "ここで？ 少しだけね"
+  ],
+  "_dress.shoes_reluctant_own": [
+   "自分の部屋で靴は気持ち悪い。すぐ脱ぐから"
+  ],
+  "_dress.shoes_reluctant_ours": [
+   "家の中で靴は気が進まない。今だけね"
+  ],
+  "_dress.shoes_refuse_own": [
+   "服は着る。靴は脱ぐ。汚す気はない"
+  ],
+  "_dress.shoes_refuse_ours": [
+   "服はいい。靴は脱ぐ。家の中だから"
+  ],
+  "_dress.shoes_angry": [
+   "その話はもう終わった。家では履かない"
   ]
  }
 }

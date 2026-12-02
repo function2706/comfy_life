@@ -4721,6 +4721,33 @@
   ],
   "clean.smell_soft": [
    "……念のため聞くけど、今日はもうお風呂入った？"
+  ],
+  "_dress.shoes_eager_own": [
+   "室内で靴。条件を変えると部屋の見え方も変わるね。ちょっと面白い"
+  ],
+  "_dress.shoes_eager_ours": [
+   "家の中で靴か。普段やらないことって、それだけで少し楽しいよね"
+  ],
+  "_dress.shoes_ok_own": [
+   "靴も？ {fp}の部屋だし、あとで床を拭けばいいよ"
+  ],
+  "_dress.shoes_ok_ours": [
+   "ここで？ 少しならいいよ"
+  ],
+  "_dress.shoes_reluctant_own": [
+   "自分の部屋で靴は、外の砂を持ち込むから気になるんだけど……短い時間ならね"
+  ],
+  "_dress.shoes_reluctant_ours": [
+   "部屋の中で靴は気が引けるな。長くは無理"
+  ],
+  "_dress.shoes_refuse_own": [
+   "服は着る。靴は脱ぐ。外の汚れを部屋に広げる理由がないから"
+  ],
+  "_dress.shoes_refuse_ours": [
+   "服はいいよ。靴は脱いでおく。室内では履かない"
+  ],
+  "_dress.shoes_angry": [
+   "靴の話、何度目？ 室内では履かないって結論は変わらないよ"
   ]
  }
 }

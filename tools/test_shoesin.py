@@ -164,7 +164,7 @@ def main():
                 cand = [x["text"] for x in app.action("_dress")["reactions"] if x.get("key") == key]
                 pl = lines.get("_dress." + key) or []
                 cand += pl if isinstance(pl, list) else [pl]
-                assert any(c and (c in r["entry"]["text"] or r["entry"]["text"] in c) for c in cand), (key, r["entry"]["text"])
+                assert any(c and c.split("{")[0] in r["entry"]["text"] for c in cand), (key, r["entry"]["text"])
             v = app._dress_view(char, st, app.scene_at(char, st, dt), app.context(char, st, dt, app.scene_at(char, st, dt)))
             assert bool(v["shoes_in"]) == want
         r = ask("angry")

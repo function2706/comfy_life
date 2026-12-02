@@ -4796,6 +4796,33 @@
   ],
   "clean.smell_soft": [
    "ごめんね、変なこと言うけど……お風呂、まだだよね……？"
+  ],
+  "_dress.shoes_eager_own": [
+   "部屋の中で靴……ちょっとだけ、お出かけしてる気分になるね"
+  ],
+  "_dress.shoes_eager_ours": [
+   "家の中で靴って、なんだか新鮮。ふふ、少し楽しいかも"
+  ],
+  "_dress.shoes_ok_own": [
+   "靴も？ うん……{fp}の部屋だから、平気だよ"
+  ],
+  "_dress.shoes_ok_ours": [
+   "ここで履くの？ ……うん、いいよ"
+  ],
+  "_dress.shoes_reluctant_own": [
+   "自分の部屋で靴は、ちょっと落ち着かないけど……今だけね"
+  ],
+  "_dress.shoes_reluctant_ours": [
+   "部屋の中で靴は気が引けるけど……{call}が言うなら"
+  ],
+  "_dress.shoes_refuse_own": [
+   "ごめんね、服は着るけど、靴は脱いでくるね。汚れちゃうから"
+  ],
+  "_dress.shoes_refuse_ours": [
+   "服はいいけど、靴は脱いでおくね。部屋の中で靴は、ちょっと……"
+  ],
+  "_dress.shoes_angry": [
+   "靴のこと、何度も言われると……つらいよ。家の中では履かない"
   ]
  }
 }
