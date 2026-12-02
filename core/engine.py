@@ -2586,6 +2586,11 @@ class App:
             self.save_state(cid)
             return dict(r, face=self.facetalk.view(now))
 
+    def face_back(self, pick, now=None):
+        """話を戻す (S56. core/facetalk.py)."""
+        with self.lock:
+            return self.facetalk.back(pick, now)
+
     def face_think(self, n, now=None):
         """会話の欄で, 振る・中身を選び始めた (S56): 返事待ちなら相手は少し待ってくれる (一つの切れ目に一度)."""
         with self.lock:

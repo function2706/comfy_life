@@ -271,6 +271,8 @@ def route(method, path, q, body):
             return a.call_end()
         if path == "/api/face/reply":             # 会って話している途中, いまの切れ目に返す (A23 段 4. core/facetalk.py)
             return a.face_reply(b.get("kind"))
+        if path == "/api/face/back":              # 話を戻す (S56): 途中になった話・言いかけたこと
+            return a.face_back(b.get("pick"))
         if path == "/api/face/think":             # 振る・中身を選び始めた: 返事待ちなら締め切りを少し延ばす (S56)
             return {"face": a.face_think(b.get("n"))}
         if path == "/api/face/end":               # 話を切り上げる

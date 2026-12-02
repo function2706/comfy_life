@@ -42,6 +42,8 @@ LINES = {
     "face.doze_awkward": "……すみません、話の途中で寝ちゃって。",
     "face.woke": "ん……あ、ごめんなさい。寝ちゃってました。",
     # 話がかぶった (S56. こちらから振ったのと, 相手が話し出すのが重なった)
+    "face.back_ok": "あ……覚えててくれたんですね。うれしいです。",
+    "face.back_miss": "え？ そんな話、しましたっけ……？",
     "face.kaburi_yield": "あ、どうぞ。",
     "face.kaburi_drop": "あ……ううん、なんでもないです。",
     "face.kaburi_both": "あ、ごめんなさい。……ふふ、どうぞ。",
@@ -63,6 +65,8 @@ SCENE_LABEL = {
     "face.doze_shy": "対面の会話のあと / うたた寝から起きた: 寝顔を見られたかも (照れる)",
     "face.doze_awkward": "対面の会話のあと / うたた寝から起きた: 話の途中で寝たのを謝る",
     "face.woke": "対面の会話 / うたた寝しかけたところを起こされた",
+    "face.back_ok": "対面の会話 / 途中になった話・言いかけたことに, あなたが話を戻してくれた",
+    "face.back_miss": "対面の会話 / あなたが話を戻そうとしたが, そんな話はしていなかった",
     "face.kaburi_yield": "対面の会話 / 話し出すのがあなたとかぶった: 譲る",
     "face.kaburi_drop": "対面の会話 / 話し出すのがあなたとかぶった: 言いかけたことを引っ込める",
     "face.kaburi_both": "対面の会話 / 話し出すのがあなたとかぶった: お互いに譲り合う",
@@ -436,6 +440,9 @@ class FaceTalk(PhoneTalk):
                "pitch": [] if (b or {}).get("kind") == "asleep" else
                [k for k in PITCH if k != "greet" or (c.get("turns", 0) <= 1 and "greet" not in (c.get("pitched") or []))]}
         self._view_common(c, out, now)
+        if (b or {}).get("kind") != "asleep" and c["cid"] in self.app.chars:
+            out["back"] = [{"id": x["id"], "label": x["label"]}
+                           for x in self.back_opts(self.app.char(c["cid"]), self.app.state(c["cid"]), c)]
         if b:
             out["beat"] = {"id": b["id"] + ("h" if b.get("stage") else ""), "kind": b["kind"], "text": b.get("hello") if b.get("stage") else b["text"],
                            "left": None if b.get("due") is None else max(0, int(-(-(b["due"] - now) // 1))), "stage": b.get("stage", 0)}
@@ -461,6 +468,70 @@ class FaceTalk(PhoneTalk):
             c["beat"]["low"] = low                    # 聞いてほしいことがある: 励ます・共感するで返せる
         self.app.presence.save()
         return self.view(now)
+
+    def back_opts(self, char, st, c):
+        """「話を戻す」の候補 (途中になった話・言いかけたこと が正解. 外れも混ぜる). 途中の話が変わるまでは同じ並び."""
+        u = c.get("unfinished") or []
+        if not u and not c.get("dropped"):
+            return []
+        key = [x["text"] for x in u] + (["dropped"] if c.get("dropped") else [])
+        if c.get("back_key") != key:
+            c["back_key"] = key
+            c["back_opts"] = self.recall_opts(char, st, c, [x["text"] for x in u], dropped=bool(c.get("dropped")))
+        return c["back_opts"]
+
+    def back(self, pick, now=None):
+        """話を戻す (S56. 対面): 途中になった話・言いかけたこと を候補から選んで戻す. 覚えていてくれたら喜ばれ, 違う話を出すと外れる."""
+        now = now or time.time()
+        ended = self.tick(now)
+        if ended:
+            return {"ended": ended}
+        c = self.rec()
+        if not c:
+            raise ValueError("話している途中ではありません")
+        app = self.app
+        char, st = app.char(c["cid"]), app.state(c["cid"])
+        if (c.get("beat") or {}).get("kind") == "asleep":
+            raise ValueError("眠っている（そっとしておく・起こす から）")
+        x = next((o for o in self.back_opts(char, st, c) if o["id"] == pick), None)
+        if not x:
+            raise ValueError("戻せる話を選んでください")
+        app.presence.rec()["beat"] = app.presence.rec()["input"] = now
+        b = c.get("beat") or {}
+        if any(y["t"] > now + 0.01 for y in c.get("log") or []):      # 相手の答えにかぶせた
+            c["log"] = [y for y in c.get("log") or [] if y["t"] <= now + 0.01]
+        self._log(c, "me", "（%s）" % ("さっき言いかけてたことを聞いた" if x.get("dropped") else "%sに話を戻した" % x["label"]), now)
+        ok = x["ok"]
+        d = self.think_secs(char, st, "back", now)
+        c["think"] = {"until": now + d, "kind": "back"}
+        self._log(c, "her", self.line(char, "face.back_ok" if ok else "face.back_miss"), now + d)
+        eff = {"mood": 2.0} if ok else {"mood": -1.5}
+        if ok:
+            got, _ = app.bonds.realize(char, st, {"trust": 1.0, "affection": 0.5}, "_talk_back", now)
+            for k, v in got.items():
+                eff[k] = eff.get(k, 0) + v
+            if x.get("dropped"):
+                c.pop("dropped", None)
+                c["force_topic"] = True               # 言いかけたことを話す (次の切れ目)
+            else:
+                c["unfinished"] = [u for u in c.get("unfinished") or [] if u["text"] != x["text"]]
+                c["deep"] = c.get("deep", 0) + 1
+        if b and b.get("mine"):                       # 相手が話している途中に戻した
+            eff["mood"] = eff.get("mood", 0) - 1.0
+        app.apply_effects(st, eff, now)
+        app.life.train("talk", 0.25 if ok else 0.05)
+        c["turns"] = c.get("turns", 0) + 1
+        c.setdefault("res", []).append("good" if ok else "bad")
+        c["score"] = round(c.get("score", 0) + (10 if ok else -8), 1)
+        app.trace.add("talk", "話を戻した", char["id"], now, ok=ok, dropped=bool(x.get("dropped")))
+        closing = nori_mod.bump(app, st, now, 12 if ok else -8, "会話: 話を戻した")
+        if closing is not None and closing < nori_mod.CLOSE_BELOW and c["turns"] >= nori_mod.CLOSE_TURNS:
+            return {"ended": self._finish(char, st, c, now + d + 1, "her", "cold")}
+        c.pop("beat", None)
+        c["next"] = now + d + (0.5 if c.get("force_topic") else self._gap(st, now))
+        app.save_state(char["id"])
+        app.presence.save()
+        return {"face": self.view(now), "think": d}
 
     # ------------------------------------------------------------------ 振る (S56)
     def gen_busy(self):
@@ -524,6 +595,7 @@ class FaceTalk(PhoneTalk):
             self._log(c, "her", CALL_NARRATION["cutoff"], now)
             bump -= 6
         elif col == "skip":                           # 相手のひとことに返さずに振った
+            self.mark_unfinished(c, b, "skip")
             if b.get("kind") in ("ask", "what"):
                 bump -= 5
             elif b.get("mine") or b.get("low"):
@@ -538,6 +610,7 @@ class FaceTalk(PhoneTalk):
             key = "face.kaburi_both" if x < 0.1 else "face.kaburi_yield" if x < 0.1 + 0.9 * p_yield else "face.kaburi_drop"
             if key == "face.kaburi_drop":
                 bump -= 3
+                c["dropped"] = {"turn": c.get("turns", 0)}      # 言いかけたこと (話を戻すで聞ける)
             self._log(c, "her", self.line(char, key), now + 0.3)
         flow = 0.0                                    # 流れとの合い方
         if b.get("low") and aid in ("tease", "praise", "greet", "food_talk"):

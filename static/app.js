@@ -3066,10 +3066,17 @@ function pitchBox(c) {
     m ? '💬 振る ▴' : '💬 こちらから振る ▾');
   if (!m) return h('div', { class: 'pitch-box' }, head);
   if (m === 'list') {
-    return h('div', { class: 'pitch-box' }, head, h('div', { class: 'call-returns pitch-list' }, ...items.map((id) => {
-      const a = acts.get(id);
-      return h('button', { class: 'chat-kind', disabled: S.busy, onclick: () => facePick(id) }, `${a.icon || '•'} ${a.name}`);
-    })));
+    return h('div', { class: 'pitch-box' }, head, h('div', { class: 'call-returns pitch-list' },
+      (c.back || []).length ? h('button', { class: 'chat-kind', disabled: S.busy, onclick: () => { FACE.menu = 'back'; redrawFace(); faceThink(c.back.length); } }, '↩ 話を戻す') : null,
+      ...items.map((id) => {
+        const a = acts.get(id);
+        return h('button', { class: 'chat-kind', disabled: S.busy, onclick: () => facePick(id) }, `${a.icon || '•'} ${a.name}`);
+      })));
+  }
+  if (m === 'back') {        // 話を戻す: 途中になった話・言いかけたこと (候補のどれが合っているかは画面には出ない)
+    const back = h('button', { class: 'chat-kind', onclick: () => { FACE.menu = 'list'; redrawFace(); } }, '← 戻る');
+    return h('div', { class: 'pitch-box' }, head, h('div', { class: 'muted small' }, '↩ 話を戻す: どの話？'),
+      h('div', { class: 'call-returns pitch-list' }, ...(c.back || []).map((o) => h('button', { class: 'chat-kind', disabled: S.busy, onclick: () => faceBack(o.id) }, o.label)), back));
   }
   const a = acts.get(m) || { name: m };
   const back = h('button', { class: 'chat-kind', onclick: () => { FACE.menu = 'list'; FACE.choices = null; redrawFace(); } }, '← 戻る');
@@ -3099,6 +3106,16 @@ async function facePick(id) {
     else list = (((S.view || {}).picks || {})[kind] || []);
   } catch (e) { toast(e.message, 'err'); }
   if (FACE.menu === id) { FACE.choices = list; redrawFace(); faceThink(list.length); }
+}
+async function faceBack(pick) {
+  if (S.busy) return;
+  S.busy = true;
+  try {
+    const r = await api('/api/face/back', { pick });
+    FACE.menu = null;
+    if (r.ended) { faceEnded(r.ended); if (S.view) S.view.on_face = null; } else if (r.face && S.view) S.view.on_face = r.face;
+  } catch (e) { toast(e.message, 'err'); }
+  finally { S.busy = false; await faceSync(true); }
 }
 // 言葉を探している: 返事待ちの切れ目なら, 相手は選択肢を読む分だけ待ってくれる (サーバーで一つの切れ目に一度だけ)
 async function faceThink(n) {

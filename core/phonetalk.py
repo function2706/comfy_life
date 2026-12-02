@@ -61,6 +61,7 @@ THINK_MULT = 1.0                        # 電話より対面のほうが, 表情
 AUTO_PENALTY = 4                        # 自動の返し (生返事) は, 選んだ返しより少しだけ効きが悪い
 READ_RETURN = 0.6                       # 返し方のボタン 1 つを読む秒 (返事を待つ秒に足す)
 WORD_WAIT = (3.0, 0.8, 15.0)            # 言葉を探している (振る・中身を選び始めた) 間, 相手が待つ秒: 3 + 選択肢 × 0.8, 最大 15. 一つの切れ目に一度だけ
+RECALL_P, RECALL_AFTER = 0.35, 2       # 途中になった話に, 相手が戻ってくる割合 (切れ目ごと) と, 途中になってからの手数
 LOG_SHOW = (2, 8)                       # 会話の欄に残る過去のやりとりの行数 (会話スキル 0 → 100. 覚えていられる長さ)
 # 切れ目の種類 × 返し方の合い方 (react.FIT と同じ目盛り)
 FIT = {
@@ -158,6 +159,11 @@ LINES = {
     "phone.near_jealous": "……いまの、{other}さんですよね。",
     "phone.near_hid": "……さっき、一人だって言ってましたよね。",
     "phone.near_told": "……ちゃんと、一緒にいるって言ってくれたんですね。",
+    # 途中になった話に戻る (S56)
+    "phone.recall": "そういえば、さっきの話の続きなんですけど……。",
+    "phone.recall_ok": "そうそう、それです。それでですね……",
+    "phone.recall_miss": "……それじゃなくて。聞いてませんでした？",
+    "phone.recall_forgot": "もう……。さっき途中になっちゃった話ですよ。",
     # 沈んだ話への励まし・共感の受け (A56)
     "phone.cheer_good": "……そうですよね。ありがとうございます、ちょっと元気出ました。",
     "phone.cheer_neutral": "……はい。そう、ですね。",
@@ -224,6 +230,10 @@ SCENE_LABEL = {
     "phone.near_jealous": "あなたの電話のあと, そばにいた人のひとこと / 電話の相手がほかに親しい人だった ({other} に名前)",
     "phone.near_hid": "あなたの電話のあと, そばにいた人のひとこと / 電話の相手に, 自分のことをごまかされた",
     "phone.near_told": "あなたの電話のあと, そばにいた人のひとこと / 電話の相手に, 一緒にいると正直に言ってくれた",
+    "phone.recall": "会話 / 途中になった自分の話に戻ってくる (中身は言わない. あなたが何の話か覚えているか)",
+    "phone.recall_ok": "会話 / さっきの話に戻ったら, 何の話か覚えていてくれた",
+    "phone.recall_miss": "会話 / さっきの話に戻ったら, 別の話だと思われた",
+    "phone.recall_forgot": "会話 / さっきの話に戻ったら, 「なんだっけ？」と聞かれた",
     "phone.cheer_good": "会話 / 沈んだ話 (愚痴・相談・良くない出来事・疲れた) を励まされた: 響いた",
     "phone.cheer_neutral": "会話 / 沈んだ話を励まされた: ふつう",
     "phone.cheer_bad": "会話 / 沈んだ話を励まされた: 空回り (聞いてほしかっただけ・押しつけに聞こえた)",
@@ -383,6 +393,8 @@ class PhoneTalk:
         low = c.pop("low", None)                          # 沈んだ話 (A56): 励ます・共感するで返せる
         if low and kind in ("topic", "reply"):
             c["beat"]["low"] = low
+        if kind == "topic":
+            c["topics_said"] = ((c.get("topics_said") or []) + [text])[-10:]
         if due is not None and kind not in ("req", "who"):     # 並んだ返し方を読む時間も待つ (S56)
             c["beat"]["due"] += READ_RETURN * len(self.returns_for(c, c["beat"]))
         c.pop("next", None)
@@ -428,6 +440,13 @@ class PhoneTalk:
         p = st["params"]
         lv = nori_mod.level(st, t) or 0.3
         q = c.get("who_q")
+        u = c.get("unfinished") or []
+        if u and c.get("turns", 0) - u[-1]["turn"] >= RECALL_AFTER and random.random() < RECALL_P:
+            c["recall"] = u[-1]["text"]                   # 途中になった話の続き (何の話かは言わない)
+            c["recall_opts"] = self.recall_opts(char, st, c, [u[-1]["text"]])
+            return "recall", "phone.recall", self.line(char, "phone.recall")
+        if c.pop("force_topic", None):                    # 言いかけたことを聞いてもらえた: その話をする
+            return self._topic(char, st, c, t)
         if q and c.get("turns", 0) >= q.get("after", 0):
             c.pop("who_q")
             key = "phone.catch_who" if q.get("src") == "catch" else "phone.who"
@@ -562,7 +581,8 @@ class PhoneTalk:
                 if b["stage"] == 0 and b["kind"] not in ("req", "who") and self.present(b["due"]):
                     k = self.auto_kind(char, st, c, b)    # 画面の前にいる: 黙りこまずに, 生返事 (会話スキルで選ぶ上手さが変わる)
                     if k:
-                        out = self._answer(char, st, c, k, b["due"], auto=True)
+                        out = self._recall_answer(char, st, c, k, b["due"], auto=True) if b["kind"] == "recall" \
+                            else self._answer(char, st, c, k, b["due"], auto=True)
                         if out.get("ended"):
                             return out["ended"]
                         continue
@@ -659,6 +679,10 @@ class PhoneTalk:
             if not self._can_ask_bg(c):
                 raise ValueError("いまは聞けません")
             return self._bg_ask(char, st, c, now)
+        if b["kind"] == "recall":
+            if kind not in [k for k, _, _ in self.returns_for(c, b)]:
+                raise ValueError("何の話か選んでください（わからなければ「なんだっけ？」）")
+            return self._recall_answer(char, st, c, kind, now)
         if kind not in BASE or (kind in STANCE_KIND and not b.get("stance")) or (kind in LOW_KINDS and not b.get("low")):
             raise ValueError("返し方を選んでください")
         return self._answer(char, st, c, kind, now)
@@ -686,6 +710,8 @@ class PhoneTalk:
             eff["stress"] = eff.get("stress", 0) - msgreply.GRUMBLE_EASE[res]     # 愚痴を聞いてもらえた (話を変える・自分の話は流したことに)
         if kind in LOW_KINDS and res == "good":
             self._ease_low(char, st, b.get("low") or {}, eff, now)
+        if kind in ("change", "mine"):
+            self.mark_unfinished(c, b, kind)              # 相手の話を途中で変えた・すり替えた
         if c.get("doing"):
             eff = {k: v * 0.8 for k, v in eff.items()}
         app.apply_effects(st, eff, now)
@@ -785,12 +811,92 @@ class PhoneTalk:
         self.app.presence.save()
         return self.view(now)
 
+    # ------------------------------------------------------------------ 途中になった話 (S56)
+    def mark_unfinished(self, c, b, why):
+        """相手の話 (切れ目 topic) が途中になった (話題を変えた・自分の話にすり替えた・返さずに振った): 会話の記録に残す."""
+        if not b or b.get("kind") != "topic" or b.get("key") == "phone.topic_plain":
+            return
+        u = c.setdefault("unfinished", [])
+        if any(x["text"] == b["text"] for x in u):
+            return
+        u.append({"text": b["text"], "turn": c.get("turns", 0), "why": why})
+        del u[:-3]
+
+    @staticmethod
+    def _short(t):
+        t = (t or "").strip().strip("「」")
+        return "「%s」" % (t[:22] + "…" if len(t) > 22 else t)
+
+    def recall_opts(self, char, st, c, oks, dropped=False):
+        """何の話か の候補 (正解 oks・言いかけたこと + この会話の相手のほかの話・知っている好み から外れ 2 つ). 並びは混ぜる.
+        正解は画面に出さない (id と表示だけ)."""
+        items = [{"label": self._short(t), "ok": True, "text": t} for t in oks]
+        if dropped:
+            items.append({"label": "さっき言いかけてたこと", "ok": True, "text": None, "dropped": True})
+        seen = set(x["label"] for x in items)
+        for t in reversed(c.get("topics_said") or []):
+            if sum(not x["ok"] for x in items) >= 2:
+                break
+            lab = self._short(t)
+            if t not in oks and lab not in seen:
+                items.append({"label": lab, "ok": False, "text": t})
+                seen.add(lab)
+        for k in reversed(st.get("known") or []):
+            if sum(not x["ok"] for x in items) >= 2:
+                break
+            lab = ("「%sの話」" % k["text"]) if k.get("kind") in ("like", "dislike") else self._short(k["text"])
+            if lab not in seen:
+                items.append({"label": lab, "ok": False, "text": None})
+                seen.add(lab)
+        random.shuffle(items)
+        for i, x in enumerate(items):
+            x["id"] = "o%d" % i
+        return items
+
+    def _recall_answer(self, char, st, c, kind, now, auto=False):
+        """「さっきの話の続きなんだけど」に答えた: 合っていれば弾む, 「なんだっけ？」は正直だが少し寂しい, 外すと響く."""
+        app = self.app
+        opts = dict((x["id"], x) for x in c.get("recall_opts") or [])
+        x = opts.get(kind)
+        said = "「なんだっけ？」と聞いた" if kind == "forgot" else "%sのことだと思って返した" % (x or {}).get("label", "")
+        self._log(c, "me", "（%s%s）" % ("生返事で、" if auto else "", said), now)
+        res = "good" if x and x["ok"] else "neutral" if kind == "forgot" else "bad"
+        d = self.think_secs(char, st, "recall", now)
+        c["think"] = {"until": now + d, "kind": "recall"}
+        self._log(c, "her", self.line(char, {"good": "phone.recall_ok", "neutral": "phone.recall_forgot", "bad": "phone.recall_miss"}[res]), now + d)
+        eff = {"good": {"mood": 2, "loneliness": -2}, "neutral": {"mood": -0.5}, "bad": {"mood": -2.5}}[res]
+        if res == "good":
+            got, _ = app.bonds.realize(char, st, {"trust": 0.5, "affection": 0.5}, "_talk_recall", now)
+            for k, v in got.items():
+                eff[k] = eff.get(k, 0) + v
+            c["deep"] = c.get("deep", 0) + 1
+        app.apply_effects(st, eff, now)
+        if not auto:
+            app.life.train("talk", {"good": 0.25, "neutral": 0.1}.get(res, 0.05))
+        c["unfinished"] = [u for u in c.get("unfinished") or [] if u["text"] != c.get("recall")]
+        c["turns"] = c.get("turns", 0) + 1
+        c.setdefault("res", []).append(res)
+        c["score"] = round(c.get("score", 0) + {"good": 10, "neutral": -2, "bad": -10}[res], 1)
+        app.trace.add("call", "さっきの話に答えた", char["id"], now, res=res, auto=auto, n=len(opts))
+        closing = nori_mod.bump(app, st, now, {"good": 12, "neutral": -3, "bad": -12}[res], "会話: さっきの話 " + res)
+        if closing is not None and closing < nori_mod.CLOSE_BELOW and c["turns"] >= nori_mod.CLOSE_TURNS:
+            return {"ended": self._finish(char, st, c, now + d + 1, "her", "cold")}
+        c.pop("beat", None)
+        c.pop("recall_opts", None)
+        c["next"] = now + d + self._gap(st, now)
+        app.save_state(char["id"])
+        app.presence.save()
+        return {"call": self.view(now)}
+
     def present(self, t):
         """あなたが画面の前にいる (操作が新しい): 返事の締め切りで, 自動の返し (生返事) になる."""
         return self.app.presence.at(t) == "here"
 
     def auto_kind(self, char, st, c, b):
         """自動の返しで選ぶ返し方: 会話スキルが高いほど, その切れ目に合うものを選べる (低いと手近なもの)."""
+        if b["kind"] == "recall":                         # さっきの話: 覚えていれば当てる, でなければ「なんだっけ？」
+            oks = [x["id"] for x in c.get("recall_opts") or [] if x["ok"]]
+            return oks[0] if oks and random.random() < 0.2 + 0.65 * self.app.life.skill("talk") / 100.0 else "forgot"
         rs = [k for k, _, _ in self.returns_for(c, b) if k in BASE and k != "bye"]
         if not rs:
             return None
@@ -814,6 +920,8 @@ class PhoneTalk:
             return REQ_RETURNS
         if b["kind"] == "who":
             return WHO_RETURNS
+        if b["kind"] == "recall":
+            return [(x["id"], x["label"], "💭") for x in c.get("recall_opts") or []] + [("forgot", "「なんだっけ？」と聞く", "🤔")]
         return (STANCE_RETURNS if b.get("stance") else []) + (LOW_RETURNS if b.get("low") else []) + self.RETURNS \
             + ([WHO_ASK] if self._can_ask_bg(c) else [])
 

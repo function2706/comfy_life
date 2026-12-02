@@ -343,6 +343,78 @@ def main():
         c["next"] = time.time() + 120
         assert FT.think_more(5, time.time())["talking"], "返事待ちでないのに"
         assert "beat" not in FT.rec()
+        # ---- 10. 途中になった話: 話題を変えると残る → 相手が「さっきの話の続き」に戻る (何の話か当てる). 話を戻す (言いかけたことも)
+        def topic_beat(c, text, now):
+            c["beat"] = {"id": "tb%d" % random.randint(0, 99999), "kind": "topic", "key": "phone.topic_news", "text": text, "t": now,
+                         "due": now + 20, "stage": 0, "mine": True}
+            c["topics_said"] = (c.get("topics_said") or []) + [text]
+        old_p = P.RECALL_P
+        outs = {}
+        for want in ("ok", "miss", "forgot", "auto"):
+            fresh()
+            c = talk()
+            away()
+            now = time.time()
+            topic_beat(c, "今日、電車が止まって遅刻しそうになったんです。", now)
+            c["topics_said"].append("駅前に新しいパン屋ができたんです。")
+            FT.reply("change", now)
+            c = FT.rec()
+            assert [u["text"] for u in c["unfinished"]] == ["今日、電車が止まって遅刻しそうになったんです。"], c.get("unfinished")
+            c["turns"] += P.RECALL_AFTER
+            P.RECALL_P = 1.0
+            if want == "auto":
+                app.presence.rec()["input"] = time.time() + 600
+                skills["talk"] = 100.0
+            FT.tick(c["next"] + 0.1)
+            P.RECALL_P = old_p
+            c = FT.rec()
+            b = c["beat"]
+            assert b["kind"] == "recall", b
+            ids = [r[0] for r in FT.returns_for(c, b)]
+            opts = c["recall_opts"]
+            assert "forgot" in ids and sum(x["ok"] for x in opts) == 1 and len(opts) >= 2, opts
+            assert not any("ok" in r for r in FT.view(time.time())["returns"]), "正解が画面に出ている"
+            if want == "auto":
+                FT.tick(b["due"] + 0.5)
+                c = FT.rec()
+                outs[want] = [x["text"] for x in c["log"] if x["who"] == "me"][-1]
+                assert "生返事" in outs[want], outs
+                continue
+            pick = next(x["id"] for x in opts if x["ok"]) if want == "ok" else \
+                next(x["id"] for x in opts if not x["ok"]) if want == "miss" else "forgot"
+            m0 = st["params"]["mood"]
+            FT.reply(pick, b["t"] + 1)
+            c = FT.rec()
+            her = [x["text"] for x in c["log"] if x["who"] == "her"][-1]
+            key = {"ok": "phone.recall_ok", "miss": "phone.recall_miss", "forgot": "phone.recall_forgot"}[want]
+            assert her == FT.line(char, key), (want, her)
+            assert not c.get("unfinished"), c.get("unfinished")
+            outs[want] = "%s (機嫌 %+.1f)" % (her, st["params"]["mood"] - m0)
+        print("さっきの話:", outs)
+        # 話を戻す: 言いかけたこと (かぶって引っ込めた) / 途中の話. 違う話を出すと外れる
+        fresh()
+        c = talk()
+        away()
+        c.pop("beat", None)
+        c["dropped"] = {"turn": 1}
+        topic_beat(c, "このあいだ観た映画の話なんですけど。", time.time())
+        FT.reply("mine", time.time())
+        v = FT.view(time.time())
+        labels = [x["label"] for x in v["back"]]
+        assert "さっき言いかけてたこと" in labels and any("映画" in x for x in labels), labels
+        ok_id = next(x["id"] for x in FT.rec()["back_opts"] if x.get("dropped"))
+        r = app.face_back(ok_id)
+        c = FT.rec()
+        assert c.get("force_topic") and not c.get("dropped") and r.get("face"), c.keys()
+        FT.tick(c["next"] + 0.1)
+        assert FT.rec()["beat"]["kind"] == "topic", FT.rec()["beat"]
+        bad = [x for x in FT.rec()["back_opts"] if not x["ok"]]
+        if bad:
+            m0 = st["params"]["mood"]
+            app.face_back(bad[0]["id"])
+            assert [x["text"] for x in FT.rec()["log"] if x["who"] == "her"][-1] == FT.line(char, "face.back_miss")
+        print("話を戻す: 言いかけたこと → その話になる / 違う話 → 外れ")
+
         print("猶予: 返し方 %d 個ぶん +%.1f 秒・言葉を探すと一度だけ +%.1f 秒" % (n_ret, P.READ_RETURN * n_ret, d1 - now))
         print("ALL OK")
     finally:
