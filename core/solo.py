@@ -37,6 +37,7 @@ KINDS = {
     "read": {"label": "本を読む", "icon": "📖", "mode": "busy", "doing": "読書中", "go": "go_busy"},
     "movie": {"label": "映画を観る", "icon": "🎬", "mode": "busy", "doing": "映画を観ている", "go": "go_busy"},
     "tv": {"label": "テレビを観る", "icon": "📺", "mode": "busy", "doing": "テレビを観ている", "go": "go_busy"},
+    "bath": {"label": "お風呂に入る", "icon": "🛁", "mode": "busy", "doing": "入浴中", "go": "go_busy"},     # S67. 家でだけ
     # 料理 (S74): 「食べる」の自炊・お世話の「ご飯を作る」から始める (一人の時間の一覧からは始めない). 時間が来たら出来上がる (cook_tick)
     "cook": {"label": "料理する", "icon": "🍳", "mode": "busy", "doing": "料理中", "go": "go_busy"},
 }
@@ -79,11 +80,12 @@ OUT_WITH_OK = ("sleep",)
 # 始める前のひと言 (core/home.py ask)
 SAY = {"rest": "ちょっと休むね", "chores": "ちょっと家事するね", "practice": "ちょっと勉強するね", "read": "ちょっと本読むね",
        "movie": "ちょっと映画観るね", "tv": "ちょっとテレビ観るね", "out": "ちょっと出かけてくるね", "jog": "ちょっと走ってくるね",
-       "task": "ちょっと内職するね", "cook": "ちょっとご飯作るね"}
+       "task": "ちょっと内職するね", "cook": "ちょっとご飯作るね",
+       "bath": "ちょっとお風呂入ってくるね"}
 START_TEXT = {"rest": "ひと休みすることにした", "chores": "家事を始めた", "practice": "{skill}の練習を始めた",
               "walk": "一人で散歩に出た", "shopping": "一人で買い物に出た", "cafe": "一人でカフェに出かけた",
               "out": "{place}へ出かけた", "jog": "{place}へ走りに出た", "read": "本を読み始めた", "movie": "家で映画を観始めた",
-              "tv": "テレビをつけた", "cook": "料理を始めた"}
+              "tv": "テレビをつけた", "cook": "料理を始めた", "bath": "お風呂に入った"}
 OWN_ACTIONS = ("_back", "work", "_return")
 SKILL_LABEL = {"talk": "会話", "touch": "スキンシップ", "cook": "料理", "work": "仕事",
                "house": "家事", "care": "気配り", "groom": "身だしなみ", "budget": "やりくり", "write": "文章"}
@@ -554,6 +556,10 @@ class Solo:
             raise ValueError("何を練習するか選んでください")
         if kind == "chores" and skill and skill not in PART_LABEL:
             raise ValueError("何を片付けるか選んでください")
+        if kind == "bath":
+            why = app.body.bath_why(home=app.body.at_home())
+            if why:
+                raise ValueError(why)
         place = self._place(kind, place)
         p = app.presence.rec()
         if p.get("mode") not in ("none",) and app.presence.at(time.time()) not in ("here", "idle"):
@@ -867,6 +873,9 @@ class Solo:
         out = {"kind": kind, "hours": round(h, 2), "place": place}
         if kind == "rest":
             text = "%s休んだ。少し体が軽くなった" % _dur(h)       # 回復は時間経過 (life.tick_world) で済んでいる
+        elif kind == "bath":                    # お風呂 (S67): 18 分ほどで, すっかりきれいに
+            got = app.body.bathe(h, now)
+            text = "%sお風呂に入った%s" % (_dur(h), "。さっぱりした" if app.body.clean() >= 95 else "。汗は少し流せた" if got >= 5 else "けれど、すぐに出た")
         elif kind == "read":                    # 小説を読む (読みかけは続きから. 読み終えると話題に. 開いた本は使う)
             try:
                 text = "%s%s" % (_dur(h), app.topics.read(h, now, READ_H, genre=skill))

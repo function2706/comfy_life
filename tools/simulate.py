@@ -225,7 +225,7 @@ def snapshot(app, day):
            "loans": sum((ps.get("loans") or {}).values()), "home": app.home.score(), "chars": {},
            "satiety": round(app.body.rec()["satiety"], 1), "nutri": {k: round(v, 1) for k, v in app.body.rec()["nutri"].items()},
            "health": int((app.life.player_state().get("body") or {}).get("health", {}).get("level", 0)),
-           "exercise": round(app.body.rec()["exercise"], 1), "lazy": int(app.body.rec().get("lazy_days", 0)),
+           "exercise": round(app.body.rec()["exercise"], 1), "lazy": int(app.body.rec().get("lazy_days", 0)), "moved": (app.body.rec().get("moved_days") or [None])[-1], "fit": int(app.body.rec().get("fit_days", 0)),
            "spent": {c: -sum(x["a"] for x in app.kakeibo.rec()["raw"] if x["c"] == c and x["a"] < 0 and _REAL_DATE.fromtimestamp(x["t"]) == day)
                      for c in ("food", "eatout", "shopping", "social", "fun", "medical")}}
     for cid, c in app.chars.items():

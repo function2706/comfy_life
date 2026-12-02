@@ -31,6 +31,7 @@ from . import rhythm as rhythm_mod
 from . import lifetype as lifetype_mod
 from . import visit as visit_mod
 from . import care as care_mod
+from . import clean as clean_mod
 from . import facetalk as facetalk_mod
 from . import stay as stay_mod
 from . import parting as parting_mod
@@ -253,6 +254,7 @@ class App:
         self.stay = stay_mod.Stay(self)                  # お泊り (相手の家に泊まる・あなたの家に泊める)
         self.aim = aim_mod.Aim(self)                     # いられる時間のつもり (隠す・聞く・引き止める・玄関. A71)
         self.care = care_mod.Care(self)                  # 相手が体調を崩す (風邪) と, 看病に呼ぶか
+        self.clean = clean_mod.Clean(self)               # 汗・不潔耐性・お風呂を飛ばす・あなたの汗くささに気づく (S67)
         self.athome = visit_mod.Visit(self)              # 相手の家にいるとき (お客としてできること・頼まれごとの手伝い)
         self.market = market_mod.Market(self)
         self.earn = earn_mod.Earn(self)
@@ -1052,6 +1054,7 @@ class App:
                 or self.athome.host_scene(char, base, dt.timestamp())       # 泊まっている / 相手の家に来ているあいだは, 相手も家にいる
             base = self.appoint.wait_scene(char, base, dt.timestamp())     # 「今から家においで」と言ったあとは, 着くまで家にいる (A25)
             base = self.care.sick_scene(char, st, base, dt.timestamp())     # 風邪: 予定の外出は休んで家で寝ている
+            base = self.clean.skip_bath(char, st, base, dt.timestamp())     # 疲れた日は, お風呂を飛ばすことがある (S67)
         if ov and ov.get("until", 0) > dt.timestamp():
             s = self._norm_scene(ov, char, "override")
             tt = dt.timestamp()
@@ -1210,6 +1213,8 @@ class App:
                     rate *= self.circle.fill_f(char, st, t, pid)
             sfx = 0.0 if pid == "energy" and out_e is not None else float(scene["effects"].get(pid, 0))
             d = rate * h + sfx * h + float(pres.get(pid, 0)) * h
+            if pid == "hygiene":         # 汗をかく場面 (お出かけ・暑い外・手伝い. S67)
+                d -= self.clean.sweat_rate(char, st, scene, t) * h
             dr = p.get("drift")
             if dr:
                 target = float(dr.get("target", v)) + float(t_drift.get(pid, self.lonely_base(tr) if pid == "loneliness" else 0)) + sum(
@@ -1220,6 +1225,8 @@ class App:
                     if not scene["away"] and (self.bonds.mode(char["id"], t) in ("home", "guest") or self.guest_here(char["id"])):      # あなたの家の室温 (冷暖房しだい. S39. 留守番の間も)
                         target += season_mod.room_mood(self, char, self.home.room_now(t)[0])
                 speed = float(dr.get("rate", 0)) * float(t_speed.get(pid, 1))
+                if pid == "stress":         # 汚れが気になる人は, 不潔でストレスがたまる (S67)
+                    target += self.clean.stress_add(char, float(vals.get("hygiene", 80)))
                 if pid == "stress":         # ストレス耐性: たまりやすい人ほど速くたまり, 遅く抜ける (A61)
                     k = self.stress_k(char, st)
                     speed *= k if target > v else 1.0 / k
@@ -1267,6 +1274,8 @@ class App:
             changed = True
         if self.bonds.living() == cid or self.bonds.mode(cid, now) == "guest":
             self.aircon.tick(char, st, now)    # 部屋の暑さ・寒さで冷暖房を言ってくる / 変える / 我慢する (S58. 来ている相手も S61)
+        if self.clean.tick(char, st, now):     # 汗をかいたらすぐ流したい・あなたの汗くささに気づく (S67)
+            changed = True
         if self.bonds.living() == cid or self.bonds.mode(cid, now) in ("guest", "visit"):
             self.ambience.tick(char, st, now)  # 音楽・香りの効きと反応・相手の家で流れている音楽 (S61)
         if self.bonds.stage(cid) in ("live", "visit"):
@@ -2121,6 +2130,11 @@ class App:
                         eff[k] *= TOUCH_FEEL_EFF[feel]
                 if feel == "hot" and random.random() < min(0.6, 0.35 * season_mod.sense(self, char)["heat"]):
                     feel_note = "（暑いからか、{name}は少しして体を離した）"
+            if a.get("skill") == "touch" and not apart and not r.get("override") and not feel_note:
+                cm, cn = self.clean.touch(char, st)      # あなたが汗くさい: 気になる人は顔をそむける (S67)
+                if cn:
+                    eff = {k: (v * cm if (v < 0) == bool((self.param_def(k) or {}).get("invert")) else v) for k, v in eff.items()}
+                    feel_note = cn
             for k, v in (r.get("effects") or {}).items():
                 eff[k] = eff.get(k, 0) + float(v)
             if narrate:

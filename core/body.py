@@ -28,8 +28,13 @@
 運動 (exercise 0〜100): 数日分の「体を動かした量」. 1 日に EXERCISE_PER_DAY ずつ減り, 体を動かすと増える
 (ぶらぶら歩く外出・ジョギング (一人の行動. 公園・河川敷・街で)・誰かとのお出かけ・家事・店を見て回る. 仕事は少しだけ).
 足りない日が続くと (運動不足), 体力の上限が下がり, 体力が戻りにくく, 体調を崩しやすい. 自覚できる言葉でだけ出す (「体がなまっている気がする」).
-よく動いた日 (蓄えが EXERCISE_FIT 以上で終わった日) が続くと (fit_days. A63), 体力の上限が 1 日 1 ずつ上がり (最大 +FIT_CAP),
-体調を崩しにくくなる. やめれば 1 日 2 ずつ戻る (続けている間だけの得). 通勤の歩きだけではまず届かない.
+よく動いた日 (その日に動いた量 today.moved が FIT_MOVE 以上. 蓄えは既定の暮らしでも高止まりするので, 日ごとの量で見る) が続くと (fit_days. A63), 体力の上限が 1 日 1 ずつ上がり (最大 +FIT_CAP),
+体調を崩しにくくなる. やめれば 1 日 2 ずつ戻る (続けている間だけの得). 通勤・買い物のふだんの日ではまず届かない.
+
+清潔さ (clean 0〜100. S67 = A62): 起きている間は 1 時間に CLEAN_PER_H, 寝ている間は CLEAN_PER_H_SLEEP 減る. 体を動かした分
+(move_rate × CLEAN_MOVE)・暑い外 (1 時間に CLEAN_HOT. 屋内の行き先は 3 割) でも減る. お風呂 (一人の時間の「お風呂に入る」.
+閉じていた間は寝る前に) で戻る. 寝込むほど (体調 3)・体力が BATH_STAMINA 未満だと入れない. 自覚できる言葉でだけ出す
+(「汗くさい気がする」). そばにいる相手が気づくかは core/clean.py.
 """
 import random
 import time
@@ -187,7 +192,13 @@ EXERCISE_PER_DAY = 30.0      # 運動の蓄えの減り (1 日あたり. 30 分�
 # 体を動かす量 (1 時間あたり): 何をしているか (在席・一人の時間の中身・行き先) から
 MOVE_PER_H = {"jog": 120.0, "walk": 66.0, "outing": 48.0, "shop": 36.0, "see": 40.0, "chores": 24.0, "work": 2.0, "other": 12.0}
 EXERCISE_LOW = 20.0          # これを下回る日が続くと運動不足
-EXERCISE_FIT = 75.0          # これ以上で終わった日が続くと, 体が軽い (A63)
+EXERCISE_FIT = 75.0          # 「よく体を動かしている」の言葉
+FIT_MOVE = 150.0             # その日に動いた量がこれ以上の日が続くと, 体が軽い (A63. 既定の暮らしの平日は 50〜110. 45 分走れば届く)
+CLEAN_PER_H, CLEAN_PER_H_SLEEP = 1.2, 0.4     # あなたの清潔さの減り (S67)
+CLEAN_MOVE = 0.12            # 体を動かした量 1 につき (ジョギング 1 時間で −14)
+CLEAN_HOT = 4.0              # 暑い外 (HOT_OUT 以上) 1 時間あたり
+BATH_STAMINA = 8.0           # これより体力が無いと, お風呂に入れない
+BATH_FULL_H = 0.3            # この時間 (18 分) 入れば, すっかりきれいになる
 FIT_CAP = 10                 # 続けて動いた得: 体力の上限の上がり幅 (運動不足の −25 と対)
 HEALTH_WORD = {0: "", 1: "少しだるい", 2: "熱っぽい。風邪をひいたみたいだ", 3: "寝込むほどつらい。病院へ行ったほうが良さそうだ"}
 HOT_OUT, COLD_OUT = 31.0, 3.0     # これより暑い / 寒い外にいた時間を数える (S38)
@@ -229,6 +240,7 @@ class Body:
         b.setdefault("exercise", 50.0)
         b.setdefault("lazy_days", 0)          # 運動が足りない日が続いた日数
         b.setdefault("fit_days", 0)           # よく動いた日が続いた日数 (A63)
+        b.setdefault("clean", 80.0)           # あなたの清潔さ (S67. 以前のセーブもふつうの値から)
         b.setdefault("stock", [])             # 作り置き (S77): [{sid, did, t, q, fail, used, base, keep, harm, n (家), bag (カバン)}]
         if "cooked" not in b:                 # 献立ごとに作った回数 (作り慣れ). 以前のセーブは, 食事の記録から数える
             names = {d[1]: d[0] for d in DISHES}
@@ -259,7 +271,10 @@ class Body:
         sl = self.app.presence.rec().get("solo") or {}
         if mode == "busy" and sl.get("kind") == "rest":
             td["rested"] = td.get("rested", 0.0) + h
-        b["exercise"] = max(0.0, min(100.0, b["exercise"] - EXERCISE_PER_DAY * h / 24.0 + self.move_rate(mode, sl) * h))
+        mv = self.move_rate(mode, sl) * h
+        td["moved"] = td.get("moved", 0.0) + mv                  # その日に動いた量 (A63)
+        b["clean"] = max(0.0, b["clean"] - (CLEAN_PER_H_SLEEP if sleeping else CLEAN_PER_H) * h - CLEAN_MOVE * mv)
+        b["exercise"] = max(0.0, min(100.0, b["exercise"] - EXERCISE_PER_DAY * h / 24.0 + mv))
 
     def move_rate(self, mode, sl=None):
         """いま体を動かしている量 (1 時間あたり). 何をしているかから."""
@@ -301,6 +316,9 @@ class Body:
         pl = self.app.places.get(cur.get("place")) or {}
         td = self.rec()["today"]
         td[k] = round(td.get(k, 0.0) + h * (1.0 if pl.get("outdoor") else 0.3), 3)
+        if k == "hot":                         # 汗をかく (S67)
+            b = self.rec()
+            b["clean"] = max(0.0, b["clean"] - CLEAN_HOT * h * (1.0 if pl.get("outdoor") else 0.3))
 
     def add_room(self, r, h, sleeping=False):
         """家にいた時間のうち, 暑すぎる (ROOM_HOT 超) / 寒すぎる (ROOM_COLD 未満) 部屋だった時間 (その日の体調の判定に. S39).
@@ -319,6 +337,44 @@ class Body:
         """まとめて体を動かした (行動パターンの外出・家事など)."""
         b = self.rec()
         b["exercise"] = max(0.0, min(100.0, b["exercise"] + float(points)))
+        if points > 0:
+            b["today"]["moved"] = b["today"].get("moved", 0.0) + float(points)
+            b["clean"] = max(0.0, b["clean"] - CLEAN_MOVE * float(points))
+
+    # ------------------------------------------------------------------ 清潔さ (S67)
+    def clean(self):
+        return float(self.rec()["clean"])
+
+    def bath_why(self, stamina=None, home=True):
+        """お風呂に入れない理由 (入れるなら None)."""
+        if not home:
+            return "お風呂は家で入ります"
+        if self.level() >= 3:
+            return "寝込むほどつらくて、お風呂に入る元気がない"
+        st = self.app.life.stamina() if stamina is None else stamina
+        if st < BATH_STAMINA:
+            return "疲れきっていて、お風呂に入る元気がない"
+        return None
+
+    def bathe(self, h, now=None):
+        """お風呂に入った (h 時間). きれいになる分を返す."""
+        b = self.rec()
+        c0 = b["clean"]
+        b["clean"] = min(100.0, c0 + 100.0 * min(1.0, h / BATH_FULL_H))
+        self.app.life.tire(2.0)
+        return b["clean"] - c0
+
+    def routine_bath(self, t, stamina):
+        """閉じていた間: 寝る前にお風呂に入る. (書くこと, 入れたか)."""
+        why = self.bath_why(stamina)
+        if why:
+            return "疲れてお風呂に入らずに寝た" if self.level() < 3 else "体調が悪く、お風呂に入らずに寝た", False
+        self.bathe(BATH_FULL_H, t)
+        return "お風呂に入ってから寝た", True
+
+    @staticmethod
+    def clean_word(c):
+        return "汗くさい気がする。お風呂に入りたい" if c < 30 else "少し汗ばんでいる" if c < 50 else ""
 
     def stamina_cap(self):
         """体力の上限: 運動不足が続くと下がる (最大 25). よく動く日が続くと上がる (最大 FIT_CAP. A63)."""
@@ -427,7 +483,9 @@ class Body:
                 note = "体調が悪くなった"
         hl["why"] = sorted(why, key=why.get, reverse=True)[:3]
         b["lazy_days"] = b.get("lazy_days", 0) + 1 if b["exercise"] < EXERCISE_LOW else max(0, b.get("lazy_days", 0) - 2)
-        b["fit_days"] = b.get("fit_days", 0) + 1 if b["exercise"] >= EXERCISE_FIT else max(0, b.get("fit_days", 0) - 2)
+        moved = float(td.get("moved", 0.0))
+        b["moved_days"] = (b.get("moved_days") or [])[-6:] + [round(moved, 1)]      # ここ 7 日の動いた量 (調べもの用)
+        b["fit_days"] = b.get("fit_days", 0) + 1 if moved >= FIT_MOVE else max(0, b.get("fit_days", 0) - 2)
         ps = self.app.life.player_state()
         ps["stamina"] = min(float(ps.get("stamina", 100)), self.stamina_cap())
         b["today"] = {}
@@ -1049,6 +1107,7 @@ class Body:
             "最近あまり体を動かしていない" if ex < EXERCISE_LOW else "体が軽い。続けて動いているおかげだ" if b.get("fit_days", 0) >= 5 else \
             "よく体を動かしている" if ex > EXERCISE_FIT else ""
         health["cap"] = round(self.stamina_cap())
+        health["clean"] = self.clean_word(b["clean"])
         return {"health": health, "hunger": self.hunger_word(b["satiety"]), "satiety_low": b["satiety"] < 30, "nutri": self.nutri_words(),
                 "home": self.at_home(now), "dishes": self.dishes(), "items": items, "stock": self.stock_view(now), "stock_max": STOCK_MAX,
                 "place": place, "place_label": self.app.places.label(place) if place else "",

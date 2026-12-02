@@ -348,8 +348,9 @@ class Offline:
                 timeline.append(ent)
                 continue
             if do == "sleep":
+                bt, _ = app.body.routine_bath(s, stamina)      # 寝る前にお風呂 (S67. 寝込むほど・疲れきっていると入らない)
                 recover(s, e, rec_night)
-                ent["text"] = "寝ていた"
+                ent["text"] = "寝ていた（%s）" % bt
             elif do == "kakeibo":                 # 家計簿: 15 分ほどで書いて, あとは家で過ごす
                 ps["stamina"] = stamina
                 recover(s, e, None)

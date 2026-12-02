@@ -139,7 +139,7 @@ def main():
             pass
         app.world["outdoor"] = {"rate_out": 0}           # 出会いを起こさない (以前は使われていない encounters の値を書いていた)
         assert S.start("out", place="cafe")["act"] is None and app.presence.rec()["mode"] == "out"
-        assert [k["id"] for k in v["kinds"]] == ["rest", "chores", "practice", "out", "jog", "read", "movie", "tv"], "散歩・買い物・カフェは外出に吸収 (ジョギング・読書・映画・テレビは別)"
+        assert [k["id"] for k in v["kinds"]] == ["rest", "chores", "practice", "out", "jog", "read", "movie", "tv", "bath"], "散歩・買い物・カフェは外出に吸収 (ジョギング・読書・映画・テレビ・お風呂は別)"
         app.come_back()
         print("plain (alone): OK")
 

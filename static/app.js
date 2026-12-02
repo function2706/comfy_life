@@ -748,6 +748,7 @@ function renderSoloTab() {
           h('span', { class: 'muted small' }, v.meal.health.level >= 3 ? '病院は「外出」の行き先から（営業時間あり・お金がかかる）' : '休めば治ることも。こじらせることも'))) : '',
       v.meal && v.meal.health && v.meal.health.exercise ? h('div', { class: 'small', style: 'margin-bottom:4px' }, `🏃 ${v.meal.health.exercise}`,
         v.meal.health.cap !== 100 ? h('span', { class: 'muted' }, `（体力の上限 ${v.meal.health.cap}）`) : '') : '',
+      v.meal && v.meal.health && v.meal.health.clean ? h('div', { class: 'small', style: 'margin-bottom:4px' }, `🛁 ${v.meal.health.clean}`) : '',
       v.meal ? h('div', { class: 'small', style: 'margin-bottom:4px' }, `🍚 ${v.meal.hunger}`, ...(v.meal.nutri || []).map((x) => h('span', { class: 'muted' }, `・${x}`)),
         v.meal.last ? h('span', { class: 'muted' }, `（最後に食べたのは ${fmtTime(v.meal.last.t)} の${v.meal.last.label}）`) : '') : '',
       ...(v.people || []).flatMap((p) => (p.forfeit ? ffLines(p.forfeit, p.name, 'me') : [])).map((t) =>      // あなたが受ける罰ゲーム (相手の分は関係性)

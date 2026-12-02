@@ -200,8 +200,8 @@ class Care:
     def sick_scene(self, char, st, base, t):
         """かかっている間: 予定の外出は休んで家で寝ている (寝ている時間はそのまま)."""
         il = self.ill(st, t)
-        if not il or base.get("asleep"):
-            return base
+        if not il or base.get("asleep") or (base.get("activity") == "bath" and il["level"] < 2):
+            return base                 # 軽い不調ならお風呂には入る. 寝込むほどなら休む (S67)
         lab = "寝込んでいる" if il["level"] == 2 else "具合が悪くて家で休んでいる"
         return dict(base, activity="sick", label=lab, location="自宅", away=False, busy=False, asleep=False, outing=False,
                     pos="sick, in bed, pajamas, under blanket, flushed face, fever", neg="smile")

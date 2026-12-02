@@ -92,9 +92,10 @@ def main():
         b["nutri"] = {"staple": 30.0, "protein": 70.0, "veg": 70.0}
         b["today"] = {"slept": 7.5}
         r0, _ = B.risk(t)
+        F = body_mod.FIT_MOVE
         for i in range(14):
             b["exercise"] = 90.0
-            b["today"] = {"slept": 7.5}
+            b["today"] = {"slept": 7.5, "moved": F + 1}
             B.daily(t)
             if i == 3:
                 assert B.stamina_cap() == 104, B.stamina_cap()
@@ -107,22 +108,22 @@ def main():
         app.life.player_state()["stamina"] = 108.0
         assert app.life.stamina_mult() == 1.0
         for _ in range(3):
-            b["exercise"] = 50.0                 # ふつうの日 (足りなくはない): 2 ずつ戻る
+            b["exercise"] = 90.0                 # 蓄えは高いまま, その日はあまり動かなかった: 2 ずつ戻る
+            b["today"] = {"moved": F - 1}
             B.daily(t)
         assert b["fit_days"] == 8 and b["lazy_days"] == 0 and B.stamina_cap() == 108 and app.life.stamina() <= 108
         for _ in range(4):
             b["exercise"] = 50.0
             B.daily(t)
+        assert b["moved_days"][-1] == 0 and len(b["moved_days"]) == 7
         assert b["fit_days"] == 0 and B.stamina_cap() == 100
-        # 通勤の歩き (往復 20 分ほど) だけでは届かない / 毎日 30 分走れば届く / 週 2 回の 30 分では続かない
-        for name, plan, want in (("通勤だけ", [20 / 60.0 * 66] * 7, False), ("毎日ジョギング 30 分", [20 / 60.0 * 66 + 60] * 7, True)):
-            b["exercise"], b["fit_days"] = 50.0, 0
-            for _ in range(4):
-                for add in plan:
-                    b["exercise"] = max(0.0, min(100.0, b["exercise"] - body_mod.EXERCISE_PER_DAY + add))
-                    B.daily(t)
-            print("%s: 4 週目の終わりの運動 %.0f・続いた日 %d" % (name, b["exercise"], b["fit_days"]))
-            assert (b["fit_days"] >= 10) == want, (name, b["fit_days"])
+        # その日に動いた量は, 歩き・ジョギング (step) と行動パターンのまとめ (add_exercise) の両方で数える
+        b["today"] = {}
+        B.add_exercise(30)
+        app.presence.rec()["solo"] = {"kind": "jog", "t": t}
+        B.step(t, 0.5, "out")
+        assert abs(b["today"]["moved"] - 90) < 1e-6, b["today"]
+        app.presence.rec()["solo"] = None
         print("ALL OK")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

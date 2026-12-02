@@ -107,6 +107,9 @@ def all_keys(actions, minigames, approaches=()):
     from .aircon import LINES as AC_LINES, SCENE_LABEL as AC_SCENES     # 同居のエアコン争い (S58)
     for k, t in AC_LINES.items():
         out[k] = {"scene": "冷暖房 / %s" % AC_SCENES[k.split(".", 1)[1]], "when": "", "text": t}
+    from .clean import LINES as CL_LINES, SCENE_LABEL as CL_SCENES     # 清潔さ: すぐ流したい・あなたの汗くささ (S67)
+    for k, t in CL_LINES.items():
+        out[k] = {"scene": "清潔 / %s" % CL_SCENES[k.split(".", 1)[1]], "when": "", "text": t}
     from .ambience import Music as AMB_MU, Scent as AMB_SC     # 音楽・香り (S61)
     for cls, name in ((AMB_MU, "音楽"), (AMB_SC, "香り")):
         for k, t in cls.LINES.items():
