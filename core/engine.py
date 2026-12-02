@@ -1166,6 +1166,7 @@ class App:
         vals = st["params"]
         floor = float(self.bonds.cfg()["cool_floor"])
         t = dt.timestamp()
+        self.bonds.log_with(char["id"], st, t, h, scene["asleep"])     # 一緒にいた時間 (日ごと. F25)
         out_e = self.with_energy(char["id"], t)     # 一緒に出かけた先: 相手の体力は, そこですることで動く (予定の速さ・行動の効き目の代わり. S41)
         pres = self.presence.effects(t) if not scene["away"] and self.bonds.together(char["id"], t) else {}
         if pres and not self.bonds.alone_with(char["id"], t):

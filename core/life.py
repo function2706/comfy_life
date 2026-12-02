@@ -729,8 +729,10 @@ class Life:
         st.setdefault("events", []).append(rec)
         del st["events"][:-30]
         if rec["mood"] in ("good", "bad"):
-            self.add_reason(st, "event", rec["mood"], rec["tell"], t, told=False,
-                            delta=float((ev.get("effects") or {}).get("mood", 0)), ev=ev["id"])
+            r = self.add_reason(st, "event", rec["mood"], rec["tell"], t, told=False,
+                                delta=float((ev.get("effects") or {}).get("mood", 0)), ev=ev["id"])
+            if self.app.bonds.together(char["id"], t):
+                r["with_you"] = True                     # あなたもその場にいた: あとで初めて話す話にはしない (phonetalk._topic. F25)
         req = ev.get("request")
         if req and not st.get("request"):
             text = ev.get("tell", "")

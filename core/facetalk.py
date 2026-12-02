@@ -27,6 +27,7 @@ DOZE_WAKE = (15 * 60, 40 * 60)
 LINES = {
     "face.topic_plain": "今日は、特に何もない一日でした。……こういう日もいいですよね。",
     "face.lull": ["……ふふ。こうして話してると、なんだか落ち着きます。", "……なんだか、話が尽きないですね。"],
+    "face.ask_together": ["今日、楽しかったですか？", "ずっと一緒でしたけど、疲れてないですか？"],
     "face.sleepy": "ん……ごめんなさい、なんだか眠くなってきて……。",
     "face.hello": "……ねえ、{call}。聞いてます？",
     "face.silent_cut": "……もういいです。聞いてないなら。",
@@ -44,6 +45,7 @@ LINES = {
 SCENE_LABEL = {
     "face.topic_plain": "対面の会話 / 話を振る: 特に何もなかった",
     "face.lull": "対面の会話 / 話がひと段落した",
+    "face.ask_together": "対面の会話 / あなたのことを聞いてくる: 今日を一緒に過ごした日 (楽しかった？・疲れてない？ の類. 今日どうだった？ とは聞かない)",
     "face.sleepy": "対面の会話 / 眠くなってきた (うたた寝しそう)",
     "face.hello": "対面の会話 / あなたが上の空: ねえ、聞いてる？",
     "face.silent_cut": "対面の会話 / 上の空のまま: 話をやめる (近い仲. 不満)",
@@ -88,8 +90,13 @@ class FaceTalk(PhoneTalk):
             return t
         return PhoneTalk.line(self, char, key, **kw)
 
+    ASK_SPENT = "face.ask_together"
+
     def doing_now(self, now):
         return None                                   # ながらは無い (その場にいる)
+
+    def _spent(self, char, st, t):
+        return self.app.bonds.shared_day(st, t)       # いま目の前にいる: 今日を一緒に過ごした日なら
 
     def _late_guess(self, char, st, b):
         return False                                  # 顔が見えているので「寝ちゃった？」とは思わない

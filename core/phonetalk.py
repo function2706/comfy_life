@@ -83,6 +83,7 @@ LINES = {
     "phone.topic_news": "そういえば今日、{news}んです。",
     "phone.topic_plain": "今日は、特に何もない一日でした。……こういう日もいいですよね。",
     "phone.ask": ["{call}は、今日どうでした？", "{call}のほうは、最近どうですか？"],
+    "phone.ask_after": ["ちゃんと帰れました？ 今日は、ありがとうございました。", "今日はたくさん一緒にいましたね。疲れてないですか？"],
     "phone.lull": ["……ふふ。こうして話してると、なんだか落ち着きます。", "……なんだか、話が尽きないですね。"],
     "phone.sleepy": "ん……ごめんなさい、ちょっと眠くなってきて……。",
     "phone.what": "……ん？ 何か音がしますけど、いま何してるんですか？",
@@ -143,6 +144,7 @@ SCENE_LABEL = {
     "phone.topic_news": "電話 / 話を振る: 今日あったこと ({news} に出来事. 「〜た」で終わる)",
     "phone.topic_plain": "電話 / 話を振る: 特に何もなかった",
     "phone.ask": "電話 / あなたのことを聞いてくる",
+    "phone.ask_after": "電話 / あなたのことを聞いてくる: 今日を一緒に過ごして, 別れて間もない (ちゃんと帰れた？・疲れてない？ の類. 今日どうだった？ とは聞かない)",
     "phone.lull": "電話 / 話がひと段落した",
     "phone.sleepy": "電話 / 眠くなってきた (寝落ちしそう)",
     "phone.what": "電話 / 生活音に気づいて「何してるの？」(ながら電話)",
@@ -392,13 +394,23 @@ class PhoneTalk:
         if kind == "topic":
             kind, key, text = self._topic(char, st, c, t)
             if key == "phone.topic_plain":
-                if "phone.topic_plain" in (c.get("said") or []):         # 「特に何もない一日」は一度だけ
+                # 「特に何もない一日」は一度だけ. 今日をあなたと過ごしたなら言わない (F25)
+                if "phone.topic_plain" in (c.get("said") or []) or self._spent(char, st, t):
                     return "lull", "phone.lull", self.line(char, "phone.lull")
                 c["said"] = (c.get("said") or []) + [key]
             return kind, key, text
         if kind == "quiet":
             return "quiet", None, NARRATION["quiet"]
+        if kind == "ask" and self._spent(char, st, t):       # 今日をあなたと過ごした: 「今日どうだった？」ではなく (F25)
+            return kind, self.ASK_SPENT, self.line(char, self.ASK_SPENT)
         return kind, "phone." + kind, self.line(char, "phone." + kind)
+
+    ASK_SPENT = "phone.ask_after"
+    AFTER_SECS = 3 * 3600
+
+    def _spent(self, char, st, t):
+        """今日をあなたと過ごして, 別れてまだ間もない (電話). 対面の会話 (core/facetalk.py) は, いま一緒にいるので日だけで見る."""
+        return self.app.bonds.shared_day(st, t) and t - float(st.get("with_last") or 0) <= self.AFTER_SECS
 
     def _nosy(self, char):
         """生活音を気にする性格か (0.3〜1.5)."""
@@ -417,7 +429,8 @@ class PhoneTalk:
             fp = app.pronouns(char)[0]
             txt = txt.replace("📱", "").strip().strip("『』").replace("{who}", who).replace("{call}", call).replace("{fp}", fp)
             return "topic", CONFIDE_KEYS[why], txt
-        ev = [r for r in st.get("reasons") or [] if r.get("kind") == "event" and not r.get("told") and t - r.get("t", 0) < 36 * 3600]
+        ev = [r for r in st.get("reasons") or [] if r.get("kind") == "event" and not r.get("told") and not r.get("with_you")
+              and t - r.get("t", 0) < 36 * 3600]           # あなたと一緒にいる間に起きたことは, 初めて話す話にしない (F25)
         if ev and random.random() < 0.45 + 0.15 * deep:
             r = max(ev, key=lambda x: x["t"])
             r["told"] = True

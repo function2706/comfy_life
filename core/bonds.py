@@ -486,6 +486,45 @@ class Bonds:
         """会った (contact=False) / スマホで連絡した (contact=True) 日時を覚える (関係性の「最後に会った・連絡した」)."""
         st["last_contact" if contact else "last_met"] = now
 
+    # 一緒にいた時間 (F25. 嫉妬の作り直し S78 の「会った時間」もこれを使う): st["with_log"] = {日: {形: 分, "awake": 分, "awake_with": 分}}.
+    # 日は朝 5 時で区切る (夜ふかしの外出が日付で割れない). 形は mode() の値 (home / meet / visit / guest). 眠っている間も一緒なら形に数える
+    # (泊まり). awake は相手が起きていた分, awake_with はそのうち一緒にいた分. WITH_KEEP 日ぶん残す
+    WITH_KEEP = 15
+    WITH_SHIFT = 5 * 3600
+
+    @classmethod
+    def with_day(cls, t):
+        return _dt.date.fromtimestamp(t - cls.WITH_SHIFT).isoformat()
+
+    def log_with(self, cid, st, t, h, asleep):
+        """時間の進み (engine._step) から: 時刻 t に h 時間, cid と一緒にいたかを数える."""
+        m = self.mode(cid, t)
+        if not m and asleep:
+            return
+        lg = st.setdefault("with_log", {})
+        day = self.with_day(t)
+        d = lg.get(day)
+        if d is None:
+            d = lg[day] = {}
+            for k in sorted(lg)[:-self.WITH_KEEP]:
+                lg.pop(k, None)
+        mins = h * 60.0
+        if not asleep:
+            d["awake"] = round(d.get("awake", 0) + mins, 1)
+        if m:
+            d[m] = round(d.get(m, 0) + mins, 1)
+            if not asleep:
+                d["awake_with"] = round(d.get("awake_with", 0) + mins, 1)
+            st["with_last"] = t
+
+    SHARED_MIN = 120          # 一日を一緒に過ごした: 起きている間に一緒にいた分がこれ以上で, かつ起きていた時間の半分以上
+
+    def shared_day(self, st, t):
+        """今日 (朝 5 時から) は, 起きている時間の大半をあなたと過ごした日か. 「今日どうだった？」と聞く日ではない."""
+        d = (st.get("with_log") or {}).get(self.with_day(t)) or {}
+        w = float(d.get("awake_with", 0))
+        return w >= self.SHARED_MIN and w >= 0.5 * float(d.get("awake", 0))
+
     @staticmethod
     def learn(st, kind, text, now):
         """あなたが知ったこと (like = 好きなもの / dislike = 苦手なもの / heard = 聞いた話). 同じことは一つに."""

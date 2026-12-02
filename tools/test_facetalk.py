@@ -250,6 +250,107 @@ def main():
                 app.phonetalk.tick(cc["next"] + 1)
         assert len(jobs) == j0, "電話で絵を作った"
         print("電話では絵を作らない OK")
+
+        # ---- 8. 一日一緒にいた日 (F25): 「今日どうだった？」「何もない一日」と言わない
+        from core import phonetalk as P
+        B = app.bonds
+        PT = app.phonetalk
+        now = time.time()
+        day = B.with_day(now)
+        real_choices = P.random.choices
+        FORCE = {"k": "ask"}
+        P.random.choices = lambda pop, w=None, **k: [FORCE["k"]] if "ask" in pop else real_choices(pop, w, **k)
+        plain = lambda self_, ch, s, cc, tt: ("topic", "phone.topic_plain", "何もない")    # noqa: E731
+
+        def beat(talk, kind, log, last_ago=None):
+            st["with_log"] = {day: dict(log)}
+            st["with_last"] = now - last_ago if last_ago is not None else 0
+            FORCE["k"] = kind
+            cc = {"t": now, "recent": [], "said": []}
+            if kind == "topic":
+                talk._topic = plain.__get__(talk)
+                try:
+                    return talk._pick_beat(char, st, cc, now)[1]
+                finally:
+                    del talk._topic
+            return talk._pick_beat(char, st, cc, now)[1]
+
+        ALL_DAY = {"meet": 420, "awake": 600, "awake_with": 420}            # 朝から一緒に出かけていた
+        HOME_DAY = {"home": 700, "awake": 700, "awake_with": 640}           # 同居で一日家に
+        EVENING = {"meet": 150, "awake": 780, "awake_with": 150}            # 朝別れて夜に会った
+        SHORT = {"meet": 90, "awake": 120, "awake_with": 90}                # 朝の 1 時間半だけ (短い)
+        cases = [  # (会話, 一日, 別れてからの秒, ask のキー, topic_plain のキー)
+            (FT, ALL_DAY, 0, "face.ask_together", "phone.lull"),
+            (FT, HOME_DAY, 0, "face.ask_together", "phone.lull"),
+            (FT, EVENING, 0, "phone.ask", "phone.topic_plain"),
+            (FT, SHORT, 0, "phone.ask", "phone.topic_plain"),
+            (FT, {}, None, "phone.ask", "phone.topic_plain"),
+            (PT, ALL_DAY, 1800, "phone.ask_after", "phone.lull"),             # 一日一緒で, 別れた直後の電話
+            (PT, HOME_DAY, 2 * 3600, "phone.ask_after", "phone.lull"),
+            (PT, ALL_DAY, 5 * 3600, "phone.ask", "phone.topic_plain"),        # 別れて時間がたった
+            (PT, EVENING, 1800, "phone.ask", "phone.topic_plain"),            # 夜に少し会っただけ
+            (PT, {}, None, "phone.ask", "phone.topic_plain"),
+        ]
+        fresh("meet")
+        for talk, log, ago, want_ask, want_plain in cases:
+            got = beat(talk, "ask", log, ago)
+            assert got == want_ask, (talk.KEY, log, ago, got, want_ask)
+            got = beat(talk, "topic", log, ago)
+            assert got == want_plain, (talk.KEY, log, ago, got, want_plain)
+        P.random.choices = real_choices
+        print("一日一緒: 対面 face.ask_together / 電話 phone.ask_after・何もない一日は言わない (%d 通り)" % len(cases))
+        for k in ("face.ask_together", "phone.ask_after"):
+            t_ = FT.line(char, k) if k.startswith("face") else PT.line(char, k)
+            assert t_ and "{" not in t_, (k, t_)
+
+        # 一緒にいる間に起きた出来事は, 初めて話す話にしない
+        st["with_log"], st["with_last"] = {}, 0
+        st["reasons"] = []
+        app.life.add_reason(st, "event", "good", "近所の猫になつかれた", now - 600, told=False)["with_you"] = True
+        rp = P.random.random
+        P.random.random = lambda: 0.0
+        try:
+            got = FT._topic(char, st, {"t": now}, now)
+        finally:
+            P.random.random = rp
+        assert got[1] != "phone.topic_news" and not st["reasons"][0].get("told"), got
+        st["reasons"] = []
+        app.life.add_reason(st, "event", "good", "近所の猫になつかれた", now - 600, told=False)
+        P.random.random = lambda: 0.0
+        try:
+            got = FT._topic(char, st, {"t": now}, now)
+        finally:
+            P.random.random = rp
+        assert got[1] == "phone.topic_news", got
+        # 出来事が起きたときに一緒にいれば印が付く / 離れていれば付かない
+        for together in (True, False):
+            st["reasons"], st["events"] = [], []
+            fresh("meet")
+            if not together:
+                B.end(go_home=False)
+            app.life.happen(char, st, time.time(), app.context(char, st, engine.datetime.now()), force="cat")
+            r = [x for x in st["reasons"] if x.get("ev") == "cat"]
+            assert r and bool(r[0].get("with_you")) == together, (together, r)
+        print("一緒に見た出来事は話の種にしない OK")
+
+        # 時間の進み (engine.tick) で数える: 一緒にいた 4 時間 → 今日の分 / 離れていれば数えない / 15 日で消える
+        for mode, want in (("guest", True), (None, False)):
+            fresh(mode or "guest")
+            if not mode:
+                B.end(go_home=False)
+            st["with_log"], st["with_last"] = {}, 0
+            t1 = time.time()
+            st["last_tick"] = t1 - 4 * 3600
+            app.tick(cid, t1)
+            logs = st["with_log"]
+            aw = sum(d.get("awake_with", 0) for d in logs.values())
+            assert (aw >= 200) == want and sum(d.get("awake", 0) for d in logs.values()) >= 200, (mode, logs)
+            assert (st.get("with_last", 0) > t1 - 600) == want
+        old = {B.with_day(now - i * 86400): {"awake": 1} for i in range(1, 30)}
+        st["with_log"] = old
+        B.log_with(cid, st, now + 86400, 0.1, False)
+        assert len(st["with_log"]) == B.WITH_KEEP, len(st["with_log"])
+        print("一緒にいた時間の記録: 時間の進みで数える・離れていれば数えない・%d 日ぶん残す OK" % B.WITH_KEEP)
         app.scheduled_scene = sched
         engine.hima_mod.judge = real_judge
         print("ALL OK")
