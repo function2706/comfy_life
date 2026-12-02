@@ -83,6 +83,7 @@ class Transit:
             # 版 3 の路線網があれば, それを土台に足す (A11): 作ったあとに場所 (遠い相手の家など) が増えていても, いまの駅・路線はそのまま
             r["net"] = self._upgrade(old) if old.get("v") == 3 and old.get("stations") and old.get("lines") else self._build()
             self.geo.save()
+            self.geo.draw_shops(r["net"])          # 町のくじの店 (まだ引いていなければ. 路線網の駅ごとに)
             self._conn.clear()
             self._stops.clear()
             self._inc.clear()
@@ -100,7 +101,7 @@ class Transit:
         hub = [0.0, 0.0]
         rail_t, bus_t = [], []
         for pid, p in pts.items():
-            if pid in ("station",) or pid.startswith("pt:"):
+            if pid in ("station",) or pid.startswith("pt:") or not places_mod.fixed(pid):     # 町のくじの店は駅のそばなので, 停留所を作らない
                 continue
             d0 = math.hypot(*p["xy"])
             if pid == places_mod.HOME_ME:

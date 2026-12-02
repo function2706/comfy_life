@@ -31,7 +31,8 @@ PLACE_TAGS = {"park": ["nature"], "riverside": ["nature"], "shopping_street": ["
               "amusement": ["amusement"], "beach": ["sea", "nature"], "mountain": ["nature", "sports"], "hill": ["stars", "nature"],
               "teishoku": ["food"], "ramen": ["food"], "fastfood": ["food"], "family": ["food"], "restaurant": ["food"],
               "boutique": ["shopping", "fashion"], "used_clothes": ["shopping", "fashion"], "sports_shop": ["shopping", "sports"],
-              "costume_shop": ["shopping", "fashion"], "kimono_shop": ["shopping", "fashion"]}
+              "costume_shop": ["shopping", "fashion"], "kimono_shop": ["shopping", "fashion"], "soba": ["food"], "gyudon": ["food"],
+              "greengrocer": ["cooking"], "butcher": ["cooking"], "fishmonger": ["cooking"], "bakery": ["food", "sweets"]}
 _expand_keys(PLACE_TAGS)            # 2 店目以降も同じ (A10)
 # 品物の好みの印 (items) → 話題の系統
 LIKE_MAP = {"food": ["food", "cooking"], "tea": ["sweets"], "sweets": ["sweets"], "practical": ["work", "money"], "books": ["books"],

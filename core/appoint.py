@@ -548,7 +548,7 @@ class Appoint:
         app = self.app
         d = datetime.fromtimestamp(t)
         if random.random() < 0.3:              # 行き先も変える (その人の好みで, 気持ち傾くだけ)
-            opts = [(pid, a) for pid in places_mod.OUT_PLACES for a in self.dos_at(x["cid"], pid)
+            opts = [(pid, a) for pid in places_mod.INVITE_PLACES for a in self.dos_at(x["cid"], pid)
                     if phase_ok(app, a, d) and places_mod.open_state(pid, d)["open"]]
             if opts:
                 pid, a = self.pick(char, st, opts, d)
@@ -914,7 +914,7 @@ class Appoint:
             sc = app.scheduled_scene(char, day)
             if sc["away"] or sc["busy"] or sc["asleep"]:
                 continue
-            opts = [(pid, a) for pid in places_mod.OUT_PLACES for a in self.dos_at(cid, pid)
+            opts = [(pid, a) for pid in places_mod.INVITE_PLACES for a in self.dos_at(cid, pid)
                     if phase_ok(app, a, day) and places_mod.open_state(pid, day)["open"]]
             homes = [(pid, a) for pid, a in self._home_opts(cid) if phase_ok(app, a, day)]
             fam = app.athome.fam(cid, st, now)[0]
@@ -1048,7 +1048,7 @@ class Appoint:
         later = app.scheduled_scene(char, day + timedelta(hours=1))        # 会ってからも少しは手すき
         if later["away"] or later["busy"] or later["asleep"]:
             return None
-        opts = [(pid, a) for pid in places_mod.OUT_PLACES for a in self.dos_at(cid, pid)
+        opts = [(pid, a) for pid in places_mod.INVITE_PLACES for a in self.dos_at(cid, pid)
                 if phase_ok(app, a, day) and places_mod.open_state(pid, day)["open"]]
         homes = [(pid, a) for pid, a in self._home_opts(cid) if phase_ok(app, a, day)]
         fam = app.athome.fam(cid, st, now)[0]

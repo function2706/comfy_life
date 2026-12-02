@@ -200,7 +200,7 @@ def _shop(kind, seed):
     """勤め先の種類 → 店 (同じ種類の店が複数あれば, そのうちの 1 つ. A10). 別の乱数で引くので, ほかの決まりの並びは変わらない."""
     if not kind:
         return kind
-    bs = places_mod.branches(kind)
+    bs = [b for b in places_mod.branches(kind) if places_mod.fixed(b)]      # キャラの定義はワールドをまたぐので, どの町にもある店だけ
     return random.Random("shop:%s:%s" % (seed, kind)).choice(bs) if len(bs) > 1 else kind
 
 

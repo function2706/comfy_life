@@ -295,6 +295,7 @@ class App:
         self._tasks_w = None
         self._load_index()
         lifetype_mod.world_step(self)                  # 生活の型: 作り直した予定に, このワールドの記録を合わせる (一度だけ)
+        self._shops_ready()                            # 町のくじの店 (まだ引いていなければ一度だけ) を行き先の表に
         self._retro_stray_bike()                       # 移動・居場所が使えるようになってから (reload の _migrate では, 起動の最初はまだ無い)
         self._ensure_worker()
 
@@ -5654,6 +5655,15 @@ class App:
             r["worlds"] = self.worlds_view()
             return r
 
+    def _shops_ready(self):
+        """町のくじの店を引いて (一度だけ), 行き先の表に差し込む (core/geo.py の shops). ワールドが無ければ何もしない."""
+        if not store.WORLD:
+            return
+        try:
+            self.geo.shops()
+        except Exception as e:  # noqa: BLE001 - 店が増えないだけで, ほかは動く
+            print("[shops] %s" % e)
+
     def switch_world(self, wid):
         with self.lock:
             meta = store.load_worlds()
@@ -5671,6 +5681,7 @@ class App:
             self.life.player = None
             self.reload()
             lifetype_mod.world_step(self)
+            self._shops_ready()
             return self.worlds_view()
 
     def rename_world(self, wid, name):

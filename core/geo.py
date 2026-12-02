@@ -40,7 +40,7 @@ FREE_PARKING = ("park", "riverside", "convenience", "supermarket", "mall", "elec
                 "office", "hill")
 
 # 位置の決まり: (基準, 最小 km, 最大 km). 基準は station (駅前) か home (あなたの家)
-NEAR_STATION = ("shopping_street", "cafe", "drugstore", "bookstore", "teishoku", "ramen", "fastfood", "family", "restaurant")
+NEAR_STATION = ("shopping_street", "cafe", "drugstore", "bookstore", "teishoku", "ramen", "fastfood", "family", "restaurant", "bakery")
 RULES = dict({k: ("station", 0.08, 0.6) for k in NEAR_STATION},
              town=("station", 0.2, 0.5), park=("home", 0.15, 0.6), convenience=("home", 0.1, 0.45),
              supermarket=("home", 0.25, 0.8), riverside=("home", 0.4, 1.2), clinic=("station", 0.5, 1.8),
@@ -48,7 +48,11 @@ RULES = dict({k: ("station", 0.08, 0.6) for k in NEAR_STATION},
              aquarium=("station", 12.0, 35.0), amusement=("station", 12.0, 35.0), beach=("station", 25.0, 60.0),
              mountain=("station", 25.0, 60.0), office=("station", 3.0, 20.0), car_dealer=("station", 2.0, 6.0),
              driving_school=("station", 1.5, 5.0), boutique=("station", 0.1, 0.7), used_clothes=("station", 0.2, 1.0),
-             costume_shop=("station", 0.2, 0.9), kimono_shop=("station", 0.1, 0.6), sports_shop=("station", 1.5, 4.5))
+             costume_shop=("station", 0.2, 0.9), kimono_shop=("station", 0.1, 0.6), sports_shop=("station", 1.5, 4.5),
+             soba=("station", 0.02, 0.15), gyudon=("station", 0.05, 0.35), greengrocer=("shopping_street", 0.0, 0.2),
+             butcher=("shopping_street", 0.0, 0.2), fishmonger=("shopping_street", 0.0, 0.25))
+# あとから足した種類 (町のくじと同じとき. 12/02): 位置はワールドと場所ごとの乱数で決める (ほかのくじの並びを動かさない)
+LATE_KINDS = ("soba", "gyudon", "greengrocer", "butcher", "fishmonger", "bakery")
 HOME_KM = (0.35, 1.15)     # あなたの家と駅の距離
 CHAR_NEAR, CHAR_FAR = (0.3, 2.5), (4.0, 20.0)
 CHAR_FAR_P = 0.2
@@ -75,6 +79,7 @@ class Geo:
     def rec(self):
         if self._cache is None or self._cache[0] != store.WORLD:
             self._cache = (store.WORLD, store.load(store.wpath("geo.json"), {}) or {})
+            places_mod.apply(self._cache[1].get("shops"))         # このワールドの店 (町のくじ. まだ引いていなければ, どの町にもある店だけ)
         r = self._cache[1]
         r.setdefault("pts", {})
         return r
@@ -83,9 +88,10 @@ class Geo:
         store.save(store.wpath("geo.json"), self.rec())
 
     @staticmethod
-    def _ring(base, lo, hi):
-        a = random.uniform(0, 2 * math.pi)
-        d = random.uniform(lo, hi)
+    def _ring(base, lo, hi, rnd=None):
+        rnd = rnd or random
+        a = rnd.uniform(0, 2 * math.pi)
+        d = rnd.uniform(lo, hi)
         return [round(base[0] + d * math.cos(a), 3), round(base[1] + d * math.sin(a), 3)]
 
     def _make(self, pid):
@@ -99,6 +105,13 @@ class Geo:
             xy = self._ring([0, 0], *(CHAR_FAR if far else CHAR_NEAR))
             return {"xy": xy, "acc": round(math.hypot(*xy), 3) if not far else round(random.uniform(0.2, 1.0), 3)}
         base, lo, hi = places_mod.rule_of(pid) or RULES.get(pid, ("station", 0.3, 1.5))     # 2 店目以降は店ごとの決まり (A10)
+        if not places_mod.fixed(pid) or pid in LATE_KINDS:     # 町のくじの店・あとから足した種類: ワールドと店ごとの乱数で (ほかのくじの並びを動かさない)
+            rnd = random.Random("shop-pt:%s:%s" % (store.WORLD, pid))
+            b = self.pt(base) if base not in ("home", "station") else {"xy": [0.0, 0.0], "acc": 0.0}
+            xy = self._ring(b["xy"], lo, hi, rnd)
+            d0 = math.hypot(*xy)
+            acc = d0 if d0 < 2.0 else math.hypot(xy[0] - b["xy"][0], xy[1] - b["xy"][1]) + float(b.get("acc", 0.3))
+            return {"xy": xy, "acc": round(acc, 3)}
         bxy = self.pt(places_mod.HOME_ME)["xy"] if base == "home" else [0.0, 0.0]
         xy = self._ring(bxy, lo, hi)
         d0 = math.hypot(*xy)
@@ -132,6 +145,39 @@ class Geo:
                 r["pts"]["home:" + cid] = self._make("home:" + cid)
         if len(r["pts"]) != n:
             self.save()
+
+    def shops(self):
+        """町のくじの店を表に差し込む. くじは路線網ができたときに一度だけ引いて残す (draw_shops. 以前のワールドも, 次に路線網を
+        使ったときに). 路線網はここでは作らない (作る時期が早まると, あとで決まる場所 (相手の家など) が網に入らなくなる)."""
+        r = self.rec()
+        if "shops" not in r:
+            net = r.get("net") or {}
+            if net.get("v") == transit_mod.NET_V:
+                self.draw_shops(net)
+            return r.get("shops") or {}
+        if places_mod.WORLD_SHOPS != r["shops"]:
+            places_mod.apply(r["shops"])
+        self.ensure()
+        return r["shops"]
+
+    def draw_shops(self, net):
+        """町のくじ (一度だけ): 駅は路線網の鉄道の駅 (中央駅と遠い施設の駅を除き, 中央駅から STATION_KM まで).
+        施設は places.FACILITY_SPOTS. 引いたら残して, 表に差し込み, 位置を決める."""
+        r = self.rec()
+        if "shops" in r:
+            return r["shops"]
+        rail = {s for ln in net["lines"] if ln.get("kind") == "rail" and not ln.get("of") for s in ln.get("seq") or []}
+        sts = []
+        for sid, st in sorted(net["stations"].items()):
+            km = math.hypot(*st["xy"])
+            if sid in rail and sid != "station" and not st.get("for") and km < places_mod.STATION_KM:
+                sts.append((sid, st["name"], round(km, 2)))
+        rnd = random.Random("shops:%s" % store.WORLD)
+        r["shops"] = places_mod.draw_shops(rnd, sts, list(places_mod.FACILITY_SPOTS), have=r["pts"])
+        places_mod.apply(r["shops"])
+        self.ensure()
+        self.save()
+        return r["shops"]
 
     def road(self, a, b):
         """a→b の道 (core/roads.py の path: km・踏切の数・渡る橋・大通りの割合)."""
@@ -205,7 +251,8 @@ class Geo:
     @staticmethod
     def parking(pid):
         """車を停めるお金 (行き先ごと. 家・郊外の店・職場はただ)."""
-        if places_mod.is_home(pid or "") or pid in FREE_PARKING or (places_mod.rule_of(pid) or ("",))[0] == "home":   # 住宅街の店も
+        rl = places_mod.rule_of(pid) or ("", 0, 0)
+        if places_mod.is_home(pid or "") or pid in FREE_PARKING or rl[0] == "home" or rl[0] in FREE_PARKING or rl[1] >= 1.0:   # 住宅街・郊外の店も
             return 0
         if pid in ("aquarium", "amusement", "beach", "mountain", "hill"):
             return 1000

@@ -55,6 +55,10 @@ PLACES = {
     "sports_shop": _p("スポーツ用品店", "👟", "shop", False, "shop", ["shop"]),
     "costume_shop": _p("衣装の店", "🎭", "shop", False, "shop", ["shop"]),
     "kimono_shop": _p("呉服屋", "👘", "shop", False, "shop", ["shop"]),
+    "greengrocer": _p("八百屋", "🥬", "shop", False, "shop", ["shop"]),
+    "butcher": _p("肉屋", "🥩", "shop", False, "shop", ["shop"]),
+    "fishmonger": _p("魚屋", "🐟", "shop", False, "shop", ["shop"]),
+    "bakery": _p("パン屋", "🥐", "shop", False, "shop", ["shop"]),
     "aquarium": _p("水族館", "🐠", "fun", False, "leisure", ["see"], fee=2500),
     "amusement": _p("遊園地", "🎡", "fun", True, "leisure", ["see"], fee=6000),
     "beach": _p("海", "🏖", "fun", True, "far", ["walk"]),
@@ -65,6 +69,8 @@ PLACES = {
     "fastfood": _p("ファストフード", "🍔", "eat", False, "meal", ["eat"]),
     "family": _p("ファミレス", "🍽", "eat", False, "meal", ["eat"]),
     "restaurant": _p("レストラン", "🍝", "eat", False, "meal", ["eat"]),
+    "soba": _p("立ち食いそば", "🥢", "eat", False, "meal", ["eat"]),
+    "gyudon": _p("牛丼屋", "🍚", "eat", False, "meal", ["eat"]),
     "clinic": _p("病院", "🏥", "near", False, "clinic", ["clinic"]),
     "car_dealer": _p("中古車屋", "🚙", "shop", False, "shop", ["shop"]),
     "driving_school": _p("自動車教習所", "🚗", "learn", False, "office", ["learn"]),
@@ -94,6 +100,11 @@ HOURS = {
     "fastfood": {"open": "07:00", "close": "23:00"},
     "family": {"open": "07:00", "close": "24:00"},
     "restaurant": {"open": "11:00", "close": "22:00", "closed_days": [1]},
+    "soba": {"open": "06:30", "close": "21:00"},
+    "greengrocer": {"open": "09:30", "close": "19:00", "closed_days": [6]},
+    "butcher": {"open": "10:00", "close": "19:00", "closed_days": [2]},
+    "fishmonger": {"open": "10:00", "close": "18:30", "closed_days": [2]},
+    "bakery": {"open": "07:00", "close": "19:00", "closed_days": [0]},
     "clinic": {"open": "09:00", "close": "18:00", "closed_days": [6]},
     "car_dealer": {"open": "10:00", "close": "19:00", "closed_days": [2]},
     "driving_school": {"open": "09:00", "close": "20:00", "closed_days": [0]},
@@ -101,12 +112,17 @@ HOURS = {
 DAY_JA = "月火水木金土日"
 
 # 同じ種類の店を複数 (残件 A10). 1 店目は種類の id のまま (以前のワールドの行き先・予定・約束・勤め先はそのまま 1 店目),
-# 2 店目以降は "<種類>:<番号>". 店ごとに名前・位置の決まり (geo の RULES と同じ形)・営業時間 (無ければ種類と同じ)・
-# 値段の倍率 (品と食べるもの)・置いていない品 (lacks)・人の多さの倍率 (crowd) を持つ.
+# 2 店目以降は "<種類>:<番号>". 店ごとに名前・位置の決まり (geo の RULES と同じ形. 基準は station / home / 行き先や駅の id)・
+# 営業時間 (無ければ種類と同じ. "24h" なら 24 時間)・値段の倍率 (品と食べるもの)・置いていない品 (lacks)・人の多さの倍率 (crowd) を持つ.
+# 店は 2 通り: どの町にもある店 (FIXED_BRANCHES) と, ワールドごとのくじで決まる店 (町の駅ごと・施設のまわり・町はずれ.
+# geo.json の shops に一度だけ引いて残す. apply でこの表に差し込む). 1 店目 (種類の id) はどの町にもある.
 FIRST_NAME = {"supermarket": "住宅街店", "convenience": "住宅街店", "cafe": "駅前店", "drugstore": "駅前店"}
-BRANCHES = {
-    "supermarket:2": {"name": "駅前店", "rule": ("station", 0.1, 0.5), "hours": {"open": "10:00", "close": "23:00"},
-                      "price": 1.06, "lacks": ["rice"], "crowd": 1.2},
+# くじで 2 店目ができたときだけ, 1 店目に付く名前 (1 店しかない町では「定食屋」のまま)
+FIRST_NAME_DYN = {"teishoku": "駅前店", "ramen": "駅前店", "fastfood": "駅前店", "family": "駅前店", "bookstore": "駅前店",
+                  "soba": "駅前店", "gyudon": "駅前店", "bakery": "商店街店"}
+FIXED_BRANCHES = {
+    "supermarket:2": {"name": "駅前店", "rule": ("station", 0.1, 0.5), "hours": {"open": "09:00", "close": "24:00"},
+                      "price": 1.10, "lacks": ["rice", "beef"], "crowd": 1.2},
     "convenience:2": {"name": "駅前店", "rule": ("station", 0.05, 0.3), "price": 1.0, "crowd": 1.3},
     "convenience:3": {"name": "二丁目店", "rule": ("home", 0.5, 1.1), "hours": {"open": "06:00", "close": "24:00"},
                       "price": 1.0, "lacks": ["cold_medicine", "novel"], "crowd": 0.7},
@@ -115,31 +131,171 @@ BRANCHES = {
     "drugstore:2": {"name": "住宅街店", "rule": ("home", 0.3, 1.0), "hours": {"open": "09:00", "close": "21:00"},
                     "price": 0.95, "lacks": ["book_house", "book_groom", "hairpin"], "crowd": 0.8},
 }
+BRANCHES = dict(FIXED_BRANCHES)     # いまのワールドの 2 店目以降 (apply で, くじの店を足す)
+WORLD_SHOPS = {}                    # いまのワールドのくじの店 (geo.json の shops のまま)
+
+# くじの店の型 (営業時間・値段・置いていない品・人の多さ. 種類と同じなら書かない). label は町はずれの店の名前
+VARIANTS = {
+    "super_town": {"hours": {"open": "09:30", "close": "21:30"}, "crowd": 0.9},
+    "super_discount": {"label": "安売りの店", "hours": {"open": "09:00", "close": "20:00"}, "price": 0.85,
+                       "lacks": ["tea_leaves", "coffee_beans", "fruit", "pudding", "cookies"], "crowd": 1.3},
+    "super_24h": {"label": "24時間店", "hours": "24h", "price": 1.03, "crowd": 0.7},
+    "office_meal": {"hours": {"open": "11:00", "close": "20:00", "closed_days": [5, 6]}, "crowd": 1.2},
+    "office_cafe": {"hours": {"open": "07:30", "close": "19:00", "closed_days": [5, 6]}, "crowd": 1.1},
+    "office_soba": {"hours": {"open": "06:30", "close": "20:00", "closed_days": [6]}},
+    "resort": {"price": 1.1},
+    "resort_meal": {"hours": {"open": "10:00", "close": "17:00"}, "price": 1.15},
+}
+# どこに・何が・どれくらいの見込みで出るか: (種類, 見込み, 型). 同じ種類を 2 度書けば, 2 店目の見込み
+SPOTS = {
+    "station": [("convenience", 0.8, None), ("convenience", 0.15, None), ("supermarket", 0.3, "super_town"), ("drugstore", 0.25, None),
+                ("cafe", 0.15, None), ("ramen", 0.2, None), ("teishoku", 0.1, None), ("soba", 0.15, None), ("gyudon", 0.15, None),
+                ("fastfood", 0.1, None), ("family", 0.05, None), ("bakery", 0.1, None), ("bookstore", 0.05, None)],
+    "office": [("convenience", 0.95, None), ("convenience", 0.4, None), ("teishoku", 0.7, "office_meal"), ("ramen", 0.5, None),
+               ("cafe", 0.6, "office_cafe"), ("soba", 0.5, "office_soba"), ("gyudon", 0.5, None), ("fastfood", 0.35, None),
+               ("family", 0.2, None), ("bakery", 0.2, None), ("drugstore", 0.3, None)],
+    "resort": [("convenience", 0.75, "resort"), ("convenience", 0.2, "resort"), ("fastfood", 0.35, "resort"),
+               ("teishoku", 0.35, "resort_meal"), ("cafe", 0.25, "resort")],
+    "quiet": [("convenience", 0.45, None), ("teishoku", 0.2, "resort_meal")],
+    "road": [("convenience", 0.55, None), ("family", 0.35, None), ("gyudon", 0.3, None), ("ramen", 0.25, None)],
+    "clinic": [("drugstore", 0.6, None), ("convenience", 0.5, None)],
+    "mall": [("convenience", 0.35, None), ("family", 0.3, None)],
+    "town": [("supermarket", 0.65, "super_discount"), ("supermarket", 0.45, "super_24h")],
+}
+# 施設 → まわりの型・名前・位置の幅 (km)
+FACILITY_SPOTS = {"office": ("office", "職場近く", 0.05, 0.4), "beach": ("resort", "海岸通り", 0.1, 0.6),
+                  "amusement": ("resort", "遊園地前", 0.05, 0.4), "aquarium": ("resort", "水族館前", 0.05, 0.4),
+                  "mountain": ("quiet", "登山口", 0.1, 0.8), "hill": ("quiet", "丘のふもと", 0.2, 0.8),
+                  "mall": ("mall", "モール前", 0.1, 0.5), "clinic": ("clinic", "病院前", 0.03, 0.3),
+                  "driving_school": ("road", "教習所前", 0.1, 0.8), "car_dealer": ("road", "国道沿い", 0.2, 1.2),
+                  "electronics": ("road", "バイパス沿い", 0.2, 1.2), "sports_shop": ("road", "環状道路沿い", 0.2, 1.2)}
+STATION_KM = 12.0           # くじを引く駅: 中央駅からこれより近い駅
+STATION_SUFFIX = ("駅前店", "北口店", "南口店")
 NEAR = "near:"            # 行動パターン・予定の「いちばん近い○○」 ("near:supermarket". 出るときに, その場所から近い開いている店に決める)
 
 
+def station_scale(km):
+    """駅の大きさの目安 (中央駅からの距離): 近い駅ほど店が出やすい."""
+    return 1.0 if km < 5.0 else 0.6 if km < 9.0 else 0.35
+
+
+def draw_shops(rnd, stations, facilities, have=()):
+    """町のくじ: 駅ごと・施設のまわり・町はずれに, 店を引く. stations: [(駅の id, 名前, 中央駅からの km)] (中央駅は入れない.
+    中央駅のまわりは, どの町にもある店で足りている). facilities: くじを引く施設の id. have: もう使っている店の id (番号を避ける).
+    → {店の id: {kind, v (型), at (基準), lo, hi, name}}. 同じ rnd なら同じ結果."""
+    out, used, names = {}, set(have) | set(FIXED_BRANCHES), set()
+
+    def add(kind, var, at, lo, hi, name):
+        n = 2
+        while "%s:%d" % (kind, n) in used:
+            n += 1
+        bid = "%s:%d" % (kind, n)
+        used.add(bid)
+        nm, k2 = name, 2
+        while (kind, nm) in names:                  # 同じ種類で名前がかぶれば「〇〇2号店」
+            nm = "%s%d号店" % (name[:-1] if name.endswith("店") else name, k2)
+            k2 += 1
+        names.add((kind, nm))
+        out[bid] = {"kind": kind, "v": var, "at": at, "lo": lo, "hi": hi, "name": nm}
+
+    for sid, sname, km in stations:
+        sc = station_scale(km)
+        base = sname[:-1] if sname.endswith("駅") else sname
+        cnt = {}
+        for kind, p, var in SPOTS["station"]:
+            if rnd.random() < p * sc:
+                i = cnt.get(kind, 0)
+                cnt[kind] = i + 1
+                add(kind, var, sid, 0.03, 0.35, base + STATION_SUFFIX[min(i, len(STATION_SUFFIX) - 1)])
+    for fid in facilities:
+        spot, nm, lo, hi = FACILITY_SPOTS[fid]
+        for kind, p, var in SPOTS[spot]:
+            if rnd.random() < p:
+                add(kind, var, fid, lo, hi, nm + "店")
+    for kind, p, var in SPOTS["town"]:                 # 町はずれ (中央駅から少し離れた幹線道路沿い)
+        if rnd.random() < p:
+            add(kind, var, "station", 1.0, 3.0, VARIANTS[var]["label"])
+    return out
+
+
+_BASE = {}          # 差し込む前の表 (くじの店を入れ替えるときに戻す)
+_EXPANDED = []      # 種類をキーにした表 (expand_keys. apply のたびに 2 店目以降のキーを作り直す)
+_HOOKS = []         # apply のあとに呼ぶ (店の並びから作った一覧を作り直す. on_apply)
+
+
+def _shop_def(w):
+    """くじの店の記録 → BRANCHES の形."""
+    v = VARIANTS.get(w.get("v") or "", {})
+    d = {"name": w["name"], "rule": (w["at"], float(w["lo"]), float(w["hi"])), "price": v.get("price", 1.0),
+         "crowd": v.get("crowd", 1.0), "world": True}
+    if v.get("hours"):
+        d["hours"] = v["hours"]
+    if v.get("lacks"):
+        d["lacks"] = list(v["lacks"])
+    return d
+
+
+def apply(shops=None):
+    """いまのワールドの店を表に差し込む (shops = geo.json の shops. None / 空ならどの町にもある店だけ).
+    PLACES・HOURS・BRANCHES・OUT_PLACES・ROUTINE_OUT・NEAR_KINDS と, expand_keys した表・on_apply の一覧を, その場で作り直す."""
+    if not _BASE:
+        _BASE.update(places={k: dict(v) for k, v in PLACES.items()}, hours=dict(HOURS))
+    WORLD_SHOPS.clear()
+    WORLD_SHOPS.update({k: v for k, v in (shops or {}).items() if (v or {}).get("kind") in _BASE["places"]})
+    BRANCHES.clear()
+    BRANCHES.update(FIXED_BRANCHES)
+    for bid, w in WORLD_SHOPS.items():
+        BRANCHES[bid] = _shop_def(w)
+    PLACES.clear()
+    PLACES.update({k: dict(v) for k, v in _BASE["places"].items()})
+    HOURS.clear()
+    HOURS.update(_BASE["hours"])
+    _branch_tables()
+    OUT_PLACES[:] = [k for k, v in PLACES.items() if v["group"] != "work"]
+    NEAR_KINDS[:] = [k for k in PLACES if k not in BRANCHES and len(branches(k)) > 1]
+    ROUTINE_OUT[:] = OUT_PLACES + [NEAR + k for k in NEAR_KINDS]
+    for d in _EXPANDED:
+        for k in [k for k in d if isinstance(k, str) and ":" in k and k not in BRANCHES]:
+            del d[k]
+        _expand(d)
+    for f in _HOOKS:
+        f()
+
+
+def on_apply(f):
+    """店の表が変わったら呼ぶ (店の並びから作った一覧を作り直す). 登録したときにも一度呼ぶ."""
+    _HOOKS.append(f)
+    f()
+    return f
+
+
+def fixed(pid):
+    """どの町にもある行き先か (くじの店でない). 相手から誘う行き先・勤め先 (キャラの定義はワールドをまたぐ) は, これだけを使う."""
+    return not (BRANCHES.get(pid) or {}).get("world")
+
+
 def _branch_tables():
-    for k, n in FIRST_NAME.items():
+    for k in {bid.split(":")[0] for bid in BRANCHES}:
         PLACES[k]["kind"] = k
-        PLACES[k]["label"] = "%s（%s）" % (PLACES[k]["label"], n)
+        n = FIRST_NAME.get(k) or FIRST_NAME_DYN.get(k)
+        if n:
+            PLACES[k]["label"] = "%s（%s）" % (PLACES[k]["label"].split("（")[0], n)
     for bid, b in BRANCHES.items():
         kind = bid.split(":")[0]
         base = PLACES[kind]
         PLACES[bid] = dict(base, kind=kind, label="%s（%s）" % (base["label"].split("（")[0], b["name"]),
                            crowd={ph: round(v * b.get("crowd", 1.0), 3) for ph, v in base["crowd"].items()})
-        if b.get("hours") or HOURS.get(kind):
+        if b.get("hours") == "24h":
+            HOURS.pop(bid, None)
+        elif b.get("hours") or HOURS.get(kind):
             HOURS[bid] = dict(b.get("hours") or HOURS[kind])
-    order = list(PLACES)                  # 表の並び: 2 店目以降は 1 店目のすぐあと (選ぶ画面で種類ごとに並ぶ)
-    order = [k for k in order if k not in BRANCHES]
-    for bid in sorted(BRANCHES, reverse=True):
+    order = [k for k in PLACES if k not in BRANCHES]      # 表の並び: 2 店目以降は 1 店目のすぐあと (選ぶ画面で種類ごとに並ぶ)
+    for bid in sorted(BRANCHES, key=lambda x: (x.split(":")[0], int(x.split(":")[1])), reverse=True):
         order.insert(order.index(bid.split(":")[0]) + 1, bid)
     t = dict(PLACES)
     PLACES.clear()
     for k in order:
         PLACES[k] = t[k]
-
-
-_branch_tables()
 
 
 def kind_of(pid):
@@ -167,8 +323,7 @@ def with_branches(kinds):
     return [p for k in kinds for p in branches(k)]
 
 
-def expand_keys(d):
-    """種類をキーにした表に, 2 店目以降のキーを足す (値は 1 店目と同じ). 表そのものを返す."""
+def _expand(d):
     for bid in BRANCHES:
         k = bid.split(":")[0]
         if k in d and bid not in d:
@@ -176,12 +331,24 @@ def expand_keys(d):
     return d
 
 
-KIND_PRICE = {"used_clothes": 0.6}      # 種類ごとの値段の倍率 (古着は 6 割)
+def expand_keys(d):
+    """種類をキーにした表に, 2 店目以降のキーを足す (値は 1 店目と同じ). 表そのものを返す. ワールドの店が変わると (apply),
+    くじの店のキーも作り直す."""
+    if not any(x is d for x in _EXPANDED):
+        _EXPANDED.append(d)
+    return _expand(d)
+
+
+# 種類ごとの値段の倍率 (古着は 6 割. 八百屋・肉屋・魚屋は安め, パン屋の焼きたては高め)
+KIND_PRICE = {"used_clothes": 0.6, "greengrocer": 0.85, "butcher": 0.9, "fishmonger": 0.9, "bakery": 1.15}
 
 
 def price_rate(pid):
     """その店の値段の倍率 (1 店目と, 店が 1 つの行き先は 1. 古着屋は KIND_PRICE)."""
-    return float((BRANCHES.get(pid) or {}).get("price", KIND_PRICE.get(kind_of(pid), 1.0)))
+    b = BRANCHES.get(pid)
+    if b and not b.get("world"):
+        return float(b.get("price", 1.0))
+    return float((b or {}).get("price", 1.0)) * KIND_PRICE.get(kind_of(pid), 1.0)
 
 
 def lacks(pid):
@@ -197,7 +364,7 @@ def is_near(pid):
     return isinstance(pid, str) and pid.startswith(NEAR)
 
 
-NEAR_KINDS = [k for k in FIRST_NAME]          # 「いちばん近い○○」を選べる種類 (店が複数あるもの)
+NEAR_KINDS = []          # 「いちばん近い○○」を選べる種類 (いまのワールドで店が複数あるもの. apply で作る)
 
 
 def near_label(pid):
@@ -269,10 +436,14 @@ GROUP_LABEL = {"near": "近所", "shop": "お店", "eat": "食べに", "fun": "�
 DO_LABEL = {"walk": "ぶらぶら歩く", "shop": "買い物", "tea": "お茶", "see": "見て回る", "visit": "訪ねる", "work": "仕事",
             "eat": "食べる", "clinic": "診てもらう", "learn": "教習を受ける"}
 HOME_ME = "home:me"
-# 一人の外出で選べる行き先 (職場は「仕事に行く」から)
-OUT_PLACES = [k for k, v in PLACES.items() if v["group"] != "work"]
+# 一人の外出で選べる行き先 (職場は「仕事に行く」から). いまのワールドの店 (apply で, 同じ list のまま中身を入れ替える)
+OUT_PLACES = []
 # 行動パターン・予定の外出で選べる行き先 (公共の行き先 + 「いちばん近い○○」)
-ROUTINE_OUT = OUT_PLACES + [NEAR + k for k in NEAR_KINDS]
+ROUTINE_OUT = []
+apply()
+# 相手から誘う行き先 (どの町にもある行き先だけ. くじの店は数が多く遠い町にもあるので, 誘いの候補に入れると
+# 店の多い種類に片寄り, 遠い町の店にも誘ってしまう)
+INVITE_PLACES = [k for k in OUT_PLACES if fixed(k)]
 
 # 以前の表し方からの読み替え
 # お出かけの一時シーンの場所 (日本語) → 行き先
@@ -283,7 +454,8 @@ LOCATION_PLACE = {"公園": "park", "商店街": "shopping_street", "河川敷":
                   "家電量販店": "electronics", "星空の見える丘": "hill", "定食屋": "teishoku", "ラーメン屋": "ramen",
                   "ファストフード": "fastfood", "ファミレス": "family", "レストラン": "restaurant", "病院": "clinic",
                   "ブティック": "boutique", "古着屋": "used_clothes", "スポーツ用品店": "sports_shop", "衣装の店": "costume_shop",
-                  "呉服屋": "kimono_shop"}
+                  "呉服屋": "kimono_shop", "立ち食いそば": "soba", "牛丼屋": "gyudon", "八百屋": "greengrocer", "肉屋": "butcher",
+                  "魚屋": "fishmonger", "パン屋": "bakery"}
 # 一人の時間・行動パターンの「散歩・買い物・カフェ」→ 外出の既定の行き先
 LEGACY_DO = {"walk": "park", "shopping": "shopping_street", "cafe": "cafe"}
 
@@ -421,6 +593,8 @@ class Places:
             o = open_state(k, dt)
             out[k] = {"label": v["label"], "icon": v["icon"], "group": v["group"], "does": v["does"], "outdoor": v["outdoor"],
                       "open": o["open"], "note": o["note"], "hours": o["hours"], "until": o["until"]}
+            if not fixed(k):
+                out[k]["world"] = True          # 町のくじの店 (画面では, いまいる所から近いものだけ並べる)
         near = {NEAR + k: {"label": near_label(k), "icon": PLACES[k]["icon"], "hours": ""} for k in NEAR_KINDS}
         return {"places": out, "near": near,
                 "groups": GROUP_LABEL, "does": DO_LABEL}

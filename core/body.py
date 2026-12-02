@@ -42,7 +42,7 @@ from datetime import datetime
 
 from . import season as season_mod
 
-from .places import kind_of as _kind_of, price_rate as _price_rate, with_branches as _with_branches
+from .places import kind_of as _kind_of, price_rate as _price_rate, with_branches as _with_branches, on_apply as _on_apply
 
 NUTRI = ("staple", "protein", "veg")
 NUTRI_LABEL = {"staple": "主食", "protein": "たんぱく質", "veg": "野菜"}
@@ -126,6 +126,12 @@ MENUS = {
     "family": [("doria", "ドリア", 450, {"staple": 11, "protein": 4, "veg": 2}, 50),
                ("hamburg_f", "ハンバーグのセット", 900, {"staple": 11, "protein": 11, "veg": 5}, 62),
                ("salad_f", "サラダとスープ", 500, {"staple": 2, "protein": 4, "veg": 11}, 25)],
+    "soba": [("kake", "かけそば", 400, {"staple": 12, "protein": 2, "veg": 1}, 45),
+             ("tenpura", "天ぷらそば", 550, {"staple": 12, "protein": 4, "veg": 3}, 55),
+             ("kitsune", "きつねうどん", 450, {"staple": 12, "protein": 4, "veg": 1}, 48)],
+    "gyudon": [("gyudon", "牛丼", 480, {"staple": 13, "protein": 9, "veg": 1}, 60),
+               ("gyudon_set", "牛丼とサラダ・味噌汁のセット", 650, {"staple": 13, "protein": 10, "veg": 6}, 65),
+               ("yakizakana", "焼き魚の朝定食", 520, {"staple": 11, "protein": 10, "veg": 4}, 55)],
     "cafe": [("sandwich", "サンドイッチ", 650, {"staple": 8, "protein": 5, "veg": 4}, 35),
              ("cake_set", "ケーキセット", 900, {"staple": 3, "protein": 1, "veg": 0}, 25),
              ("coffee", "コーヒー", 450, {}, 3)],
@@ -134,15 +140,29 @@ MENUS = {
 MENU_INFO = {"saba": ("wa", 12), "shoga": ("wa", 10), "yasai": ("chu", 9), "ramen": ("men", 7), "tanmen": ("men", 8),
              "gyoza": ("men", 10), "burger": ("easy", 4), "salad_set": ("easy", 4), "pasta": ("yo", 12),
              "hamburg": ("yo", 15), "course": ("yo", 20), "doria": ("yo", 9), "hamburg_f": ("yo", 11), "salad_f": ("easy", 5),
-             "sandwich": ("yo", 6), "cake_set": ("yo", 5), "coffee": ("easy", 4)}
+             "sandwich": ("yo", 6), "cake_set": ("yo", 5), "coffee": ("easy", 4),
+             "kake": ("men", 2), "tenpura": ("men", 3), "kitsune": ("men", 2), "gyudon": ("wa", 2), "gyudon_set": ("wa", 3),
+             "yakizakana": ("wa", 4)}
 _BUY = [("bento", "お弁当", 550, {"staple": 11, "protein": 7, "veg": 2}, 52),
         ("onigiri", "おにぎりとパン", 380, {"staple": 13, "protein": 1, "veg": 0}, 38),
         ("salad", "サラダ", 350, {"staple": 0, "protein": 2, "veg": 11}, 10),
         ("sandwich_b", "サンドイッチと野菜ジュース", 480, {"staple": 7, "protein": 4, "veg": 6}, 30)]
 for _p in ("convenience", "supermarket", "station"):
     MENUS[_p] = _BUY
-EAT_OUT_PLACES = tuple(_with_branches(("teishoku", "ramen", "fastfood", "restaurant", "family", "cafe")))   # 店ごと (A10)
-BUY_PLACES = tuple(_with_branches(("convenience", "supermarket", "station")))
+MENUS["bakery"] = [("sozai_pan", "惣菜パンを 2 つ", 460, {"staple": 10, "protein": 4, "veg": 1}, 38),
+                   ("sand_bk", "サンドイッチ", 420, {"staple": 7, "protein": 4, "veg": 4}, 28),
+                   ("sweet_pan", "甘いパン", 220, {"staple": 6, "protein": 1, "veg": 0}, 22)]
+EAT_OUT_KINDS = ("teishoku", "ramen", "fastfood", "restaurant", "family", "cafe", "soba", "gyudon")
+BUY_KINDS = ("convenience", "supermarket", "station", "bakery")
+# 店ごと (A10). いまのワールドの店で作り直す (町のくじの店も. places.apply). 同じ list のまま中身を入れ替える
+EAT_OUT_PLACES = []
+BUY_PLACES = []
+
+
+@_on_apply
+def _shop_lists():
+    EAT_OUT_PLACES[:] = _with_branches(EAT_OUT_KINDS)
+    BUY_PLACES[:] = _with_branches(BUY_KINDS)
 # 持ち物の食べもの (家で食べる): 品物の id → (栄養, お腹)
 ITEM_MEALS = {"bento": ({"staple": 11, "protein": 7, "veg": 2}, 52), "cup_noodle": ({"staple": 9, "protein": 1, "veg": 1}, 38)}
 FAMILIAR = 3              # 作り慣れる (レパートリーになる) までに作る回数

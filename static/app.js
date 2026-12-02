@@ -709,7 +709,7 @@ function renderSoloTab() {
         const b = btn(P.icon || '📍', P.label || pl, () => { const k = S.placeFor; S.placeFor = null; soloStart(k, null, pl, S.how); },
           [placeTip(pl), routeTip(pl)].filter(Boolean).join('\n'), rt && rt.ng, rt && rt.why);
         if (rt) b.append(h('small', { class: 'muted' }, rt.text));
-        return b; })) : null,
+        return b; }, renderSoloTab)) : null,
     S.choresOpen && free ? h('div', { class: 'cmds', style: 'margin-bottom:10px' },
       btn('🧹', '全部', () => { S.choresOpen = false; soloStart('chores'); }, '散らかり・洗い物・洗濯物・ゴミをまとめて片付ける（戻るまで。洗剤があるとはかどる）'),
       ...[['mess', '🧺', '部屋の片付け', ''], ['dishes', '🍽', '洗い物', ''], ['laundry', '👕', '洗濯', (v.home || {}).wet ? '（雨なので部屋干し。乾きにくい）' : ''],
@@ -857,13 +857,22 @@ function routeTip(id) {
   if (!r) return '';
   return `道のり ${r.km}km` + Object.entries(r.modes || {}).map(([k, m]) => `\n${HOW_NAME[k]} ${m.min}分${m.fare ? `・${m.fare}円` : ''}${m.ok ? '' : '（行けない）'}${m.note ? '・' + m.note : ''}`).join('');
 }
-// 行き先を分類 (近所・お店・遊びに・家) ごとに並べる
-function placeGroups(ids, mk) {
+// 行き先を分類 (近所・お店・遊びに・家) ごとに並べる. redraw があれば, 町のくじの店 (world) は, いまいる所から
+// NEAR_SHOP_KM 以内のものだけ並べ, ほかは「遠くの店も見る」で開く (S.placeMore)
+const NEAR_SHOP_KM = 2.5;
+function placeGroups(ids, mk, redraw) {
   const od = (S.view || {}).outdoor || {};
   const P = od.places || {}, G = od.groups || {};
   const by = {};
-  for (const id of ids) (by[(P[id] || {}).group || 'near'] = by[(P[id] || {}).group || 'near'] || []).push(id);
-  return Object.keys(G).filter((g) => by[g]).flatMap((g) => [h('div', { class: 'muted small', style: 'grid-column:1/-1;margin-top:2px' }, G[g]), ...by[g].map(mk)]);
+  let hid = 0;
+  for (const id of ids) {
+    const r = routeOf(id);
+    if (redraw && (P[id] || {}).world && !S.placeMore && !(r && r.km <= NEAR_SHOP_KM)) { hid++; continue; }
+    (by[(P[id] || {}).group || 'near'] = by[(P[id] || {}).group || 'near'] || []).push(id);
+  }
+  const more = redraw && (hid || S.placeMore) ? [h('button', { class: 'btn small ghost', style: 'grid-column:1/-1;justify-self:start',
+    onclick: () => { S.placeMore = !S.placeMore; redraw(); } }, S.placeMore ? '近くの店だけにする' : `遠くの店も見る（ほか ${hid} 店）`)] : [];
+  return Object.keys(G).filter((g) => by[g]).flatMap((g) => [h('div', { class: 'muted small', style: 'grid-column:1/-1;margin-top:2px' }, G[g]), ...by[g].map(mk)]).concat(more);
 }
 function placeTip(id) {
   const od = (S.view || {}).outdoor || {};
@@ -4215,7 +4224,12 @@ function renderMap() {
   const me = mapMe() || [0, 0];
   const dist = (id) => Math.hypot(M[id][0] - me[0], M[id][1] - me[1]);
   const by = {};
-  for (const id of Object.keys(M)) { if (!goable(id) && id !== 'home:me') continue; const g = id === 'home:me' ? 'home' : (P[id] || {}).group || 'near'; (by[g] = by[g] || []).push(id); }
+  let hid = 0;           // 町のくじの店は, いまいる場所から NEAR_SHOP_KM 以内だけ一覧に (ほかは「遠くの店も見る」で. 地図には全部)
+  for (const id of Object.keys(M)) {
+    if (!goable(id) && id !== 'home:me') continue;
+    if ((P[id] || {}).world && !S.placeMore && id !== sel && dist(id) > NEAR_SHOP_KM) { hid++; continue; }
+    const g = id === 'home:me' ? 'home' : (P[id] || {}).group || 'near'; (by[g] = by[g] || []).push(id);
+  }
   const listItem = (id) => { const r = routeText(id); const pl = P[id] || {};
     return h('button', { class: 'btn ghost small', style: 'justify-content:flex-start;text-align:left' + (id === sel ? ';font-weight:700' : '') + (pl.open === false ? ';opacity:.5' : ''),
       title: pl.open === false ? `閉まっています（${pl.note}）` : '', onclick: () => { S.mapSel = id; if (M[id]) S.mapView = S.mapView.all ? { r: 1.5, c: M[id].slice() } : Object.assign(S.mapView, { c: M[id].slice() }); renderMap(); } },
@@ -4238,7 +4252,9 @@ function renderMap() {
     h('div', { style: 'margin-top:8px' }, h('div', { class: 'small', style: 'margin-bottom:2px' }, '行き先（いまいる場所から近い順。目安はおまかせの行き方）'),
       ...Object.keys(G).filter((g) => by[g]).map((g) => h('div', { style: 'margin-bottom:4px' }, h('div', { class: 'muted small' }, G[g]),
         h('div', { style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:2px 8px' },
-          ...by[g].sort((a, b) => dist(a) - dist(b)).map(listItem)))))));
+          ...by[g].sort((a, b) => dist(a) - dist(b)).map(listItem)))),
+      hid || S.placeMore ? h('button', { class: 'btn small ghost', onclick: () => { S.placeMore = !S.placeMore; renderMap(); } },
+        S.placeMore ? '近くの店だけにする' : `遠くの店も見る（ほか ${hid} 店。地図には出ています）`) : '')));
 }
 
 async function ringDoor() {          // 相手の家の前でインターホンを鳴らす (core/solo.py door_ring. 迎えてくれれば相手の家で過ごす)

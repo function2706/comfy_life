@@ -88,7 +88,7 @@ def main():
         for bid, b in places.BRANCHES.items():
             base, lo, hi = b["rule"]
             xy = G.pt(bid)["xy"]
-            d = dist(xy, home if base == "home" else [0.0, 0.0])
+            d = dist(xy, home if base == "home" else [0.0, 0.0] if base == "station" else G.pt(base)["xy"])
             assert lo - 0.01 <= d <= hi + 0.01, (bid, d)
         r = G.rec()
         keep = {k: list(v["xy"]) for k, v in r["pts"].items() if k not in places.BRANCHES}

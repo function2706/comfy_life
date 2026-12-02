@@ -21,10 +21,15 @@ from .stay import STAY_MORNING
 PLACES = places_mod.PLACES
 LOCATION_PLACE = places_mod.LOCATION_PLACE
 # 一人の外出で選べる行き先. 以前の「散歩・買い物・カフェ」(walk / shopping / cafe) の選択肢も, 読み替えのために残す
-CHOICES = {"out": list(places_mod.OUT_PLACES),
-           "walk": [k for k in places_mod.OUT_PLACES if places_mod.main_do(k) == "walk"],
-           "shopping": [k for k in places_mod.OUT_PLACES if "shop" in PLACES[k]["does"]],
-           "cafe": places_mod.branches("cafe")}
+CHOICES = {"out": [], "walk": [], "shopping": [], "cafe": []}      # いまのワールドの店で作り直す (町のくじの店も. places.apply)
+
+
+@places_mod.on_apply
+def _choices():
+    CHOICES["out"][:] = places_mod.OUT_PLACES
+    CHOICES["walk"][:] = [k for k in places_mod.OUT_PLACES if places_mod.main_do(k) == "walk"]
+    CHOICES["shopping"][:] = [k for k in places_mod.OUT_PLACES if "shop" in PLACES[k]["does"]]
+    CHOICES["cafe"][:] = places_mod.branches("cafe")
 WEATHER = {"sunny": ("晴れ", "☀", 1.0, 1.0), "cloudy": ("くもり", "☁", 0.9, 1.0), "rain": ("雨", "☔", 0.35, 0.85),
            "snow": ("雪", "❄", 0.3, 0.8)}      # (名前, 印, 屋外の人の多さ, 屋内の人の多さ)
 SEASON_WEATHER = {"spring": (("sunny", 0.5), ("cloudy", 0.3), ("rain", 0.2)),

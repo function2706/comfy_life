@@ -22,7 +22,7 @@ import random
 import re
 from datetime import datetime, timedelta
 
-from .places import LEGACY_DO, ROUTINE_OUT, open_state, solo_kind, with_branches, nearest, is_near, NEAR
+from .places import LEGACY_DO, ROUTINE_OUT, open_state, solo_kind, with_branches, nearest, is_near, NEAR, on_apply, NEAR_KINDS, PLACES
 from .places import effort as effort_of
 from .places import HOME_ME
 from . import geo as geo_mod
@@ -35,8 +35,24 @@ CHORE_PARTS = {"": "全部", "mess": "部屋の片付け", "dishes": "洗い物"
 JOG_AT = ("park", "riverside", "town")
 MEAL_HOW = {"cook": "自炊", "out": "外食", "buy": "買って食べる", "bento": "お弁当（出先で）"}     # お弁当: 出先ならカバンのお弁当, 家なら作り置き (S77)
 # 食べに行く・買って食べる店 (店ごと. 店が複数ある種類は「いちばん近い○○」も. A10)
-MEAL_PLACES = {"out": with_branches(["teishoku", "ramen", "fastfood", "family", "restaurant", "cafe"]) + [NEAR + "cafe"],
-               "buy": with_branches(["convenience", "supermarket", "station"]) + [NEAR + "convenience", NEAR + "supermarket"]}
+MEAL_PLACES = {"out": [], "buy": []}      # いまのワールドの店で作り直す (町のくじの店も. places.apply)
+
+
+@on_apply
+def _meal_places():
+    out_k = ["teishoku", "ramen", "fastfood", "family", "restaurant", "cafe", "soba", "gyudon"]
+    buy_k = ["convenience", "supermarket", "station", "bakery"]
+    MEAL_PLACES["out"][:] = with_branches(out_k) + [NEAR + k for k in out_k if k in NEAR_KINDS]
+    MEAL_PLACES["buy"][:] = with_branches(buy_k) + [NEAR + k for k in buy_k if k in NEAR_KINDS]
+
+
+def _gone(pid):
+    """ほかのワールドで選んだ町のくじの店 (行動パターンはワールドをまたぐ): このワールドに無ければ「いちばん近い○○」に読み替える.
+    読み替えるだけで, 設定の中身は書き換えない (元のワールドに戻れば, その店のまま)."""
+    if isinstance(pid, str) and ":" in pid and not pid.startswith(NEAR) and pid not in PLACES and pid.split(":")[0] in PLACES:
+        k = pid.split(":")[0]
+        return NEAR + k if k in NEAR_KINDS else k
+    return pid
 WEEKDAY = [{"at": "00:00", "do": "sleep"}, {"at": "07:00", "do": "meal", "how": "cook"}, {"at": "07:30", "do": "rest"},
            {"at": "09:00", "do": "work"}, {"at": "12:00", "do": "meal", "how": "buy", "place": "convenience"}, {"at": "12:45", "do": "work"},
            {"at": "18:00", "do": "out", "place": "supermarket"}, {"at": "19:00", "do": "meal", "how": "cook"}, {"at": "19:45", "do": "rest"},
@@ -70,6 +86,8 @@ def normalize(b):
     if b.get("do") in LEGACY_DO:
         b["place"] = b.get("place") or LEGACY_DO[b["do"]]
         b["do"] = "out"
+    if b.get("place"):
+        b["place"] = _gone(b["place"])
     if b.get("do") == "out" and b.get("place") not in ROUTINE_OUT:
         b["place"] = "park"
     if b.get("do") == "meal":                 # 食事: 自炊 / 外食 (食べに行く店) / 買って食べる (コンビニなど)
