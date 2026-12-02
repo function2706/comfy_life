@@ -71,6 +71,7 @@ def main():
         def call():
             r = app.phone_call(cid, "smalltalk")
             assert r.get("call") and r["call"]["beat"]["kind"] == "reply", r
+            app.presence.rec()["input"] = time.time() - 3600       # 席を外している (S56 の生返事にしない. 黙ったときを確かめる)
             return PT.rec()
 
         # ---- 1. つながる: 最初の切れ目は相手の受け答え. 通話中は, 連絡・誰かとすること・内職・ゲームはできない. 一人のことは, ながらで
@@ -195,6 +196,8 @@ def main():
                     c["beat"]["kind"] = bk
                     for k in phonetalk.BASE:
                         if k in phonetalk.STANCE_KIND:        # 意見への返し (そうだね / それはちょっと) は stance.fit で. tools/test_stance.py
+                            continue
+                        if k in phonetalk.LOW_KINDS:          # 励ます・共感する は沈んだ話の切れ目だけ (low_fit. tools/test_talk_pitch.py)
                             continue
                         res = [PT.judge(char, st, c, k, time.time())[0] for _ in range(40)]
                         tally.setdefault((bk, k), []).extend(res)

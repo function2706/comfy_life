@@ -30,6 +30,26 @@ from . import msgreply
 from . import nori as nori_mod
 from . import circle as circle_mod
 from . import stance as stance_mod
+from .asktalk import KINDS as ASK_KINDS
+
+# 電話で振る (S84): 外にコマンドの無い電話では, メッセージの種類 (chat.KINDS) の判定を声で使い回す. 振る id → メッセージの種類.
+# 挨拶・褒める・問い詰める・料理の話は外のコマンドの判定なので, 電話では出さない
+VOICE = {"thank": "thanks", "apologize": "apology", "tease": "tease", "ask_mood": "ask_how", "talk_topic": "topic",
+         "consult_me": "consult", "comfort": "you_ok", "ask_single": "ask_single", "ask_bday": "ask_bday",
+         "tell_bday": "tell_bday", "congrats": "congrats"}
+# ボタンの文言・印・中身を選ぶ欄 (お礼・謝るは何の / 話題・相談はどれを)
+VOICE_LABEL = {"thank": ("お礼を言う", "🙏", "thanks"), "apologize": ("謝る", "🙇", "apology"), "tease": ("からかう", "😜", None),
+               "ask_mood": ("何かあった？", "❓", None), "talk_topic": ("話題を振る", "💬", "topic"), "consult_me": ("相談する", "🤔", "consult"),
+               "comfort": ("大丈夫？", "🩹", None), "ask_single": ("付き合ってる人いるの？", "💭", None),
+               "ask_bday": ("誕生日を聞く", "🎂", None), "tell_bday": ("誕生日を伝える", "🎁", None), "congrats": ("おめでとう", "🎉", None)}
+VOICE_PICK = {"thanks": "reason", "apology": "reason", "consult": "consult", "topic": "topic"}      # 選んだ中身を渡す鍵 (msgpick)
+KABURI = 4.0                     # 相手が話し出す, この秒数のうちに振ると「かぶった」
+
+
+def _face_pitch():
+    from .facetalk import PITCH
+    return PITCH
+
 
 # 返し方: (id, 文言, 印). 文言は意図が分かる「名詞 + する」の形に (S56)
 RETURNS = [("aizuchi", "相づちを打つ", "🙂"), ("dig", "質問する", "👂"), ("mine", "自分の話をする", "💬"),
@@ -171,6 +191,12 @@ LINES = {
     "phone.empathy_good": "……うん。わかってもらえると、それだけで楽になります。",
     "phone.empathy_neutral": "……はい。",
     "phone.empathy_bad": "……ほんとに、わかってます？",
+    # 話を戻す・話がかぶった (S56 は対面だけ. S84 で電話にも)
+    "phone.back_ok": "あ……覚えててくれたんですね。うれしいです。",
+    "phone.back_miss": "え？ そんな話、しましたっけ……？",
+    "phone.kaburi_yield": "あ、どうぞ。",
+    "phone.kaburi_drop": "あ……ううん、なんでもないです。",
+    "phone.kaburi_both": "あ、ごめんなさい。……ふふ、どうぞ。",
 }
 SCENE_LABEL = {
     "phone.topic_news": "電話 / 話を振る: 今日あったこと ({news} に出来事. 「〜た」で終わる)",
@@ -240,6 +266,11 @@ SCENE_LABEL = {
     "phone.empathy_good": "会話 / 沈んだ話に「大変だったね」と共感された: 響いた",
     "phone.empathy_neutral": "会話 / 沈んだ話に共感された: ふつう",
     "phone.empathy_bad": "会話 / 沈んだ話に共感された: 上辺に聞こえた",
+    "phone.back_ok": "電話 / 途中になった話・言いかけたことに, あなたが話を戻してくれた",
+    "phone.back_miss": "電話 / あなたが話を戻そうとしたが, そんな話はしていなかった",
+    "phone.kaburi_yield": "電話 / 話し出すのがあなたとかぶった: 譲る",
+    "phone.kaburi_drop": "電話 / 話し出すのがあなたとかぶった: 言いかけたことを引っ込める",
+    "phone.kaburi_both": "電話 / 話し出すのがあなたとかぶった: お互いに譲り合う",
 }
 NARRATION = {"quiet": "（……少しの間、黙っている）", "asleep": "（すう……すう……。寝息だけが聞こえる）",
              "night": "（小さく「おやすみ」と言って、電話を切った）", "hang": "（そっと電話を切った）",
@@ -810,6 +841,245 @@ class PhoneTalk:
         self.app.trace.add("call", "言葉を探している: 締め切りを延ばした", c["cid"], now, n=n, extra=round(extra, 1))
         self.app.presence.save()
         return self.view(now)
+
+    # ------------------------------------------------------------------ 振る・話を戻す (S56. 電話でも S84)
+    def pitch_ids(self, char, st, c):
+        """電話で振れるもの: メッセージの種類の判定を声で使い回すもの (VOICE) と, 聞く・お金の話 (core/asktalk.py)."""
+        bd = bool(self.app.anniv.my_birthday())
+        return [k for k in VOICE if k != "tell_bday" or bd] + self.app.asktalk.available(char, st)
+
+    def pitch_view(self, char, st, c):
+        """画面の「こちらから振る」の中身 (外のコマンドに無いもの: ボタンの文言と印・中身を選ぶ欄)."""
+        out = []
+        for k in self.pitch_ids(char, st, c):
+            if k in VOICE:
+                lab, icon, pick = VOICE_LABEL[k]
+                out.append({"id": k, "label": lab, "icon": icon, "pick": pick})
+            elif k in ASK_KINDS:
+                out.append({"id": k, "label": ASK_KINDS[k][0], "icon": ASK_KINDS[k][1]})
+        return out
+
+    @staticmethod
+    def said(aid):
+        from .facetalk import PITCH_SAID
+        return PITCH_SAID.get(aid) or (ASK_KINDS[aid][2] if aid in ASK_KINDS else "話しかけた")
+
+    def voice(self, aid, pick=None, now=None):
+        """電話で振った中身の判定 (S84): メッセージの種類はその返信の判定 (chat.reply) を, 聞く・お金の話は core/asktalk.py を
+        そのまま通す. 連絡しすぎ・夜中・距離を置くは見ない (話している最中なので). トークには残さない (声なので).
+        {"entry": {"text", "deltas"}} を返す (pitch_end が読む)."""
+        app = self.app
+        now = now or time.time()
+        c = self.rec()
+        char = app.char(c["cid"])
+        cid, st = char["id"], app.state(char["id"])
+        if aid in ASK_KINDS:
+            return app.asktalk.say(aid, cid, voice=True, now=now)
+        from . import msgpick
+        from . import react
+        kind = VOICE[aid]
+        if kind == "tell_bday" and not app.anniv.my_birthday():
+            raise ValueError("あなたの誕生日が決まっていません（設定 → あなた）")
+        extra = {VOICE_PICK[kind]: pick} if kind in VOICE_PICK and pick is not None else {}
+        if kind == "topic" and not pick:
+            raise ValueError("話題を選んでください")
+        meta = msgpick.check_extra(app, kind, extra, cid) or {}
+        with app.lock:
+            ctx = app.context(char, st, datetime.fromtimestamp(now))
+            ctx.update(_voice=True, _meta=meta, _sent=now)
+            key, eff, ex = app.chat.reply(char, st, kind, now, ctx)
+            eff, _ = app.bonds.realize(char, st, eff, "_call_" + kind, now)
+            d = app.apply_effects(st, app.trait_effects(char, eff))
+            text = react.face_line(app.chat.line(char, key, ex)).replace("📱", "").strip()
+            app.save_state(cid)
+        app.trace.add("call", "電話で振った: %s" % aid, cid, now, kind=kind, key=key)
+        return {"entry": {"text": text, "deltas": d, "key": key}, "job": None}
+
+    def _pitch_guard(self, c):
+        b = c.get("beat") or {}
+        if b.get("kind") == "asleep":
+            raise ValueError("眠っている（%s）" % ("そっとしておく・起こす から" if self.KEY == "face" else "切る・つないだまま から"))
+        if b.get("kind") in ("req", "who"):
+            raise ValueError("いまの話に先に答えてください")
+
+    def _pitch_pic(self, c, char, st, e, r, now):
+        """電話は声だけなので, 絵は作らない (対面は core/facetalk.py)."""
+        return None
+
+    def gen_busy(self):
+        return False
+
+    def back_opts(self, char, st, c):
+        """「話を戻す」の候補 (途中になった話・言いかけたこと が正解. 外れも混ぜる). 途中の話が変わるまでは同じ並び."""
+        u = c.get("unfinished") or []
+        if not u and not c.get("dropped"):
+            return []
+        key = [x["text"] for x in u] + (["dropped"] if c.get("dropped") else [])
+        if c.get("back_key") != key:
+            c["back_key"] = key
+            c["back_opts"] = self.recall_opts(char, st, c, [x["text"] for x in u], dropped=bool(c.get("dropped")))
+        return c["back_opts"]
+
+    def back(self, pick, now=None):
+        """話を戻す (S56. 対面・電話 S84): 途中になった話・言いかけたこと を候補から選んで戻す. 覚えていてくれたら喜ばれ, 違う話を出すと外れる."""
+        now = now or time.time()
+        ended = self.tick(now)
+        if ended:
+            return {"ended": ended}
+        c = self.rec()
+        if not c:
+            raise ValueError("話している途中ではありません")
+        app = self.app
+        char, st = app.char(c["cid"]), app.state(c["cid"])
+        self._pitch_guard(c)
+        x = next((o for o in self.back_opts(char, st, c) if o["id"] == pick), None)
+        if not x:
+            raise ValueError("戻せる話を選んでください")
+        app.presence.rec()["beat"] = app.presence.rec()["input"] = now
+        b = c.get("beat") or {}
+        if any(y["t"] > now + 0.01 for y in c.get("log") or []):      # 相手の答えにかぶせた
+            c["log"] = [y for y in c.get("log") or [] if y["t"] <= now + 0.01]
+        self._log(c, "me", "（%s）" % ("さっき言いかけてたことを聞いた" if x.get("dropped") else "%sに話を戻した" % x["label"]), now)
+        ok = x["ok"]
+        d = self.think_secs(char, st, "back", now)
+        c["think"] = {"until": now + d, "kind": "back"}
+        self._log(c, "her", self.line(char, "phone.back_ok" if ok else "phone.back_miss"), now + d)
+        eff = {"mood": 2.0} if ok else {"mood": -1.5}
+        if ok:
+            got, _ = app.bonds.realize(char, st, {"trust": 1.0, "affection": 0.5}, "_talk_back", now)
+            for k, v in got.items():
+                eff[k] = eff.get(k, 0) + v
+            if x.get("dropped"):
+                c.pop("dropped", None)
+                c["force_topic"] = True               # 言いかけたことを話す (次の切れ目)
+            else:
+                c["unfinished"] = [u for u in c.get("unfinished") or [] if u["text"] != x["text"]]
+                c["deep"] = c.get("deep", 0) + 1
+        if b and b.get("mine"):                       # 相手が話している途中に戻した
+            eff["mood"] = eff.get("mood", 0) - 1.0
+        app.apply_effects(st, eff, now)
+        app.life.train("talk", 0.25 if ok else 0.05)
+        c["turns"] = c.get("turns", 0) + 1
+        c.setdefault("res", []).append("good" if ok else "bad")
+        c["score"] = round(c.get("score", 0) + (10 if ok else -8), 1)
+        app.trace.add("talk", "話を戻した", char["id"], now, ok=ok, dropped=bool(x.get("dropped")))
+        closing = nori_mod.bump(app, st, now, 12 if ok else -8, "会話: 話を戻した")
+        if closing is not None and closing < nori_mod.CLOSE_BELOW and c["turns"] >= nori_mod.CLOSE_TURNS:
+            return {"ended": self._finish(char, st, c, now + d + 1, "her", "cold")}
+        c.pop("beat", None)
+        c["next"] = now + d + (0.5 if c.get("force_topic") else self._gap(st, now))
+        app.save_state(char["id"])
+        app.presence.save()
+        return {self.KEY: self.view(now), "think": d}
+
+    def pitch_begin(self, aid, now):
+        """振る前: いまの会話の様子 (かぶり方) を見る. 会話が無ければ None (外のコマンドとして, そのまま).
+        over: 相手の答え (考えている間) にかぶせた / skip: 相手のひとことに返さずに振った / kaburi: 相手が話し出すのとかぶった / free."""
+        if aid not in VOICE and aid not in ASK_KINDS and aid not in _face_pitch():
+            raise ValueError("会話の中では振れません: %s" % aid)
+        if self.tick(now):
+            return None
+        c = self.rec()
+        if not c:
+            return None
+        b = c.get("beat") or {}
+        self._pitch_guard(c)
+        app = self.app
+        if aid not in self.pitch_ids(app.char(c["cid"]), app.state(c["cid"]), c):
+            raise ValueError("挨拶は、話しはじめにだけです" if aid == "greet" else "いまは言えません")
+        if any(x["t"] > now + 0.01 for x in c.get("log") or []):
+            col = "over"
+        elif b:
+            col = "skip"
+        elif c.get("next", now) - now <= KABURI:
+            col = "kaburi"
+        else:
+            col = "free"
+        return {"col": col, "beat": dict(b) if b else None}
+
+    @staticmethod
+    def said_from(e):
+        """外のコマンドの記録の文から, 相手のひとこと (「」を外す). 無ければ地の文."""
+        lines = [x.strip() for x in (e.get("text") or "").split("\n") if x.strip()]
+        said = [x for x in lines if not x.startswith("（")]
+        t = said[-1] if said else (lines[-1] if lines else "")
+        if t.startswith("「") and t.endswith("」"):
+            t = t[1:-1]
+        return t
+
+    def pitch_end(self, aid, r, pre, now):
+        """振ったあと: 判定と効き目は外のコマンドのもの (r). 会話の中ならではの合う・外す (かぶり方・流れ・ノリ・繰り返し) を
+        ノリと少しの機嫌に足し, 相手の答えは考える間のあとに. 話は続く (次の切れ目へ). 会話の様子 (view) と考える間を返す."""
+        c = self.rec()
+        if not c or pre is None:
+            return None
+        app = self.app
+        char, st = app.char(c["cid"]), app.state(c["cid"])
+        e = (r or {}).get("entry") or {}
+        dl = e.get("deltas") or {}
+        s = sum(float(dl.get(k, 0) or 0) for k in ("mood", "affection", "trust"))
+        res = "good" if s >= 1.5 else "bad" if s <= -1.5 else "neutral"
+        col, b = pre["col"], pre.get("beat") or {}
+        lv = nori_mod.level(st, now)
+        lv = 0.4 if lv is None else lv
+        self._log(c, "me", "（%s）" % self.said(aid), now)
+        bump, mood = NORI[res], 0.0
+        if col == "over":                             # 相手の答えにかぶせた: 言いかけた答えは途切れる
+            c["log"] = [x for x in c.get("log") or [] if x["t"] <= now + 0.01]
+            self._log(c, "her", NARRATION["cutoff"], now)
+            bump -= 6
+        elif col == "skip":                           # 相手のひとことに返さずに振った
+            self.mark_unfinished(c, b, "skip")
+            if b.get("kind") in ("ask", "what"):
+                bump -= 5
+            elif b.get("mine") or b.get("low"):
+                bump -= 8                             # 話の腰を折った
+                mood -= 1.5
+            else:
+                bump -= 2
+        elif col == "kaburi":                         # 相手が話し出すのとかぶった
+            ap = float(app.traits(char).get("approach", 1.0))
+            p_yield = max(0.15, min(0.85, 0.45 + 0.3 * (lv - 0.5) - 0.2 * (ap - 1.0)))
+            x = random.random()
+            key = "phone.kaburi_both" if x < 0.1 else "phone.kaburi_yield" if x < 0.1 + 0.9 * p_yield else "phone.kaburi_drop"
+            if key == "phone.kaburi_drop":
+                bump -= 3
+                c["dropped"] = {"turn": c.get("turns", 0)}      # 言いかけたこと (話を戻すで聞ける)
+            self._log(c, "her", self.line(char, key), now + 0.3)
+        flow = 0.0                                    # 流れとの合い方
+        if b.get("low") and aid in ("tease", "praise", "greet", "food_talk"):
+            flow -= 8                                 # 沈んだ話の最中に
+        if b.get("low") and aid in ("ask_mood", "comfort"):
+            flow += 6                                 # 察して聞いた
+        if b.get("kind") == "sleepy":
+            flow -= 3
+        if aid in ("tease", "praise"):
+            flow += 8 * (lv - 0.5)                    # 乗っているほど通じる
+        flow -= 5 * (c.get("pitched") or []).count(aid)     # この会話で続けて同じものを振る
+        bump += flow
+        mood += 0.15 * flow
+        if mood:
+            app.apply_effects(st, {"mood": round(mood, 1)}, now)
+        c["pitched"] = ((c.get("pitched") or []) + [aid])[-20:]
+        dd = self.think_secs(char, st, aid, now)
+        c["think"] = {"until": now + dd, "kind": aid}
+        said = self.said_from(e) if e else ""
+        if said:
+            self._log(c, "her", said, now + dd)
+        c["turns"] = c.get("turns", 0) + 1
+        c.setdefault("res", []).append(res)
+        c["score"] = round(c.get("score", 0) + {"good": 10, "neutral": 0, "bad": -10}[res] + flow, 1)
+        app.trace.add("talk", "会話の中で振った", char["id"], now, aid=aid, col=col, res=res, flow=round(flow, 1),
+                      think=dd, job=(r or {}).get("job"))
+        closing = nori_mod.bump(app, st, now, bump, "会話で振った: " + aid)
+        self._pitch_pic(c, char, st, e, r, now)
+        if closing is not None and closing < nori_mod.CLOSE_BELOW and c["turns"] >= nori_mod.CLOSE_TURNS:
+            return {"ended": self._finish(char, st, c, now + dd + 1, "her", "cold"), "think": dd}
+        c.pop("beat", None)
+        c["next"] = now + dd + self._gap(st, now)
+        app.save_state(char["id"])
+        app.presence.save()
+        return {self.KEY: self.view(now), "think": dd}
 
     # ------------------------------------------------------------------ 途中になった話 (S56)
     def mark_unfinished(self, c, b, why):
@@ -1398,6 +1668,10 @@ class PhoneTalk:
         out = {"cid": c["cid"], "name": c.get("name", ""), "t": c["t"], "by": c.get("by", "me"), "mins": int((now - c["t"]) // 60),
                "doing": NAGARA_LABEL.get(c.get("doing")), "turns": c.get("turns", 0)}
         self._view_common(c, out, now)
+        if (b or {}).get("kind") not in ("asleep", "req", "who") and c["cid"] in self.app.chars:      # 電話で振る・話を戻す (S84)
+            char, st = self.app.char(c["cid"]), self.app.state(c["cid"])
+            out["pitch_more"] = self.pitch_view(char, st, c)
+            out["back"] = [{"id": x["id"], "label": x["label"]} for x in self.back_opts(char, st, c)]
         if b:
             out["beat"] = {"id": b["id"] + ("h" if b.get("stage") else ""), "kind": b["kind"], "text": b.get("hello") if b.get("stage") else b["text"],
                            "left": None if b.get("due") is None else max(0, int(math.ceil(b["due"] - now))),

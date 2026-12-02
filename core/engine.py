@@ -36,6 +36,7 @@ from . import parting as parting_mod
 from . import aim as aim_mod
 from . import phonetalk as phonetalk_mod
 from . import facetalk as facetalk_mod
+from . import asktalk as asktalk_mod
 from . import ring as ring_mod
 from . import replyspeed as replyspeed_mod
 from . import saveedit as saveedit_mod
@@ -278,6 +279,7 @@ class App:
         self.manners = manners_mod.Manners(self)
         self.phonetalk = phonetalk_mod.PhoneTalk(self)
         self.facetalk = facetalk_mod.FaceTalk(self)      # 会って話している途中 (A23 段 4)
+        self.asktalk = asktalk_mod.AskTalk(self)          # 会話の中で聞く・お金の貸し借り (S84)
         self.ring = ring_mod.Ring(self)                  # 相手からかかってくる電話 (A23 段 2)
         self.calview = calview_mod.CalView(self)
         self.debugdump = debugdump_mod.DebugDump(self)
@@ -2586,6 +2588,35 @@ class App:
             self.save_state(cid)
             return dict(r, face=self.facetalk.view(now))
 
+    def call_pitch(self, aid, pick=None, now=None):
+        """電話で振る (S84. core/phonetalk.py): メッセージの種類の判定を声で / 聞く・お金の話. 話は続く (次の切れ目へ)."""
+        with self.lock:
+            now = now or time.time()
+            pre = self.phonetalk.pitch_begin(aid, now)
+            if pre is None:
+                raise ValueError("電話で話している途中ではありません")
+        r = self.phonetalk.voice(aid, pick, now)
+        with self.lock:
+            t = time.time()
+            out = self.phonetalk.pitch_end(aid, r, pre, t)
+            note = [x for x in (r["entry"].get("text") or "").splitlines()[1:] if x.startswith("（")]
+            c = self.phonetalk.rec()
+            if note and c and not out.get("ended"):      # お金が動いた (貸した・借りた・返してもらった): 会話の欄にも
+                self.phonetalk._log(c, "me", note[0], t + float(out.get("think") or 0) + 0.05)
+                self.presence.save()
+                out = dict(out, call=self.phonetalk.view(t))
+        return {"ended": out["ended"], "think": out.get("think")} if out.get("ended") else out
+
+    def call_back(self, pick, now=None):
+        """電話で話を戻す (S84)."""
+        with self.lock:
+            return self.phonetalk.back(pick, now)
+
+    def call_think(self, n, now=None):
+        """電話の欄で, 振る・中身を選び始めた (S84): 返事待ちなら相手は少し待ってくれる."""
+        with self.lock:
+            return self.phonetalk.think_more(n, now)
+
     def face_back(self, pick, now=None):
         """話を戻す (S56. core/facetalk.py)."""
         with self.lock:
@@ -3198,6 +3229,8 @@ class App:
                         "my_bday_told": st.get("my_bday_told") if st.get("knows_my_bday") else None,
                         "free_told": self.regard.told_view(c, st),
                         "owed": int((ps.get("loans") or {}).get(cid, 0)),
+                        "lent": self.asktalk.lent(cid),                  # 相手があなたに借りている (S84)
+                        "job": st.get("job_known"),                      # 聞いた仕事 (S84. core/asktalk.py)
                         "forfeit": self.forfeit.view(c, st, now) if st.get("forfeit") else None,   # 罰ゲームの約束・一日の禁止・券
                         "living_policy": c.get("living_policy") or "split" if b["stage"] == "live" else None,
                         "pay_policy": c.get("pay_policy") or "auto",
@@ -3368,9 +3401,11 @@ class App:
             amt = int(tr.get("amount", 0))
             if tr.get("from") == "a":
                 amt = min(amt, max(L.her_money(st)["a"], 0))
-            if amt:
-                add(L.move(st, dp=-amt, da=amt, cat="social", note="%sに%s" % (name, a.get("name", ""))) if tr.get("from") == "p"
-                    else L.move(st, dp=amt, da=-amt, cat="borrow", note="%sから" % name))
+            if amt and tr.get("from") == "p":
+                add(L.move(st, dp=-amt, da=amt, cat="social", note="%sに%s" % (name, a.get("name", ""))))
+            elif amt:                       # 借りた: 返す対象として loans に残す (以前は残っていなかった. S84)
+                L.lend_you(char, st, amt, time.time(), a.get("name", ""))
+                add({"p": amt, "a": -amt})
             extra["amount"] = format(amt, ",")
         ans = a.get("request_answer")
         if ans and req:
@@ -3379,6 +3414,8 @@ class App:
                 self.attach.give(char, st, "her" if req["kind"] in ("treat", "present") else "me", 2, "おねがい: " + req["kind"])
                 if req["kind"] == "money":
                     add(L.move(st, dp=-amt, da=amt, cat="social", note="%sに貸した" % name))
+                    self.asktalk.add_lent(char, amt, time.time())     # 相手の借り (自分から返す・返してと言える. S84)
+                    L.save_player()
                 elif req["kind"] == "gift":
                     add(L.move(st, dp=-amt, cat="social", note="%sに買ってあげた" % name))
                 elif req["kind"] == "treat":

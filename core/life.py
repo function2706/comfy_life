@@ -423,6 +423,7 @@ class Life:
             if self.app.purse.close(char, st, datetime.fromtimestamp(t0).date()):     # 日締め: 型ごとの収入と出費 (core/purse.py)
                 self.app.apply_effects(st, {"stress": 10, "mood": -5})      # 自分の生活費が苦しい
             self.money_concern(char, st, t1)
+            self.app.asktalk.daily(char, st, t1)            # あなたに借りている相手: 苦しくなくなったら自分から返す (core/asktalk.py)
         if datetime.fromtimestamp(t0).date() != datetime.fromtimestamp(t1).date():
             self.app.attach.daily(char, st, t1)                  # 献身度・依存度の日ごとの動き
             self.app.waves.daily(char, st, t1)                   # 生活の波 (時期) の移りと, あなたへの慣れ・新鮮さ
@@ -542,16 +543,7 @@ class Life:
             call = app.pronouns(char)[2]
             recent = sum(1 for x in st.get("lent") or [] if t - x["t"] < 30 * 86400)
             if random.random() < self.lend_chance(char, st, amount, t):
-                self.her_money(st)["a"] -= amount
-                self.player_state()["money"] += amount
-                self.ledger(t, amount, "borrow", "%sに借りた" % char.get("name", ""))
-                st.setdefault("lent", []).append({"t": t, "amount": amount, "what": what})
-                del st["lent"][:-20]
-                app.manners.favor(st, "lent", t)              # お金を貸してくれた (お礼の心当たり)
-                loans = self.player_state().setdefault("loans", {})
-                if not int(loans.get(cid, 0)):
-                    self.player_state().setdefault("loan_t", {})[cid] = t
-                loans[cid] = int(loans.get(cid, 0)) + amount
+                self.lend_you(char, st, amount, t, what)
                 d = app.apply_effects(st, app.trait_effects(char, {"trust": -(1.5 + 1.5 * recent), "mood": -1 - recent}))
                 self.add_reason(st, "player", "bad", "%sに%sのお金を貸した" % (call, what), t, told=True,
                                 delta=d.get("mood", 0), action="_borrow")
@@ -564,6 +556,22 @@ class Life:
             app.save_state(cid)
             self.money_note(t, "%sが足りず、%sに借りようとしたが断られた" % (what, char.get("name", "")))
         return 0
+
+    def lend_you(self, char, st, amount, t, what):
+        """相手があなたにお金を貸した: 所持金を動かし, 借りた記録 (loans・相手の lent) を残す. 効き目は呼ぶ側で."""
+        cid = char["id"]
+        amount = int(amount)
+        self.her_money(st)["a"] -= amount
+        self.player_state()["money"] += amount
+        self.ledger(t, amount, "borrow", "%sに借りた" % char.get("name", ""))
+        st.setdefault("lent", []).append({"t": t, "amount": amount, "what": what})
+        del st["lent"][:-20]
+        self.app.manners.favor(st, "lent", t)              # お金を貸してくれた (お礼の心当たり)
+        loans = self.player_state().setdefault("loans", {})
+        if not int(loans.get(cid, 0)):
+            self.player_state().setdefault("loan_t", {})[cid] = t
+        loans[cid] = int(loans.get(cid, 0)) + amount
+        self.save_player()
 
     # ---------------------------------------------------------- 借金のあいだ・利息・返済・返済の遅れ
     def in_debt(self):

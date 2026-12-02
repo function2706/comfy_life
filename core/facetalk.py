@@ -17,7 +17,7 @@ import uuid
 from datetime import datetime
 
 from . import nori as nori_mod
-from .phonetalk import PhoneTalk, RETURNS, HOW, EFFECT, NORI, AIR, NARRATION as CALL_NARRATION
+from .phonetalk import PhoneTalk, RETURNS, HOW, EFFECT, NORI, AIR
 
 FACE_RETURNS = [(k, "話を切り上げる" if k == "bye" else l, i) for k, l, i in RETURNS]
 ASLEEP_RETURNS = [("keep", "そっとしておく", "🤫"), ("cover", "何か掛けてあげる", "🧣"), ("wake", "起こす", "👋")]
@@ -83,7 +83,6 @@ PITCH_SAID = {"greet": "挨拶した", "praise": "褒めた", "tease": "から�
 TALK_START = ("chat", "bored", "show", "date_look", "date_fun", "vent", "good_news")
 # 会話していないときに言うと, 相手が乗れば会話の始まりになるもの (問い詰めるは重い話なので, 一言のやりとりのまま)
 OPENERS = tuple(k for k in PITCH if k != "confront")
-KABURI = 4.0                     # 相手が話し出す, この秒数のうちに振ると「かぶった」
 NARRATION = {"asleep": "（うとうとして、そのまま眠ってしまった）", "keep": "（起こさないように、そっとしておいた）",
              "cover": "（起こさないように、何か掛けてあげた）", "wake": "（肩を軽くたたいて、起こした）"}
 # 表情・姿勢 (絵の「行動」の部品). start は「話したい」の絵そのもの (talk / happy と同じ様子とみなす)
@@ -441,6 +440,7 @@ class FaceTalk(PhoneTalk):
                [k for k in PITCH if k != "greet" or (c.get("turns", 0) <= 1 and "greet" not in (c.get("pitched") or []))]}
         self._view_common(c, out, now)
         if (b or {}).get("kind") != "asleep" and c["cid"] in self.app.chars:
+            out["pitch_more"] = self.app.asktalk.view(self.app.char(c["cid"]), self.app.state(c["cid"]))     # 聞く・お金の話 (S84)
             out["back"] = [{"id": x["id"], "label": x["label"]}
                            for x in self.back_opts(self.app.char(c["cid"]), self.app.state(c["cid"]), c)]
         if b:
@@ -469,182 +469,18 @@ class FaceTalk(PhoneTalk):
         self.app.presence.save()
         return self.view(now)
 
-    def back_opts(self, char, st, c):
-        """「話を戻す」の候補 (途中になった話・言いかけたこと が正解. 外れも混ぜる). 途中の話が変わるまでは同じ並び."""
-        u = c.get("unfinished") or []
-        if not u and not c.get("dropped"):
-            return []
-        key = [x["text"] for x in u] + (["dropped"] if c.get("dropped") else [])
-        if c.get("back_key") != key:
-            c["back_key"] = key
-            c["back_opts"] = self.recall_opts(char, st, c, [x["text"] for x in u], dropped=bool(c.get("dropped")))
-        return c["back_opts"]
-
-    def back(self, pick, now=None):
-        """話を戻す (S56. 対面): 途中になった話・言いかけたこと を候補から選んで戻す. 覚えていてくれたら喜ばれ, 違う話を出すと外れる."""
-        now = now or time.time()
-        ended = self.tick(now)
-        if ended:
-            return {"ended": ended}
-        c = self.rec()
-        if not c:
-            raise ValueError("話している途中ではありません")
-        app = self.app
-        char, st = app.char(c["cid"]), app.state(c["cid"])
-        if (c.get("beat") or {}).get("kind") == "asleep":
-            raise ValueError("眠っている（そっとしておく・起こす から）")
-        x = next((o for o in self.back_opts(char, st, c) if o["id"] == pick), None)
-        if not x:
-            raise ValueError("戻せる話を選んでください")
-        app.presence.rec()["beat"] = app.presence.rec()["input"] = now
-        b = c.get("beat") or {}
-        if any(y["t"] > now + 0.01 for y in c.get("log") or []):      # 相手の答えにかぶせた
-            c["log"] = [y for y in c.get("log") or [] if y["t"] <= now + 0.01]
-        self._log(c, "me", "（%s）" % ("さっき言いかけてたことを聞いた" if x.get("dropped") else "%sに話を戻した" % x["label"]), now)
-        ok = x["ok"]
-        d = self.think_secs(char, st, "back", now)
-        c["think"] = {"until": now + d, "kind": "back"}
-        self._log(c, "her", self.line(char, "face.back_ok" if ok else "face.back_miss"), now + d)
-        eff = {"mood": 2.0} if ok else {"mood": -1.5}
-        if ok:
-            got, _ = app.bonds.realize(char, st, {"trust": 1.0, "affection": 0.5}, "_talk_back", now)
-            for k, v in got.items():
-                eff[k] = eff.get(k, 0) + v
-            if x.get("dropped"):
-                c.pop("dropped", None)
-                c["force_topic"] = True               # 言いかけたことを話す (次の切れ目)
-            else:
-                c["unfinished"] = [u for u in c.get("unfinished") or [] if u["text"] != x["text"]]
-                c["deep"] = c.get("deep", 0) + 1
-        if b and b.get("mine"):                       # 相手が話している途中に戻した
-            eff["mood"] = eff.get("mood", 0) - 1.0
-        app.apply_effects(st, eff, now)
-        app.life.train("talk", 0.25 if ok else 0.05)
-        c["turns"] = c.get("turns", 0) + 1
-        c.setdefault("res", []).append("good" if ok else "bad")
-        c["score"] = round(c.get("score", 0) + (10 if ok else -8), 1)
-        app.trace.add("talk", "話を戻した", char["id"], now, ok=ok, dropped=bool(x.get("dropped")))
-        closing = nori_mod.bump(app, st, now, 12 if ok else -8, "会話: 話を戻した")
-        if closing is not None and closing < nori_mod.CLOSE_BELOW and c["turns"] >= nori_mod.CLOSE_TURNS:
-            return {"ended": self._finish(char, st, c, now + d + 1, "her", "cold")}
-        c.pop("beat", None)
-        c["next"] = now + d + (0.5 if c.get("force_topic") else self._gap(st, now))
-        app.save_state(char["id"])
-        app.presence.save()
-        return {"face": self.view(now), "think": d}
-
     # ------------------------------------------------------------------ 振る (S56)
     def gen_busy(self):
         c = self.rec()
         return bool(c) and self._job_busy(c)
 
-    def pitch_begin(self, aid, now):
-        """振る前: いまの会話の様子 (かぶり方) を見る. 会話が無ければ None (外のコマンドとして, そのまま).
-        over: 相手の答え (考えている間) にかぶせた / skip: 相手のひとことに返さずに振った / kaburi: 相手が話し出すのとかぶった / free."""
-        if aid not in PITCH:
-            raise ValueError("会話の中では振れません: %s" % aid)
-        if self.tick(now):
-            return None
-        c = self.rec()
-        if not c:
-            return None
-        b = c.get("beat") or {}
-        if b.get("kind") == "asleep":
-            raise ValueError("眠っている（そっとしておく・起こす から）")
-        if aid == "greet" and (c.get("turns", 0) > 1 or "greet" in (c.get("pitched") or [])):
-            raise ValueError("挨拶は、話しはじめにだけです")
-        if any(x["t"] > now + 0.01 for x in c.get("log") or []):
-            col = "over"
-        elif b:
-            col = "skip"
-        elif c.get("next", now) - now <= KABURI:
-            col = "kaburi"
-        else:
-            col = "free"
-        return {"col": col, "beat": dict(b) if b else None}
+    def pitch_ids(self, char, st, c):
+        """会話の中で振れるもの: 外の「話しかける」(PITCH. 挨拶は話しはじめだけ) と, 聞く・お金の話 (core/asktalk.py)."""
+        out = [k for k in PITCH if k != "greet" or (c.get("turns", 0) <= 1 and "greet" not in (c.get("pitched") or []))]
+        return out + self.app.asktalk.available(char, st)
 
-    @staticmethod
-    def said_from(e):
-        """外のコマンドの記録の文から, 相手のひとこと (「」を外す). 無ければ地の文."""
-        lines = [x.strip() for x in (e.get("text") or "").split("\n") if x.strip()]
-        said = [x for x in lines if not x.startswith("（")]
-        t = said[-1] if said else (lines[-1] if lines else "")
-        if t.startswith("「") and t.endswith("」"):
-            t = t[1:-1]
-        return t
-
-    def pitch_end(self, aid, r, pre, now):
-        """振ったあと: 判定と効き目は外のコマンドのもの (r). 会話の中ならではの合う・外す (かぶり方・流れ・ノリ・繰り返し) を
-        ノリと少しの機嫌に足し, 相手の答えは考える間のあとに. 話は続く (次の切れ目へ). 会話の様子 (view) と考える間を返す."""
-        c = self.rec()
-        if not c or pre is None:
-            return None
-        app = self.app
-        char, st = app.char(c["cid"]), app.state(c["cid"])
-        e = (r or {}).get("entry") or {}
-        dl = e.get("deltas") or {}
-        s = sum(float(dl.get(k, 0) or 0) for k in ("mood", "affection", "trust"))
-        res = "good" if s >= 1.5 else "bad" if s <= -1.5 else "neutral"
-        col, b = pre["col"], pre.get("beat") or {}
-        lv = nori_mod.level(st, now)
-        lv = 0.4 if lv is None else lv
-        self._log(c, "me", "（%s）" % PITCH_SAID.get(aid, "話しかけた"), now)
-        bump, mood = NORI[res], 0.0
-        if col == "over":                             # 相手の答えにかぶせた: 言いかけた答えは途切れる
-            c["log"] = [x for x in c.get("log") or [] if x["t"] <= now + 0.01]
-            self._log(c, "her", CALL_NARRATION["cutoff"], now)
-            bump -= 6
-        elif col == "skip":                           # 相手のひとことに返さずに振った
-            self.mark_unfinished(c, b, "skip")
-            if b.get("kind") in ("ask", "what"):
-                bump -= 5
-            elif b.get("mine") or b.get("low"):
-                bump -= 8                             # 話の腰を折った
-                mood -= 1.5
-            else:
-                bump -= 2
-        elif col == "kaburi":                         # 相手が話し出すのとかぶった
-            ap = float(app.traits(char).get("approach", 1.0))
-            p_yield = max(0.15, min(0.85, 0.45 + 0.3 * (lv - 0.5) - 0.2 * (ap - 1.0)))
-            x = random.random()
-            key = "face.kaburi_both" if x < 0.1 else "face.kaburi_yield" if x < 0.1 + 0.9 * p_yield else "face.kaburi_drop"
-            if key == "face.kaburi_drop":
-                bump -= 3
-                c["dropped"] = {"turn": c.get("turns", 0)}      # 言いかけたこと (話を戻すで聞ける)
-            self._log(c, "her", self.line(char, key), now + 0.3)
-        flow = 0.0                                    # 流れとの合い方
-        if b.get("low") and aid in ("tease", "praise", "greet", "food_talk"):
-            flow -= 8                                 # 沈んだ話の最中に
-        if b.get("low") and aid in ("ask_mood", "comfort"):
-            flow += 6                                 # 察して聞いた
-        if b.get("kind") == "sleepy":
-            flow -= 3
-        if aid in ("tease", "praise"):
-            flow += 8 * (lv - 0.5)                    # 乗っているほど通じる
-        flow -= 5 * (c.get("pitched") or []).count(aid)     # この会話で続けて同じものを振る
-        bump += flow
-        mood += 0.15 * flow
-        if mood:
-            app.apply_effects(st, {"mood": round(mood, 1)}, now)
-        c["pitched"] = ((c.get("pitched") or []) + [aid])[-20:]
-        dd = self.think_secs(char, st, aid, now)
-        c["think"] = {"until": now + dd, "kind": aid}
-        said = self.said_from(e) if e else ""
-        if said:
-            self._log(c, "her", said, now + dd)
-        c["turns"] = c.get("turns", 0) + 1
-        c.setdefault("res", []).append(res)
-        c["score"] = round(c.get("score", 0) + {"good": 10, "neutral": 0, "bad": -10}[res] + flow, 1)
-        app.trace.add("talk", "会話の中で振った", char["id"], now, aid=aid, col=col, res=res, flow=round(flow, 1),
-                      think=dd, job=(r or {}).get("job"))
-        closing = nori_mod.bump(app, st, now, bump, "会話で振った: " + aid)
-        if e.get("id") and (r or {}).get("job"):      # 外のコマンドの絵を, この会話の絵に (生成中なら作っていない)
+    def _pitch_pic(self, c, char, st, e, r, now):
+        """外のコマンドの絵を, この会話の絵に (生成中なら作っていない)."""
+        if e.get("id") and (r or {}).get("job"):
             c.update(entry=e["id"], job=r["job"], look=self.look_for(c, "topic"), sig=self._sig(char, st, now))
             c["pics"] = c.get("pics", 0) + 1
-        if closing is not None and closing < nori_mod.CLOSE_BELOW and c["turns"] >= nori_mod.CLOSE_TURNS:
-            return {"ended": self._finish(char, st, c, now + dd + 1, "her", "cold"), "think": dd}
-        c.pop("beat", None)
-        c["next"] = now + dd + self._gap(st, now)
-        app.save_state(char["id"])
-        app.presence.save()
-        return {"face": self.view(now), "think": dd}

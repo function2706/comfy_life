@@ -2996,7 +2996,8 @@ function callBar() {
     b ? h('div', { class: 'call-beat' + (b.stage ? ' hello' : '') }, b.text) : h('div', { class: 'muted small call-talking' }, '（話している……）'),
     b && b.left != null ? h('div', { class: 'muted small' }, '返事を待っている: ', h('span', { class: 'call-left' }, `${b.left}秒`)) : null,
     b ? h('div', { class: 'call-returns' }, ...(c.returns || []).map((r) =>
-      h('button', { class: 'chat-kind', disabled: S.busy, onclick: () => callReply(r.id) }, `${r.icon} ${r.label}`))) : null);
+      h('button', { class: 'chat-kind', disabled: S.busy, onclick: () => callReply(r.id) }, `${r.icon} ${r.label}`))) : null,
+    pitchBox(c, true));
 }
 function redrawCall() {
   document.querySelectorAll('.call-panel').forEach((el) => { const n = callBar(); if (n) el.replaceWith(n); else el.remove(); });
@@ -3055,57 +3056,98 @@ const FACE_PITCH = new Set(['greet', 'praise', 'tease', 'thank', 'apologize', 'a
   'confront', 'food_talk', 'ask_bday', 'tell_bday', 'congrats']);
 const PITCH_PICK = { thank: 'thanks', apologize: 'apology', consult_me: 'consult', talk_topic: 'topic', confront: 'confirm' };
 const ANNIV_PITCH = new Set(['ask_bday', 'tell_bday', 'congrats']);
-function pitchBox(c) {
+const ASK_PITCH = new Set(['ask_money', 'ask_work', 'ask_like', 'ask_family', 'lend_offer', 'borrow_ask', 'ask_repay']);     // 聞く・お金の話 (S84. core/asktalk.py)
+// 振る欄の状態: 対面は FACE, 電話は CALLP (S84). 開いている段 (menu) と中身の候補 (choices) を, 描き直しでも閉じないように覚える
+const CALLP = { menu: null, choices: null };
+function pitchBox(c, call) {
   const t = T();
-  if (!t || !(c.pitch || []).length) return null;
-  const av = t.available || {};
+  const M = call ? CALLP : FACE;
+  const redraw = call ? redrawCall : redrawFace;
+  const think = call ? callThink : faceThink;
+  const av = (t && t.available) || {};
   const acts = new Map(S.boot.actions.map((a) => [a.id, a]));
-  const items = c.pitch.filter((id) => acts.has(id) && (av[id] || {}).ok);
-  const m = FACE.menu;
-  const head = h('button', { class: 'chat-kind pitch-toggle', disabled: S.busy, onclick: () => { FACE.menu = m ? null : 'list'; FACE.choices = null; redrawFace(); if (!m) faceThink(items.length); } },
+  // 外の「話しかける」(対面だけ) と, 外にコマンドの無いもの (電話の声・聞く・お金の話. サーバーが文言と印を渡す: pitch_more)
+  const items = [...(call ? [] : (c.pitch || []).filter((id) => acts.has(id) && (av[id] || {}).ok)
+    .map((id) => ({ id, label: acts.get(id).name, icon: acts.get(id).icon, pick: PITCH_PICK[id] }))),
+  ...(c.pitch_more || [])];
+  if ((!call && !t) || !items.length) return null;      // 電話は, そばにいる相手 (T) がいなくても振れる
+  const find = (id) => items.find((x) => x.id === id) || { id, label: id };
+  const m = M.menu;
+  const head = h('button', { class: 'chat-kind pitch-toggle', disabled: S.busy, onclick: () => { M.menu = m ? null : 'list'; M.choices = null; redraw(); if (!m) think(items.length); } },
     m ? '💬 振る ▴' : '💬 こちらから振る ▾');
   if (!m) return h('div', { class: 'pitch-box' }, head);
   if (m === 'list') {
     return h('div', { class: 'pitch-box' }, head, h('div', { class: 'call-returns pitch-list' },
-      (c.back || []).length ? h('button', { class: 'chat-kind', disabled: S.busy, onclick: () => { FACE.menu = 'back'; redrawFace(); faceThink(c.back.length); } }, '↩ 話を戻す') : null,
-      ...items.map((id) => {
-        const a = acts.get(id);
-        return h('button', { class: 'chat-kind', disabled: S.busy, onclick: () => facePick(id) }, `${a.icon || '•'} ${a.name}`);
-      })));
+      (c.back || []).length ? h('button', { class: 'chat-kind', disabled: S.busy, onclick: () => { M.menu = 'back'; redraw(); think(c.back.length); } }, '↩ 話を戻す') : null,
+      ...items.map((x) => h('button', { class: 'chat-kind', disabled: S.busy, onclick: () => talkPick(x, call) }, `${x.icon || '•'} ${x.label}`))));
   }
   if (m === 'back') {        // 話を戻す: 途中になった話・言いかけたこと (候補のどれが合っているかは画面には出ない)
-    const back = h('button', { class: 'chat-kind', onclick: () => { FACE.menu = 'list'; redrawFace(); } }, '← 戻る');
+    const back = h('button', { class: 'chat-kind', onclick: () => { M.menu = 'list'; redraw(); } }, '← 戻る');
     return h('div', { class: 'pitch-box' }, head, h('div', { class: 'muted small' }, '↩ 話を戻す: どの話？'),
-      h('div', { class: 'call-returns pitch-list' }, ...(c.back || []).map((o) => h('button', { class: 'chat-kind', disabled: S.busy, onclick: () => faceBack(o.id) }, o.label)), back));
+      h('div', { class: 'call-returns pitch-list' }, ...(c.back || []).map((o) => h('button', { class: 'chat-kind', disabled: S.busy, onclick: () => (call ? callBack(o.id) : faceBack(o.id)) }, o.label)), back));
   }
-  const a = acts.get(m) || { name: m };
-  const back = h('button', { class: 'chat-kind', onclick: () => { FACE.menu = 'list'; FACE.choices = null; redrawFace(); } }, '← 戻る');
+  const x = find(m);
+  const back = h('button', { class: 'chat-kind', onclick: () => { M.menu = 'list'; M.choices = null; redraw(); } }, '← 戻る');
+  const go = (pick) => (call ? callPitch(m, pick) : facePitch(m, pick));
   let body;
-  if (PITCH_PICK[m] === 'confirm') {
-    body = [h('button', { class: 'chat-kind', disabled: S.busy, onclick: () => facePitch(m) }, `${a.icon || ''} 本当に${a.name}`)];
-  } else if (FACE.choices == null) {
+  if (x.pick === 'confirm') {
+    body = [h('button', { class: 'chat-kind', disabled: S.busy, onclick: () => go() }, `${x.icon || ''} 本当に${x.label}`)];
+  } else if (M.choices == null) {
     body = [h('span', { class: 'muted small' }, '思い出している……')];
-  } else if (!FACE.choices.length) {
-    body = [h('span', { class: 'muted small' }, m === 'talk_topic' ? '話せる話題がまだない' : '思い浮かばない')];
+  } else if (!M.choices.length) {
+    body = [h('span', { class: 'muted small' }, x.pick === 'topic' ? '話せる話題がまだない' : '思い浮かばない')];
   } else {
-    body = FACE.choices.map((o) => h('button', { class: 'chat-kind', disabled: S.busy, onclick: () => facePitch(m, o.id) }, o.label));
+    body = M.choices.map((o) => h('button', { class: 'chat-kind', disabled: S.busy, onclick: () => go(o.id) }, o.label));
   }
-  return h('div', { class: 'pitch-box' }, head, h('div', { class: 'muted small' }, `${a.icon || ''} ${a.name}${PICK_TITLE[PITCH_PICK[m]] ? ': ' + PICK_TITLE[PITCH_PICK[m]] : ''}`),
+  return h('div', { class: 'pitch-box' }, head, h('div', { class: 'muted small' }, `${x.icon || ''} ${x.label}${PICK_TITLE[x.pick] ? ': ' + PICK_TITLE[x.pick] : ''}`),
     h('div', { class: 'call-returns pitch-list' }, ...body, back));
 }
-async function facePick(id) {
-  const kind = PITCH_PICK[id];
-  if (!kind) { facePitch(id); return; }
-  FACE.menu = id; FACE.choices = null;
-  redrawFace();
+// 振るものを選んだ: 中身を選ぶもの (何のお礼か・どの話題か・何を相談するか) は, この欄の中で候補を出す (窓を開かない)
+async function talkPick(x, call) {
+  const M = call ? CALLP : FACE;
+  const redraw = call ? redrawCall : redrawFace;
+  const kind = x.pick;
+  if (!kind) { if (call) callPitch(x.id); else facePitch(x.id); return; }
+  M.menu = x.id; M.choices = null;
+  redraw();
   if (kind === 'confirm') return;
   let list = [];
   try {
-    if (kind === 'thanks' || kind === 'apology') list = ((await api('/api/quiz', { id: tid(), kind })).choices || []);
-    else if (kind === 'topic') list = ((S.view || {}).topics || []).map((x) => ({ id: x.id, label: x.text }));
+    if (kind === 'thanks' || kind === 'apology') list = ((await api('/api/quiz', { id: call ? ((S.view || {}).on_call || {}).cid : tid(), kind })).choices || []);
+    else if (kind === 'topic') list = ((S.view || {}).topics || []).map((y) => ({ id: y.id, label: y.text }));
     else list = (((S.view || {}).picks || {})[kind] || []);
   } catch (e) { toast(e.message, 'err'); }
-  if (FACE.menu === id) { FACE.choices = list; redrawFace(); faceThink(list.length); }
+  if (M.menu === x.id) { M.choices = list; redraw(); (call ? callThink : faceThink)(list.length); }
+}
+// 電話で振る (S84): 相手の答えは考える間のあとに. 話は続く
+async function callPitch(id, pick) {
+  if (S.busy) return;
+  S.busy = true;
+  try {
+    const r = await api('/api/phone/pitch', Object.assign({ kind: id }, pick != null ? { pick } : {}));
+    CALLP.menu = null; CALLP.choices = null;
+    if (r.ended) { callEnded(r.ended); if (S.view) S.view.on_call = null; } else if (r.call && S.view) S.view.on_call = r.call;
+  } catch (e) { toast(e.message, 'err'); }
+  finally { S.busy = false; redrawCall(); }
+}
+async function callBack(pick) {
+  if (S.busy) return;
+  S.busy = true;
+  try {
+    const r = await api('/api/phone/back', { pick });
+    CALLP.menu = null;
+    if (r.ended) { callEnded(r.ended); if (S.view) S.view.on_call = null; } else if (r.call && S.view) S.view.on_call = r.call;
+  } catch (e) { toast(e.message, 'err'); }
+  finally { S.busy = false; redrawCall(); }
+}
+async function callThink(n) {
+  const c = (S.view || {}).on_call;
+  if (!c || !c.beat) return;
+  try { const r = await api('/api/phone/think', { n }); if (r.call && S.view) { S.view.on_call = r.call; redrawCall(); } } catch (e) { /* 待ってもらえなくても選べる */ }
+}
+function facePick(id) {
+  const a = S.boot.actions.find((x) => x.id === id) || { name: id };
+  return talkPick({ id, label: a.name, icon: a.icon, pick: PITCH_PICK[id] }, false);
 }
 async function faceBack(pick) {
   if (S.busy) return;
@@ -3128,7 +3170,8 @@ async function facePitch(id, pick) {
   S.busy = true;
   const cid = tid();
   try {
-    const r = ANNIV_PITCH.has(id) ? await api('/api/anniv/say', { kind: id, character: cid, in_talk: true })
+    const r = ASK_PITCH.has(id) ? await api('/api/ask/say', { kind: id, character: cid })
+      : ANNIV_PITCH.has(id) ? await api('/api/anniv/say', { kind: id, character: cid, in_talk: true })
       : id === 'talk_topic' ? await api('/api/topic/tell', { id: pick, character: cid, in_talk: true })
       : await api('/api/act', withT(Object.assign({ action: id, in_talk: true }, pick ? { pick } : {})));
     FACE.menu = null; FACE.choices = null;
@@ -4741,6 +4784,7 @@ function renderPeople() {
       const likes = p.known.filter((k) => k.kind === 'like' || k.kind === 'dislike');
       const heard = p.known.filter((k) => k.kind === 'heard');
       const stock = p.known.filter((k) => k.kind === 'stock');
+      const job = p.job;                                           // 聞いた仕事 (S84)
       const row = (label, val) => [h('span', { class: 'muted' }, label), h('span', {}, val)];
       return h('div', { class: 'person' + (near ? ' near' : '') },
         h('div', { class: 'person-head' }, face,
@@ -4756,6 +4800,7 @@ function renderPeople() {
           row('最後に連絡した', ago(p.last_contact)),
           row('見た目の印象', look),
           row('誕生日', p.bday || '？（まだ知らない）'),
+          job ? row('仕事', `${job.text}（${ago(job.t)}に聞いた）`) : '',
           p.my_bday_told ? row('あなたの誕生日', `伝えてある（${p.my_bday_told}）`) : '',
           p.free_told ? row('伝えた空き時間', `${p.free_told.text}（${ago(p.free_told.t)}）`) : '',
           row('好きなもの', likes.length ? likes.map((k) => `${KNOWN_LABEL[k.kind]}: ${k.text}`).join('・') : '？（まだ知らない）'),
@@ -4766,7 +4811,8 @@ function renderPeople() {
           (p.sched || []).length ? row('予定について', p.sched.slice(0, 6).map((k) => h('div', { class: k.stale || k.old ? 'muted' : '' },
             `${k.text}（${SCHED_VIA[k.via] || '聞いた'}・${ago(k.t)}）`, k.stale ? h('span', { class: 'tag', style: 'margin-left:4px' }, 'もう違うかも') : k.old ? h('span', { class: 'tag', style: 'margin-left:4px' }, '前に聞いた話') : ''))) : '',
           p.forfeit && ffLines(p.forfeit, p.name, 'her').length ? row('罰ゲーム', ffLines(p.forfeit, p.name, 'her').map((t) => h('div', {}, t))) : '',   // あなたの受ける分は「一人で」のあなたの欄
-          p.owed ? row('貸し借り', h('span', { class: 'down' }, `あなたが ${yen(p.owed)} 借りている`)) : '',
+          p.owed || p.lent ? row('貸し借り', h('span', {}, ...[p.owed ? h('span', { class: 'down' }, `あなたが ${yen(p.owed)} 借りている`) : null,
+            p.owed && p.lent ? '・' : null, p.lent ? h('span', {}, `${p.name}に ${yen(p.lent)} 貸している`) : null].filter(Boolean))) : '',
           p.living_policy ? row('生活費', { split: '折半', me: 'あなたが払う', her: `${p.name}が払う` }[p.living_policy] || '') : ''));
     }),
     ps.length ? '' : h('p', { class: 'muted' }, 'まだ知っている人がいません。出かけると、偶然だれかに会うことがあります。'));

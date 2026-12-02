@@ -279,6 +279,14 @@ def route(method, path, q, body):
             return {"ended": a.face_end()}
         if path == "/api/phone/reply":            # 通話中, いまの切れ目に返す (A23. core/phonetalk.py)
             return a.call_reply(b.get("kind"))
+        if path == "/api/phone/pitch":            # 電話で振る (S84): メッセージの種類の判定を声で・聞く・お金の話
+            return a.call_pitch(b.get("kind"), b.get("pick"))
+        if path == "/api/phone/back":             # 電話で話を戻す (S84)
+            return a.call_back(b.get("pick"))
+        if path == "/api/phone/think":            # 電話で振る・中身を選び始めた (S84)
+            return {"call": a.call_think(b.get("n"))}
+        if path == "/api/ask/say":                # 会って話している途中に, 聞く・お金の話 (S84. core/asktalk.py)
+            return a.face_pitch(b["kind"], lambda: a.asktalk.say(b["kind"], cid), cid=cid)
         if path == "/api/phone/answer":           # かかってきた電話に出る / 出ない (A23 段 2. core/ring.py)
             return a.ring_answer(b.get("yes"), how=b.get("how"))
         if path == "/api/phone/ask":              # 「電話していい？」に答える

@@ -566,7 +566,7 @@ class Chat:
             # 謝罪の返事のすぐあとのお礼 1 通目: 連絡が多いうちに数えない (心当たりのない謝罪のあとは記録が無い: 落ちていた)
             st.setdefault("apology_last", {})["grace_used"] = True
             st["contacts"] = [x for x in st.get("contacts") or [] if abs(app.bonds.contact_t(x) - sent) > 1e-6]
-        elif ctx.get("too_often"):
+        elif ctx.get("too_often") and not ctx.get("_voice"):
             if app.manners.again(st, "_too_often", now):      # 謝ったばかりなのに, また連絡しすぎ: ふつうより強く響く
                 st["apology_last"]["out_before"] = st["apology_last"].get("out")      # 謝罪の結果 (あとで当て直すとき用)
                 st["apology_last"]["out"] = "broken"
@@ -579,7 +579,7 @@ class Chat:
             if p.get("affection", 50) < 35:           # 好かれていないと, 好感度まで下がる
                 return "too_often", {"mood": -2, "affection": -1}, extra
             return "too_often_mild", {"mood": -2}, extra
-        if ctx.get("phase") in ("midnight", "dawn") and kind != "greet_night" and not self.talking(char["id"], sent):
+        if ctx.get("phase") in ("midnight", "dawn") and kind != "greet_night" and not ctx.get("_voice") and not self.talking(char["id"], sent):
             return "late_night", {"mood": -2, "stress": 2}, extra
         if kind == "topic":                     # 振った話題: 乗るか (好み・飽き・知っているか・機嫌)
             return app.topics.phone_reply(char, st, meta, now)
@@ -593,7 +593,7 @@ class Chat:
             if sent - float(app.regard.habit(char, st).get("free_asked") or 0) < regard_mod.FREE_ASK_REPLY:
                 return "free_told_asked", {"mood": 2, "trust": 1}, extra
             return "free_told", {"mood": 0.5}, extra
-        space = self._space(char, st, kind, now, ctx)
+        space = None if ctx.get("_voice") else self._space(char, st, kind, now, ctx)     # 電話で話している最中 (S84) は見ない
         if space:
             return space, {}, extra
         got = app.manners.reply(char, st, kind, now, ctx, meta)
