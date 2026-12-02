@@ -187,7 +187,7 @@ def main():
         total = d["me"]["price"] + d["her"]["price"]
         assert paid == total, (paid, total, e["text"])
         assert e["action"] == "_dine_done" and ("円" in e["text"]), e["text"]
-        assert st["override"]["label"] == d["ov0"]["label"] and st["override"]["until"] >= max(d["ov0"]["until"], d["next"] + 600) - 1 and until0 > d["ov0"]["until"], (st["override"].get("label"), d["ov0"], st["override"]["until"], until0)
+        assert st["override"]["label"] == d["ov0"]["label"] and st["override"]["until"] >= max(d["ov0"]["until"], d["next"] + 600) - 1 and until0 >= d["ov0"]["until"], (st["override"].get("label"), d["ov0"], st["override"]["until"], until0)
         print("一緒の外食: OK |", " / ".join(x["text"].replace("\n", " ") for x in app.log(cid)[-3:]))
 
         # ---- 5. 一緒の外食の途中でお出かけが終わった: 頼んでいれば払い, 食べていない

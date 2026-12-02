@@ -198,6 +198,7 @@ def main():
             pr.pop("pos", None)
             app.bonds.set_stage(cid, "visit")
             veh["bicycle"] = "home:" + cid
+            app.moving.knows(cid)          # 家を知っているかの記録は初めて見るときに作る (core/moving.py). 写す前に作っておく
             st0 = {k: v for k, v in app.state(cid).items()}
             r = app.solo.fetch("bicycle", how="walk")
             tr = pr["travel"]

@@ -92,10 +92,13 @@ def main():
         assert any("からかわないで" in t for t in texts)
         assert "傷つき" in send("tease", affection=30, mood=40), "仲が浅い・機嫌が悪いと, からかいは逆効果"
         for _ in range(4):
-            st["contacts"] = [time.time()] * 10                 # 送りすぎ
+            # 送りすぎ: そのときの許容 (好感度・機嫌・相手からの連絡・その日の揺らぎで変わる) のはっきり上. 回数を決め打ちしない
+            # (以前は 10 回と決め打ちで, 前の段で好感度・機嫌が高いままだと許容が上がり, 日によって「多い」にならなかった)
+            many = int(B.TOO_OFTEN_RATIO * B.tolerance(app.chars[cid], cid, st, time.time())) + 3
+            st["contacts"] = [time.time()] * many
             st.pop("msg_pending", None)
             C.send(cid, "smalltalk")
-            st["contacts"] = [time.time()] * 10
+            st["contacts"] = [time.time()] * many
             st["msg_pending"].update(due=time.time() - 1, reply=True)
             r = app.deliver_due()
             if r:
