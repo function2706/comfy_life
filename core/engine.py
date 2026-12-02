@@ -30,6 +30,7 @@ from . import rhythm as rhythm_mod
 from . import lifetype as lifetype_mod
 from . import visit as visit_mod
 from . import care as care_mod
+from . import facetalk as facetalk_mod
 from . import stay as stay_mod
 from . import parting as parting_mod
 from . import aim as aim_mod
@@ -2282,7 +2283,8 @@ class App:
                     text = text + "\n" + went
                 else:
                     text = went
-            gen_ok = a.get("generate", True) and not departing
+            # 会話の中で振った (S56): その会話の絵がまだ生成中なら, 積まない (前の絵のまま)
+            gen_ok = a.get("generate", True) and not departing and not (self.facetalk.hold and self.facetalk.gen_busy())
             selfie = False
             if not self.bonds.together(cid):
                 # 離れている相手の画像は出さない. ただしメッセージには, テンションしだいで自撮りが添えられる
@@ -2538,6 +2540,30 @@ class App:
         with self.lock:
             self.facetalk.interrupt(time.time(), "other")
         return result
+
+    def face_pitch(self, aid, fn, now=None):
+        """会って話している途中に, 外の「話しかける」(褒める・お礼・話題を振る など) を振る (S56. core/facetalk.py).
+        判定・反応・効き目は fn (engine.act / anniv.say / topics.tell) のまま. 話は終わらず, 相手の答えは考える間のあと.
+        話していなければ, ふつうのコマンドとして fn をそのまま."""
+        with self.lock:
+            pre = self.facetalk.pitch_begin(aid, now or time.time())
+        if pre is None:
+            return fn()
+        self.facetalk.hold = True
+        try:
+            r = fn()
+        finally:
+            self.facetalk.hold = False
+        with self.lock:
+            out = self.facetalk.pitch_end(aid, r, pre, time.time())
+        r = dict(r or {})
+        if out:
+            r["think"] = out.get("think")
+            if out.get("ended"):
+                r["face_ended"] = out["ended"]
+            else:
+                r["face"] = out.get("face")
+        return r
 
     def face_end(self, now=None):
         with self.lock:
@@ -4837,6 +4863,23 @@ class App:
         return r
 
     def answer_approach(self, ans, cid=None, choice=None):
+        """働きかけに答える. 相手から話しかけてきた (facetalk.TALK_START) のに応じたら, そのまま会話になる (S56)."""
+        with self.lock:
+            char = self.char(cid)
+            ap = dict(self.state(char["id"]).get("approach") or {})
+        r = self._answer_approach(ans, cid, choice)
+        if ap.get("id") in facetalk_mod.TALK_START and ans in ("accept", "reply") and isinstance(r, dict) and r.get("entry"):
+            with self.lock:
+                e = r["entry"]
+                ok = ans == "accept" or (e.get("reply") or {}).get("result") != "bad"
+                if ok and not e.get("override"):
+                    fv = self.facetalk.start_from_her(char, self.state(char["id"]), e, time.time(),
+                                                      low={"src": "vent", "w": 1.0} if ap["id"] == "vent" else None)
+                    if fv:
+                        r = dict(r, face=fv)
+        return r
+
+    def _answer_approach(self, ans, cid=None, choice=None):
         with self.lock:
             char = self.char(cid)
             st = self.state(char["id"])

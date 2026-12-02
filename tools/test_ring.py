@@ -153,8 +153,12 @@ def main():
             for x in app.appoint.all():
                 if x.get("cid") == cid and x["status"] in ("offered", "set"):
                     x["status"] = "refused"
-            n0 = len(last("appoint_invite"))
-            x = app.appoint.care_call(char, st, now, ["okayu"])
+            for _try in range(30):                 # 電話で切り出すのは最大 8 割 (ring.offer). 残りはメッセージなので引き直す
+                n0 = len(last("appoint_invite"))
+                x = app.appoint.care_call(char, st, now, ["okayu"])
+                if x.get("phone"):
+                    break
+                x["status"] = "refused"
             assert x.get("phone") and R.rec() and R.rec()["req"] == x["id"], x
             assert len(last("appoint_invite")) == n0, "電話なのにメッセージでも来た"
             if ans == "missed":

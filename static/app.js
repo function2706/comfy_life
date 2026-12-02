@@ -619,7 +619,8 @@ function cmdButton(a) {
   const pl = a.override && a.override.outing && a.override.place ? od[a.override.place] : null;    // お出かけの行き先 (表から)
   const why = (S.view.blocked || {})[isMoneyAction(a) || a.category !== 'system' ? 'social' : ''];
   return h('button', { class: 'cmd', disabled: !st.ok || S.busy || !!why, why: why || (!st.ok && st.why) || '', title: [why, tip, pl ? `行き先: ${(a.places || []).length > 1 ? '選べます' : pl.label}` : ''].filter(Boolean).join('\n'),
-    onclick: () => (['gift', 'expensive_gift'].includes(a.id) ? giftPicker(a.id) : a.id === 'talk_topic' ? topicPicker(tid(), false)
+    onclick: () => (S.view.on_face && FACE_PITCH.has(a.id) ? facePick(a.id)       // 会って話している途中: 会話の中で振る (S56)
+      : ['gift', 'expensive_gift'].includes(a.id) ? giftPicker(a.id) : a.id === 'talk_topic' ? topicPicker(tid(), false)
       : a.id === 'cook' ? cookPicker(a)
       : a.anniv ? sayAnniv(a.anniv, tid())
       : a.pick ? pickFace(a)
@@ -1322,9 +1323,15 @@ function renderCommands() {
       h('button', { class: 'cmd', disabled: S.busy, title: 'この店で欲しいものがあるか聞きます（何もいらないと言われることもあります）',
         onclick: () => shopWantAsk(t) }, h('span', { class: 'ic' }, '💭'), h('span', {}, '何か欲しい？')))));
   for (const [cat, list] of cats) {
+    // 話しかける (S56): 話したい・褒める・お礼・話題を振る などは「話しかける ▾」1 つにまとめる (会話の途中なら, 会話の中で振る)
+    const talks = list.filter((a) => a.id === 'talk' || FACE_PITCH.has(a.id));
+    const rest = list.filter((a) => !talks.includes(a));
+    const talkBtn = talks.length ? h('button', { class: 'cmd' + (S.talkOpen ? ' on' : ''), onclick: () => { S.talkOpen = !S.talkOpen; renderCommands(); } },
+      h('span', { class: 'ic' }, '💬'), h('span', {}, S.view.on_face ? '話しかける（会話の中で）' : '話しかける'), h('small', { class: 'muted' }, S.talkOpen ? '▴' : '▾')) : null;
     out.push(h('div', { class: 'cat' },
       h('div', { class: 'cat-title' }, cat || 'その他'),
-      h('div', { class: 'cmds' }, list.map(cmdButton))));
+      h('div', { class: 'cmds' }, ...(talkBtn ? [talkBtn] : []), ...rest.map(cmdButton)),
+      talks.length && S.talkOpen ? h('div', { class: 'cmds talk-sub' }, talks.filter((a) => !(S.view.on_face && a.id === 'talk')).map(cmdButton)) : null));
   }
   if (!cats.size) out.push(h('p', { class: 'muted' }, '今できることはなさそうだ…'));
   out.push(h('button', { class: 'cmds-hidden-toggle', onclick: () => { S.showHidden = !S.showHidden; renderCommands(); } },
@@ -2975,13 +2982,14 @@ function callBar() {
   if (!c) return null;
   const b = c.beat;
   CALL.left = b && b.left != null ? b.left : null; CALL.at = Date.now();
-  const past = (c.log || []).slice(-6).filter((x) => !b || x.text !== b.text || x.who !== 'her');
+  const past = talkPast(c, b);
   return h('div', { class: 'call-panel' },
     h('div', { class: 'call-head' },
       h('span', {}, `📞 ${c.name}と電話中（${c.mins}分）`),
       c.doing ? h('span', { class: 'muted small' }, `${c.doing}をしながら`) : null,
       h('button', { class: 'btn small', disabled: S.busy, onclick: hangUp }, b && b.kind === 'asleep' ? 'そっと切る' : '電話を切る')),
-    h('div', { class: 'call-log' }, ...past.slice(-4).map((x) => h('div', { class: 'call-line ' + x.who }, x.text))),
+    talkLog(c, past),
+    c.air ? h('div', { class: 'muted small call-air' }, `（${c.air}）`) : null,
     b ? h('div', { class: 'call-beat' + (b.stage ? ' hello' : '') }, b.text) : h('div', { class: 'muted small call-talking' }, '（話している……）'),
     b && b.left != null ? h('div', { class: 'muted small' }, '返事を待っている: ', h('span', { class: 'call-left' }, `${b.left}秒`)) : null,
     b ? h('div', { class: 'call-returns' }, ...(c.returns || []).map((r) =>
@@ -3010,22 +3018,102 @@ async function callReply(kind) {
 }
 // 会って話している途中 (A23 段 4. core/facetalk.py): 電話と同じく, 相手のひとことに返し方を選んで返す. 返さずにいると「聞いてる？」,
 // それでも黙っていると上の空で話が終わる. ほかのコマンドを押せば, 話は自然に終わる. 絵は様子が変わったときだけ新しくなる (生成中は前の絵のまま)
-const FACE = { left: null, at: 0, entry: null, beat: null };
+const FACE = { left: null, at: 0, entry: null, beat: null, menu: null, choices: null };
 function facePanel() {
   const c = (S.view || {}).on_face;
   if (!c) return null;
   const b = c.beat;
   FACE.left = b && b.left != null ? b.left : null; FACE.at = Date.now();
-  const past = (c.log || []).slice(-6).filter((x) => !b || x.text !== b.text || x.who !== 'her');
+  const past = talkPast(c, b);
   return h('div', { class: 'call-panel face-panel' },
     h('div', { class: 'call-head' },
       h('span', {}, `💬 ${c.name}と話している（${c.mins}分）`),
       b && b.kind === 'asleep' ? null : h('button', { class: 'btn small', disabled: S.busy, onclick: faceEnd }, '話を切り上げる')),
-    h('div', { class: 'call-log' }, ...past.slice(-4).map((x) => h('div', { class: 'call-line ' + x.who }, x.text))),
+    talkLog(c, past),
+    c.air ? h('div', { class: 'muted small call-air' }, `（${c.air}）`) : null,
     b ? h('div', { class: 'call-beat' + (b.stage ? ' hello' : '') }, b.text) : h('div', { class: 'muted small call-talking' }, '（話している……）'),
     b && b.left != null ? h('div', { class: 'muted small' }, '返事を待っている: ', h('span', { class: 'face-left' }, `${b.left}秒`)) : null,
     b ? h('div', { class: 'call-returns' }, ...(c.returns || []).map((r) =>
-      h('button', { class: 'chat-kind', disabled: S.busy, onclick: () => faceReply(r.id) }, `${r.icon} ${r.label}`))) : null);
+      h('button', { class: 'chat-kind', disabled: S.busy, onclick: () => faceReply(r.id) }, `${r.icon} ${r.label}`))) : null,
+    pitchBox(c));
+}
+// 会話の欄の過去のやりとり (S56): 覚えていられる行数 (会話スキル) だけ. いちばん古い行は薄く. 相手が考えている間は「……」
+function talkPast(c, b) {
+  return (c.log || []).filter((x) => !b || x.text !== b.text || x.who !== 'her').slice(-(c.keep || 4));
+}
+function talkLog(c, past) {
+  const n = past.length;
+  return h('div', { class: 'call-log' }, ...past.map((x, i) => h('div', { class: 'call-line ' + x.who + (n >= 3 && i === 0 ? ' fade' : '') }, x.text)),
+    c.thinking ? h('div', { class: 'call-line her thinking' }, '……') : null);
+}
+// 会話の中で振る (S56): 外の「話しかける」と同じもの. 何のお礼か・どの話題か なども, この欄の中で選ぶ (窓を開かない:
+// 選んでいる間も相手の時間は進む. 迷っていると「聞いてる？」). 開いている段は FACE.menu に覚えて, 描き直しでも閉じない
+const FACE_PITCH = new Set(['greet', 'praise', 'tease', 'thank', 'apologize', 'ask_mood', 'talk_topic', 'consult_me', 'comfort', 'ask_single',
+  'confront', 'food_talk', 'ask_bday', 'tell_bday', 'congrats']);
+const PITCH_PICK = { thank: 'thanks', apologize: 'apology', consult_me: 'consult', talk_topic: 'topic', confront: 'confirm' };
+const ANNIV_PITCH = new Set(['ask_bday', 'tell_bday', 'congrats']);
+function pitchBox(c) {
+  const t = T();
+  if (!t || !(c.pitch || []).length) return null;
+  const av = t.available || {};
+  const acts = new Map(S.boot.actions.map((a) => [a.id, a]));
+  const items = c.pitch.filter((id) => acts.has(id) && (av[id] || {}).ok);
+  const m = FACE.menu;
+  const head = h('button', { class: 'chat-kind pitch-toggle', disabled: S.busy, onclick: () => { FACE.menu = m ? null : 'list'; FACE.choices = null; redrawFace(); } },
+    m ? '💬 振る ▴' : '💬 こちらから振る ▾');
+  if (!m) return h('div', { class: 'pitch-box' }, head);
+  if (m === 'list') {
+    return h('div', { class: 'pitch-box' }, head, h('div', { class: 'call-returns pitch-list' }, ...items.map((id) => {
+      const a = acts.get(id);
+      return h('button', { class: 'chat-kind', disabled: S.busy, onclick: () => facePick(id) }, `${a.icon || '•'} ${a.name}`);
+    })));
+  }
+  const a = acts.get(m) || { name: m };
+  const back = h('button', { class: 'chat-kind', onclick: () => { FACE.menu = 'list'; FACE.choices = null; redrawFace(); } }, '← 戻る');
+  let body;
+  if (PITCH_PICK[m] === 'confirm') {
+    body = [h('button', { class: 'chat-kind', disabled: S.busy, onclick: () => facePitch(m) }, `${a.icon || ''} 本当に${a.name}`)];
+  } else if (FACE.choices == null) {
+    body = [h('span', { class: 'muted small' }, '思い出している……')];
+  } else if (!FACE.choices.length) {
+    body = [h('span', { class: 'muted small' }, m === 'talk_topic' ? '話せる話題がまだない' : '思い浮かばない')];
+  } else {
+    body = FACE.choices.map((o) => h('button', { class: 'chat-kind', disabled: S.busy, onclick: () => facePitch(m, o.id) }, o.label));
+  }
+  return h('div', { class: 'pitch-box' }, head, h('div', { class: 'muted small' }, `${a.icon || ''} ${a.name}${PICK_TITLE[PITCH_PICK[m]] ? ': ' + PICK_TITLE[PITCH_PICK[m]] : ''}`),
+    h('div', { class: 'call-returns pitch-list' }, ...body, back));
+}
+async function facePick(id) {
+  const kind = PITCH_PICK[id];
+  if (!kind) { facePitch(id); return; }
+  FACE.menu = id; FACE.choices = null;
+  redrawFace();
+  if (kind === 'confirm') return;
+  let list = [];
+  try {
+    if (kind === 'thanks' || kind === 'apology') list = ((await api('/api/quiz', { id: tid(), kind })).choices || []);
+    else if (kind === 'topic') list = ((S.view || {}).topics || []).map((x) => ({ id: x.id, label: x.text }));
+    else list = (((S.view || {}).picks || {})[kind] || []);
+  } catch (e) { toast(e.message, 'err'); }
+  if (FACE.menu === id) { FACE.choices = list; redrawFace(); }
+}
+async function facePitch(id, pick) {
+  if (S.busy) return;
+  S.busy = true;
+  const cid = tid();
+  try {
+    const r = ANNIV_PITCH.has(id) ? await api('/api/anniv/say', { kind: id, character: cid, in_talk: true })
+      : id === 'talk_topic' ? await api('/api/topic/tell', { id: pick, character: cid, in_talk: true })
+      : await api('/api/act', withT(Object.assign({ action: id, in_talk: true }, pick ? { pick } : {})));
+    FACE.menu = null; FACE.choices = null;
+    if (r.face_ended) { faceEnded(r.face_ended); if (S.view) S.view.on_face = null; }
+    else if (r.face && S.view) S.view.on_face = r.face;
+    redrawFace();
+    // 相手の答えは, 考える間のあとに (絵と台詞も, そのときに)
+    const show = Object.assign({}, r, { face: null });
+    setTimeout(() => { handleActResult(show); faceSync(true); }, Math.round((r.think || 0) * 1000));
+  } catch (e) { toast(e.message, 'err'); }
+  finally { S.busy = false; }
 }
 function redrawFace() {
   const n = facePanel();
@@ -3068,7 +3156,8 @@ async function faceSync(force) {
   }
   if (bid && bid !== FACE.beat) { FACE.beat = bid; setDialogue(b.text, true, c.name); notifyCall('face:' + bid, `💬 ${c.name}「${b.text.slice(0, 40)}」`, '', false, 'voice'); }
   if (!c) { FACE.entry = null; FACE.beat = null; if (force) await refresh(); }
-  const key = c ? [bid, (b || {}).stage, (c.log || []).length, c.mins].join('/') : '';
+  if (!c) { FACE.menu = null; FACE.choices = null; }
+  const key = c ? [bid, (b || {}).stage, (c.log || []).length, c.mins, c.thinking, c.air].join('/') : '';
   if (force || key !== FACE.key || !c !== !document.querySelector('.face-panel')) { FACE.key = key; redrawFace(); }   // 変わったときだけ描き直す
 }
 // 着信 (A23 段 2. core/ring.py): 鳴っている間は画面の上に出し, 着信音をくり返す. 出る / 出ない. 鳴り終われば不在着信

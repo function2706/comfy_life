@@ -17,7 +17,7 @@ import uuid
 from datetime import datetime
 
 from . import nori as nori_mod
-from .phonetalk import PhoneTalk, RETURNS, HOW, EFFECT, STANCE_RETURNS
+from .phonetalk import PhoneTalk, RETURNS, HOW, EFFECT, NORI, AIR, NARRATION as CALL_NARRATION
 
 FACE_RETURNS = [(k, "話を切り上げる" if k == "bye" else l, i) for k, l, i in RETURNS]
 ASLEEP_RETURNS = [("keep", "そっとしておく", "🤫"), ("cover", "何か掛けてあげる", "🧣"), ("wake", "起こす", "👋")]
@@ -41,6 +41,10 @@ LINES = {
     "face.doze_shy": "あっ、寝ちゃってた……。寝顔、見てませんよね？",
     "face.doze_awkward": "……すみません、話の途中で寝ちゃって。",
     "face.woke": "ん……あ、ごめんなさい。寝ちゃってました。",
+    # 話がかぶった (S56. こちらから振ったのと, 相手が話し出すのが重なった)
+    "face.kaburi_yield": "あ、どうぞ。",
+    "face.kaburi_drop": "あ……ううん、なんでもないです。",
+    "face.kaburi_both": "あ、ごめんなさい。……ふふ、どうぞ。",
 }
 SCENE_LABEL = {
     "face.topic_plain": "対面の会話 / 話を振る: 特に何もなかった",
@@ -59,7 +63,21 @@ SCENE_LABEL = {
     "face.doze_shy": "対面の会話のあと / うたた寝から起きた: 寝顔を見られたかも (照れる)",
     "face.doze_awkward": "対面の会話のあと / うたた寝から起きた: 話の途中で寝たのを謝る",
     "face.woke": "対面の会話 / うたた寝しかけたところを起こされた",
+    "face.kaburi_yield": "対面の会話 / 話し出すのがあなたとかぶった: 譲る",
+    "face.kaburi_drop": "対面の会話 / 話し出すのがあなたとかぶった: 言いかけたことを引っ込める",
+    "face.kaburi_both": "対面の会話 / 話し出すのがあなたとかぶった: お互いに譲り合う",
 }
+# 会話の中で振れるもの (S56): 外の「話しかける」と同じ判定 (engine.act / anniv.say / topics.tell) を, 話を終わらせずに通す
+PITCH = ("greet", "praise", "tease", "thank", "apologize", "ask_mood", "talk_topic", "consult_me", "comfort", "ask_single",
+         "confront", "food_talk", "ask_bday", "tell_bday", "congrats")
+PITCH_SAID = {"greet": "挨拶した", "praise": "褒めた", "tease": "からかった", "thank": "お礼を言った", "apologize": "謝った",
+              "ask_mood": "「何かあった？」と聞いた", "talk_topic": "話題を振った", "consult_me": "相談した",
+              "comfort": "悩みがないか聞いた", "ask_single": "付き合っている人がいるか聞いた",
+              "confront": "ほかに会っている人のことを問い詰めた", "food_talk": "料理の話をした", "ask_bday": "誕生日を聞いた",
+              "tell_bday": "自分の誕生日を伝えた", "congrats": "「おめでとう」と言った"}
+# 相手から話しかけてきて, 応じたらそのまま会話になる働きかけ (S56. 映画・テレビの最中にも出る)
+TALK_START = ("chat", "bored", "show", "date_look", "date_fun", "vent", "good_news")
+KABURI = 4.0                     # 相手が話し出す, この秒数のうちに振ると「かぶった」
 NARRATION = {"asleep": "（うとうとして、そのまま眠ってしまった）", "keep": "（起こさないように、そっとしておいた）",
              "cover": "（起こさないように、何か掛けてあげた）", "wake": "（肩を軽くたたいて、起こした）"}
 # 表情・姿勢 (絵の「行動」の部品). start は「話したい」の絵そのもの (talk / happy と同じ様子とみなす)
@@ -72,6 +90,17 @@ SIG_SRC = ("服装", "場面", "状態")
 
 class FaceTalk(PhoneTalk):
     KEY = "face"
+    RETURNS = FACE_RETURNS
+    THINK_MULT = 1.15                                 # 表情で間を埋められるので, 電話より少しゆっくり
+    hold = False                                      # 会話の中で振っている最中 (外のコマンドを通す間, 話を終わらせない)
+
+    def air_text(self, key):
+        return AIR.get(key, "")
+
+    def returns_for(self, c, b):
+        if b["kind"] == "asleep":
+            return self.asleep_returns(self.app.char(c["cid"]))
+        return PhoneTalk.returns_for(self, c, b)
 
     # ------------------------------------------------------------------ 道具
     def line(self, char, key, **kw):
@@ -229,7 +258,7 @@ class FaceTalk(PhoneTalk):
             if kind not in [k for k, _, _ in self.asleep_returns(char)]:
                 raise ValueError("眠っている（そっとしておく・起こす から）")
             return {"ended": self._finish(char, st, c, now, "you", kind)}
-        if kind not in [k for k, _, _ in FACE_RETURNS + STANCE_RETURNS]:
+        if kind not in [k for k, _, _ in self.returns_for(c, b)]:
             raise ValueError("返し方を選んでください")
         out = PhoneTalk.reply(self, kind, now)
         c = self.rec()
@@ -268,7 +297,7 @@ class FaceTalk(PhoneTalk):
     def interrupt(self, now, why="other"):
         """ほかのことを始めた (other) / 電話をかける・出る (phone): 話は終わる. 返事を待っている途中なら, そのぶん響く."""
         c = self.rec()
-        if not c:
+        if not c or self.hold:                        # 会話の中で振っている (pitch) ときは終わらせない
             return None
         ended = self.tick(now)
         if ended:
@@ -329,6 +358,8 @@ class FaceTalk(PhoneTalk):
         if last:
             self._log(c, "her", last, t)
         good = why not in ("silent", "cold", "apart") and c.get("turns", 0) >= 3 and avg >= -2
+        if good and avg >= 4:                         # 話が弾んだ: しばらく, 相手から話しかけてきやすい (S56. 必ずではない)
+            st["talk_good"] = [x for x in st.get("talk_good") or [] if t - x < 14 * 86400][-5:] + [t]
         if good and c.get("turns", 0) >= 6:
             app.regard.sign(char, st, "call_long", t, k=0.5)        # 長く付き合ってくれた
         app.presence.rec().pop(self.KEY, None)
@@ -399,13 +430,146 @@ class FaceTalk(PhoneTalk):
             return None
         b = c.get("beat")
         out = {"cid": c["cid"], "name": c.get("name", ""), "t": c["t"], "mins": int((now - c["t"]) // 60),
-               "log": c.get("log", [])[-12:], "turns": c.get("turns", 0), "entry": c.get("entry"), "look": c.get("look")}
+               "turns": c.get("turns", 0), "entry": c.get("entry"), "look": c.get("look"),
+               "pitch": [] if (b or {}).get("kind") == "asleep" else
+               [k for k in PITCH if k != "greet" or (c.get("turns", 0) <= 1 and "greet" not in (c.get("pitched") or []))]}
+        self._view_common(c, out, now)
         if b:
             out["beat"] = {"id": b["id"] + ("h" if b.get("stage") else ""), "kind": b["kind"], "text": b.get("hello") if b.get("stage") else b["text"],
                            "left": None if b.get("due") is None else max(0, int(-(-(b["due"] - now) // 1))), "stage": b.get("stage", 0)}
-            rs = self.asleep_returns(self.app.char(c["cid"])) if b["kind"] == "asleep" \
-                else (STANCE_RETURNS if b.get("stance") else []) + FACE_RETURNS
-            out["returns"] = [{"id": k, "label": l, "icon": i} for k, l, i in rs]
+            out["returns"] = [{"id": k, "label": l, "icon": i} for k, l, i in self.returns_for(c, b)]
         else:
             out["talking"] = True
         return out
+
+    @staticmethod
+    def start_weight(st, now):
+        """話しかけてくる働きかけの重みの倍率: この 2 週間で話が弾んだ回数 (多いほど少し出やすい. 1.0〜1.6)."""
+        n = len([x for x in st.get("talk_good") or [] if now - x < 14 * 86400])
+        return min(1.6, 1.0 + 0.12 * n)
+
+    def start_from_her(self, char, st, e, now, low=None):
+        """相手から話しかけてきたのに応じた (S56): そのやりとりを最初の切れ目にして会話になる. 話していれば何もしない."""
+        if self.rec() or not e or not self.app.bonds.together(char["id"]):
+            return None
+        said = self.said_from(e) or "……うん。"
+        c = self.begin(char, st, said, e, now)
+        c["by"] = "her"
+        if low and c.get("beat"):
+            c["beat"]["low"] = low                    # 聞いてほしいことがある: 励ます・共感するで返せる
+        self.app.presence.save()
+        return self.view(now)
+
+    # ------------------------------------------------------------------ 振る (S56)
+    def gen_busy(self):
+        c = self.rec()
+        return bool(c) and self._job_busy(c)
+
+    def pitch_begin(self, aid, now):
+        """振る前: いまの会話の様子 (かぶり方) を見る. 会話が無ければ None (外のコマンドとして, そのまま).
+        over: 相手の答え (考えている間) にかぶせた / skip: 相手のひとことに返さずに振った / kaburi: 相手が話し出すのとかぶった / free."""
+        if aid not in PITCH:
+            raise ValueError("会話の中では振れません: %s" % aid)
+        if self.tick(now):
+            return None
+        c = self.rec()
+        if not c:
+            return None
+        b = c.get("beat") or {}
+        if b.get("kind") == "asleep":
+            raise ValueError("眠っている（そっとしておく・起こす から）")
+        if aid == "greet" and (c.get("turns", 0) > 1 or "greet" in (c.get("pitched") or [])):
+            raise ValueError("挨拶は、話しはじめにだけです")
+        if any(x["t"] > now + 0.01 for x in c.get("log") or []):
+            col = "over"
+        elif b:
+            col = "skip"
+        elif c.get("next", now) - now <= KABURI:
+            col = "kaburi"
+        else:
+            col = "free"
+        return {"col": col, "beat": dict(b) if b else None}
+
+    @staticmethod
+    def said_from(e):
+        """外のコマンドの記録の文から, 相手のひとこと (「」を外す). 無ければ地の文."""
+        lines = [x.strip() for x in (e.get("text") or "").split("\n") if x.strip()]
+        said = [x for x in lines if not x.startswith("（")]
+        t = said[-1] if said else (lines[-1] if lines else "")
+        if t.startswith("「") and t.endswith("」"):
+            t = t[1:-1]
+        return t
+
+    def pitch_end(self, aid, r, pre, now):
+        """振ったあと: 判定と効き目は外のコマンドのもの (r). 会話の中ならではの合う・外す (かぶり方・流れ・ノリ・繰り返し) を
+        ノリと少しの機嫌に足し, 相手の答えは考える間のあとに. 話は続く (次の切れ目へ). 会話の様子 (view) と考える間を返す."""
+        c = self.rec()
+        if not c or pre is None:
+            return None
+        app = self.app
+        char, st = app.char(c["cid"]), app.state(c["cid"])
+        e = (r or {}).get("entry") or {}
+        dl = e.get("deltas") or {}
+        s = sum(float(dl.get(k, 0) or 0) for k in ("mood", "affection", "trust"))
+        res = "good" if s >= 1.5 else "bad" if s <= -1.5 else "neutral"
+        col, b = pre["col"], pre.get("beat") or {}
+        lv = nori_mod.level(st, now)
+        lv = 0.4 if lv is None else lv
+        self._log(c, "me", "（%s）" % PITCH_SAID.get(aid, "話しかけた"), now)
+        bump, mood = NORI[res], 0.0
+        if col == "over":                             # 相手の答えにかぶせた: 言いかけた答えは途切れる
+            c["log"] = [x for x in c.get("log") or [] if x["t"] <= now + 0.01]
+            self._log(c, "her", CALL_NARRATION["cutoff"], now)
+            bump -= 6
+        elif col == "skip":                           # 相手のひとことに返さずに振った
+            if b.get("kind") in ("ask", "what"):
+                bump -= 5
+            elif b.get("mine") or b.get("low"):
+                bump -= 8                             # 話の腰を折った
+                mood -= 1.5
+            else:
+                bump -= 2
+        elif col == "kaburi":                         # 相手が話し出すのとかぶった
+            ap = float(app.traits(char).get("approach", 1.0))
+            p_yield = max(0.15, min(0.85, 0.45 + 0.3 * (lv - 0.5) - 0.2 * (ap - 1.0)))
+            x = random.random()
+            key = "face.kaburi_both" if x < 0.1 else "face.kaburi_yield" if x < 0.1 + 0.9 * p_yield else "face.kaburi_drop"
+            if key == "face.kaburi_drop":
+                bump -= 3
+            self._log(c, "her", self.line(char, key), now + 0.3)
+        flow = 0.0                                    # 流れとの合い方
+        if b.get("low") and aid in ("tease", "praise", "greet", "food_talk"):
+            flow -= 8                                 # 沈んだ話の最中に
+        if b.get("low") and aid in ("ask_mood", "comfort"):
+            flow += 6                                 # 察して聞いた
+        if b.get("kind") == "sleepy":
+            flow -= 3
+        if aid in ("tease", "praise"):
+            flow += 8 * (lv - 0.5)                    # 乗っているほど通じる
+        flow -= 5 * (c.get("pitched") or []).count(aid)     # この会話で続けて同じものを振る
+        bump += flow
+        mood += 0.15 * flow
+        if mood:
+            app.apply_effects(st, {"mood": round(mood, 1)}, now)
+        c["pitched"] = ((c.get("pitched") or []) + [aid])[-20:]
+        dd = self.think_secs(char, st, aid, now)
+        c["think"] = {"until": now + dd, "kind": aid}
+        said = self.said_from(e) if e else ""
+        if said:
+            self._log(c, "her", said, now + dd)
+        c["turns"] = c.get("turns", 0) + 1
+        c.setdefault("res", []).append(res)
+        c["score"] = round(c.get("score", 0) + {"good": 10, "neutral": 0, "bad": -10}[res] + flow, 1)
+        app.trace.add("talk", "会話の中で振った", char["id"], now, aid=aid, col=col, res=res, flow=round(flow, 1),
+                      think=dd, job=(r or {}).get("job"))
+        closing = nori_mod.bump(app, st, now, bump, "会話で振った: " + aid)
+        if e.get("id") and (r or {}).get("job"):      # 外のコマンドの絵を, この会話の絵に (生成中なら作っていない)
+            c.update(entry=e["id"], job=r["job"], look=self.look_for(c, "topic"), sig=self._sig(char, st, now))
+            c["pics"] = c.get("pics", 0) + 1
+        if closing is not None and closing < nori_mod.CLOSE_BELOW and c["turns"] >= nori_mod.CLOSE_TURNS:
+            return {"ended": self._finish(char, st, c, now + dd + 1, "her", "cold"), "think": dd}
+        c.pop("beat", None)
+        c["next"] = now + dd + self._gap(st, now)
+        app.save_state(char["id"])
+        app.presence.save()
+        return {"face": self.view(now), "think": dd}

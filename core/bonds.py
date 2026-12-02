@@ -496,12 +496,24 @@ class Bonds:
     def with_day(cls, t):
         return _dt.date.fromtimestamp(t - cls.WITH_SHIFT).isoformat()
 
+    @staticmethod
+    def with_log(st):
+        """一緒にいた時間の記録 (日ごとの辞書). 電話の相手の側の気配 (phonetalk.background) が同じ名前でリストを書いていた
+        セーブ (S69〜S56 の間) は, そのリストを bg_log に移して空から数え直す (一度だけ. 消えた日の分は戻らない)."""
+        lg = st.get("with_log")
+        if isinstance(lg, list):
+            st["bg_log"] = lg + [x for x in st.get("bg_log") or [] if x not in lg]
+            lg = None
+        if not isinstance(lg, dict):
+            lg = st["with_log"] = {}
+        return lg
+
     def log_with(self, cid, st, t, h, asleep):
         """時間の進み (engine._step) から: 時刻 t に h 時間, cid と一緒にいたかを数える."""
         m = self.mode(cid, t)
         if not m and asleep:
             return
-        lg = st.setdefault("with_log", {})
+        lg = self.with_log(st)
         day = self.with_day(t)
         d = lg.get(day)
         if d is None:
@@ -521,7 +533,7 @@ class Bonds:
 
     def shared_day(self, st, t):
         """今日 (朝 5 時から) は, 起きている時間の大半をあなたと過ごした日か. 「今日どうだった？」と聞く日ではない."""
-        d = (st.get("with_log") or {}).get(self.with_day(t)) or {}
+        d = self.with_log(st).get(self.with_day(t)) or {}
         w = float(d.get("awake_with", 0))
         return w >= self.SHARED_MIN and w >= 0.5 * float(d.get("awake", 0))
 

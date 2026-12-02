@@ -870,6 +870,12 @@ a.btn { color: inherit; }
 .call-head .btn { margin-left: auto; }
 .call-log { margin: 6px 0; font-size: 0.85em; opacity: 0.75; }
 .call-line.me { text-align: right; }
+.call-line.fade { opacity: .45; }
+.call-line.thinking { opacity: .7; letter-spacing: .2em; }
+.call-air { margin: 2px 0 4px; font-style: italic; }
+.pitch-box { margin-top: 6px; border-top: 1px dashed #4a5563; padding-top: 6px; }
+.pitch-list { margin-top: 4px; }
+.cmds.talk-sub { margin-top: 6px; padding-left: 10px; border-left: 2px solid #4a5563; }
 .call-beat { font-size: 1.2em; margin: 6px 0; padding: 8px 10px; border-radius: 8px; background: #33404f; }
 .call-beat.hello { background: #4a3a2a; }
 .call-returns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }

@@ -103,6 +103,7 @@ def main():
         # ---- 3. 上の空: ねえ、聞いてる？ → 話をやめる. 機嫌の理由 _face_silent
         fresh()
         app.act("talk", cid)
+        app.presence.rec()["input"] = time.time() - 3600      # 席を外している (画面の前にいれば, 黙らずに生返事になる: S56)
         b = FT.rec()["beat"]
         app.face_view(b["due"] + 0.5)
         hb = FT.rec()["beat"]

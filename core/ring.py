@@ -190,6 +190,8 @@ class Ring:
         sys_t = app.chat.load(r["cid"])["items"][-1]["t"]
         c = app.phonetalk.begin(char, st, said, True, now, by="her", sys_t=sys_t)
         c["via"], c["why"] = r.get("via"), r.get("why")
+        if r.get("why") == "tired" and c.get("beat") and not r.get("req"):
+            c["beat"]["low"] = {"src": "tired", "w": 0.8}       # 疲れてかけてきた: 励ます・共感するで返せる (A56)
         if r.get("req"):                           # 頼みごと: 最初のひとことのあとに切り出す
             app.phonetalk.req_beat(char, st, c, r, now + 0.5)
         st.pop("call_back", None)

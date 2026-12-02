@@ -46,7 +46,7 @@ def main():
 
         def fresh(now, aff_a=60, aff_b=60):
             for st in (sa, sb):
-                for k in ("ring_log", "call_ask", "call_back", "call_promise", "msg_pending", "nori", "approach", "jealous", "with_log",
+                for k in ("ring_log", "call_ask", "call_back", "call_promise", "msg_pending", "nori", "approach", "jealous", "with_log", "bg_log",
                           "whoask", "reasons"):
                     st.pop(k, None)
             P.rec().pop("call", None)

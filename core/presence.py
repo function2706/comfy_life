@@ -21,6 +21,7 @@ from datetime import datetime
 
 from . import activity as activity_mod
 from . import cond
+from . import facetalk as facetalk_mod
 from . import msgreply
 from . import nori
 from . import prefs as prefs_mod
@@ -354,6 +355,7 @@ class Presence:
             return None
         a = random.choices(cands, [float(x.get("weight", 1)) * feel_weight(x, ctx) * self.like_weight(char, st, x, now)
                                    * (self.app.cookby.offer_weight(char, st) if x.get("cook_offer") else 1.0)     # 「何か作ろうか？」(S72)
+                                   * (self.app.facetalk.start_weight(st, now) if x["id"] in facetalk_mod.TALK_START else 1.0)   # 話が弾んだ相手には, 話しかけやすい (S56)
                                    for x in cands])[0]
         self.app.trace.add("approach", "働きかけ: %s" % a["id"], char["id"], now, cands=[x["id"] for x in cands], force=force)
         st.setdefault("ap_last", {})[a["id"]] = now

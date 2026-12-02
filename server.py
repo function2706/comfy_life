@@ -184,6 +184,8 @@ def route(method, path, q, body):
         b = body or {}
         if path == "/api/act":
             opts = {k: b[k] for k in ("place", "pose", "poses", "pick", "dish", "koi", "kara", "stock") if b.get(k)}
+            if b.get("in_talk"):                  # 会って話している途中に振る (S56): 話は終わらない
+                return a.face_pitch(b["action"], lambda: a.act(b["action"], cid, opts=opts or None))
             return a.act(b["action"], cid, opts=opts or None)
         if path == "/api/cook/menu":             # 作ってあげる献立の欄 (S55): 二人ぶん作れるか・知っている好物と味付け
             with a.lock:
@@ -322,12 +324,16 @@ def route(method, path, q, body):
         if path == "/api/quals/apply":
             return {"app": a.quals.apply(b["id"])}
         if path == "/api/anniv/say":
+            if b.get("in_talk") and not b.get("phone"):
+                return a.face_pitch(b["kind"], lambda: a.anniv.say(b["kind"], cid))
             return a.anniv.say(b["kind"], cid, phone=bool(b.get("phone")))
         if path == "/api/memo/add":
             return {"memo": a.anniv.memo_add(b.get("date"), b.get("text"), b.get("yearly"))}
         if path == "/api/memo/del":
             return a.anniv.memo_del(b.get("id"))
         if path == "/api/topic/tell":
+            if b.get("in_talk"):
+                return a.face_pitch("talk_topic", lambda: a.topics.tell(b["id"], cid))
             return a.topics.tell(b["id"], cid)
         if path == "/api/topic/send":
             return a.topics.send(b["id"], b.get("to") or cid)

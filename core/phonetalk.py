@@ -15,7 +15,7 @@
   ことがあり, 返しの効き目が少し下がる (家事の出来も少し下がる: solo.result).
 - 誰かといるときの通話 (A23 段 3): あなたのそばに人がいると (bonds.company), 電話の相手が声に気づいて「誰かいるの？」(who) と聞く.
   正直に言う / ごまかす. 通話が終わると, そばにいた人がひとこと (長かった・恋敵・ごまかされた・言ってくれた).
-  相手の側の気配 (background): 相手のいまの場面から一緒にいる人を決めて st["with_log"] に残し (根拠が無ければ出さない), 後ろの話し声と
+  相手の側の気配 (background): 相手のいまの場面から一緒にいる人を決めて st["bg_log"] に残し (根拠が無ければ出さない), 後ろの話し声と
   「誰といるの？」の返し方になる. あとでメッセージの「誰といたの？」(manners) で聞いても, 同じ記録から答える. 電車・職場は手短に (hush).
   割り込みの着信 (core/ring.py の catch) で待たせると, いまの相手が「誰から？」と聞くことがある.
 記録は presence.rec()["call"] (docs/REMAINING の A23 段 1 か CHANGES 1.7.0beta にデータの形).
@@ -31,18 +31,35 @@ from . import nori as nori_mod
 from . import circle as circle_mod
 from . import stance as stance_mod
 
-# 返し方: (id, 文言, 印)
-RETURNS = [("aizuchi", "相づちを打つ", "🙂"), ("dig", "掘り下げる", "👂"), ("mine", "自分の話をする", "💬"),
-           ("change", "話を変える", "🔀"), ("bye", "そろそろ切る", "👋")]
+# 返し方: (id, 文言, 印). 文言は意図が分かる「名詞 + する」の形に (S56)
+RETURNS = [("aizuchi", "相づちを打つ", "🙂"), ("dig", "質問する", "👂"), ("mine", "自分の話をする", "💬"),
+           ("change", "話題を変える", "🔀"), ("bye", "そろそろ切る", "👋")]
 ASLEEP_RETURNS = [("hang", "そっと切る", "📵"), ("night", "小さく「おやすみ」と言って切る", "🌙"), ("keep", "つないだままにする", "📞")]
 # 相手が好き・苦手・意見を口にした切れ目 (言い分 stance のある切れ目) にだけ, 肯定・否定も並ぶ (core/stance.py. 相づちの前に)
-STANCE_RETURNS = [("yes", "そうだね", "👍"), ("no", "それはちょっと", "🤔")]
+STANCE_RETURNS = [("yes", "肯定する", "👍"), ("no", "否定する", "🤔")]
 STANCE_KIND = {"yes": stance_mod.YES, "no": stance_mod.NO}
-RETURN_LABEL = dict((k, l) for k, l, _ in RETURNS + ASLEEP_RETURNS + STANCE_RETURNS)
-SAID = {"aizuchi": "相づちを打った", "dig": "掘り下げて聞いた", "mine": "自分の話をした", "change": "話を変えた", "bye": "そろそろ切ろうと言った",
-        "yes": "「そうだね」と返した", "no": "「それはちょっと」と返した"}
-CAT = {"aizuchi": "cheerful", "dig": "expand", "mine": "cheerful", "change": "curt", "bye": "curt", "yes": "cheerful", "no": None}     # 性格の好み (msgreply.TASTE) の読み替え. 否定は率直さ (stance.candor) で
-BASE = {"aizuchi": 4, "dig": 5, "mine": 4, "change": 0, "bye": 0, "yes": 2, "no": 0}
+# 相手が沈んだ話 (愚痴・相談・良くない出来事・疲れた) をした切れ目にだけ, 励ます・共感するも並ぶ (A56. 相づちの前に)
+LOW_RETURNS = [("cheer", "励ます", "📣"), ("empathy", "共感する", "🫂")]
+LOW_KINDS = ("cheer", "empathy")
+RETURN_LABEL = dict((k, l) for k, l, _ in RETURNS + ASLEEP_RETURNS + STANCE_RETURNS + LOW_RETURNS)
+SAID = {"aizuchi": "相づちを打った", "dig": "質問した", "mine": "自分の話をした", "change": "話題を変えた", "bye": "そろそろ切ろうと言った",
+        "yes": "肯定した", "no": "否定した", "cheer": "励ました", "empathy": "「大変だったね」と共感した"}
+CAT = {"aizuchi": "cheerful", "dig": "expand", "mine": "cheerful", "change": "curt", "bye": "curt", "yes": "cheerful", "no": None,
+       "cheer": "cheerful", "empathy": "worry"}     # 性格の好み (msgreply.TASTE) の読み替え. 否定は率直さ (stance.candor) で
+BASE = {"aizuchi": 4, "dig": 5, "mine": 4, "change": 0, "bye": 0, "yes": 2, "no": 0, "cheer": 2, "empathy": 3}
+# 沈んだ話の受け止め方 (A56): + は励まされたい・前を向かせてほしい, − は聞いてほしいだけ (励ましは押しつけに聞こえる).
+# 性格プリセットの traits に "cheer" があればそちら (−1〜+1)
+CHEER = {"genki": 0.6, "boyish": 0.5, "otokomae": 0.4, "tenshin": 0.4, "rakuten": 0.4, "rikejo": 0.3, "shikkari": 0.3,
+         "osananajimi": 0.2, "itazura": 0.2, "ojousama": 0.1, "hitonatsukko": 0.0, "fushigi": 0.0, "seijitsu": 0.0,
+         "yareyare": -0.1, "jimuteki": -0.2, "teinei": -0.2, "mukuchi": -0.2, "sadist": -0.3, "cool": -0.3, "byoujaku": -0.3,
+         "ottori": -0.3, "aneki": -0.4, "tsundere": -0.4, "amaenbo": -0.4, "kedakai": -0.5, "uchiki": -0.5, "hikutsu": -0.6}
+# 相手が答えるまでの間 (S56. 返し・振りへの反応は, 読んで考えてから): 秒の目安と, 中身ごとの倍率
+THINK = (1.5, 4.0)
+THINK_K = {"aizuchi": 0.7, "tease": 0.6, "greet": 0.6, "change": 0.9, "praise": 1.3, "ask_bday": 1.3, "apologize": 1.3,
+           "cheer": 1.3, "empathy": 1.2, "consult_me": 1.4, "comfort": 1.3, "ask_single": 1.5, "confront": 1.6, "ask_mood": 1.2}
+THINK_MULT = 1.0                        # 電話より対面のほうが, 表情で間を埋められる (対面は 1.15)
+AUTO_PENALTY = 4                        # 自動の返し (生返事) は, 選んだ返しより少しだけ効きが悪い
+LOG_SHOW = (2, 8)                       # 会話の欄に残る過去のやりとりの行数 (会話スキル 0 → 100. 覚えていられる長さ)
 # 切れ目の種類 × 返し方の合い方 (react.FIT と同じ目盛り)
 FIT = {
     "reply": {"aizuchi": 6, "dig": 8, "mine": 0, "change": -6, "bye": -8},
@@ -74,7 +91,7 @@ WORK_ACTS = ("work", "parttime")
 GRUMBLE_KEY = "circle.grumble"                                             # 愚痴の切れ目 (セリフは ap.msg_chat.call_grumble を声で)
 CONFIDE_KEYS = {"grumble": GRUMBLE_KEY, "pester": "circle.pester", "ex": "circle.ex"}   # 愚痴・相談の切れ目 (段 3. セリフは ap.msg_chat.call_<理由>)
 GRUMBLE_LISTEN = ("aizuchi", "dig")                                        # 愚痴を聞く返し方
-WITH_KEEP = 3 * 86400                                                     # with_log を残す長さ
+WITH_KEEP = 3 * 86400                                                     # bg_log を残す長さ
 ASK_SPAN = 12 * 3600                                                       # 「誰といるの / 誰といたの」の聞きすぎを数える長さ
 NEAR_LONG = 10                                                             # そばの人を放っておいたと感じる通話の分
 
@@ -139,6 +156,13 @@ LINES = {
     "phone.near_jealous": "……いまの、{other}さんですよね。",
     "phone.near_hid": "……さっき、一人だって言ってましたよね。",
     "phone.near_told": "……ちゃんと、一緒にいるって言ってくれたんですね。",
+    # 沈んだ話への励まし・共感の受け (A56)
+    "phone.cheer_good": "……そうですよね。ありがとうございます、ちょっと元気出ました。",
+    "phone.cheer_neutral": "……はい。そう、ですね。",
+    "phone.cheer_bad": "……そういうことじゃ、ないんですけど。",
+    "phone.empathy_good": "……うん。わかってもらえると、それだけで楽になります。",
+    "phone.empathy_neutral": "……はい。",
+    "phone.empathy_bad": "……ほんとに、わかってます？",
 }
 SCENE_LABEL = {
     "phone.topic_news": "電話 / 話を振る: 今日あったこと ({news} に出来事. 「〜た」で終わる)",
@@ -198,11 +222,32 @@ SCENE_LABEL = {
     "phone.near_jealous": "あなたの電話のあと, そばにいた人のひとこと / 電話の相手がほかに親しい人だった ({other} に名前)",
     "phone.near_hid": "あなたの電話のあと, そばにいた人のひとこと / 電話の相手に, 自分のことをごまかされた",
     "phone.near_told": "あなたの電話のあと, そばにいた人のひとこと / 電話の相手に, 一緒にいると正直に言ってくれた",
+    "phone.cheer_good": "会話 / 沈んだ話 (愚痴・相談・良くない出来事・疲れた) を励まされた: 響いた",
+    "phone.cheer_neutral": "会話 / 沈んだ話を励まされた: ふつう",
+    "phone.cheer_bad": "会話 / 沈んだ話を励まされた: 空回り (聞いてほしかっただけ・押しつけに聞こえた)",
+    "phone.empathy_good": "会話 / 沈んだ話に「大変だったね」と共感された: 響いた",
+    "phone.empathy_neutral": "会話 / 沈んだ話に共感された: ふつう",
+    "phone.empathy_bad": "会話 / 沈んだ話に共感された: 上辺に聞こえた",
 }
 NARRATION = {"quiet": "（……少しの間、黙っている）", "asleep": "（すう……すう……。寝息だけが聞こえる）",
              "night": "（小さく「おやすみ」と言って、電話を切った）", "hang": "（そっと電話を切った）",
              "keep": "（つないだまま、寝息を聞いていた）", "bg": "（後ろで誰かの話し声がする）",
-             "catch": "（キャッチが入って、少し待ってもらった）"}
+             "catch": "（キャッチが入って、少し待ってもらった）", "think": "……",
+             "cutoff": "（言いかけて、やめた）"}
+# 相手の様子 (S56. 状態と 1 対 1 ではなく, 実際の会話で察せる雰囲気). 会話スキルが低いと粗い言い方 (rough) だけ
+AIR = {
+    "think": "少し考えている", "think_shy": "照れたように、言葉を探している", "think_hard": "どう答えるか、迷っている",
+    "wait_ask": "こちらの答えを待っている", "wait_mine": "話の続きを聞いてほしそうにしている", "wait": "こちらの反応を待っている",
+    "wait_low": "少し元気がない", "wait_long": "返事がないのを、気にしている", "wait_sleepy": "眠そうにしている",
+    "lull": "ひと息ついている", "quiet": "黙っている",
+    "gap_fun": "楽しそうに、次の話を探している", "gap_tired": "少し話し疲れてきたようだ", "gap_cold": "会話が途切れている",
+    "gap": "話の切れ目。少し間があいている",
+    "rough_wait": "こちらを見ている", "rough_gap": "黙っている",
+}
+PHONE_AIR = {"wait_ask": "電話の向こうで、こちらの答えを待っている", "wait_long": "電話の向こうが、こちらの様子をうかがっている",
+             "think": "電話の向こうで、少し間がある", "think_shy": "電話の向こうで、照れたような間がある",
+             "wait_low": "声が少し沈んでいる", "wait_sleepy": "声が眠そう", "gap_cold": "電話の向こうが静かになっている",
+             "rough_wait": "電話の向こうで黙っている", "rough_gap": "電話の向こうが静かだ"}
 HOW = {"good": "楽しそうだった", "ok": "落ち着いて話してくれた", "flat": "少し気まずそうだった", "cold": "素っ気なかった"}
 
 
@@ -333,6 +378,9 @@ class PhoneTalk:
         sv = c.pop("sv", None)                            # 好き・苦手・意見を口にした (_topic): 肯定・否定で返せる
         if sv and kind == "topic":
             c["beat"]["stance"] = sv
+        low = c.pop("low", None)                          # 沈んだ話 (A56): 励ます・共感するで返せる
+        if low and kind in ("topic", "reply"):
+            c["beat"]["low"] = low
         c.pop("next", None)
         self._log(c, "her", text, t)
         app.trace.add("call", "電話の切れ目", char["id"], t, kind=kind, key=key, wait=round((due or t) - t, 1))
@@ -428,6 +476,7 @@ class PhoneTalk:
             txt = app.persona_text(char, "ap.msg_chat.call_" + why) or msgreply.WHY_TEXT[why]
             fp = app.pronouns(char)[0]
             txt = txt.replace("📱", "").strip().strip("『』").replace("{who}", who).replace("{call}", call).replace("{fp}", fp)
+            c["low"] = {"src": why, "w": 1.0}
             return "topic", CONFIDE_KEYS[why], txt
         ev = [r for r in st.get("reasons") or [] if r.get("kind") == "event" and not r.get("told") and not r.get("with_you")
               and t - r.get("t", 0) < 36 * 3600]           # あなたと一緒にいる間に起きたことは, 初めて話す話にしない (F25)
@@ -436,6 +485,8 @@ class PhoneTalk:
             r["told"] = True
             app.bonds.remember(char, st, t)
             news = r["tell"].replace("{call}", call)
+            if r.get("mood") == "bad":                    # 良くない出来事: 沈んだ話 (重さは機嫌への効き目から)
+                c["low"] = {"src": "event", "w": round(min(1.5, 0.5 + abs(float(r.get("delta") or 0)) / 6.0), 2), "rt": r["t"]}
             if r.get("ev") in ("purse_tight", "money_tight"):     # お金のことは「今日あったこと」ではないので, 近況の包みで話す
                 from .chat import LINES as CHAT_LINES
                 return "topic", "phone.topic_news", (app.persona_text(char, "chat.ask_how_news")
@@ -504,6 +555,13 @@ class PhoneTalk:
                     return None
                 if now < b["due"]:
                     return None
+                if b["stage"] == 0 and b["kind"] not in ("req", "who") and self.present(b["due"]):
+                    k = self.auto_kind(char, st, c, b)    # 画面の前にいる: 黙りこまずに, 生返事 (会話スキルで選ぶ上手さが変わる)
+                    if k:
+                        out = self._answer(char, st, c, k, b["due"], auto=True)
+                        if out.get("ended"):
+                            return out["ended"]
+                        continue
                 if b["stage"] == 0:                       # もしもし？
                     late = self._late_guess(char, st, b)
                     key = "phone.hello_asleep" if late else "phone.hello"
@@ -550,7 +608,10 @@ class PhoneTalk:
         taste = msgreply.TASTE.get(char.get("persona_id") or "", {})
         lv = nori_mod.level(st, now)
         fit = stance_mod.fit(self.app, char, st, b.get("stance"), STANCE_KIND[kind], now, lv=lv) if kind in STANCE_KIND \
+            else self.low_fit(char, st, b.get("low"), kind) if kind in LOW_KINDS \
             else FIT.get(b["kind"], FIT["lull"]).get(kind, 0)
+        if b.get("low") and kind in ("mine", "change"):
+            fit -= 4                                      # 沈んだ話を流して, 自分の話・別の話にした
         score = BASE[kind] + 1.3 * fit + 0.5 * taste.get(CAT[kind], 0) \
             + 0.25 * (p.get("mood", 50) - 50) + 0.2 * (p.get("affection", 45) - 45) + 8 * (self.app.life.skill_mult("talk") - 1.0) \
             + (12 * (lv - 0.5) if lv is not None else 0) + random.uniform(-12, 12)
@@ -594,23 +655,38 @@ class PhoneTalk:
             if not self._can_ask_bg(c):
                 raise ValueError("いまは聞けません")
             return self._bg_ask(char, st, c, now)
-        if kind not in BASE or (kind in STANCE_KIND and not b.get("stance")):
+        if kind not in BASE or (kind in STANCE_KIND and not b.get("stance")) or (kind in LOW_KINDS and not b.get("low")):
             raise ValueError("返し方を選んでください")
-        self._log(c, "me", "（%s）" % SAID[kind], now)
+        return self._answer(char, st, c, kind, now)
+
+    def _answer(self, char, st, c, kind, now, auto=False):
+        """切れ目への返しを受け取る (選んだ返し / 自動の返し). 相手の反応は, 考える間 (think_secs) のあとに."""
+        app = self.app
+        b = c["beat"]
+        self._log(c, "me", "（%s）" % (SAID[kind] if not auto else "生返事で、" + SAID[kind]), now)
         res, score = self.judge(char, st, c, kind, now)
+        if auto:
+            score -= AUTO_PENALTY
+            res = "good" if score >= 10 and res == "good" else "neutral" if score >= -8 else "bad"
+        d = self.think_secs(char, st, kind, now)
+        c["think"] = {"until": now + d, "kind": kind}
+        if not auto:
+            app.life.train("talk", {"good": 0.25, "neutral": 0.1}.get(res, 0.05))      # 会話の中で返すのも, 話す練習
         c["rep"] = c.get("rep", 0) + 1 if c.get("last") == kind else 0
         c["last"] = kind
         c["turns"] = c.get("turns", 0) + 1
         c["score"] = round(c.get("score", 0) + score, 1)
         c.setdefault("res", []).append(res)
         eff = dict(EFFECT[res])
-        if b.get("key") in CONFIDE_KEYS.values() and kind in GRUMBLE_LISTEN and res in msgreply.GRUMBLE_EASE:
+        if b.get("key") in CONFIDE_KEYS.values() and (kind in GRUMBLE_LISTEN or kind in LOW_KINDS) and res in msgreply.GRUMBLE_EASE:
             eff["stress"] = eff.get("stress", 0) - msgreply.GRUMBLE_EASE[res]     # 愚痴を聞いてもらえた (話を変える・自分の話は流したことに)
+        if kind in LOW_KINDS and res == "good":
+            self._ease_low(char, st, b.get("low") or {}, eff, now)
         if c.get("doing"):
             eff = {k: v * 0.8 for k, v in eff.items()}
         app.apply_effects(st, eff, now)
         app.trace.add("call", "電話で返した", char["id"], now, beat=b["kind"], kind=kind, res=res, score=round(score, 1),
-                      turns=c["turns"], doing=c.get("doing"))
+                      turns=c["turns"], doing=c.get("doing"), auto=auto, think=round(d, 1))
         if kind == "bye":
             return {"ended": self._finish(char, st, c, now, "you", "bye", res=res)}
         if kind == "dig" and res == "good":
@@ -623,18 +699,104 @@ class PhoneTalk:
                 app.life.add_reason(st, "player", "bad", stance_mod.tell(STANCE_KIND[kind]).replace("{call}", app.pronouns(char)[2]), now,
                                     told=True, delta=EFFECT["bad"].get("mood", -2), action="_react")
             if res != "neutral" or random.random() < 0.5:
-                self._log(c, "her", self.stance_line(char, STANCE_KIND[kind], res), now + 0.5)
+                self._log(c, "her", self.stance_line(char, STANCE_KIND[kind], res), now + d)
                 c["stance_said"] = True
+        if kind in LOW_KINDS:                             # 励まし・共感は, 必ず受けのひとことがある
+            self._log(c, "her", self.line(char, "phone.%s_%s" % (kind, res)), now + d)
+            c["stance_said"] = True
         closing = nori_mod.bump(app, st, now, NORI[res] - nori_mod.TIRE * 0.6 - 0.05 * self._elapsed(c, now), "電話の返し: " + res)
         if not c.pop("stance_said", None) and (res != "neutral" or random.random() < 0.5):
-            self._log(c, "her", self.line(char, "phone.react_" + res), now + 0.5)
+            self._log(c, "her", self.line(char, "phone.react_" + res), now + d)
         if closing is not None and closing < nori_mod.CLOSE_BELOW and c["turns"] >= nori_mod.CLOSE_TURNS:
-            return {"ended": self._finish(char, st, c, now + 1, "her", "cold")}
+            return {"ended": self._finish(char, st, c, now + d + 1, "her", "cold")}
         c.pop("beat", None)
-        c["next"] = now + self._gap(st, now)
+        c["next"] = now + d + self._gap(st, now)
         app.save_state(char["id"])
         app.presence.save()
         return {"call": self.view(now)}
+
+    def think_secs(self, char, st, kind, now):
+        """相手が答えるまでの間 (秒): 話したがりほど早く, ノリが高いほど早く, 機嫌が悪いと間があく. 中身で変わる (THINK_K)."""
+        tr = self.app.traits(char)
+        lv = nori_mod.level(st, now)
+        lv = 0.4 if lv is None else lv
+        w = random.uniform(*THINK) * THINK_K.get(kind, 1.0)
+        w *= max(0.6, 1.0 - 0.3 * (float(tr.get("approach", 1.0)) - 1.0))
+        w *= 1.25 - 0.5 * lv
+        if st["params"].get("mood", 50) < 35:
+            w *= 1.3
+        return round(max(0.8, min(6.5, w * self.THINK_MULT)), 2)
+
+    THINK_MULT = THINK_MULT
+
+    def cheer_pref(self, char):
+        tr = self.app.traits(char)
+        if "cheer" in tr:
+            return max(-1.0, min(1.0, float(tr["cheer"])))
+        return CHEER.get(char.get("persona_id") or "", 0.0)
+
+    def low_fit(self, char, st, low, kind):
+        """沈んだ話への励まし・共感の合い方 (react.FIT と同じ目盛り). 性格・話の重さ・機嫌で揺れる (どちらも必ずは効かない)."""
+        pref = self.cheer_pref(char)
+        w = float((low or {}).get("w", 1.0))
+        mood = st["params"].get("mood", 50)
+        if kind == "cheer":                               # 重い話・ひどく沈んでいるときほど, 励ましは空回りしやすい
+            return 4 + 10 * pref - 5 * (w - 1.0) - (6 if mood < 30 else 0)
+        return 7 - 8 * pref + 2 * (w - 1.0)
+
+    def _ease_low(self, char, st, low, eff, now):
+        """励まし・共感が響いた: 沈んでいた理由が少し軽くなり, 信頼が少し上がる (realize を通す)."""
+        app = self.app
+        w = float(low.get("w", 1.0))
+        if low.get("src") == "event":
+            for r in st.get("reasons") or []:
+                if r.get("t") == low.get("rt") and r.get("mood") == "bad" and not r.get("resolved"):
+                    ease = round(min(4.0, 0.5 * abs(float(r.get("delta") or 0))) * min(1.2, w), 1)
+                    eff["mood"] = eff.get("mood", 0) + ease
+                    r["delta"] = round(min(0.0, float(r.get("delta") or 0) + ease), 1)
+                    if abs(r["delta"]) < 1.0:
+                        r["resolved"] = True
+                    break
+        elif low.get("src") == "tired":
+            eff["loneliness"] = eff.get("loneliness", 0) - 3
+            eff["mood"] = eff.get("mood", 0) + 1
+        got, _ = app.bonds.realize(char, st, {"trust": 1.0}, "_talk_low", now)
+        for k, v in got.items():
+            eff[k] = eff.get(k, 0) + v
+
+    def present(self, t):
+        """あなたが画面の前にいる (操作が新しい): 返事の締め切りで, 自動の返し (生返事) になる."""
+        return self.app.presence.at(t) == "here"
+
+    def auto_kind(self, char, st, c, b):
+        """自動の返しで選ぶ返し方: 会話スキルが高いほど, その切れ目に合うものを選べる (低いと手近なもの)."""
+        rs = [k for k, _, _ in self.returns_for(c, b) if k in BASE and k != "bye"]
+        if not rs:
+            return None
+        sk = self.app.life.skill("talk")
+        if random.random() < 0.2 + 0.65 * sk / 100.0:
+            def fit(k):
+                if k in STANCE_KIND:
+                    return stance_mod.fit(self.app, char, st, b.get("stance"), STANCE_KIND[k], time.time())
+                if k in LOW_KINDS:
+                    return self.low_fit(char, st, b.get("low"), k)
+                return FIT.get(b["kind"], FIT["lull"]).get(k, 0)
+            return max(rs, key=fit)
+        return random.choice(rs)
+
+    def returns_for(self, c, b):
+        """いまの切れ目に並ぶ返し方."""
+        from .ring import REQ_RETURNS
+        if b["kind"] == "asleep":
+            return ASLEEP_RETURNS
+        if b["kind"] == "req":
+            return REQ_RETURNS
+        if b["kind"] == "who":
+            return WHO_RETURNS
+        return (STANCE_RETURNS if b.get("stance") else []) + (LOW_RETURNS if b.get("low") else []) + self.RETURNS \
+            + ([WHO_ASK] if self._can_ask_bg(c) else [])
+
+    RETURNS = RETURNS
 
     # ------------------------------------------------------------------ 終わる
     def hangup(self, now=None):
@@ -939,11 +1101,12 @@ class PhoneTalk:
         return key
 
     def background(self, char, st, t, make=True):
-        """相手の時刻 t の場面から, 一緒にいる人 (st["with_log"] の 1 件) を決める. 同じ場面のあいだは決め直さない.
+        """相手の時刻 t の場面から, 一緒にいる人 (st["bg_log"] の 1 件) を決める. 同じ場面のあいだは決め直さない.
         家にいる・寝ている (外にいない) ときは決めない (None). who: None (一人) / coworker / friend / char (cid に登録キャラ)."""
         app = self.app
-        log = [x for x in st.get("with_log") or [] if t - x.get("t1", x["t0"]) < WITH_KEEP]
-        st["with_log"] = log
+        self.app.bonds.with_log(st)                       # 以前 with_log にリストで書いていたセーブは, ここで bg_log に移る
+        log = [x for x in st.get("bg_log") or [] if t - x.get("t1", x["t0"]) < WITH_KEEP]
+        st["bg_log"] = log
         for x in reversed(log):
             if x["t0"] - 60 <= t <= x["t1"] + 60:
                 return x
@@ -988,16 +1151,16 @@ class PhoneTalk:
         x = {"t0": t, "t1": t1, "who": who, "cid": ocid, "label": sc.get("label", ""), "loc": loc, "hush": hush}
         if pid:
             x["pid"] = pid
-        st["with_log"] = (log + [x])[-20:]
+        st["bg_log"] = (log + [x])[-20:]
         app.trace.add("call", "相手の側の気配を決めた", char["id"], t, who=who, other=ocid, label=x["label"], hush=hush)
         return x
 
     def with_recent(self, char, st, t):
-        """「誰といたの？」の答えのもと: 24 時間のうちの with_log の最後 (いま外にいれば, いまの場面で決める)."""
+        """「誰といたの？」の答えのもと: 24 時間のうちの bg_log の最後 (いま外にいれば, いまの場面で決める)."""
         x = self.background(char, st, t)
         if x:
             return x
-        log = [x for x in st.get("with_log") or [] if x["t0"] <= t and t - x.get("t1", x["t0"]) < 86400]
+        log = [x for x in st.get("bg_log") or [] if x["t0"] <= t and t - x.get("t1", x["t0"]) < 86400]
         return log[-1] if log else None
 
     def who_label(self, x, char=None, st=None):
@@ -1104,14 +1267,71 @@ class PhoneTalk:
             return None
         b = c.get("beat")
         out = {"cid": c["cid"], "name": c.get("name", ""), "t": c["t"], "by": c.get("by", "me"), "mins": int((now - c["t"]) // 60),
-               "log": c.get("log", [])[-12:], "doing": NAGARA_LABEL.get(c.get("doing")), "turns": c.get("turns", 0)}
+               "doing": NAGARA_LABEL.get(c.get("doing")), "turns": c.get("turns", 0)}
+        self._view_common(c, out, now)
         if b:
             out["beat"] = {"id": b["id"] + ("h" if b.get("stage") else ""), "kind": b["kind"], "text": b.get("hello") if b.get("stage") else b["text"],
                            "left": None if b.get("due") is None else max(0, int(math.ceil(b["due"] - now))),
                            "stage": b.get("stage", 0)}
-            from .ring import REQ_RETURNS
-            rs = ASLEEP_RETURNS if b["kind"] == "asleep" else REQ_RETURNS if b["kind"] == "req" else WHO_RETURNS if b["kind"] == "who"                 else (STANCE_RETURNS if b.get("stance") else []) + RETURNS + ([WHO_ASK] if self._can_ask_bg(c) else [])
-            out["returns"] = [{"id": k, "label": l, "icon": i} for k, l, i in rs]
+            out["returns"] = [{"id": k, "label": l, "icon": i} for k, l, i in self.returns_for(c, b)]
         else:
             out["talking"] = True                          # 話している (次に相手が話すまで)
         return out
+
+    def _view_common(self, c, out, now):
+        """会話の欄の共通: 言い終えたやりとりだけ (考えている間の答えはまだ出さない)・覚えていられる行数・相手の様子."""
+        log = [x for x in c.get("log", []) if x["t"] <= now + 0.01]
+        out["log"] = log[-12:]
+        out["thinking"] = len(log) < len(c.get("log", []))
+        sk = self.app.life.skill("talk")
+        out["keep"] = int(round(LOG_SHOW[0] + (LOG_SHOW[1] - LOG_SHOW[0]) * max(0.0, min(1.0, sk / 100.0))))
+        out["air"] = self.air(c, now, out["thinking"], sk)
+
+    def air(self, c, now, thinking, sk):
+        """相手の様子 (察せる雰囲気. 会話スキルが低いと粗い言い方だけ). 数値や理由そのものは出さない."""
+        if c["cid"] not in self.app.chars:
+            return ""
+        st = self.app.state(c["cid"])
+        b = c.get("beat")
+        fine = sk >= 35                                  # 細かく読み取れるのは, ある程度話し慣れてから
+        if thinking:
+            k = (c.get("think") or {}).get("kind")
+            key = "think_shy" if fine and k in ("praise", "tease") else "think_hard" if fine and k in ("ask_single", "confront", "consult_me", "no") else "think"
+        elif b:
+            if b["kind"] in ("asleep", "req", "who"):
+                return ""
+            if not fine:
+                key = "rough_wait"
+            elif b.get("stage"):
+                key = "wait_long"
+            elif b["kind"] == "sleepy":
+                key = "wait_sleepy"
+            elif b.get("low"):
+                key = "wait_low"
+            elif b["kind"] in ("ask", "what"):
+                key = "wait_ask"
+            elif b["kind"] == "lull":
+                key = "lull"
+            elif b["kind"] == "quiet":
+                key = "quiet"
+            elif b.get("mine") and (nori_mod.level(st, now) or 0) >= 0.5:
+                key = "wait_mine"
+            else:
+                key = "wait"
+        else:
+            lv = nori_mod.level(st, now)
+            lv = 0.3 if lv is None else lv
+            if not fine:
+                key = "rough_gap"
+            elif self._elapsed(c, now) > c.get("span", 20):
+                key = "gap_tired"
+            elif lv >= 0.6:
+                key = "gap_fun"
+            elif lv < 0.3:
+                key = "gap_cold"
+            else:
+                key = "gap"
+        return self.air_text(key)
+
+    def air_text(self, key):
+        return PHONE_AIR.get(key) or AIR.get(key, "")

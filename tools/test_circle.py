@@ -121,7 +121,7 @@ def main():
         print("場面: OK | %s / %s" % (sc["label"], sc["location"]))
 
         # ---- 4. 電話の気配: 予定の最中は, その人が後ろにいる
-        st["with_log"] = []
+        st["bg_log"] = []
         bg = app.phonetalk.background(char, st, mid.timestamp())
         assert bg and bg.get("pid") == p["pid"] and bg["who"] == C.WHO[per["kind"]] and bg["t1"] <= p["t1"], bg
         assert app.phonetalk.who_label(bg) in ("友達", "職場の人", "家族")

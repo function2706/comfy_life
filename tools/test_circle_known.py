@@ -131,7 +131,7 @@ def main():
         old = dict(x)
         old.pop("pid")
         assert app.phonetalk.who_label(old, char, st) == "友達"          # 以前の記録 (pid なし) はそのまま
-        st["with_log"] = [x]
+        st["bg_log"] = [x]
         st["whoask"] = []
         sc0 = app.scene_at          # いまは家にいる (実際の時刻しだいで, 本人の予定で外にいると「いま一人」が答えになる)
         app.scene_at = lambda c, s_, d: dict(sc0(c, s_, d), away=False)

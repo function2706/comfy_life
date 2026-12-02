@@ -1,0 +1,303 @@
+"""会話モードの S56 (A55 + A56): 答えるまでの間・相手の様子・自動の返し (生返事)・沈んだ話への励ます / 共感する・
+会話の中で振る (外の「話しかける」と同じ判定で, 話は続く)・話がかぶったとき・相手から話しかけてきて会話になる (一時データ).
+
+    python tools/test_talk_pitch.py
+"""
+import os
+import random
+import shutil
+import sys
+import tempfile
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+sys.path.insert(0, HERE)
+from core import engine, facetalk as F, phonetalk as P, hima as H, store  # noqa: E402
+from testclock import fix_noon  # noqa: E402
+
+fix_noon(engine)
+
+
+def main():
+    random.seed(11)
+    tmp = tempfile.mkdtemp(prefix="kurashi_test_")
+    store.DATA = tmp
+    try:
+        app = engine.App()
+        app.save_settings({"auto_generate": False})
+        app.create_world("会話で振る")
+        cid = app.settings["active_character"]
+        app.bonds.set_stage(cid, "visit")
+        char, st = app.char(cid), app.state(cid)
+        sched = app.scheduled_scene
+        app.scheduled_scene = lambda c, d: dict(sched(c, d), away=False, busy=False, asleep=False)
+        FT = app.facetalk
+        real_judge = H.judge
+        engine.hima_mod.judge = lambda a, c, s, now: (real_judge(a, c, s, now), ("hit", {}))[1]
+        app.make_icon = lambda *a, **k: None
+        skills = app.life.player_state()["skills"]
+
+        def fresh(**p):
+            app.presence.rec().pop("face", None)
+            app.presence.rec().pop("call", None)
+            st["cooldowns"], st["hima"] = {}, {}
+            st.pop("nori", None)
+            st["reasons"] = []
+            st.pop("approach", None)
+            st["ap_quiet_until"] = 0
+            if app.bonds.together(cid):
+                app.bonds.end(go_home=False)
+            app.bonds.start(cid, "guest", time.time())
+            vals = {"mood": 70, "affection": 75, "trust": 60, "boredom": 50, "loneliness": 50, "sleepiness": 10, "energy": 80}
+            vals.update(p)
+            app.set_params(vals, cid)
+            skills["talk"] = 50.0
+
+        def away():
+            app.presence.rec()["input"] = time.time() - 3600       # 席を外している (自動の返しにしない)
+
+        def talk():
+            app.act("talk", cid)
+            assert FT.rec(), "会話が始まらない"
+            return FT.rec()
+
+        # ---- 1. 答えるまでの間: 返したあと, 相手の反応は考える間のあとに出る (それまでは「考えている」)
+        fresh()
+        c = talk()
+        away()
+        now = time.time()
+        n0 = len(c["log"])
+        FT.reply("aizuchi", now)
+        c = FT.rec()
+        th = c["think"]["until"]
+        assert th - now >= 0.8, c["think"]
+        v = FT.view(now + 0.1)
+        assert v["thinking"] and all(x["t"] <= now + 0.11 for x in v["log"]), v
+        assert v["air"], v
+        v2 = FT.view(th + 0.1)
+        assert not v2["thinking"], v2
+        assert len(v2["log"]) >= n0 + 1
+        assert c["next"] >= th, (c["next"], th)
+        print("考える間: %.1f 秒 / 様子「%s」→「%s」" % (th - now, v["air"], v2["air"]))
+        # 中身・性格で間が変わる (からかう は速く, 問い詰める は遅い. 平均で)
+        tk = [FT.think_secs(char, st, "tease", now) for _ in range(200)]
+        tc = [FT.think_secs(char, st, "confront", now) for _ in range(200)]
+        assert sum(tk) / 200 < sum(tc) / 200, (sum(tk) / 200, sum(tc) / 200)
+        tp = [app.phonetalk.think_secs(char, st, "praise", now) for _ in range(200)]
+        tf = [FT.think_secs(char, st, "praise", now) for _ in range(200)]
+        assert sum(tp) / 200 < sum(tf) / 200                   # 電話のほうが少し早い
+        print("間の平均: からかう %.1f / 問い詰める %.1f 秒・電話 %.1f < 対面 %.1f" % (sum(tk) / 200, sum(tc) / 200, sum(tp) / 200, sum(tf) / 200))
+
+        # ---- 2. 様子と覚えていられる行数: 会話スキルで細かさ・行数が変わる. 数字は出さない
+        fresh()
+        c = talk()
+        skills["talk"] = 5.0
+        v_lo = FT.view(time.time())
+        skills["talk"] = 95.0
+        v_hi = FT.view(time.time())
+        assert v_lo["keep"] < v_hi["keep"] and v_lo["keep"] >= 2 and v_hi["keep"] <= 8, (v_lo["keep"], v_hi["keep"])
+        assert v_lo["air"] in (P.AIR["rough_wait"], P.AIR["rough_gap"]), v_lo["air"]
+        assert v_hi["air"] not in (P.AIR["rough_wait"], P.AIR["rough_gap"]), v_hi["air"]
+        for v in (v_lo, v_hi):
+            assert not any(ch.isdigit() for ch in v["air"]), v["air"]
+        print("様子: スキル低「%s」(%d 行) / 高「%s」(%d 行)" % (v_lo["air"], v_lo["keep"], v_hi["air"], v_hi["keep"]))
+
+        # ---- 3. 自動の返し (生返事): 画面の前にいれば, 締め切りで黙らずに返す. 席を外していれば「聞いてる？」
+        fresh()
+        c = talk()
+        app.presence.rec()["input"] = time.time() + 600        # 画面の前にいる (締め切りの時刻にも, 操作が新しい)
+        b = c["beat"]
+        FT.tick(b["due"] + 0.5)
+        c = FT.rec()
+        assert c and (not c.get("beat") or c["beat"]["id"] != b["id"]), c.get("beat")
+        assert any("生返事" in x["text"] for x in c["log"] if x["who"] == "me"), c["log"][-3:]
+        fresh()
+        c = talk()
+        away()
+        b = c["beat"]
+        FT.tick(b["due"] + 0.5)
+        assert FT.rec()["beat"].get("stage") == 1, FT.rec()["beat"]
+        # 会話スキルが高いほど, 切れ目に合う返しを選ぶ
+        bt = {"kind": "ask", "id": "x"}
+        cc = {"beat": bt, "cid": cid}
+        hits = {}
+        for sk in (5.0, 95.0):
+            skills["talk"] = sk
+            hits[sk] = sum(FT.auto_kind(char, st, cc, bt) == "mine" for _ in range(400))
+        assert hits[95.0] > hits[5.0] + 80, hits
+        print("自動の返し: 生返事で続く / 席を外せば「聞いてる？」・合う返しを選ぶ回数 スキル低 %d / 高 %d (400 回)" % (hits[5.0], hits[95.0]))
+
+        # ---- 4. 励ます・共感する: 沈んだ話の切れ目にだけ並ぶ. 性格で合う / 外すが分かれる. 必ずは効かない
+        fresh()
+        c = talk()
+        away()
+        ids = [r["id"] for r in FT.view(time.time())["returns"]]
+        assert "cheer" not in ids and "empathy" not in ids, ids
+        c["beat"]["low"] = {"src": "event", "w": 1.0}
+        ids = [r["id"] for r in FT.view(time.time())["returns"]]
+        assert ids[:2] == ["cheer", "empathy"], ids
+        labels = [r["label"] for r in FT.view(time.time())["returns"]]
+        assert "質問する" in labels and "話題を変える" in labels and "共感する" in labels, labels
+        c["beat"]["low"] = None
+        c["beat"]["stance"] = {"what": "x"}
+        labels = [r["label"] for r in FT.view(time.time())["returns"]]
+        assert labels[:2] == ["肯定する", "否定する"], labels
+        res = {}
+        for pid in ("genki", "hikutsu"):
+            char["persona_id"] = pid
+            for kind in ("cheer", "empathy"):
+                n = {"good": 0, "neutral": 0, "bad": 0}
+                for _ in range(400):
+                    cc = {"beat": {"kind": "topic", "low": {"src": "event", "w": 1.0}}}
+                    n[FT.judge(char, st, cc, kind, time.time())[0]] += 1
+                res[(pid, kind)] = n
+        assert res[("genki", "cheer")]["good"] > res[("hikutsu", "cheer")]["good"] + 40, res
+        assert res[("hikutsu", "empathy")]["good"] > res[("hikutsu", "cheer")]["good"] + 40, res
+        for n in res.values():
+            assert n["good"] < 400, res                          # 必ずは効かない
+        print("励ます / 共感する (good / 400): 元気 %d / %d・卑屈 %d / %d" % (
+            res[("genki", "cheer")]["good"], res[("genki", "empathy")]["good"],
+            res[("hikutsu", "cheer")]["good"], res[("hikutsu", "empathy")]["good"]))
+        # 響けば, 沈んでいた理由が軽くなる (一度だけ)
+        char["persona_id"] = "genki"
+        fresh(mood=50)
+        c = talk()
+        away()
+        r0 = app.life.add_reason(st, "event", "bad", "失敗した", time.time() - 60, told=True, delta=-6.0, ev="x")
+        c["beat"]["low"] = {"src": "event", "w": 1.0, "rt": r0["t"]}
+        orig = FT.judge
+        FT.judge = lambda *a, **k: ("good", 20.0)
+        FT.reply("cheer", time.time())
+        FT.judge = orig
+        assert r0["delta"] > -6.0, r0
+        print("響いた: 理由の重さ -6.0 → %.1f" % r0["delta"])
+
+        # ---- 5. 会話の中で振る: 外のコマンドと同じ判定を通し, 話は続く. 押せる = 本当に振れる
+        for aid in ("greet", "praise", "tease", "ask_mood", "comfort", "ask_single"):
+            fresh()
+            c = talk()
+            away()
+            pitch = FT.view(time.time())["pitch"]
+            assert aid in pitch, (aid, pitch)
+            r = app.face_pitch(aid, lambda: app.act(aid, cid))
+            c = FT.rec()
+            assert c, (aid, "話が終わった")
+            assert r.get("face") and r.get("think"), (aid, r.keys())
+            assert any(x["who"] == "me" and F.PITCH_SAID[aid] in x["text"] for x in c["log"]), (aid, c["log"][-3:])
+            assert c["pitched"][-1] == aid
+        fresh()
+        c = talk()
+        away()
+        r = app.face_pitch("ask_bday", lambda: app.anniv.say("ask_bday", cid))
+        assert FT.rec() and r.get("face"), r.keys()
+        print("振る: 挨拶・褒める・からかう・何かあった？・悩みを聞く・付き合ってる人・誕生日 → 話は続く")
+        # 挨拶は話しはじめだけ. 寝ている間は振れない
+        for _ in range(3):
+            FT.rec()["turns"] = 3
+        assert "greet" not in FT.view(time.time())["pitch"]
+        try:
+            app.face_pitch("greet", lambda: app.act("greet", cid))
+            raise AssertionError("挨拶が話の途中で振れた")
+        except ValueError:
+            pass
+        # 続けて同じものを振ると, ノリの上がりが落ちる (流れの値)
+        fresh()
+        c = talk()
+        away()
+        flows = []
+        orig_trace = app.trace.add
+
+        def trace(cat, msg, *a, **k):
+            if msg == "会話の中で振った":
+                flows.append(k.get("flow"))
+            return orig_trace(cat, msg, *a, **k)
+        app.trace.add = trace
+        for i in range(3):
+            c = FT.rec()
+            if not c:
+                break
+            c.pop("beat", None)
+            c["next"] = time.time() + 600
+            c["log"] = [x for x in c["log"] if x["t"] <= time.time()]
+            app.face_pitch("praise", lambda: app.act("praise", cid))
+        app.trace.add = orig_trace
+        assert len(flows) >= 2 and flows[1] < flows[0], flows
+        print("同じものを続けて: 流れ", flows)
+        # 外 (会話していない) なら, ふつうのコマンドのまま
+        fresh()
+        r = app.face_pitch("praise", lambda: app.act("praise", cid))
+        assert r.get("entry") and not FT.rec() and "face" not in r
+
+        # ---- 6. 話がかぶったとき: 返さずに振る (skip)・相手が話し出す直前 (kaburi)・相手の答えにかぶせた (over)
+        seen = {}
+        for col in ("skip", "kaburi", "over", "free"):
+            fresh()
+            c = talk()
+            away()
+            now = time.time()
+            if col != "skip":
+                c.pop("beat", None)
+                c["next"] = now + (2 if col == "kaburi" else 120)
+            if col == "over":
+                FT._log(c, "her", "言いかけ", now + 3)
+            pre = FT.pitch_begin("praise", now)
+            assert pre["col"] == col, (col, pre)
+            seen[col] = pre["col"]
+            app.face_pitch("praise", lambda: app.act("praise", cid))
+            c = FT.rec()
+            if c and col == "over":
+                assert not any(x["text"] == "言いかけ" for x in c["log"]), c["log"][-3:]
+                assert any(x["text"] == P.NARRATION["cutoff"] for x in c["log"])
+            if c and col == "kaburi":
+                assert any(x["who"] == "her" and x["text"] in (F.LINES["face.kaburi_yield"], F.LINES["face.kaburi_drop"],
+                                                               F.LINES["face.kaburi_both"]) for x in c["log"]), c["log"][-4:]
+        print("かぶり方:", sorted(seen))
+
+        # ---- 7. 相手から話しかけてきて, 応じたら会話になる (話そう / 聞いてほしい = 沈んだ話)
+        fresh()
+        app.force_approach("chat", cid)
+        r = app.answer_approach("reply", cid, choice="re_more")
+        if (r.get("entry") or {}).get("reply", {}).get("result") != "bad":
+            assert FT.rec() and FT.rec().get("by") == "her", r.keys()
+            print("相手から話そう → 会話になった")
+        fresh(mood=30)
+        app.life.add_reason(st, "event", "bad", "電車が止まって遅刻した", time.time() - 60, told=False, delta=-6.0, ev="x")
+        app.force_approach("vent", cid)
+        r = app.answer_approach("accept", cid)
+        c = FT.rec()
+        assert c and (c.get("beat") or {}).get("low"), (r.keys(), c and c.get("beat"))
+        assert "cheer" in [x["id"] for x in FT.view(time.time())["returns"]]
+        print("聞いてほしいことがある → 会話になり, 励ます・共感するが並ぶ")
+        # 話が弾んだ相手ほど, 話しかけてきやすい (上限あり)
+        st["talk_good"] = []
+        w0 = F.FaceTalk.start_weight(st, time.time())
+        st["talk_good"] = [time.time() - i for i in range(10)]
+        w1 = F.FaceTalk.start_weight(st, time.time())
+        assert w0 == 1.0 and 1.0 < w1 <= 1.6, (w0, w1)
+        # 映画の最中も, 話しかけてくる (手が空いている扱い)
+        fresh()
+        app.act("movie", cid)
+        from datetime import datetime
+        d = datetime.fromtimestamp(time.time())
+        ctx = app.context(char, st, d, app.scene_at(char, st, d))
+        assert ctx["free"], "映画の最中に話しかけられない"
+        print("映画の最中も話しかけてくる・話が弾むと出やすい (x%.2f)" % w1)
+
+        # ---- 8. 電話の相手の側の気配が with_log にリストで書いていたセーブ: bg_log に移り, 一緒にいた時間は数え直す (落ちない)
+        bg = {"t0": time.time() - 100, "t1": time.time(), "who": "friend", "cid": None, "label": "", "loc": "", "hush": None}
+        st["with_log"], st["bg_log"] = [bg], []
+        assert app.bonds.shared_day(st, time.time()) is False
+        assert isinstance(st["with_log"], dict) and st["bg_log"] == [bg], (st["with_log"], st["bg_log"])
+        app.bonds.log_with(cid, st, time.time(), 0.5, False)
+        assert sum(sum(v.values()) for v in st["with_log"].values()) > 0
+        st["with_log"] = [bg]
+        assert app.phonetalk.with_recent(char, st, time.time()) is not None and isinstance(st["with_log"], dict)
+        print("with_log の取り違え: bg_log へ移して数え直す OK")
+        print("ALL OK")
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    main()
