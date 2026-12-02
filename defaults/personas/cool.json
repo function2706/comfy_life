@@ -4576,6 +4576,12 @@
   ],
   "ap.leave_door_meet.ignore": [
    "（返事がないので、{name}は振り返らずに歩き出した）"
+  ],
+  "face.ask_together": [
+   "一日中だったけど、疲れてない？"
+  ],
+  "phone.ask_after": [
+   "もう着いた？ ……今日はありがとう"
   ]
  }
 }

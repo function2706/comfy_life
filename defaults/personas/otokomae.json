@@ -4588,6 +4588,12 @@
   ],
   "ap.leave_door_meet.ignore": [
    "（返事がないので、{name}は片手を上げて歩き出した）"
+  ],
+  "face.ask_together": [
+   "今日は一日ありがとう。疲れてないか？"
+  ],
+  "phone.ask_after": [
+   "無事に着いたか？ 今日は楽しかった"
   ]
  }
 }

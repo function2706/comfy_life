@@ -4530,6 +4530,12 @@
   ],
   "ap.leave_door_meet.ignore": [
    "（返事がないので、{name}はひらひら手を振って歩き出した）"
+  ],
+  "face.ask_together": [
+   "今日は一日がかりでしたね。疲れてません？"
+  ],
+  "phone.ask_after": [
+   "無事に帰れました？ 今日はどうも"
   ]
  }
 }

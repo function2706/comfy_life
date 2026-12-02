@@ -4574,6 +4574,12 @@
   ],
   "ap.leave_door_meet.ignore": [
    "（返事がないので、{name}は会釈をひとつして歩き出した）"
+  ],
+  "face.ask_together": [
+   "今日一日、{call}は楽しめたかしら"
+  ],
+  "phone.ask_after": [
+   "無事に帰れたかしら。今日はありがとう"
   ]
  }
 }

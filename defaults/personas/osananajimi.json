@@ -4882,6 +4882,12 @@
   ],
   "ap.leave_door_meet.ignore": [
    "（返事がないので、{name}は軽く手を上げて歩き出した）"
+  ],
+  "face.ask_together": [
+   "今日ずっと一緒だったな。疲れてないか？"
+  ],
+  "phone.ask_after": [
+   "ちゃんと帰れたか？ 今日はありがとな"
   ]
  }
 }

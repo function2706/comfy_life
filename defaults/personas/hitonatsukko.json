@@ -4533,6 +4533,12 @@
   ],
   "ap.leave_door_meet.ignore": [
    "（返事がないので、{name}は何度も手を振りながら歩き出した）"
+  ],
+  "face.ask_together": [
+   "今日一日一緒だったね。{call}も楽しかった？"
+  ],
+  "phone.ask_after": [
+   "もうおうち？ 今日ほんとに楽しかった、ありがと"
   ]
  }
 }
