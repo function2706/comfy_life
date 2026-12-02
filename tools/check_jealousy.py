@@ -8,6 +8,8 @@
   機嫌の目標が 10 落ち, 重さに関係なく差が -8 ほどになる. 境目をまたぐのは実際にも起きる結果だが, 嫉妬の重さは測れない).
 - 好意の帯: A から見た X の好意が 低い / ふつう / 高い の帯ごとに, 知っている相手の受け止めの掛け目 (know_k) の平均と散らばり.
   目安: 平均はどの帯もほぼ同じ (差 0.1 以内), 高い帯ほど散らばりが大きい.
+- 伝えて会う (A75. core/rivalview.py): X と会う前の晩に毎回「X と遊びに行ってくるね」と伝える遊び方と, 伝えない遊び方で,
+  A の機嫌の時間平均を比べる (嫉妬あり. X が友達 / 恋愛). 目安: 伝えるほうが下がらない (伝え損にならない. 差 -0.5 まで).
 
     python tools/check_jealousy.py
     python tools/check_jealousy.py --weeks 4 --runs 3 --seed 7
@@ -29,18 +31,19 @@ MEET_X = {1: 180, 4: 240}                   # 曜日: X と外で会った分 (�
 MEET_A = {2: 180, 5: 300}                   # 曜日: A と外で会った分
 
 
-def mood_run(app, A, X, weeks, jealous, x_romance, seed):
+def mood_run(app, A, X, weeks, jealous, x_romance, seed, tell=False):
     """weeks 週ぶん, A の 5 分刻み (_step) と嫉妬の判定 (bonds.step) を進めて, 機嫌の平均と気づいた回数."""
     random.seed(seed)
     B = app.bonds
     ca, sa, sx = app.char(A), app.state(A), app.state(X)
     sa["params"].update(mood=60, trust=60, stress=20, loneliness=30, boredom=35, affection=75, energy=80, satiety=70, hydration=70)
     sa["jealous"], sa["with_log"], sx["with_log"] = {}, {}, {}
+    sa["rview"], sa["told_plan"], sa["told_asks"], sx["met_what"] = {}, {}, [], {}
     app.circle.aware = lambda ch, st: ch["id"] == A or (x_romance and ch["id"] == X)
     app.world.setdefault("bonds", {})["jealousy_per_day"] = 0.6
     real = B.notice
     if not jealous:
-        def quiet(char, st, other, t, again=False, k=1.0):
+        def quiet(char, st, other, t, again=False, k=1.0, say=False):
             keep, rel = dict(st["params"]), dict(app.relation(char["id"], other))
             out = real(char, st, other, t, again, k)
             st["params"].update(keep)
@@ -58,6 +61,10 @@ def mood_run(app, A, X, weeks, jealous, x_romance, seed):
                 m = plan.get(d1.weekday())
                 if m:
                     B.with_log(st)[day] = {"meet": m, "awake": 960, "awake_with": m}
+                    if st is sx:
+                        st.setdefault("met_what", {})[day] = {"lv": 2, "t": t1 + 13 * 3600}      # 遊び
+            if MEET_X.get(d1.weekday()) and tell:            # 前の晩 (0 時) に伝える
+                app.rivalview.tell(ca, sa, X, "fun", t1)
         seen = dict(sa["jealous"])
         app._step(ca, sa, datetime.fromtimestamp(t + 150), 300 / 3600.0)
         B.step(ca, sa, t1, 300 / 3600.0)
@@ -118,6 +125,17 @@ def main():
             if not rom and abs(diff) > 2:
                 ok = False
                 print("  NG: 友達だけで機嫌が 2 より下がる")
+        print("== 伝えて会う / 伝えずに会う (嫉妬あり. A の機嫌の時間平均. %d 週 × %d 回)" % (a.weeks, a.runs))
+        for label, rom in (("友達", False), ("恋愛", True)):
+            yes, no = [], []
+            for r in range(a.runs):
+                yes.append(mood_run(app, A, X, a.weeks, True, rom, a.seed + r, tell=True)[0])
+                no.append(mood_run(app, A, X, a.weeks, True, rom, a.seed + r, tell=False)[0])
+            diff = statistics.mean(yes) - statistics.mean(no)
+            print("  %s: 伝える %.1f / 伝えない %.1f  差 %+.2f" % (label, statistics.mean(yes), statistics.mean(no), diff))
+            if diff < -0.5:
+                ok = False
+                print("  NG: 伝えるほうが機嫌が下がる (伝え損)")
         print("== 好意の帯ごとの受け止めの掛け目 (知っている相手)")
         b = bands(app, A)
         for k, (m, sd) in b.items():

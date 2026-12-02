@@ -1203,6 +1203,27 @@
   ]
  },
  {
+  "id": "tell_plan",
+  "name": "〇〇と会ってくるね",
+  "icon": "🗣",
+  "category": "会話",
+  "when": "free=true",
+  "cooldown": 10,
+  "mood_action": "tell_plan",
+  "pick": "tell_plan",
+  "no_llm": true,
+  "effects": {},
+  "pos": "sitting together, talking",
+  "neg": "",
+  "reactions": [
+   {
+    "key": "default",
+    "when": "",
+    "text": "{rv}"
+   }
+  ]
+ },
+ {
   "id": "ask_single",
   "name": "付き合ってる人いるの？",
   "icon": "💭",

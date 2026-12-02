@@ -1419,6 +1419,8 @@ class PhoneTalk:
         c["who"] = w
         close = self.close_rel(char, st)
         if kind == "honest":
+            if about in app.chars:
+                app.rivalview.honest(char, st, about, now)      # 正直に答えた = 伝えた (見立て・伝えてあった. A75)
             if about in app.chars and self._rival(char["id"], about, st, now):
                 app.bonds.notice(char, st, about, now, again=about in (st.get("jealous") or {}), k=0.6)
                 key, bump = "phone.who_jealous", -10

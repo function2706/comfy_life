@@ -104,6 +104,9 @@ def all_keys(actions, minigames, approaches=()):
     from .shopwant import LINES as SW_LINES, SCENE_LABEL as SW_SCENES     # 一緒にいる店で「何か欲しい？」・相手から買ってくれる
     for k, t in SW_LINES.items():
         out[k] = {"scene": "一緒に買い物 / %s" % SW_SCENES[k.split(".", 1)[1]], "when": "", "text": t}
+    from .rivalview import LINES as RV_LINES, SCENE_LABEL as RV_SCENES     # 嫉妬 段 2: お伺いの受け止め・察した・嘘 (A75)
+    for k, t in RV_LINES.items():
+        out[k] = {"scene": "ほかの人と会う / %s" % RV_SCENES[k.split(".", 1)[1]], "when": "", "text": t}
     from .aircon import LINES as AC_LINES, SCENE_LABEL as AC_SCENES     # 同居のエアコン争い (S58)
     for k, t in AC_LINES.items():
         out[k] = {"scene": "冷暖房 / %s" % AC_SCENES[k.split(".", 1)[1]], "when": "", "text": t}

@@ -1,0 +1,290 @@
+"""嫉妬の作り直し 段 2 (A75): 相手の中の「あなたと X の間柄」の見立て・事前のお伺い・伝えてあったか / 嘘の掛け目.
+
+- 見立て (st["rview"][X] = {v, t, src}): A から見た「あなたと X」. v は friend / romance (無ければ unknown).
+  src は told (伝え聞いた) / seen (見た・察した). 嫉妬の重さ (bonds.rival_w) は事実ではなくこの見立てで決める.
+  unknown のうちは事実寄りの決まったくじ (X が自覚ありなら多くは恋愛と見る).
+- 会った中身 (X の st["met_what"][日] = {lv, t}): 一緒にいた時間 (bonds.log_with) から, その日いちばん重かった中身.
+  用事 < 食事・お茶 < 遊び < 家 < 泊まり (LEVELS). 嘘を照らすのはこれ (約束の行き先・いた場所・泊まったか).
+- お伺い (tell): 「X と〇〇してくるね」(メッセージ・対面). A は中身・見立て・夜遅さ・嫉妬しやすさ (依存度込み)・機嫌で
+  気にしない / 軽く / その場で機嫌を損ねる / 黙って気にする に分かれる. 頻繁すぎる・恋愛と見ている X なら, 伺いそのものに腹を立てる.
+  伝えたことは st["told_plan"][X] に残る (24 時間のうちに会えば「伝えてあった」).
+- 気づいたとき (judge. bonds.notice から): いちばん最近会った日が 伝えてあった ×0.5 / 伝えずに会った ×1.5 / 中身が違う (嘘) ×2.
+  見たことから見立てを直す (同居・自覚・伝えていない遊び / 家 / 泊まり → 恋愛). 「友達」と伝えていたのに恋愛と分かれば ×1.3.
+- 出先で見かける (spotted): ばったり会った登録キャラ A が, あなたと一緒にいる X を見る (core/street.py).
+"""
+import random
+import time
+from datetime import datetime
+
+from . import places as places_mod
+
+ERRAND, MEAL, FUN, HOME, STAY = range(5)
+LEVELS = [("errand", "用事（買い物・近所・通う・診てもらう）"), ("meal", "食事・お茶"), ("fun", "遊び（遊園地・水族館・海など）"),
+          ("home", "家に行く・招く"), ("stay", "泊まり")]
+LV = {k: i for i, (k, _) in enumerate(LEVELS)}
+LABEL = dict(LEVELS)
+SHORT = {"errand": "用事", "meal": "ご飯", "fun": "お出かけ", "home": "家に行く話", "stay": "お泊まり"}
+BASE = (0.05, 0.2, 0.5, 0.7, 1.0)        # 中身ごとの受け止めの重さ (恋愛と見ている X に)
+FRIEND_F = 0.45                          # 友達と見ている X なら, この掛け目
+DATE_DO = ("date", "picnic", "stargazing")
+TOLD_WIN = 24 * 3600                     # 伝えてから, この間に会えば「伝えてあった」
+ASK_SPAN = 3 * 86400                     # 伺いの頻度を数える幅
+K_TOLD, K_HID, K_LIE, K_SAID = 0.5, 1.5, 2.0, 1.3
+DAYS = 14
+
+LINES = {
+    "rv.ok": "うん、わかりました。いってらっしゃい。",
+    "rv.light": "……そうなんですね。わかりました、楽しんできてください。",
+    "rv.upset": "……ふうん。{who}と、{what}ですか。……あんまりいい気はしないです。",
+    "rv.annoyed": "それ、わざわざ{fp}に言わなくてもいいですよ。……聞いて、どうしたらいいんですか。",
+    "rv.saw_romance": "……{who}とは、そういうことなんですね。",
+    "rv.lie": "{who}と、本当は何してたんですか。……言ってたことと、違いますよね。",
+    "rv.said_friend": "{who}のこと、友達って言ってませんでしたか。",
+}
+SCENE_LABEL = {
+    "ok": "お伺い (X と〇〇してくるね) を聞いて, 気にしない ({who} に X の名前, {what} に中身)",
+    "light": "お伺いを聞いて, 少し気にする (軽く)",
+    "upset": "お伺いを聞いて, その場で機嫌を損ねる",
+    "annoyed": "お伺いそのものに腹を立てる (わざわざ言わなくても・聞いてどうするの)",
+    "saw_romance": "あなたと X の様子から, 恋愛の仲だと察した ({who})",
+    "lie": "伝えられていた中身と実際が違った (嘘) と分かった ({who})",
+    "said_friend": "友達と伝えられていた X と, 恋愛の仲だと分かった ({who})",
+}
+
+
+def of_place(pid, do=None):
+    """行き先 (と, することのコマンド) → 中身の段."""
+    if places_mod.is_home(pid or ""):
+        return HOME
+    if do in DATE_DO:
+        return FUN
+    g = (places_mod.PLACES.get(pid) or {}).get("group")
+    if g == "fun":
+        return FUN
+    if g == "eat" or str(pid or "").startswith("cafe"):
+        return MEAL
+    return ERRAND
+
+
+class RivalView:
+    def __init__(self, app):
+        self.app = app
+
+    # ------------------------------------------------------------------ 見立て
+    def view(self, cid, other):
+        """cid から見た あなたと other の間柄 ("friend" / "romance" / None = まだ分からない)."""
+        r = (self.app.state(cid).get("rview") or {}).get(other)
+        return r.get("v") if isinstance(r, dict) else None
+
+    def romance(self, cid, other):
+        """恋愛と見ているか. まだ分からなければ, 事実寄りの決まったくじ (組ごとに同じ答え)."""
+        v = self.view(cid, other)
+        if v:
+            return v == "romance"
+        fact = self.app.bonds.aware(other)
+        return random.Random("rv:%s:%s:%d" % (cid, other, fact)).random() < (0.8 if fact else 0.1)
+
+    def _set(self, st, other, v, src, now):
+        st.setdefault("rview", {})[other] = {"v": v, "t": now, "src": src}
+
+    # ------------------------------------------------------------------ 会った中身
+    def level_now(self, cid, t, asleep=False):
+        """いま cid と会っている中身の段 (会っていない・同居の家なら None)."""
+        app = self.app
+        m = app.bonds.mode(cid, t)
+        if m in ("visit", "guest"):
+            return STAY if asleep or app.stay.staying(cid) else HOME
+        if m == "meet":
+            cur = app.activity.outdoor(t) or {}
+            _, ov = app.activity.outing(t)
+            return of_place(cur.get("place"), (ov or {}).get("from_action"))
+        return None
+
+    def log(self, cid, st, t, asleep):
+        """一緒にいた時間の記録 (bonds.log_with) から: その日いちばん重かった中身と, 会い始めた時刻."""
+        lv = self.level_now(cid, t, asleep)
+        if lv is None:
+            return
+        mw = st.setdefault("met_what", {})
+        day = self.app.bonds.with_day(t)
+        d = mw.get(day)
+        if not d:
+            mw[day] = {"lv": lv, "t": t}
+            for k in sorted(mw)[:-self.app.bonds.WITH_KEEP]:
+                mw.pop(k, None)
+        elif lv > d["lv"]:
+            d["lv"] = lv
+
+    def met_days(self, other, now):
+        since = self.app.bonds.with_day(now - DAYS * 86400)
+        mw = self.app.state(other).get("met_what") or {}
+        return [(k, v) for k, v in sorted(mw.items()) if k > since and isinstance(v, dict)]
+
+    def _told(self, st, other, t0):
+        """t0 に会い始めた日に, 前もって伝えてあった中身の段 (無ければ None)."""
+        best = None
+        for x in (st.get("told_plan") or {}).get(other) or []:
+            before = x["t"] - 3600 <= t0 <= x["t"] + TOLD_WIN              # 前もって (会う少し前に言ったのも)
+            during = x.get("now") and t0 <= x["t"] <= t0 + 18 * 3600        # 会っている最中に正直に答えた
+            if before or during:
+                best = max(-1 if best is None else best, LV.get(x["what"], 0))
+        return best
+
+    # ------------------------------------------------------------------ お伺い
+    def options(self, cid, now=None):
+        """お伺いの欄: 誰と (cid 以外の顔ぶれ. 約束があればその中身を既定に) と, 中身."""
+        app = self.app
+        now = now or time.time()
+        ppl = []
+        for o in app.chars:
+            if o == cid or not app.bonds.stage(o):
+                continue
+            pre = None
+            for x in app.appoint.all():
+                if x.get("cid") == o and x.get("status") in ("set", "waiting") and now - 3600 <= float(x.get("t", 0)) <= now + TOLD_WIN:
+                    pre = LEVELS[of_place(x.get("place"), x.get("do"))][0]
+                    break
+            ppl.append({"id": o, "name": app.chars[o].get("name", o), "pre": pre})
+        return {"people": ppl, "whats": [{"id": k, "label": w} for k, w in LEVELS]}
+
+    def parse(self, cid, pick):
+        """対面の選び (「X|中身」) / メッセージの extra を (X, 中身) に. 違えば ValueError."""
+        if isinstance(pick, dict):
+            other, what = pick.get("who"), pick.get("what")
+        else:
+            other, _, what = str(pick or "").partition("|")
+        if other == cid or other not in self.app.chars or not self.app.bonds.stage(other):
+            raise ValueError("誰と会うのかを選んでください")
+        if what not in LV:
+            raise ValueError("何をしに行くのかを選んでください")
+        return other, what
+
+    def tell(self, char, st, other, what, now, sent=None):
+        """「X と〇〇してくるね」を受け取った. 反応のキー (ok / light / upset / annoyed) と {who, what} を返す.
+        効き目はここで当てる (返事をするかによらず)."""
+        app = self.app
+        cid = char["id"]
+        sent = sent or now
+        told = st.setdefault("told_plan", {}).setdefault(other, [])
+        told.append({"t": sent, "what": what})
+        del told[:-6]
+        asks = [x for x in st.get("told_asks") or [] if sent - x < ASK_SPAN] + [sent]
+        st["told_asks"] = asks[-10:]
+        extra = {"who": app.chars[other].get("name", other), "what": SHORT[what]}
+        if not app.bonds.aware(cid):              # あなたとの関係に自覚がなければ, ただの近況
+            return "ok", extra
+        j = app.bonds.jealousy(char)
+        rom = self.romance(cid, other)
+        v = self.view(cid, other)
+        # 信じるか: 見て恋愛と思っているなら変わらない. 分からなければ信頼しだいで「友達」と受け取る
+        if v is None and random.random() < 0.45 + float(st["params"].get("trust", 50)) / 200.0:
+            self._set(st, other, "friend", "told", sent)
+            rom = False
+        elif v == "friend":
+            st["rview"][other]["t"] = sent
+        # 遊び・家・泊まりは, 友達と聞いていてもデートに見えることがある (嫉妬しやすいほど)
+        if not rom and LV[what] >= FUN and random.random() < BASE[LV[what]] * 0.35 * j:
+            self._set(st, other, "romance", "seen", sent)
+            rom = True
+        h = datetime.fromtimestamp(sent).hour
+        late = h >= 22 or h < 5
+        mood = float(st["params"].get("mood", 50))
+        score = BASE[LV[what]] * (1.0 if rom else FRIEND_F) * (1.3 if late else 1.0) * j \
+            * max(0.6, min(1.4, 1 + (50 - mood) / 100.0)) * random.uniform(0.6, 1.4)
+        many = len(asks) - 2
+        p_annoy = (0.2 * many if many > 0 else 0.0) + (0.12 * (j - 0.8) if rom else 0.0)
+        name = app.pronouns(char)[2]
+        if random.random() < min(0.6, max(0.0, p_annoy)):
+            key, eff = "annoyed", {"mood": -3.0, "stress": 2.0}
+        elif score < 0.12:
+            key, eff = "ok", {}
+        elif score < 0.4:
+            key, eff = "light", {"mood": -round(4 * score, 1)}
+        elif random.random() < 0.45 + 0.3 * (j - 1.0):
+            key, eff = "upset", {"mood": -round(6 * score, 1), "trust": -round(1.5 * score, 1)}
+        else:                                      # 黙って気にする: 言うことは「いってらっしゃい」
+            key, eff = "ok", {"mood": -round(4 * score, 1)}
+            app.life.add_reason(st, "player", "bad", "%sが%sと会う（%s）と言っていた" % (name, extra["who"], SHORT[what]),
+                                now, told=False, delta=eff["mood"], action="_jealous")
+        if eff:
+            app.apply_effects(st, app.trait_effects(char, eff), now)
+        app.trace.add("rival", "お伺いを受け取った", cid, now, other=other, what=what, rom=rom, score=round(score, 2), key=key)
+        return key, extra
+
+    def honest(self, char, st, other, now):
+        """「誰かいるの？」に正直に答えた: いま会っている中身を伝えたことになる. 見立ては信頼しだいで「友達」."""
+        lv = self.level_now(other, now)
+        if lv is not None:
+            told = st.setdefault("told_plan", {}).setdefault(other, [])
+            told.append({"t": now, "what": LEVELS[lv][0], "now": True})
+            del told[:-6]
+        if self.view(char["id"], other) is None and random.random() < 0.45 + float(st["params"].get("trust", 50)) / 200.0:
+            self._set(st, other, "friend", "told", now)
+
+    # ------------------------------------------------------------------ 気づいたとき
+    def judge(self, char, st, other, now):
+        """bonds.notice から: 重さの掛け目と, 口に出しうること (lie / said_friend / saw_romance / None).
+        見立てを, 見たことから直す."""
+        app = self.app
+        cid = char["id"]
+        days = self.met_days(other, now)
+        k, say = 1.0, None
+        hidden_romance = False
+        last = None
+        for _, d in days:
+            told = self._told(st, other, d["t"])
+            st_ = "hidden" if told is None else ("lie" if d["lv"] > told else "told")
+            if st_ != "told" and d["lv"] >= FUN:
+                hidden_romance = True
+            last = st_
+        if last == "told":
+            k = K_TOLD
+        elif last == "hidden":
+            k = K_HID
+        elif last == "lie":
+            k, say = K_LIE, "lie"
+        old = (st.get("rview") or {}).get(other) or {}
+        seen_rom = hidden_romance or app.bonds.stage(other) == "live" or app.bonds.aware(other)
+        if seen_rom:
+            if old.get("v") == "friend" and old.get("src") == "told":
+                k *= K_SAID
+                say = say or "said_friend"
+            elif old.get("v") != "romance":
+                say = say or "saw_romance"
+            self._set(st, other, "romance", "seen", now)
+        elif not old:
+            self._set(st, other, "friend", "seen", now)
+        app.trace.add("rival", "見立て", cid, now, other=other, last=last, k=k, view=self.view(cid, other), say=say)
+        return k, say
+
+    def say(self, char, st, other, key, now):
+        """察した・嘘が分かった ことを口に出す (そばにいればその場で, 離れていればメッセージ). 黙っていることも."""
+        app = self.app
+        j = app.bonds.jealousy(char)
+        if random.random() >= {"lie": 0.75, "said_friend": 0.6, "saw_romance": 0.35}[key] * max(0.5, min(1.5, j)):
+            return None
+        text = self.line(char, "rv." + key, {"who": app.chars[other].get("name", other)})
+        if app.bonds.together(char["id"]):
+            return app.note_entry(char, st, now, "_rival_say", "ひとこと", "💢", text)
+        app.chat.add(char["id"], "her", "📱『%s』" % text, kind="rival_say", t=now)
+        return True
+
+    def spotted(self, char, st, other, now):
+        """出先で, あなたと other が一緒にいるのを char が見かけた (core/street.py). 恋敵なら気づく."""
+        app = self.app
+        if other not in app.chars or app.bonds.rival_w(char["id"], other, now) <= 0:
+            return False
+        seen = (st.get("jealous") or {}).get(other)
+        if seen is not None and now - seen < float(app.bonds.cfg()["renotice_days"]) * 86400 / 2:
+            return False
+        app.bonds.notice(char, st, other, now, again=seen is not None, say=True)
+        return True
+
+    # ------------------------------------------------------------------ セリフ
+    def line(self, char, key, extra=None):
+        app = self.app
+        t = app.persona_text(char, key) or LINES[key]
+        fp, _, call = app.pronouns(char)
+        e = {"who": "", "what": ""}
+        e.update(extra or {})
+        return t.replace("{fp}", fp).replace("{call}", call).replace("{who}", e["who"]).replace("{what}", e["what"])

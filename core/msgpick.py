@@ -178,5 +178,9 @@ def check_extra(app, kind, extra, cid=None):
             raise ValueError("空いている時間・ふさがっている時間を、一つ以上選んでください")
         extra["free"] = dict(fr)
         extra["said"] = "（%s、と伝えた）" % Regard.free_label(fr)
+    elif kind == "tell_plan":
+        from .rivalview import LABEL
+        other, what = app.rivalview.parse(cid, extra)
+        extra = {"who": other, "what": what, "said": "（%sと会う（%s）と伝えた）" % (app.chars[other].get("name", other), LABEL[what])}
     extra.setdefault("said", KINDS[kind][2] if kind in KINDS else "")
     return extra

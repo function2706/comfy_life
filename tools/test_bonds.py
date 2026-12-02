@@ -29,7 +29,8 @@ def jealousy_matrix(app, hina, mio):
     now = time.time()
     day = B.with_day(now)
     aware0, stage0 = app.circle.aware, B.stage
-    sa_keep = {k: sa.get(k) for k in ("jealous", "with_log")}
+    sa_keep = {k: sa.get(k) for k in ("jealous", "with_log", "rview")}
+    view = lambda v: sa.update(rview={X: {"v": v, "t": now, "src": "seen"}})      # noqa: E731  A の見立て (A75 で重さは見立てから)
     MET = {"none": {}, "few": {day: {"meet": 60, "awake": 600, "awake_with": 60}},
            "many": {day: {"visit": 900, "awake": 600, "awake_with": 480}}}
     try:
@@ -43,6 +44,7 @@ def jealousy_matrix(app, hina, mio):
                         app.set_params({"affection": 80 if xk != "shallow" else 30}, X)
                         sx["with_log"] = dict(MET[met])
                         sa["with_log"] = {day: {"meet": 120, "awake": 600, "awake_with": 120}}
+                        view("romance" if xk == "romance" else "friend")
                         w = B.rival_w(A, X, now)
                         r = B.seen_rate(A, X, now) if w > 0 else 0.0
                         tag = (a_aw, xk, met, live)
@@ -63,6 +65,7 @@ def jealousy_matrix(app, hina, mio):
                         sa["jealous"] = {}
                         hit = 0
                         for i in range(24 * 7):
+                            view("romance" if xk == "romance" else "friend")
                             B.step(hina, sa, now + i * 3600, 1.0)
                             if X in sa["jealous"]:
                                 hit = 1
@@ -82,9 +85,11 @@ def jealousy_matrix(app, hina, mio):
         sx["with_log"] = {}
         B.know_k = lambda *a, **k: 1.0
         app.set_params({"mood": 60, "trust": 60})
+        view("romance")
         dr = B.notice(hina, sa, X, now)
         app.circle.aware = lambda ch, st: ch["id"] == A
         app.set_params({"mood": 60, "trust": 60})
+        view("friend")
         df = B.notice(hina, sa, X, now)
         assert dr["mood"] < df["mood"] < 0, ("友達は軽い (でも 0 ではない)", dr, df)
         del B.know_k

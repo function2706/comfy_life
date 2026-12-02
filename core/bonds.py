@@ -520,6 +520,9 @@ class Bonds:
             if not asleep:
                 d["awake_with"] = round(d.get("awake_with", 0) + mins, 1)
             st["with_last"] = t
+            rv = getattr(self.app, "rivalview", None)
+            if rv:
+                rv.log(cid, st, t, asleep)        # 会った中身 (用事 < 食事 < 遊び < 家 < 泊まり. A75)
 
     SHARED_MIN = 120          # 一日を一緒に過ごした: 起きている間に一緒にいた分がこれ以上で, かつ起きていた時間の半分以上
 
@@ -766,10 +769,12 @@ class Bonds:
         return tot
 
     def rival_w(self, cid, other, now):
-        """cid から見た other の恋敵としての重さ (0 = 嫉妬しない). cid に自覚がなければ 0."""
+        """cid から見た other の恋敵としての重さ (0 = 嫉妬しない). cid に自覚がなければ 0.
+        恋愛か友達かは, 事実ではなく cid の見立て (core/rivalview.py. まだ分からなければ事実寄りのくじ). A75"""
         if other == cid or other not in self.app.chars or not self.deep(other) or not self.aware(cid):
             return 0.0
-        if self.aware(other):
+        rv = getattr(self.app, "rivalview", None)
+        if rv.romance(cid, other) if rv else self.aware(other):
             return 1.0
         mx, ma = self.met_mins(other, now), self.met_mins(cid, now)
         lean = max(0.0, min(1.0, (mx - ma) / max(mx, 1.0))) if mx > ma else 0.0     # こっちより優先されている
@@ -818,7 +823,7 @@ class Bonds:
             rate *= 1.5 if self.app.relation(cid, o)["knows"] else 1
             if rate <= 0 or random.random() >= 1 - math.exp(-rate * h):
                 continue
-            self.notice(char, st, o, t, again=o in known)
+            self.notice(char, st, o, t, again=o in known, say=True)
 
     def seen_msg(self, other, now):
         """あなたが other にメッセージを送った・電話をかけた: そばにいる人 (自覚あり) に見られるくじ. 見られたら気づく."""
@@ -838,11 +843,15 @@ class Bonds:
                 out.append(cid)
         return out
 
-    def notice(self, char, st, other, t, again=False, k=1.0):
+    def notice(self, char, st, other, t, again=False, k=1.0, say=False):
         """char が, あなたと other の親しさに気づく. k: 気づき方の重さ (電話越しに知った など, 軽め).
-        重さは恋敵の重さ (rival_w) と受け止めの掛け目 (know_k) で決まる."""
+        重さは恋敵の重さ (rival_w) と受け止めの掛け目 (know_k) と, 伝えてあったか・隠していたか・嘘か (rivalview.judge. A75).
+        say: 察したこと・嘘が分かったことを口に出しうる (時間で気づいた・出先で見かけた)."""
         cid = char["id"]
         j = self.jealousy(char)
+        rv = getattr(self.app, "rivalview", None)
+        hk, hsay = rv.judge(char, st, other, t) if rv else (1.0, None)     # 見立てを先に直す (重さは直した見立てで)
+        k *= hk
         w = self.rival_w(cid, other, t) or self.FRIEND_W
         kk = self.know_k(cid, other, st)
         k = k * j * w * kk * (1.5 if self.stage(cid) == "live" else 1) * (0.5 if again else 1)
@@ -857,6 +866,8 @@ class Bonds:
         # other への好意の下がり方: 知っていれば振れ幅が広いだけ (平均は同じ. 友達だから小さい / 大きい, とはしない)
         drop = 6 * j * w * (self.know_k(cid, other, st, wide=1.25) if self.app.relation(cid, other)["knows"] else 1.0)
         self.app.change_affinity(cid, other, -drop)
+        if say and hsay:
+            rv.say(char, st, other, hsay, t)
         return deltas
 
     # ------------------------------------------------------------------ 自撮り

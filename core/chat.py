@@ -49,7 +49,8 @@ KINDS = {
     "topic": ("話題を振る", "💬", "（話題を振った）"),          # どの話題かは選ぶ (topics.send)
     "ask_bday": ("誕生日いつ？", "🎂", "（誕生日を聞いた）"),
     "tell_bday": ("誕生日を伝える", "🎁", "（自分の誕生日を伝えた）"),
-    "tell_free": ("空いている時間を伝える", "🗓", "（空いている時間を伝えた）"),     # どの枠かを選ぶ (core/regard.py の tell_free. A60)
+    "tell_free": ("空いている時間を伝える", "🗓", "（空いている時間を伝えた）"),
+    "tell_plan": ("〇〇と会ってくるね", "🗣", "（ほかの人と会うと伝えた）"),      # 誰と・何をしにを選ぶ (core/rivalview.py. A75)     # どの枠かを選ぶ (core/regard.py の tell_free. A60)
     "congrats": ("おめでとう", "🎉", "（おめでとうと送った）"),
     "late": ("遅れる", "⏰", "（約束に遅れると伝えた）"),
     "where_appoint": ("今どこ？", "📍", "（今どこにいるか聞いた）"),
@@ -59,7 +60,7 @@ KINDS = {
 GROUPS = [
     ("chat", "💬", "話す", ["greet_morning", "greet_night", "otsukare", "ask_how", "what_doing", "who_with", "ask_single", "you_ok", "take_care", "smalltalk", "topic", "tease", "flirt"]),
     ("feel", "🙏", "気持ち", ["thanks", "apology", "consult", "congrats"]),
-    ("invite", "📅", "誘う・約束", ["invite", "late", "where_appoint", "tell_free", "ask_bday", "tell_bday", "ask_home"]),
+    ("invite", "📅", "誘う・約束", ["invite", "late", "where_appoint", "tell_free", "tell_plan", "ask_bday", "tell_bday", "ask_home"]),
     ("photo", "📷", "写真", ["photo", "ask_selfie"]),
     ("call", "☎", "電話", ["may_call"]),
 ]
@@ -602,6 +603,9 @@ class Chat:
             if sent - float(app.regard.habit(char, st).get("free_asked") or 0) < regard_mod.FREE_ASK_REPLY:
                 return "free_told_asked", {"mood": 2, "trust": 1}, extra
             return "free_told", {"mood": 0.5}, extra
+        if kind == "tell_plan":                 # X と〇〇してくるね (受け止めは読んだときに決まっている. engine._deliver_due. A75)
+            r = meta.get("rv") or {}
+            return "rv_" + r.get("key", "ok"), {}, {"who": r.get("who", ""), "what": r.get("what", "")}
         space = None if ctx.get("_voice") else self._space(char, st, kind, now, ctx)     # 電話で話している最中 (S84) は見ない
         if space:
             return space, {}, extra
@@ -723,6 +727,8 @@ class Chat:
             return app.topics.phone_line(char, key[6:], extra)
         if key == "fight_cold":
             return app.quarrel.line(char, "cold", phone=True)
+        if key.startswith("rv_"):                # お伺いへの返事: 会って伝えたときと同じセリフを 📱 で (A75)
+            return "📱『%s』" % app.rivalview.line(char, "rv." + key[3:], extra)
         if key.startswith("moving."):            # 引っ越し・家の場所 (core/moving.py): 会って話すのと同じセリフを 📱 で
             return "📱『%s』" % app.moving.line(char, key, extra)
         if key in ANNIV_SCENES:                  # 誕生日・記念日: 会ったときと同じセリフを 📱 で
@@ -790,7 +796,8 @@ class Chat:
                          "consult": [{"id": k, "label": w} for k, w, _ in msgpick.CONSULT],
                          "stamp": [{"id": k, "icon": i, "label": w} for k, i, w in msgpick.STAMPS],
                          "late": [{"id": m, "label": "%d分くらい" % m} for m in appoint_mod.LATE_MINS],
-                         "tell_free": "free"},          # 平日 / 休日 × 朝・昼・夕方・夜 の格子で選ぶ (画面. A60)
+                         "tell_free": "free",          # 平日 / 休日 × 朝・昼・夕方・夜 の格子で選ぶ (画面. A60)
+                         "tell_plan": app.rivalview.options(cid)},     # 誰と・何をしに (約束があればその中身を既定に. A75)
                 "actions": self.phone_actions(cid)}
 
     SELFIE_MARK = "（📷 自撮りが添えられていた）"

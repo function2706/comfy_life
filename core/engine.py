@@ -33,6 +33,7 @@ from . import visit as visit_mod
 from . import care as care_mod
 from . import clean as clean_mod
 from . import shoesin as shoesin_mod
+from . import rivalview as rivalview_mod
 from . import facetalk as facetalk_mod
 from . import stay as stay_mod
 from . import parting as parting_mod
@@ -244,6 +245,7 @@ class App:
         self.waves = waves_mod.Waves(self)          # 相手の生活の波 (時期) と, あなたへの慣れ・新鮮さ (画面には出さない)
         self.circle = circle_mod.Circle(self)        # 相手の交友関係: 知り合いと, その人たちと会う予定 (A34. 画面には出さない)
         self.regard = regard_mod.Regard(self)        # 相手の中の「あなたの見立て」(思われている度と確かさ. 画面には出さない)
+        self.rivalview = rivalview_mod.RivalView(self)  # 相手の中の「あなたと X の間柄」の見立て・お伺い (嫉妬 段 2. A75)
         self.encounters = encounters_mod.Encounters(self)
         self.solo = solo_mod.Solo(self)
         self.outdoor = outdoor_mod.Outdoor(self)
@@ -2036,6 +2038,10 @@ class App:
                 self.manners.favor(st, "consult", now)
                 ctx["consult"], _, ex = self.chat.consult_reply(char, st, pick, now, {})
                 extra.update(ex)
+            elif ma0 == "tell_plan":     # 会って「X と〇〇してくるね」: 受け止めはメッセージと同じ (core/rivalview.py. A75)
+                other, what = self.rivalview.parse(cid, pick)
+                k, ex = self.rivalview.tell(char, st, other, what, now)
+                extra["rv"] = self.rivalview.line(char, "rv." + k, ex)
             elif ma0 == "ask_single":    # 会って「付き合ってる人いるの？」: 判定はメッセージと同じ (反応の条件 single. core/manners.py)
                 ctx["single"] = self.manners.ask_single_face(char, st, now)
             elif ma0 == "confront":      # 浮気を問い詰める: 謝って別れる / 開き直る / あなたと終わりにする (反応の条件 confront. core/circle.py 段 4)
@@ -3418,6 +3424,10 @@ class App:
             for q in [pend] + list(pend.get("queue") or []):      # 空いている時間を伝えられた: 返事をするかによらず, 読んだら覚える (A60)
                 if q.get("kind") == "tell_free" and (q.get("meta") or {}).get("free"):
                     self.regard.tell_free(char, st, q["meta"]["free"], q.get("kind_t") or q.get("t") or pend["t"], now)
+                m = q.get("meta") or {}
+                if q.get("kind") == "tell_plan" and m.get("who") in self.chars and "rv" not in m:     # お伺い (A75)
+                    k, ex = self.rivalview.tell(char, st, m["who"], m.get("what", "errand"), now, sent=q.get("kind_t") or q.get("t") or pend["t"])
+                    m["rv"] = dict(ex, key=k)
             if pend.get("nudge"):
                 self._nudge_seen(char, st, pend, now)
             if not pend.get("reply"):
@@ -4202,7 +4212,8 @@ class App:
                 "chat_unread": self.chat.unread_total(), "contacts": self._contacts_view(), "topics": self.topics.view(cid),
                 "picks": {"apology": "quiz", "thanks": "quiz",          # 謝る・お礼は記憶の問い (別の窓. core/memquiz.py)
                           "consult": [{"id": k, "label": w} for k, w, _ in msgpick_mod.CONSULT],
-                          "movie_genre": [{"id": "", "label": "おまかせ"}] + [{"id": g[0], "label": g[1]} for g in topics_mod.MOVIE_GENRES]},
+                          "movie_genre": [{"id": "", "label": "おまかせ"}] + [{"id": g[0], "label": g[1]} for g in topics_mod.MOVIE_GENRES],
+                          "tell_plan": self.rivalview.options(tid, now) if tid else {"people": [], "whats": []}},     # 誰と・何をしに (A75)
                 "memos_today": [m["text"] for m in self.anniv.memos_on(datetime.fromtimestamp(now).date())],
                 "chores": self.chores.view(), "chores_slack": self.chores.pending(), "quarrel": self.quarrel.pending(), "money_talk": self.moneytalk.pending(), "ac_talk": self.aircon.pending(), "amb_talk": self.ambience.pending(), "tv": self.tv.view(now),
                 "bonds": self.bonds.list_view(), "encounter": self.encounters.view(), "people": self.people_view(now),

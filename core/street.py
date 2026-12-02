@@ -389,6 +389,8 @@ class Street:
             if eff:
                 eff, _ = app.bonds.realize(char, st, eff, "_encounter", now)
                 deltas = app.apply_effects(st, app.trait_effects(char, eff))
+            if pend.get("with") in app.chars and not (auto and choice == "pass"):
+                app.rivalview.spotted(char, st, pend["with"], now)     # あなたが誰かと一緒にいるのを見た (A75)
             if talk:
                 app.bonds.touch(st, now)
                 # 知り合いとは, 話の流れで連絡先を交換することも (あなたの話のうまさ・相手の機嫌と好感度・性格しだい)

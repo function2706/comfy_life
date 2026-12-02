@@ -879,6 +879,10 @@ function pickFace(a) {
     if (cid) quizDialog(cid, key, `${a.icon || ''} ${a.name}`, (tok) => doAct(a.id, undefined, undefined, tok));
     return;
   }
+  if (key === 'tell_plan') {
+    planDialog(((S.view || {}).picks || {}).tell_plan, `${a.icon || ''} ${a.name}`, (x) => doAct(a.id, undefined, undefined, `${x.who}|${x.what}`));
+    return;
+  }
   const list = ((S.view || {}).picks || {})[key] || [];
   const dlg = h('dialog', { class: 'modal', style: 'width:min(520px,94vw);height:auto;max-height:80vh;overflow:auto' });
   const close = () => { dlg.close(); dlg.remove(); };
@@ -886,6 +890,27 @@ function pickFace(a) {
     h('h3', {}, `${a.icon || ''} ${a.name}`), h('p', { class: 'muted small' }, PICK_TITLE[key] || ''),
     h('div', { class: 'chat-pick-list' }, ...list.map((o) => h('button', { class: 'chat-kind', onclick: () => { close(); doAct(a.id, undefined, undefined, o.id); } }, o.label))),
     h('div', { class: 'row', style: 'justify-content:flex-end;margin-top:10px' }, h('button', { class: 'btn', onclick: close }, 'やめる'))));
+  document.body.append(dlg);
+  dlg.showModal();
+}
+// 「X と〇〇してくるね」(A75): 誰と・何をしにを選んで伝える. 約束がある相手は, その中身を既定に (変えてもよい. 違う中身を伝えると嘘になる).
+// 別の窓なので, 30 秒ごとの描き直しで選びかけが消えない
+function planDialog(opt, title, onSend) {
+  const ppl = (opt || {}).people || [], whats = (opt || {}).whats || [];
+  const dlg = h('dialog', { class: 'modal', style: 'width:min(460px,94vw);height:auto;max-height:80vh;overflow:auto' });
+  const close = () => { dlg.close(); dlg.remove(); };
+  const what = h('select', {}, ...whats.map((w) => h('option', { value: w.id }, w.label)));
+  const who = h('select', { onchange: () => { const p = ppl.find((x) => x.id === who.value); if (p && p.pre) what.value = p.pre; } },
+    ...ppl.map((p) => h('option', { value: p.id }, p.name + (p.pre ? '（約束あり）' : ''))));
+  if (ppl[0] && ppl[0].pre) what.value = ppl[0].pre;
+  dlg.append(h('div', { style: 'padding:16px' }, h('h3', {}, title),
+    ppl.length ? h('div', {}, h('p', { class: 'muted small' }, '誰と・何をしに会うのかを伝える'),
+      h('div', { class: 'row', style: 'gap:8px;flex-wrap:wrap' }, h('label', {}, '誰と ', who), h('label', {}, '何を ', what)))
+      : h('p', { class: 'muted small' }, 'ほかに会う人がいない'),
+    h('div', { class: 'row', style: 'justify-content:flex-end;gap:8px;margin-top:10px' },
+      h('button', { class: 'btn', onclick: close }, 'やめる'),
+      h('button', { class: 'btn primary', disabled: !ppl.length, onclick: () => { close(); onSend({ who: who.value, what: what.value }); } }, '伝える'))));
+  dlg.addEventListener('cancel', () => dlg.remove());
   document.body.append(dlg);
   dlg.showModal();
 }
@@ -3390,6 +3415,7 @@ function chatSendBox0(th) {
     if (!k) return '';
     if (id === 'topic') return btn(`${k.icon} ${k.label}`, () => topicPicker(th.id, true));
     if (P[id] === 'free') return btn(`${k.icon} ${k.label} ▸`, () => { S.chatPick = S.chatPick === id ? null : id; drawChat(); }, S.chatPick === id);
+    if (id === 'tell_plan') return btn(`${k.icon} ${k.label} ▸`, () => planDialog(P.tell_plan, `${k.icon} ${k.label}`, (x) => sendChat(th.id, 'tell_plan', x)));
     if (P[id] === 'quiz') return btn(`${k.icon} ${k.label} ▸`, () => quizDialog(th.id, id, `${k.icon} ${k.label}`, (tok) => sendChat(th.id, id, { reason: tok })));
     if (P[id]) return btn(`${k.icon} ${k.label} ▸`, () => { S.chatPick = S.chatPick === id ? null : id; drawChat(); }, S.chatPick === id);
     return btn(`${k.icon} ${k.label}`, () => sendChat(th.id, id));
