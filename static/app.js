@@ -3062,7 +3062,7 @@ function pitchBox(c) {
   const acts = new Map(S.boot.actions.map((a) => [a.id, a]));
   const items = c.pitch.filter((id) => acts.has(id) && (av[id] || {}).ok);
   const m = FACE.menu;
-  const head = h('button', { class: 'chat-kind pitch-toggle', disabled: S.busy, onclick: () => { FACE.menu = m ? null : 'list'; FACE.choices = null; redrawFace(); } },
+  const head = h('button', { class: 'chat-kind pitch-toggle', disabled: S.busy, onclick: () => { FACE.menu = m ? null : 'list'; FACE.choices = null; redrawFace(); if (!m) faceThink(items.length); } },
     m ? '💬 振る ▴' : '💬 こちらから振る ▾');
   if (!m) return h('div', { class: 'pitch-box' }, head);
   if (m === 'list') {
@@ -3098,7 +3098,13 @@ async function facePick(id) {
     else if (kind === 'topic') list = ((S.view || {}).topics || []).map((x) => ({ id: x.id, label: x.text }));
     else list = (((S.view || {}).picks || {})[kind] || []);
   } catch (e) { toast(e.message, 'err'); }
-  if (FACE.menu === id) { FACE.choices = list; redrawFace(); }
+  if (FACE.menu === id) { FACE.choices = list; redrawFace(); faceThink(list.length); }
+}
+// 言葉を探している: 返事待ちの切れ目なら, 相手は選択肢を読む分だけ待ってくれる (サーバーで一つの切れ目に一度だけ)
+async function faceThink(n) {
+  const c = (S.view || {}).on_face;
+  if (!c || !c.beat) return;
+  try { const r = await api('/api/face/think', { n }); if (r.face && S.view) { S.view.on_face = r.face; redrawFace(); } } catch (e) { /* 待ってもらえなくても選べる */ }
 }
 async function facePitch(id, pick) {
   if (S.busy) return;

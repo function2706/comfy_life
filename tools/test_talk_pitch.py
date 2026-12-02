@@ -316,6 +316,34 @@ def main():
         st["with_log"] = [bg]
         assert app.phonetalk.with_recent(char, st, time.time()) is not None and isinstance(st["with_log"], dict)
         print("with_log の取り違え: bg_log へ移して数え直す OK")
+
+        # ---- 9. 返事を待つ猶予: 返し方を読む分を足す. 言葉を探し始めたら一度だけ延びる (様子「こちらの言葉を待っている」)
+        fresh()
+        c = talk()
+        away()
+        b = c["beat"]
+        n_ret = len(FT.returns_for(c, b))
+        assert b["due"] - b["t"] >= P.WAIT_MIN + P.READ_RETURN * n_ret - 0.01, (b["due"] - b["t"], n_ret)
+        skills["talk"] = 60.0
+        now = b["t"] + 1
+        d0 = b["due"]
+        v = FT.think_more(6, now)
+        b = FT.rec()["beat"]
+        assert b["held"] and b["due"] >= now + 3 + 0.8 * 6 - 0.01 and b["due"] >= d0, (b["due"] - now)
+        assert v["air"] == P.AIR["wait_word"], v["air"]
+        d1 = b["due"]
+        FT.think_more(30, now + 2)
+        assert FT.rec()["beat"]["due"] == d1, "二度延びた"
+        away()                                  # 選び始めたのは画面の前 (生返事になる). ここでは席を外した形で, 延ばした締め切りを見る
+        FT.tick(d1 + 0.5)
+        assert FT.rec()["beat"].get("stage") == 1, "延ばした分を過ぎても聞いてる？にならない"
+        fresh()
+        c = talk()
+        c.pop("beat", None)
+        c["next"] = time.time() + 120
+        assert FT.think_more(5, time.time())["talking"], "返事待ちでないのに"
+        assert "beat" not in FT.rec()
+        print("猶予: 返し方 %d 個ぶん +%.1f 秒・言葉を探すと一度だけ +%.1f 秒" % (n_ret, P.READ_RETURN * n_ret, d1 - now))
         print("ALL OK")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

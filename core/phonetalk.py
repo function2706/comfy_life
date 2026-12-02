@@ -59,6 +59,8 @@ THINK_K = {"aizuchi": 0.7, "tease": 0.6, "greet": 0.6, "change": 0.9, "praise": 
            "cheer": 1.3, "empathy": 1.2, "consult_me": 1.4, "comfort": 1.3, "ask_single": 1.5, "confront": 1.6, "ask_mood": 1.2}
 THINK_MULT = 1.0                        # 電話より対面のほうが, 表情で間を埋められる (対面は 1.15)
 AUTO_PENALTY = 4                        # 自動の返し (生返事) は, 選んだ返しより少しだけ効きが悪い
+READ_RETURN = 0.6                       # 返し方のボタン 1 つを読む秒 (返事を待つ秒に足す)
+WORD_WAIT = (3.0, 0.8, 15.0)            # 言葉を探している (振る・中身を選び始めた) 間, 相手が待つ秒: 3 + 選択肢 × 0.8, 最大 15. 一つの切れ目に一度だけ
 LOG_SHOW = (2, 8)                       # 会話の欄に残る過去のやりとりの行数 (会話スキル 0 → 100. 覚えていられる長さ)
 # 切れ目の種類 × 返し方の合い方 (react.FIT と同じ目盛り)
 FIT = {
@@ -238,7 +240,7 @@ NARRATION = {"quiet": "（……少しの間、黙っている）", "asleep": "�
 AIR = {
     "think": "少し考えている", "think_shy": "照れたように、言葉を探している", "think_hard": "どう答えるか、迷っている",
     "wait_ask": "こちらの答えを待っている", "wait_mine": "話の続きを聞いてほしそうにしている", "wait": "こちらの反応を待っている",
-    "wait_low": "少し元気がない", "wait_long": "返事がないのを、気にしている", "wait_sleepy": "眠そうにしている",
+    "wait_low": "少し元気がない", "wait_word": "こちらの言葉を待っている", "wait_long": "返事がないのを、気にしている", "wait_sleepy": "眠そうにしている",
     "lull": "ひと息ついている", "quiet": "黙っている",
     "gap_fun": "楽しそうに、次の話を探している", "gap_tired": "少し話し疲れてきたようだ", "gap_cold": "会話が途切れている",
     "gap": "話の切れ目。少し間があいている",
@@ -381,6 +383,8 @@ class PhoneTalk:
         low = c.pop("low", None)                          # 沈んだ話 (A56): 励ます・共感するで返せる
         if low and kind in ("topic", "reply"):
             c["beat"]["low"] = low
+        if due is not None and kind not in ("req", "who"):     # 並んだ返し方を読む時間も待つ (S56)
+            c["beat"]["due"] += READ_RETURN * len(self.returns_for(c, c["beat"]))
         c.pop("next", None)
         self._log(c, "her", text, t)
         app.trace.add("call", "電話の切れ目", char["id"], t, kind=kind, key=key, wait=round((due or t) - t, 1))
@@ -763,6 +767,23 @@ class PhoneTalk:
         got, _ = app.bonds.realize(char, st, {"trust": 1.0}, "_talk_low", now)
         for k, v in got.items():
             eff[k] = eff.get(k, 0) + v
+
+    def think_more(self, n, now=None):
+        """言葉を探し始めた (振る・中身を選ぶ欄を開いた): 返事待ちの切れ目なら, 選択肢を読む分だけ締め切りを延ばす (一度だけ)."""
+        now = now or time.time()
+        if self.tick(now):
+            return None
+        c = self.rec()
+        b = (c or {}).get("beat")
+        if not b or b.get("held") or b.get("due") is None or b["kind"] in ("asleep", "req", "who"):
+            return self.view(now) if c else None
+        extra = min(WORD_WAIT[2], WORD_WAIT[0] + WORD_WAIT[1] * max(0, int(n or 0)))
+        b["due"] = max(b["due"], now + extra)
+        b["held"] = True
+        self.app.presence.rec()["beat"] = self.app.presence.rec()["input"] = now
+        self.app.trace.add("call", "言葉を探している: 締め切りを延ばした", c["cid"], now, n=n, extra=round(extra, 1))
+        self.app.presence.save()
+        return self.view(now)
 
     def present(self, t):
         """あなたが画面の前にいる (操作が新しい): 返事の締め切りで, 自動の返し (生返事) になる."""
@@ -1302,6 +1323,8 @@ class PhoneTalk:
                 return ""
             if not fine:
                 key = "rough_wait"
+            elif b.get("held") and (b.get("due") or 0) > now:
+                key = "wait_word"
             elif b.get("stage"):
                 key = "wait_long"
             elif b["kind"] == "sleepy":

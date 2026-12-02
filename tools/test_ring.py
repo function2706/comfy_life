@@ -184,8 +184,12 @@ def main():
         for x in app.appoint.all():
             if x.get("cid") == cid and x["status"] in ("offered", "set"):
                 x["status"] = "refused"
-        n0 = len(last("appoint_invite"))
-        x = app.appoint.care_call(char, st, now, [])
+        for _try in range(30):                     # 電話で切り出すのは最大 8 割 (ring.offer). 残りはメッセージなので引き直す
+            n0 = len(last("appoint_invite"))
+            x = app.appoint.care_call(char, st, now, [])
+            if x.get("phone"):
+                break
+            x["status"] = "refused"
         R.answer(True, now + 3)
         app.call_end(now + 5)
         assert len(last("appoint_invite")) == n0, "誘いのメッセージが届く前に見えている"
