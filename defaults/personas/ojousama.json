@@ -4587,6 +4587,33 @@
   ],
   "phone.ask_after": [
    "無事にお帰りになれた？ 今日はありがとう"
+  ],
+  "phone.cheer_good": [
+   "そうね。{call}にそう言われると、心強いわ"
+  ],
+  "phone.cheer_neutral": [
+   "そうね"
+  ],
+  "phone.cheer_bad": [
+   "励ましていただきたいわけでは、なかったの"
+  ],
+  "phone.empathy_good": [
+   "ありがとう。わかっていただけると、ずいぶん楽になるわ"
+  ],
+  "phone.empathy_neutral": [
+   "ええ"
+  ],
+  "phone.empathy_bad": [
+   "本当にわかっていて？"
+  ],
+  "face.kaburi_yield": [
+   "どうぞ、お先に"
+  ],
+  "face.kaburi_drop": [
+   "いいえ、なんでもないの。続けてくださる？"
+  ],
+  "face.kaburi_both": [
+   "あら、ごめんなさい。では、{fp}から"
   ]
  }
 }

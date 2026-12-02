@@ -4540,6 +4540,33 @@
   ],
   "phone.ask_after": [
    "もう帰った？ 今日はありがと！"
+  ],
+  "phone.cheer_good": [
+   "そうだよね。うん、なんとかなる気がしてきた"
+  ],
+  "phone.cheer_neutral": [
+   "うん、そうだね"
+  ],
+  "phone.cheer_bad": [
+   "うーん、いまはそういうの、ちょっと違うかなぁ"
+  ],
+  "phone.empathy_good": [
+   "ありがと。わかってもらえると、気持ちが軽くなるね"
+  ],
+  "phone.empathy_neutral": [
+   "うん"
+  ],
+  "phone.empathy_bad": [
+   "うーん、そうかなぁ"
+  ],
+  "face.kaburi_yield": [
+   "あ、どうぞどうぞ"
+  ],
+  "face.kaburi_drop": [
+   "ううん、たいした話じゃないから。{call}の話、聞かせて"
+  ],
+  "face.kaburi_both": [
+   "あはは、かぶっちゃったね。じゃあ{fp}から"
   ]
  }
 }

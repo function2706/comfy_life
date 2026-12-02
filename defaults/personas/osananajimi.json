@@ -4888,6 +4888,33 @@
   ],
   "phone.ask_after": [
    "ちゃんと帰れたか？ 今日はありがとな"
+  ],
+  "phone.cheer_good": [
+   "だよね。{call}に言われると、なんか大丈夫な気がしてくる"
+  ],
+  "phone.cheer_neutral": [
+   "うん、まあね"
+  ],
+  "phone.cheer_bad": [
+   "そういうのはいいから、聞いてよ"
+  ],
+  "phone.empathy_good": [
+   "うん。わかってくれると、ちょっと楽"
+  ],
+  "phone.empathy_neutral": [
+   "でしょ"
+  ],
+  "phone.empathy_bad": [
+   "ほんとにそう思ってる？"
+  ],
+  "face.kaburi_yield": [
+   "あ、いいよ。先に言って"
+  ],
+  "face.kaburi_drop": [
+   "あ、あとでいい。で、何？"
+  ],
+  "face.kaburi_both": [
+   "あ、かぶった。じゃあ{fp}からね"
   ]
  }
 }

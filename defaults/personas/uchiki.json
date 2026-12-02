@@ -4596,6 +4596,33 @@
   ],
   "phone.ask_after": [
    "ちゃんと帰れましたか……？ 今日は、楽しかったです"
+  ],
+  "phone.cheer_good": [
+   "ありがとうございます。少しだけ、前を向けそうです"
+  ],
+  "phone.cheer_neutral": [
+   "……はい"
+  ],
+  "phone.cheer_bad": [
+   "あの、励ましてほしかったわけじゃ、なくて……"
+  ],
+  "phone.empathy_good": [
+   "わかってもらえて、ほっとしました"
+  ],
+  "phone.empathy_neutral": [
+   "……はい"
+  ],
+  "phone.empathy_bad": [
+   "あの、本当に、そう思ってますか……？"
+  ],
+  "face.kaburi_yield": [
+   "あ、す、すみません。どうぞ"
+  ],
+  "face.kaburi_drop": [
+   "い、いえ、なんでもないです"
+  ],
+  "face.kaburi_both": [
+   "あ……すみません。あの、どうぞ"
   ]
  }
 }

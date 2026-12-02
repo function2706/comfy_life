@@ -4550,6 +4550,33 @@
   ],
   "phone.ask_after": [
    "ちゃんと帰れたの？ 着いたなら着いたって言いなさいよ"
+  ],
+  "phone.cheer_good": [
+   "ふうん。{call}に励まされるなんてね。悪くないわ"
+  ],
+  "phone.cheer_neutral": [
+   "そう"
+  ],
+  "phone.cheer_bad": [
+   "励ましなんて頼んでないわよ"
+  ],
+  "phone.empathy_good": [
+   "そうね。わかってるじゃない"
+  ],
+  "phone.empathy_neutral": [
+   "ええ"
+  ],
+  "phone.empathy_bad": [
+   "わかったふりは、やめてくれる？"
+  ],
+  "face.kaburi_yield": [
+   "いいわ、先に言いなさい"
+  ],
+  "face.kaburi_drop": [
+   "なんでもないわ。続けて"
+  ],
+  "face.kaburi_both": [
+   "重なったわね。{fp}から話すわ"
   ]
  }
 }

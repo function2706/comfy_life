@@ -4539,6 +4539,33 @@
   ],
   "phone.ask_after": [
    "もうおうち？ 今日ほんとに楽しかった、ありがと"
+  ],
+  "phone.cheer_good": [
+   "うん、そうだよね！ ありがと、元気出てきた"
+  ],
+  "phone.cheer_neutral": [
+   "うん、そっか"
+  ],
+  "phone.cheer_bad": [
+   "んー、励ましてほしいんじゃなくて、聞いてほしかったの"
+  ],
+  "phone.empathy_good": [
+   "うん。わかってくれて、うれしい"
+  ],
+  "phone.empathy_neutral": [
+   "そうなの"
+  ],
+  "phone.empathy_bad": [
+   "んー、ほんとかなー"
+  ],
+  "face.kaburi_yield": [
+   "あ、いいよー。先に言って"
+  ],
+  "face.kaburi_drop": [
+   "ううん、あとで言うね。{call}の話して"
+  ],
+  "face.kaburi_both": [
+   "あ、かぶっちゃった。じゃあ{fp}から言うね"
   ]
  }
 }

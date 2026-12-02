@@ -4593,6 +4593,33 @@
   ],
   "phone.ask_after": [
    "……ちゃんと、帰れた？"
+  ],
+  "phone.cheer_good": [
+   "……うん。ありがと"
+  ],
+  "phone.cheer_neutral": [
+   "……うん"
+  ],
+  "phone.cheer_bad": [
+   "……そういうのは、いい"
+  ],
+  "phone.empathy_good": [
+   "……うん。少し、楽になった"
+  ],
+  "phone.empathy_neutral": [
+   "……ん"
+  ],
+  "phone.empathy_bad": [
+   "……ほんとに？"
+  ],
+  "face.kaburi_yield": [
+   "……どうぞ"
+  ],
+  "face.kaburi_drop": [
+   "……なんでもない"
+  ],
+  "face.kaburi_both": [
+   "……あ、ごめん。どうぞ"
   ]
  }
 }

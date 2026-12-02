@@ -4580,6 +4580,33 @@
   ],
   "phone.ask_after": [
    "無事に帰れたかしら。今日はありがとう"
+  ],
+  "phone.cheer_good": [
+   "そうね。{call}に言われると、悪い気はしないわ"
+  ],
+  "phone.cheer_neutral": [
+   "そう"
+  ],
+  "phone.cheer_bad": [
+   "励ましてほしいなんて、言った覚えはないのだけれど"
+  ],
+  "phone.empathy_good": [
+   "わかってくれるのなら、それでいいわ。ありがとう"
+  ],
+  "phone.empathy_neutral": [
+   "ええ"
+  ],
+  "phone.empathy_bad": [
+   "わかったような顔をされても困るわ"
+  ],
+  "face.kaburi_yield": [
+   "先にどうぞ"
+  ],
+  "face.kaburi_drop": [
+   "いいえ、なんでもないわ。続けて"
+  ],
+  "face.kaburi_both": [
+   "あら、重なったわね。では、{fp}から話すわ"
   ]
  }
 }

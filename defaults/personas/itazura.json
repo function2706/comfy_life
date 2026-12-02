@@ -5042,6 +5042,33 @@
   ],
   "phone.ask_after": [
    "ちゃんと帰れた？ 寄り道してないでしょうね"
+  ],
+  "phone.cheer_good": [
+   "ふーん。{call}にそう言われると、まあ悪くないかも"
+  ],
+  "phone.cheer_neutral": [
+   "そうかもね"
+  ],
+  "phone.cheer_bad": [
+   "そういうの、いまはいらない"
+  ],
+  "phone.empathy_good": [
+   "うん。わかってくれるなら、それでいい"
+  ],
+  "phone.empathy_neutral": [
+   "まあね"
+  ],
+  "phone.empathy_bad": [
+   "適当に言ってない？"
+  ],
+  "face.kaburi_yield": [
+   "どうぞ。{call}が先"
+  ],
+  "face.kaburi_drop": [
+   "いい、たいした話じゃないし。気にしないで"
+  ],
+  "face.kaburi_both": [
+   "あ、かぶった。じゃあ{fp}から言うね"
   ]
  }
 }

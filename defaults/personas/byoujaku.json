@@ -4618,6 +4618,33 @@
   ],
   "phone.ask_after": [
    "ちゃんと帰れた？ {fp}は、まだ今日のこと思い出してる"
+  ],
+  "phone.cheer_good": [
+   "うん……そう言ってもらえると、少しがんばれそう"
+  ],
+  "phone.cheer_neutral": [
+   "うん、そうだね"
+  ],
+  "phone.cheer_bad": [
+   "がんばれって言われると、ちょっとつらいかも"
+  ],
+  "phone.empathy_good": [
+   "ありがとう。わかってもらえるだけで、ほっとする"
+  ],
+  "phone.empathy_neutral": [
+   "うん……"
+  ],
+  "phone.empathy_bad": [
+   "ちゃんと聞いてくれてた？"
+  ],
+  "face.kaburi_yield": [
+   "あ、どうぞ。先に話して"
+  ],
+  "face.kaburi_drop": [
+   "ううん、なんでもないの。続けて"
+  ],
+  "face.kaburi_both": [
+   "あ、ごめんね。じゃあ、{fp}から話すね"
   ]
  }
 }

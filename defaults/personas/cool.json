@@ -4582,6 +4582,33 @@
   ],
   "phone.ask_after": [
    "もう着いた？ ……今日はありがとう"
+  ],
+  "phone.cheer_good": [
+   "そうね。少し気が楽になった"
+  ],
+  "phone.cheer_neutral": [
+   "そう"
+  ],
+  "phone.cheer_bad": [
+   "励ましはいらない。聞いてくれればいい"
+  ],
+  "phone.empathy_good": [
+   "ありがと。わかってもらえると助かる"
+  ],
+  "phone.empathy_neutral": [
+   "ええ"
+  ],
+  "phone.empathy_bad": [
+   "上辺で言ってない？"
+  ],
+  "face.kaburi_yield": [
+   "どうぞ"
+  ],
+  "face.kaburi_drop": [
+   "なんでもない。続けて"
+  ],
+  "face.kaburi_both": [
+   "かぶったわね。じゃあ、{fp}から"
   ]
  }
 }

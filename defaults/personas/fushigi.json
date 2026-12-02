@@ -4551,6 +4551,33 @@
   ],
   "phone.ask_after": [
    "もう家に着いた？ さっきまで一緒だったのに、変な感じ"
+  ],
+  "phone.cheer_good": [
+   "そっか。うん、明るい方を向けそうな気がする"
+  ],
+  "phone.cheer_neutral": [
+   "うん、そうかもね"
+  ],
+  "phone.cheer_bad": [
+   "前を向くのは、もう少しあとでいいの"
+  ],
+  "phone.empathy_good": [
+   "うん。わかってくれる人がいると、ふわっと軽くなる"
+  ],
+  "phone.empathy_neutral": [
+   "そう、なのかな"
+  ],
+  "phone.empathy_bad": [
+   "ほんとうに、届いてる？"
+  ],
+  "face.kaburi_yield": [
+   "どうぞ。{call}の話、聞きたい"
+  ],
+  "face.kaburi_drop": [
+   "ううん、いまのは忘れて"
+  ],
+  "face.kaburi_both": [
+   "あ、重なっちゃった。じゃあ、{fp}から"
   ]
  }
 }

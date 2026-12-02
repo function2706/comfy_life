@@ -4594,6 +4594,33 @@
   ],
   "phone.ask_after": [
    "無事に着いたか？ 今日は楽しかった"
+  ],
+  "phone.cheer_good": [
+   "そうだな。ああ、少し前を向ける気がしてきた"
+  ],
+  "phone.cheer_neutral": [
+   "ああ、そうだな"
+  ],
+  "phone.cheer_bad": [
+   "励ましはいい。聞いてくれればそれで十分だ"
+  ],
+  "phone.empathy_good": [
+   "ありがとう。わかってもらえると、楽になる"
+  ],
+  "phone.empathy_neutral": [
+   "ああ"
+  ],
+  "phone.empathy_bad": [
+   "本当にそう思ってるか？"
+  ],
+  "face.kaburi_yield": [
+   "いいぞ、先に言ってくれ"
+  ],
+  "face.kaburi_drop": [
+   "いや、なんでもない。続けてくれ"
+  ],
+  "face.kaburi_both": [
+   "お、かぶったな。じゃあ{fp}から言おう"
   ]
  }
 }

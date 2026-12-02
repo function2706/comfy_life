@@ -4532,6 +4532,33 @@
   ],
   "phone.ask_after": [
    "ちゃんと帰れたか？ 今日はありがとう"
+  ],
+  "phone.cheer_good": [
+   "そうだね。うん、切り替えて次を考える"
+  ],
+  "phone.cheer_neutral": [
+   "うん、そうだね"
+  ],
+  "phone.cheer_bad": [
+   "励ましはいいの。ちょっと聞いてほしかっただけ"
+  ],
+  "phone.empathy_good": [
+   "ありがとう。わかってもらえると、それだけで違う"
+  ],
+  "phone.empathy_neutral": [
+   "そうなんだよね"
+  ],
+  "phone.empathy_bad": [
+   "ほんとにそう思ってる？"
+  ],
+  "face.kaburi_yield": [
+   "いいよ、先に言って"
+  ],
+  "face.kaburi_drop": [
+   "ううん、あとで話す。続けて"
+  ],
+  "face.kaburi_both": [
+   "あ、かぶったね。じゃあ{fp}から言うね"
   ]
  }
 }
