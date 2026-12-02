@@ -4638,6 +4638,81 @@
   ],
   "face.back_miss": [
    "……してない"
+  ],
+  "ask.money_plain": [
+   "……{tell}。なんとかする"
+  ],
+  "ask.money_vague": [
+   "いろいろ。……平気"
+  ],
+  "ask.money_fine": [
+   "……ふつう"
+  ],
+  "ask.work": [
+   "{job}。……まあ、好き"
+  ],
+  "ask.like": [
+   "{genre}が、好き"
+  ],
+  "ask.like_none": [
+   "……すぐには、出てこない"
+  ],
+  "ask.family": [
+   "{who}？ 元気"
+  ],
+  "ask.family_none": [
+   "前に話した。それだけ"
+  ],
+  "ask.shallow": [
+   "……まだ、言いたくない"
+  ],
+  "ask.much": [
+   "今日、聞きすぎ"
+  ],
+  "lend.take": [
+   "……いいの？ ありがと。返す"
+  ],
+  "lend.refuse": [
+   "いい。……借りない"
+  ],
+  "lend.fine": [
+   "困ってない。……ありがと"
+  ],
+  "borrow.yes": [
+   "いいよ。返してね"
+  ],
+  "borrow.no": [
+   "ごめん。貸し借りは、しない"
+  ],
+  "borrow.cant": [
+   "……ごめん。{fp}も、ない"
+  ],
+  "repay.ok": [
+   "あ。……今、返す"
+  ],
+  "repay.wait": [
+   "……ごめん。もう少し、待って"
+  ],
+  "repay.much": [
+   "……わかってる"
+  ],
+  "repay.self": [
+   "この前の、返す。……ありがと"
+  ],
+  "phone.back_ok": [
+   "……覚えてたんだ"
+  ],
+  "phone.back_miss": [
+   "……してない"
+  ],
+  "phone.kaburi_yield": [
+   "……どうぞ"
+  ],
+  "phone.kaburi_drop": [
+   "……なんでもない"
+  ],
+  "phone.kaburi_both": [
+   "……あ、ごめん。どうぞ"
   ]
  }
 }
