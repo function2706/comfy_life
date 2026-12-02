@@ -40,6 +40,9 @@ def expire(app, cid, st):
         for k in ("t0", "arr"):
             tr[k] -= 6 * 3600
     app.tick(cid)
+    if (st.get("approach") or {}).get("id") == "leave_door_meet":     # 時間が来て「じゃあ, 帰るね」(A71): 返事がないまま待ちが過ぎた
+        st["override"]["until"] = time.time() - 1
+        app.tick(cid)
 
 
 def main():

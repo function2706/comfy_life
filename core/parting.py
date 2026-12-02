@@ -70,6 +70,7 @@ SCENE = {"leave.stay": "相手から早めに帰ると言い出して, 引き止
          "leave.timeup_visit": "相手の家にあなたが来ていて, 時間が来たのであなたを帰す (機嫌がいい)",
          "leave.timeup_visit_flat": "相手の家にあなたが来ていて, 時間が来たのであなたを帰す (機嫌はふつう以下)"}
 TIME_AP = {"meet": "leave_time", "guest": "leave_time_guest", "visit": "leave_time_visit"}
+DOOR_AP = {"meet": "leave_door_meet", "guest": "leave_door_guest", "visit": "leave_door_visit"}     # 時間が来て「じゃあ, 帰るね」(A71. core/aim.py)
 
 
 class Parting:
@@ -258,29 +259,35 @@ class Parting:
         p = st["params"]
         ov = st.get("override") or {}
         hw = self._at_home(char, st, now)
-        if a["id"] in TIME_AP.values():     # お出かけ / 家にいられる時間: いまの気持ち (いたい見込み) しだい. 延ばすたびに応じにくい
+        if a["id"] in TIME_AP.values() or a["id"] in DOOR_AP.values():     # お出かけ / 家にいられる時間: いまの気持ち (いたい見込み) しだい. 延ばすたびに応じにくい
             why = "time"
-            pr = self.want(char, st, self.cut_action(cid), now) * 0.5 ** int((hw or ov).get("more", 0))
+            r = hw or ov
+            pr = self.want(char, st, self.cut_action(cid), now) * 0.5 ** int(r.get("more", 0))
+            kind = r.get("mode") or "meet"
+            if app.aim.cap(char, r, kind, now + 3600, now) - now < 15 * 60:
+                pr = None                       # 次の予定がある (A71): 延ばせない
         else:
             why = (st.get("cut") or {}).get("why") or a["id"].replace("leave_", "")
             pr = CUT_STAY.get(why, 0.3) + (p.get("affection", 50) - 50) / 150.0 + 0.15 * app.attach.factor(char, st, "dependence")
-        stay = random.random() < max(0.03, min(0.8, pr))
+        stay = pr is not None and random.random() < max(0.03, min(0.8, pr))
         st["approach"] = None
         app.presence.touch(now)
         st["last_interaction"] = now
         st["ap_quiet_until"] = now + 30 * 60
-        app.trace.add("parting", "切り上げを引き止めた: %s" % ("応じた" if stay else "それでも帰る"), cid, now, why=why, chance=round(pr, 2))
+        app.trace.add("parting", "切り上げを引き止めた: %s" % ("応じた" if stay else "それでも帰る"), cid, now, why=why, chance=None if pr is None else round(pr, 2))
         if stay:
             st.pop("part_her", None)
             if why == "time" and hw:
-                hw["until"] = max(float(hw.get("until", now)), now) + END_MORE
+                hw["until"] = app.aim.cap(char, hw, hw["mode"], max(float(hw.get("until", now)), now) + END_MORE, now)
                 hw["more"] = int(hw.get("more", 0)) + 1
+                hw.pop("door", None)
                 app.bonds.save()
                 if (st.get("override") or {}).get("activity") == "guest":
                     st["override"]["until"] = hw["until"]
             elif why == "time" and ov.get("outing"):
-                ov["until"] = max(float(ov.get("until", now)), now) + END_MORE
+                ov["until"] = app.aim.cap(char, ov, "meet", max(float(ov.get("until", now)), now) + END_MORE, now)
                 ov["more"] = int(ov.get("more", 0)) + 1
+                ov.pop("door", None)
             deltas = app.apply_effects(st, app.trait_effects(char, {"mood": -1, "stress": 2} if why in ("tired", "sleepy", "sick", "mood") else {"mood": -1}))
             e = app.presence._entry(char, st, now, a, "stay", self.cut_line(char, "leave.stay"), deltas, None, gen=False)
             app.save_state(cid)
@@ -321,7 +328,7 @@ class Parting:
         """お出かけ / 家にいられる時間が近い: 相手から一度だけ「そろそろ帰る？」. 言い出したら記録を返す."""
         app = self.app
         ov = self._meeting_out(char, st, now) or self._at_home(char, st, now)
-        if not ov or ov.get("arrive"):
+        if not ov or ov.get("arrive") or ov.get("door"):     # 玄関で「帰るね」を言ったあと (A71) は言い直さない
             return None
         left = float(ov["until"]) - now
         if left <= 0 or left > END_WARN or float(ov.get("warned", 0)) == float(ov["until"]):
@@ -343,8 +350,8 @@ class Parting:
     def timeup(self, char, st, ov, now):
         """お出かけの時間が来た: 別れの一言を残す (このあと bonds.sync で解散して, 出かけた先から家へ). 記録を返す."""
         app = self.app
-        if (st.get("approach") or {}).get("id") in TIME_AP.values():
-            st["approach"] = None               # 「そろそろ帰る？」に返事がないまま時間が来た
+        if (st.get("approach") or {}).get("id") in list(TIME_AP.values()) + list(DOOR_AP.values()):
+            st["approach"] = None               # 「そろそろ帰る？」/ 玄関の「帰るね」に返事がないまま時間が来た
         w = app.bonds.with_rec()
         mode = (w or {}).get("mode") if (w or {}).get("cid") == char["id"] else None
         if mode in ("guest", "visit"):          # 家にいられる時間が来た (12/01)

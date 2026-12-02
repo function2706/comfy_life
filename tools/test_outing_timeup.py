@@ -120,6 +120,9 @@ def main():
                 ov["until"] = time.time() + 300
                 app.parting.end_live(char, st, time.time())
                 ov["until"] = time.time() - 1
+                app.tick(cid, time.time())       # 時間が来た: まず「じゃあ, 帰るね」(A71)
+                assert B.mode(cid) == "meet" and (st.get("approach") or {}).get("id") == "leave_door_meet", st.get("approach")
+                st["override"]["until"] = time.time() - 1      # 返事がないまま待ちが過ぎた
                 app.tick(cid, time.time())
                 assert B.mode(cid) is None and not st.get("approach"), (B.mode(cid), st.get("approach"))
                 e = last_entry()

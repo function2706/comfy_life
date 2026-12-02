@@ -151,12 +151,16 @@ def main():
         app.act("ask_visit")
         assert B.stage("hina") == "visit"
         app.act("visit_home", opts=APPT)
-        assert B.mode("hina") == "visit" and not app.person_view()["available"]["cook"]["ok"], "相手の家ではお客 (料理はしない)"
+        # 相手の家ではお客 (お風呂など家主のことはしない. 料理は 1.9.0 から台所を借りて作れる)
+        assert B.mode("hina") == "visit" and not app.person_view()["available"]["bath"]["ok"], "相手の家ではお客 (お風呂は借りない)"
         app.act("leave_visit")
         assert B.mode("hina") is None
         st["cooldowns"] = {}
         app.act("visit_home", opts=APPT)
         B.wrec()["with"]["until"] = time.time() - 1
+        app.tick("hina")                 # 時間が来た: まず玄関で「帰るね」(A71)
+        assert B.mode("hina") == "visit" and (st.get("approach") or {}).get("id") == "leave_door_visit", st.get("approach")
+        B.wrec()["with"]["until"] = time.time() - 1      # 返事がないまま
         app.tick("hina")
         assert B.mode("hina") is None, "遊びに来ていた時間が過ぎたら帰る"
         print("visit: OK")

@@ -32,6 +32,7 @@ from . import visit as visit_mod
 from . import care as care_mod
 from . import stay as stay_mod
 from . import parting as parting_mod
+from . import aim as aim_mod
 from . import phonetalk as phonetalk_mod
 from . import facetalk as facetalk_mod
 from . import ring as ring_mod
@@ -246,6 +247,7 @@ class App:
         self.forfeit = forfeit_mod.Forfeit(self)          # 罰ゲームと勝負の形 (約束になった罰・券・一日の禁止)
         self.parting = parting_mod.Parting(self)         # 別れぎわ: 相手が応じるか (引き止める・名残惜しい)
         self.stay = stay_mod.Stay(self)                  # お泊り (相手の家に泊まる・あなたの家に泊める)
+        self.aim = aim_mod.Aim(self)                     # いられる時間のつもり (隠す・聞く・引き止める・玄関. A71)
         self.care = care_mod.Care(self)                  # 相手が体調を崩す (風邪) と, 看病に呼ぶか
         self.athome = visit_mod.Visit(self)              # 相手の家にいるとき (お客としてできること・頼まれごとの手伝い)
         self.market = market_mod.Market(self)
@@ -1268,9 +1270,12 @@ class App:
             self._outing_arrived(char, st, ov, now)       # 一緒に移動して行き先に着いた: そこでの反応と絵
             changed = True
         if ov and ov.get("until", 0) <= now and st.get("override") is ov:      # 着いて置き換わった (来客) なら, そちらは残す
-            if self.parting._meeting_out(char, st, now) is ov:
-                self.parting.timeup(char, st, ov, now)     # 外で会っていたお出かけの時間が来た: 別れの一言 (このあと sync で解散)
-            st["override"] = None
+            if self.parting._meeting_out(char, st, now) is ov and self.aim.door(char, st, ov, "meet", now):
+                pass                                      # 時間が来た: 「じゃあ, 帰るね」を出して少し待つ (A71)
+            else:
+                if self.parting._meeting_out(char, st, now) is ov:
+                    self.parting.timeup(char, st, ov, now)     # 外で会っていたお出かけの時間が来た: 別れの一言 (このあと sync で解散)
+                st["override"] = None
             changed = True
         w = self.bonds.with_rec() or {}
         if not st.get("override") and self.guest_here(cid) and not (w.get("left_t") or w.get("stay") or w.get("help")) \
@@ -2118,6 +2123,8 @@ class App:
             if a.get("override") and not r.get("override"):
                 ov = dict(a["override"])
                 ov["until"] = now + float(ov.get("minutes", 30)) * 60
+                if ov.get("outing"):      # お出かけ先の時間: 行き先の長さをもとに, 相手の事情で決める (A71. 見せない)
+                    ov["until"], ov["aim"] = self.aim.decide(char, st, "meet", float(ov.get("minutes", 30)) * 60, now)
                 ov["from_action"] = aid
                 if ov.get("outing"):        # お出かけの行き先 (表の id). 選べるものは places から
                     pl = opts.get("place") if opts.get("place") in (a.get("places") or []) else ov.get("place")
@@ -3988,6 +3995,7 @@ class App:
                     if oid in company:
                         self.parting.cut_live(self.chars[oid], ost, now)     # 相手から早めに帰ると言い出す (A41・S34)
                         self.parting.end_live(self.chars[oid], ost, now)     # お出かけの時間が近い: 「そろそろ帰る？」
+                        self.aim.drift(self.chars[oid], ost, now)            # いられる時間のつもりが揺れる (A71)
             company = self.bonds.company(now)
             tid = self.target(cid)
             dt = datetime.fromtimestamp(now)
@@ -4470,7 +4478,10 @@ class App:
         return {"character": cid, "name": char.get("name", ""),
                 "params": {k: round(v, 1) for k, v in st["params"].items()},
                 "scene": {k: scene[k] for k in ("activity", "label", "location", "away", "asleep", "busy", "source")},
-                "override_until": scene.get("until"),
+                # 過ごし方の残り (映画など) だけ. 来ている・お出かけ・お泊りの, いられる時間は見せない (A71)
+                "override_until": None if (st.get("override") or {}).get("outing") or scene.get("activity") in ("guest", "host", "stay")
+                or (st.get("override") or {}).get("activity") in ("guest", "host") else scene.get("until"),
+                "aim": self.aim.view(cid, now),
                 "tags": [{"param": t["param"], "label": t["label"]} for t in self.active_tags(ctx)],
                 "available": self.available(char, st, dt), "absent": ctx["absent"], "trip": self.trip_view(st, dt.timestamp()),
                 "dress": self._dress_view(char, st, scene, ctx), "wardrobe": self.wardrobe.owned(char),

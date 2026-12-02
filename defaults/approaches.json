@@ -436,5 +436,26 @@
   "accept": {"label": "うん、帰るね", "action": "leave_visit", "text": ""},
   "later": {"label": "もう少しいていい？", "text": ""},
   "ignore": {"effects": {"mood": -1}}
+ },
+ {
+  "id": "leave_door_guest", "forced": true, "leave": true, "label": "帰るところ", "icon": "🚪", "when": "", "weight": 1, "cooldown_h": 0, "wait_minutes": 5,
+  "text": "じゃあ、そろそろ帰りますね。今日はありがとうございました。", "pos": "standing at entrance, putting on shoes, smile, looking at viewer, indoors", "neg": "",
+  "accept": {"label": "うん、送るよ", "action": "see_off", "text": ""},
+  "later": {"label": "もう少しいて", "text": ""},
+  "ignore": {"effects": {}, "text": "（返事がないので、{name}は靴を履いた）"}
+ },
+ {
+  "id": "leave_door_visit", "forced": true, "leave": true, "label": "帰る時間", "icon": "🚪", "when": "", "weight": 1, "cooldown_h": 0, "wait_minutes": 5,
+  "text": "じゃあ、今日はこのへんで。また来てくださいね。", "pos": "standing at entrance, smile, waving, looking at viewer, indoors", "neg": "",
+  "accept": {"label": "うん、帰るね", "action": "leave_visit", "text": ""},
+  "later": {"label": "もう少しいていい？", "text": ""},
+  "ignore": {"effects": {}, "text": "（返事がないので、{name}は玄関まで見送りに出た）"}
+ },
+ {
+  "id": "leave_door_meet", "forced": true, "leave": true, "label": "帰るところ", "icon": "👋", "when": "", "weight": 1, "cooldown_h": 0, "wait_minutes": 5,
+  "text": "じゃあ、今日はこのへんで帰りますね。楽しかったです。", "pos": "smile, waving, looking at viewer, outdoors", "neg": "",
+  "accept": {"label": "うん、またね", "action": "go_home", "text": ""},
+  "later": {"label": "もう少しいて", "text": ""},
+  "ignore": {"effects": {}, "text": "（返事がないので、{name}は手を振って歩き出した）"}
  }
 ]

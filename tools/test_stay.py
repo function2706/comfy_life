@@ -75,13 +75,13 @@ def main():
         except ValueError:
             pass
 
-        # ---- 3. 泊まる: 朝 9:30 まで一緒. 寝ても別れない. 相手も寝る時間には寝ている
+        # ---- 3. 泊まる: 翌朝まで一緒 (朝の時刻は相手の起きる時刻から. A71). 寝ても別れない. 相手も寝る時間には寝ている
         while True:
             fresh()
             if S.ask(cid, night)["stay"]:
                 break
         w = B.with_rec()
-        assert datetime.fromtimestamp(w["until"]).hour == 9 and w["until"] > night
+        assert 5 <= datetime.fromtimestamp(w["until"]).hour <= 13 and w["until"] - night > 6 * 3600, datetime.fromtimestamp(w["until"])
         app.phase_at = lambda dt: {"id": "night", "label": "夜", "pos": "", "neg": ""}
         app.act("go_sleep", cid)
         del app.phase_at

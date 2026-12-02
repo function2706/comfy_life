@@ -83,7 +83,8 @@ class Stay:
         app = self.app
         w["stay"] = {"t": now}
         w.pop("stay_offer", None)
-        w["until"] = max(float(w.get("until", 0)), self.morning(now))
+        w["until"] = max(float(w.get("until", 0)), self.app.aim.morning(char, self.app.state(char["id"]), now))     # 起きる時刻と朝の予定から (A71)
+        w.pop("door", None)
         app.bonds.save()
         st = app.state(char["id"])
         if (st.get("override") or {}).get("activity") == "guest":
@@ -196,8 +197,7 @@ class Stay:
             return None
         now = now or time.time()
         return {"mode": w["mode"], "staying": bool(w.get("stay")), "offered": bool(w.get("stay_offer")),
-                "can_ask": not w.get("stay") and not w.get("stay_asked") and not w.get("helping") and night(datetime.fromtimestamp(now)),
-                "until": w.get("until")}
+                "can_ask": not w.get("stay") and not w.get("stay_asked") and not w.get("helping") and night(datetime.fromtimestamp(now))}
 
     def line(self, char, key):
         app = self.app

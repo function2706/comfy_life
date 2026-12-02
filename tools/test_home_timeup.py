@@ -135,6 +135,12 @@ def main():
                 w["until"] = time.time() - 1
                 if mode == "guest":
                     st["override"]["until"] = w["until"]
+                app.tick(cid, time.time())       # 時間が来た: まず玄関で「帰るね」(A71)
+                door = "leave_door_" + mode
+                assert B.mode(cid) == mode and (st.get("approach") or {}).get("id") == door, (B.mode(cid), st.get("approach"))
+                w["until"] = time.time() - 1     # 返事がないまま待ちが過ぎた
+                if mode == "guest":
+                    st["override"]["until"] = w["until"]
                 app.tick(cid, time.time())
                 assert B.mode(cid) is None and not st.get("approach"), (B.mode(cid), st.get("approach"))
                 e = last_entry()

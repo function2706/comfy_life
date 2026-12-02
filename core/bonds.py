@@ -232,7 +232,11 @@ class Bonds:
         b = prev.get("base") if prev.get("mode") == "meet" and prev.get("cid") == cid else None
         w = {"cid": cid, "mode": mode, "t": now}
         if mode in ("visit", "guest"):
-            w["until"] = now + float(self.cfg()["visit_hours"]) * 3600
+            if hasattr(self.app, "aim") and cid in self.app.chars:     # 相手の事情で決める (A71. 見せない)
+                w["until"], w["aim"] = self.app.aim.decide(self.app.chars[cid], self.app.state(cid), mode,
+                                                           float(self.cfg()["visit_hours"]) * 3600, now)
+            else:
+                w["until"] = now + float(self.cfg()["visit_hours"]) * 3600
         back = bool(b and b.get("mode") == mode)
         if back:                                    # 出た家に二人で戻った: その家での約束ごとを戻す
             for k in self.CARRY:
@@ -350,6 +354,8 @@ class Bonds:
         if w["mode"] == "guest" and w.get("left_t"):    # 家に残して出かけている (留守番. core/home.py)
             return bool(self.app.home.wait_check(cid, st, now)) and not self.with_rec()
         if w["mode"] in ("visit", "guest") and now >= w.get("until", 0):
+            if self.app.parting._at_home(self.app.chars[cid], st, now) and self.app.aim.door(self.app.chars[cid], st, w, w["mode"], now):
+                return False                    # 時間が来た: 玄関で「じゃあ, 帰るね」を出して少し待つ (A71)
             if self.app.parting._at_home(self.app.chars[cid], st, now):
                 self.app.parting.timeup(self.app.chars[cid], st, ov or {}, now)     # 別れの一言を残す (以前は黙って消えた. 12/01)
             self.end()

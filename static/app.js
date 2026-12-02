@@ -1314,6 +1314,7 @@ function renderCommands() {
   if (dn && dn.with === (t.character || t.id)) out.push(dineCard(dn));
   if (t.visit) out.push(visitCard(t.visit));
   if (t.stay && (t.stay.staying || t.stay.offered || t.stay.can_ask)) out.push(stayCard(t.stay));
+  if (t.aim) out.push(aimCard(t.aim));
   if (t.askhelp) out.push(askHelpCard(t.askhelp));
   if (t.shopgift) out.push(h('div', { class: 'cat' }, h('div', { class: 'cat-title' }, `${t.shopgift.label}で`),
     h('div', { class: 'cmds' }, h('button', { class: 'cmd', disabled: S.busy, title: 'この店で売っているものを、その場で買って渡します（払うのはあなた。いらなければ買う前に断られます）',
@@ -1371,10 +1372,25 @@ function stayCard(s) {
   const btn = (ic, label, fn) => h('button', { class: 'cmd', disabled: S.busy, onclick: fn }, h('span', { class: 'ic' }, ic), h('span', {}, label));
   return h('div', { class: 'cat' },
     h('div', { class: 'cat-title' }, '🌙 お泊り'),
-    s.staying ? h('div', { class: 'muted small' }, `${guest ? '泊まっていきます' : '泊めてもらいます'}（朝 ${hhmm(s.until)} まで）。寝ても別れたことにはなりません`) : '',
+    s.staying ? h('div', { class: 'muted small' }, `${guest ? '泊まっていきます' : '泊めてもらいます'}。寝ても別れたことにはなりません（朝、何時までいるかは聞けば分かります）`) : '',
     s.offered ? h('div', { class: 'cmds' }, btn('🌙', guest ? '泊まっていっていいよ' : '泊まっていく', () => go('/api/stay/answer', { yes: true })),
       btn('🚪', guest ? '今日は送っていく' : '今日は帰る', () => go('/api/stay/answer', { yes: false })))
       : s.can_ask ? h('div', { class: 'cmds' }, btn('🌙', guest ? '泊まっていく？' : '泊まっていってもいい？', () => go('/api/stay/ask'))) : '');
+}
+
+// いられる時間 (A71): 時間は画面に出さない. 聞けば答える (時刻・ぼかす・決めてない). 「もう少しいて」はいつでも (応じるかは相手しだい)
+function aimCard(m) {
+  const go = async (path) => {
+    if (S.busy) return;
+    S.busy = true;
+    try { handleActResult(await api(path, withT({}))); } catch (e) { toast(e.message, 'err'); }
+    finally { S.busy = false; await refresh(); }
+  };
+  const btn = (ic, label, fn) => h('button', { class: 'cmd', disabled: S.busy, onclick: fn }, h('span', { class: 'ic' }, ic), h('span', {}, label));
+  return h('div', { class: 'cat' },
+    h('div', { class: 'cat-title' }, '🕰 時間'),
+    h('div', { class: 'cmds' }, btn('🕰', '何時までいられる？', () => go('/api/aim/ask')),
+      m.can_more ? btn('🫶', 'もう少しいて', () => go('/api/aim/more')) : ''));
 }
 
 // 相手の家にいるとき: 頼まれごとの手伝い (始める / ひと休み / 切り上げる). お客の立場でできないコマンドは, 下の一覧で選べない
