@@ -125,6 +125,8 @@ def main():
                 A.rec(char, st)["devotion"] = random.uniform(20, 80)
                 got.add(not app.act("ask_cook", cid).get("refused"))
                 stock()
+                if len(got) == 2:                      # 両方出たら, その性格は固定されていない (40 回まで回さない)
+                    break
             if len(got) < 2:
                 fixed.append(pid)
         char.clear()
