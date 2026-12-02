@@ -22,6 +22,7 @@ from datetime import datetime
 
 from . import bonds as bonds_mod
 from . import season as season_mod
+from . import traitvar as traitvar_mod
 from . import activity as activity_mod
 from . import remote as remote_mod
 from . import push as push_mod
@@ -1493,8 +1494,20 @@ class App:
         return random.choice(texts) if texts else None
 
     def traits(self, char):
-        """性格プリセットの傾向 (パラメータの動きやすさ・話しかけてくる多さなど)."""
-        return (self.personas.get(char.get("persona_id") or "") or {}).get("traits") or {}
+        """性格プリセットの傾向 (パラメータの動きやすさ・話しかけてくる多さなど) × キャラごとの小さな揺れ (A60. core/traitvar.py).
+        揺れを掛けたものはキャラごとに覚えておく (性格・プリセットの中身が替われば作り直す)."""
+        tr = (self.personas.get(char.get("persona_id") or "") or {}).get("traits") or {}
+        cid = char.get("id") or ""
+        if not (traitvar_mod.ON and cid and tr):
+            return tr
+        wd = self.__dict__.get("_traits_w")
+        if wd is None or wd[0] is not self.personas:          # 揺れの幅は性格どうしの幅から (性格を読み直したら数え直す)
+            wd = self._traits_w = (self.personas, traitvar_mod.widths(self.personas))
+        cache = self.__dict__.setdefault("_traits_var", {})
+        hit = cache.get(cid)
+        if hit is None or hit[0] is not tr or hit[1] is not wd:
+            hit = cache[cid] = (tr, wd, traitvar_mod.vary(cid, tr, wd[1]))
+        return hit[2]
 
     def trait_effects(self, char, eff):
         """性格による効き目の違い: うれしい方向は gain, つらい方向は hurt の倍率をかける."""

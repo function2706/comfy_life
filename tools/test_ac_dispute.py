@@ -47,8 +47,7 @@ def main():
                 tr["approach"] = approach
             app.traits = lambda c, tr=tr: tr
 
-        # ---- 1. 好みの室温の向きと幅・合わない度合いの符号 (キャラごとの揺れ ±15% はこのテストでは外して, 性格の値どおりに)
-        season._jitter = lambda cid, k: 1.0
+        # ---- 1. 好みの室温の向きと幅・合わない度合いの符号 (性格の値は with_sense で差し替える. キャラごとの揺れは掛からない)
         for t in (33, 30, 5, 0):
             with_sense(1.3, 0.9)
             hot_p = season.pref_room(app, char, t)

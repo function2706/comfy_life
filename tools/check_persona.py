@@ -6,6 +6,7 @@
 - 置換文字 {..} は元のセリフにあるもの + 共通のもの ({call} {name} {player} {location} {activity_label} {time}) だけか
 - 元がナレーション（（…））/ 📱メッセージなら, 同じ書式か
 - 空のセリフ・長すぎるセリフがないか
+- 性格の値のキャラごとの揺れ (A60. core/traitvar.py) の一覧: 値ごとの性格どうしの幅と揺れの幅 (片側. 幅の 1/3 未満か)
 """
 import glob
 import io
@@ -77,7 +78,26 @@ def main():
         for w in warns[:5]:
             print("  △", w)
         bad += bool(errs)
+    if not sys.argv[1:]:
+        bad += spread([json.load(io.open(f, encoding="utf-8")) for f in files])
     sys.exit(1 if bad else 0)
+
+
+def spread(personas):
+    """性格の値ごとの, 性格どうしの幅と, キャラごとの揺れの幅 (いちばん大きい値での片側)."""
+    from core import traitvar as TV
+    wd = TV.widths({str(i): p for i, p in enumerate(personas)})
+    bad = 0
+    print("\n性格の値の揺れ (値: 性格どうしの幅 / 揺れの幅 片側の最大 / 比):")
+    for k in sorted(wd):
+        top, _, sub = k.partition(".")
+        vs = [((p.get("traits") or {}).get(top) or {}).get(sub) if sub else (p.get("traits") or {}).get(top) for p in personas]
+        vs = [v for v in vs if isinstance(v, (int, float)) and not isinstance(v, bool)]
+        a = max((TV.amp(k, v, wd[k]) for v in vs), default=0.0)
+        ng = wd[k] > 0 and a >= wd[k] / 3
+        bad += ng
+        print("  %-20s %7.3f / %6.3f / %s%s" % (k, wd[k], a, "%.2f" % (a / wd[k]) if wd[k] else "-", "  ✗ 1/3 以上" if ng else ""))
+    return bad
 
 
 if __name__ == "__main__":

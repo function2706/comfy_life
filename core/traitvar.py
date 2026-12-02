@@ -1,0 +1,94 @@
+"""性格の値の個体差 (A60): 同じ性格でも, キャラごとに少しだけ違う.
+
+揺れはキャラの id と値の名前から決まる (起動し直しても同じ. セーブには持たない).
+大きな個性は性格で, 揺れは「同じ性格でも少し違う」程度. 揺れの幅 (片側) は, その値の性格どうしの幅
+(全性格の最小〜最大. rate・gain などの中身を持たない性格は既定の 1 / drift は 0 として数える) から決め, 幅の 1/3 未満にする:
+- 倍率の値 (1 がふつう. rate・gain・hurt・drift_speed の中身, approach・jealousy・heat など) と 0〜1 の値 (carer・punctual など):
+  掛け算. 幅は ±8% と 性格どうしの幅の 1/4 の小さい方 (0〜1 の値は 1 を超えない)
+- 符号のある値 (caution・neat・modesty・money・play と drift の中身): 足し算. 幅は性格どうしの幅の 7% (neat なら ±1 ほど)
+- chrono は揺らさない (寝起きの人ごとのずれは lifetype が自前で持つ. 二重にしない)
+揺れは 0 のまわりに寄る (標準偏差は幅の半分) ので, 隣り合う性格の並びはほとんど入れ替わらない.
+
+ON: テストでは testclock.fix_noon が切る (多くのテストが性格の値ちょうどで確かめるため. 揺れそのものは tools/test_traitvar.py で).
+"""
+import random
+
+ON = True
+MULT = 0.08                 # 倍率の値の揺れ (片側の上限)
+MULT_W = 0.25               # 倍率の値の揺れは, 性格どうしの幅のこれ以下
+SIGNED_W = 0.07             # 符号のある値の揺れ (性格どうしの幅に対して)
+SIGNED = {"caution", "neat", "modesty", "money", "play"}
+UNIT = {"carer", "greed", "punctual", "pride"}      # 0〜1 の値
+SKIP = {"chrono"}
+LIMIT = {"play": (-1.0, 1.0)}
+SUB_DEFAULT = {"drift": 0.0}                         # 中身を持たない性格の値 (ほかの rate・gain・hurt・drift_speed は 1)
+
+
+def _num(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def unit(cid, key):
+    """キャラ cid の値 key の揺れ (−1〜1. 0 のまわりに寄る). 毎回同じ."""
+    return max(-1.0, min(1.0, random.Random("tr:%s:%s" % (cid, key)).gauss(0, 0.5)))
+
+
+def widths(personas):
+    """値ごとの性格どうしの幅 {"approach": 1.3, "rate.boredom": 0.8, ...}."""
+    trs = [(p or {}).get("traits") or {} for p in (personas or {}).values()]
+    trs = [t for t in trs if t]
+    keys = set()
+    for t in trs:
+        for k, v in t.items():
+            if isinstance(v, dict):
+                keys.update((k, k2) for k2, v2 in v.items() if _num(v2))
+            elif _num(v):
+                keys.add((k, None))
+    out = {}
+    for k, k2 in keys:
+        if k2 is None:
+            vs = [float(t[k]) for t in trs if _num(t.get(k))]
+        else:
+            d = SUB_DEFAULT.get(k, 1.0)
+            vs = [float(((t.get(k) or {}) if isinstance(t.get(k), dict) else {}).get(k2, d)) for t in trs]
+        out[k if k2 is None else k + "." + k2] = max(vs) - min(vs) if vs else 0.0
+    return out
+
+
+def amp(key, v, width):
+    """値 key (いまの値 v・性格どうしの幅 width) の片側の揺れの幅."""
+    top = key.split(".")[0]
+    if top in SKIP:
+        return 0.0
+    if key in SIGNED or top == "drift":
+        return SIGNED_W * width
+    a = MULT * abs(float(v))
+    return min(a, MULT_W * width) if width > 0 else a
+
+
+def _one(cid, key, v, width):
+    if not _num(v):
+        return v
+    a = amp(key, v, width)
+    if not a:
+        return v
+    out = float(v) + a * unit(cid, key)
+    lo, hi = LIMIT.get(key, (None, None))
+    if lo is not None:
+        out = max(lo, min(hi, out))
+    if key in UNIT:
+        out = max(0.0, min(1.0, out))
+    return round(out, 3)
+
+
+def vary(cid, tr, wd):
+    """性格の値 tr に, キャラ cid の揺れを掛けた新しい dict (tr は書き換えない). wd は widths(...) の結果."""
+    if not ON or not cid or not tr:
+        return tr
+    out = {}
+    for k, v in tr.items():
+        if isinstance(v, dict):
+            out[k] = {k2: _one(cid, k + "." + k2, v2, wd.get(k + "." + k2, 0.0)) for k2, v2 in v.items()}
+        else:
+            out[k] = _one(cid, k, v, wd.get(k, 0.0))
+    return out

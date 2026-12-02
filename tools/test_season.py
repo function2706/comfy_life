@@ -17,7 +17,7 @@ from datetime import date, datetime, timedelta
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
-from core import engine, market, outdoor, places as places_mod, season, store, wardrobe as W_mod  # noqa: E402
+from core import engine, market, outdoor, places as places_mod, season, store, traitvar, wardrobe as W_mod  # noqa: E402
 
 REAL_TEMP = season.temp
 
@@ -103,7 +103,9 @@ def main():
         weak, strong = mk("byoujaku"), mk("genki")
         sw, ss = season.sense(app, weak), season.sense(app, strong)
         assert sw["cold"] > ss["cold"] and sw["heat"] > ss["heat"] and sw["outdoorsy"] < ss["outdoorsy"], (sw, ss)
+        traitvar.ON = True               # キャラごとの揺れは性格の値と同じもの (A60. testclock は切っている)
         assert season.sense(app, mk("genki", "a")) != season.sense(app, mk("genki", "b")), "キャラごとの揺れ"
+        traitvar.ON = False
         assert all(0.5 < v < 1.8 for p in app.personas.values() for v in season.sense(app, mk(p["id"])).values())
         p = app.personas["genki"]
         store.save_persona(dict(p, traits={k: v for k, v in p["traits"].items() if k not in ("heat", "cold", "outdoorsy")}))

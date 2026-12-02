@@ -55,8 +55,6 @@ def main():
 
         # ---- 1. 体感の境目: 外はふつうの人で 8℃ 以下 cold・30℃ 以上 hot. 家の中は室温しだい (冷暖房を使えば出ない)
         dt = datetime(2026, 1, 15, 14)
-        jit = season._jitter
-        season._jitter = lambda c, k: 1.0          # キャラごとの揺れを止めて境目を見る
         res = {}
         for t in range(-5, 41):
             fixed(t)
@@ -74,7 +72,6 @@ def main():
         assert season.feel(cold_p, flat, dt) == "cold" and season.feel(app_flat, flat, dt) == ""
         fixed(29)
         assert season.feel(cold_p, flat, dt) == "hot" and season.feel(app_flat, flat, dt) == ""
-        season._jitter = jit
         print("体感の境目: OK (外 8℃ 以下 / 30℃ 以上. 家は冷暖房を使えば出ない)")
 
         # ---- 2. その日の極端さ: 最高気温で決まる. 一年のうち数週間ほど

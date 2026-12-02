@@ -256,15 +256,11 @@ def total(items):
 
 
 # ------------------------------------------------------------------ 暑がり・寒がり・外好き
-def _jitter(cid, k):
-    return 1.0 + 0.15 * max(-1.0, min(1.0, _g("tr:%s:%s" % (cid, k)) / 1.5))
-
-
 def sense(app, char):
-    """{heat 暑がり, cold 寒がり, outdoorsy 外好き}. 性格の値 (1 がふつう) × キャラごとの揺れ (±15%)."""
+    """{heat 暑がり, cold 寒がり, outdoorsy 外好き}. 性格の値 (1 がふつう). キャラごとの揺れは app.traits が掛けたもの
+    (A60. ほかの性格の値と同じ揺れ. ここで二重に掛けない)."""
     tr = app.traits(char) if app is not None else {}
-    cid = char.get("id", "")
-    return {k: round(float(tr.get(k, 1.0)) * _jitter(cid, k), 3) for k in ("heat", "cold", "outdoorsy")}
+    return {k: round(float(tr.get(k, 1.0)), 3) for k in ("heat", "cold", "outdoorsy")}
 
 
 def gap(app, char, w, t, inside=False):

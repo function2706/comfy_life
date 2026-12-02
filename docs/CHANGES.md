@@ -207,7 +207,7 @@
   - 消したもの: `App.task_fix_comp` / `lonely_comp` / `favor_redo_comp` / `appt_travel_comp` / `favor_office_comp` / `appoint_favor_comp` / `appoint_invite_comp` / `appoint_change_comp` / `task_marks_comp` / `_migrate_lonely_rule`、`Manners.rejudge_thanks` / `retro_contacts` / `settle_contacts` / `apology_count_comp`、`Earn.migrate_favors`（と `favor_offer` の `legacy`）、`Appoint.fix_night_favors`、`Offline.retro_missed_work`、`Stay.restore_lost` / `fix_tucked`、`Solo.rewrite_diaries`。それだけが使っていた定数・小さな関数も（`TOO_OFTEN_EFF`・`FAVOR_BY_LABEL` など。元から使われていなかった `Offline.AWAY_DO`・`appoint.DROP_WHYS` も）
   - 頼まれごとを「仕事として出かける」以前の形の残り（`_back_task` の頼まれごとの枝）も消した。いまは全部、相手の家での手伝い（`core/visit.py`）
   - 残したもの: 生活の型の移行（`lifetype.world_step`・`migrate_defs`。版 `V` を上げたときにまた使う・読み込んだキャラの定義にも当たる）。以前の払いで付いた `void` / `void_parts` の印を日記・話題が読む所（実機の記録に残っている）
-  - テスト: `test_settle`・`test_favor_office_comp` を消した（詳しい状態の確かめは `test_cheat_view` に分けた）。`test_favor_redo` は頼み直しの節を外して `test_favor_scene` に改名。`test_task_marks`・`test_lonely`・`test_appt_meet_place`・`test_appoint_thanks`・`test_appoint_change`・`test_reply_context`・`test_stay`・`test_stay_outing`・`test_offline_fallback`・`test_favor_appoint` から遡及の節を外した（ふだんの動きの確かめは残した）
+  - テスト: `test_settle`・`test_favor_office_comp` を消した（詳しい状態の確かめは `test_cheat_view` に分けた）。`test_favor_redo` は頼み直しの節を外して `test_favor_scene` に改名。`test_task_marks`・`test_lonely`・`test_appt_meet_place`・`test_appoint_thanks`・`test_appoint_change`・`test_reply_context`・`test_stay`・`test_stay_outing`・`test_offline_fallback`・`test_favor_appoint` から遡及の節を外した（ふだんの動きの確かめは残した）。`test_contacts` の連絡の精算の節は外し忘れていて落ちていたので、12/02 に外した
   - 設計書の開発の手順に「一度きりの処理は、実機に当たったのを確かめたら消してよい」を足した
   - 遡及: なし（当て終わったものを消しただけ。セーブは書き換えない）
 
@@ -444,6 +444,13 @@
   - テスト `tools/test_facetalk.py` に、朝から一緒に出かけた / 同居で一日家に / 朝別れて夜に会った / 短い × 対面・電話（別れた直後・時間がたった）× あなたのことを聞く・何もない一日 の 10 通り、一緒に見た出来事、時間の進みでの数え方と残す日数を足した
   - 遡及: しない（数え始めはこの版から。それまでの日は「一緒にいた時間なし」で今までどおり）
   - 性格別のセリフ: `face.ask_together`・`phone.ask_after` を 27 性格ぶん（54 行。`tools/add_lines_spent.py`）
+- 性格の値に個体差を持たせた（機能追加。S65 = A60。新しい `core/traitvar.py`）: 同じ性格の 2 人でも、値の動き方・効き目・話しかけ・嫉妬などが少しずつ違う
+  - 揺れはキャラの id と値の名前から決まる（起動し直しても同じ。セーブには持たない）。`App.traits` 1 か所で掛けるので、性格の値を使う所すべてに効く
+  - 性格が支配的なまま: 揺れの幅（片側）は、その値の性格どうしの幅から決める。倍率の値（`rate`・`gain`・`approach`・`jealousy` など）と 0〜1 の値は ±8% と幅の 1/4 の小さい方、符号のある値（`caution`・`neat`・`modesty`・`money`・`play`・`drift`）は幅の 7%（`neat` なら ±1 ほど）。どの値も幅の 1/3 未満（最大 0.25。`tools/check_persona.py` の終わりに一覧）。隣り合う性格は、差が揺れの幅以上ならまず入れ替わらない（全体で 4%。差が揺れの幅より小さい 0.05 刻みの所だけ 2〜3 割入れ替わる）
+  - `chrono`（朝型・夜型）は揺らさない（寝起きの人ごとのずれ ±30 分を `lifetype` が持っている）
+  - 季節の暑がり・寒がり・外好き（`season.sense`）が自前で掛けていた ±15% の揺れはやめ、ほかの値と同じ揺れに寄せた（暑がり・寒がりの幅は ±8% 前後に狭まる）
+  - テストの時計 `fix_noon` は揺れを切る（`traitvar.ON`。性格の値ちょうどで確かめるテストのため）。揺れそのものは新しい `tools/test_traitvar.py`
+  - 遡及: する（いまのキャラにも、id から決まる揺れが次の起動から効く。セーブは書き換えない。値の動き方が少し変わるだけで、一度に当てる処理は要らない）
 
 ## 1.8.0（2026-11-28）
 
