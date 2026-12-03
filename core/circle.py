@@ -125,6 +125,7 @@ TELL_SPAN = 30 * 3600                   # 会ってからこれだけのうち�
 TELL_P = {"message": 0.35, "talk": 0.5}     # 予定ごとに一度だけのくじ (最初に話す機会で)
 GRUMBLE_SPAN = 4 * 3600                 # 苦手な人と会ってから, 愚痴になりうる長さ (「さっきまで一緒だった」と言える間)
 GRUMBLE_P = 0.5
+PEER_TONE = {"warm": "warm", "plain": "plain", "uneasy": "uneasy"}   # 登録キャラの好意の帯 (peers.band) → 予定の効き目の tone
 HIDE_SHIFT = {"ex": 0.45, "suitor": 0.35}   # 誰といるの？ を はぐらかす方へずらす量 (段 3・4)
 
 # 段 3: 負の出来事と人の移り
@@ -152,7 +153,7 @@ TROUBLE_FX = {"pester": {"stress": 4, "mood": -2},          # + 5 × persist の
               "ex": {"loneliness": 6, "mood": -2}}
 CONFIDE_P = {"pester": 0.55, "ex_strained": 0.45, "ex": 0.2}
 CONFIDE_SPAN = 24 * 3600
-CONFIDE = ("grumble", "pester", "ex")   # 相談・愚痴の「話そう」の理由 (電話にしない. 聞けばストレスが下がる)
+CONFIDE = ("grumble", "pester", "ex", "fight")   # 相談・愚痴の「話そう」の理由 (電話にしない. 聞けばストレスが下がる)
 
 # 段 4: 恋愛
 INVITE_P = {"suitor": 0.45, "ex_warm": 0.35, "ex_plain": 0.1}     # 連絡が誘いになる
@@ -186,6 +187,11 @@ WAVE_MEAN = _wave_mean()
 
 def _day(t):
     return datetime.fromtimestamp(t).date().isoformat()
+
+
+def _peer(pid):
+    """予定の pid が登録キャラ (c:<id>. core/pairs.py) なら, その id."""
+    return pid[2:] if isinstance(pid, str) and pid.startswith("c:") else None
 
 
 class Circle:
@@ -303,6 +309,14 @@ class Circle:
         return out
 
     def person(self, char, st, pid):
+        b = _peer(pid)
+        if b:                                   # 登録キャラとの予定の相手 (core/pairs.py. A78): 記録は持たず, その場で作る
+            if b not in self.app.chars:
+                return None
+            from .peers import band
+            aff = self.app.relation(char.get("id"), b)["affinity"]
+            return {"pid": pid, "name": self.app.chars[b].get("name", b), "kind": "peer", "cid": b,
+                    "tone": PEER_TONE[band(aff)], "close": round(aff, 1), "haunt": []}
         return next((p for p in self.rec(char, st)["people"] if p["pid"] == pid), None)
 
     # ------------------------------------------------------------------ 予定
@@ -343,7 +357,7 @@ class Circle:
         if x["kind"] in ("meal", "drink", "work_after"):
             for k, v in MEAL_FX.items():
                 fx[k] = fx.get(k, 0) + v
-        who = "知り合い" if p.get("kind") in HIDE_KINDS or x["kind"] == "date" else KINDS.get(p.get("kind"), "知り合い")
+        who = "知り合い" if p.get("kind") in HIDE_KINDS or x["kind"] == "date" else             p.get("name", "知り合い") if p.get("kind") == "peer" else KINDS.get(p.get("kind"), "知り合い")
         return dict(base, activity="circle", label=pk["label"] % (who, loc), location=loc,
                     away=True, busy=False, asleep=False, outing=True, effects=fx, source="circle",
                     pos="sitting at %s, holding smartphone, casual outing" % ("table, restaurant" if x["kind"] != "hang" else "outdoors, town"),
@@ -363,9 +377,13 @@ class Circle:
             self._make_day(char, st, r, day, t)
             if r.get("partner") and self.events_on:
                 self._make_date(char, st, r, day, t)
+            if self.events_on and getattr(self.app, "pairs", None):
+                self.app.pairs.make_day(char, st, r, day, t)       # キャラどうしの予定 (core/pairs.py. A78)
         if self.events_on and r.get("d3", "") < _day(t):        # 段 3 の日締めは日に一度 (開き直し・追いつきで二重にしない)
             r["d3"] = _day(t)
             self._daily3(char, st, r, t)
+            if getattr(self.app, "pairs", None):
+                self.app.pairs.daily(char, st, t)   # キャラどうしの和解・初めの値へ寄る (core/pairs.py. A78)
             if getattr(self.app, "bind", None):
                 self.app.bind.daily(char, st, t)    # 縛られ続けて距離を置く (core/bind.py. A77)
 
@@ -534,6 +552,8 @@ class Circle:
         r = st.get("circle") or {}
         if x in r.get("plans") or []:
             r["plans"].remove(x)
+            if x.get("pair") and getattr(self.app, "pairs", None):
+                self.app.pairs.drop_twin(char, x, why)     # 登録キャラとの予定: 相手の写しも消す (core/pairs.py)
             trace = getattr(self.app, "trace", None)
             if trace:
                 trace.add("circle", "予定をやめた", char.get("id"), time.time(), at=x["t0"], pid=x["pid"], why=why)
@@ -552,6 +572,8 @@ class Circle:
         """予定にいる見込みの, 起きている時間に対する割合 (連絡の正規化に使う)."""
         hours = sum(sum(PLAN_KINDS[k]["hours"]) / 2.0 for k in ("meal", "hang")) / 2.0
         per_day = WEEK_RATE / 7.0 * max(0.5, min(1.6, float(self.app.traits(char).get("approach", 1))))
+        if getattr(self.app, "pairs", None):
+            per_day += self.app.pairs.week_of(char.get("id")) / 7.0     # キャラどうしの予定 (core/pairs.py)
         return min(0.3, per_day * hours / 16.0)
 
     def contact_f(self, char, st, t):
@@ -586,6 +608,8 @@ class Circle:
         p = self.person(char, st, pid)
         if not p or p["kind"] in HIDE_KINDS:
             return "知り合い"
+        if p["kind"] == "peer":
+            return p["name"]
         if p["kind"] == "family":
             return self.family_role(char, p)
         return "%sの%sさん" % (REL_WORD.get(p["kind"], "知り合い"), p["name"])
@@ -596,6 +620,10 @@ class Circle:
         if not p or p["kind"] in HIDE_KINDS:
             return None
         now = now or time.time()
+        if p["kind"] == "peer":                 # 登録キャラ: 知ったことは peers に (関係性タブの「ほかのキャラとの仲」)
+            if via == "decline":                # 約束があると聞いただけでは, 二人の仲は分からない
+                return None
+            return self.app.peers.learn(st, p["cid"], feel or self.app.peers.feel(char["id"], p["cid"]) or "plain", via, now)
         kn = self.rec(char, st).setdefault("known", {})
         k = kn.get(pid)
         if not k:
@@ -644,7 +672,10 @@ class Circle:
         if x["kind"] == "date" and (self.partner(char, st) or {}).get("secret"):
             return None                         # 隠している付き合いの相手とのデートは話さない
         uneasy = p["tone"] in ("uneasy", "strained")
-        self.learn(char, st, x["pid"], via, now, feel="uneasy" if uneasy else "warm" if p["tone"] == "warm" else None)
+        if p["kind"] == "peer":
+            self.learn(char, st, x["pid"], via, now, feel=self.app.peers.feel(char["id"], p["cid"]))
+        else:
+            self.learn(char, st, x["pid"], via, now, feel="uneasy" if uneasy else "warm" if p["tone"] == "warm" else None)
         trace = getattr(self.app, "trace", None)
         if trace:
             trace.add("circle", "会ったことを話した: %s" % p["name"], char.get("id"), now, via=via, tone=p["tone"])
@@ -697,7 +728,11 @@ class Circle:
         r = st.get("circle")
         if not r or not self.events_on or r.get("v") != V:
             return
-        for x in r["plans"]:
+        pairs = getattr(self.app, "pairs", None)
+        for x in list(r["plans"]):
+            if pairs and x.get("pair") and not x.get("go") and x["t0"] <= t1:
+                if pairs.check_start(char, st, x, t1):     # 二人とも行けるか (片方がふさがれば流れる. core/pairs.py)
+                    continue
             if not x.get("done") and x["t1"] <= t1:
                 x["done"] = True
                 self._after(char, st, r, x, t1)
@@ -714,6 +749,10 @@ class Circle:
     def _after(self, char, st, r, x, now):
         """予定が終わった: 会った人との仲が揺らぐ. まれに喧嘩, こじれた人とは和解することも. 効き目 (機嫌・ストレス) は
         終わってすぐのときだけ (閉じていた間の古い予定は, 仲だけ動かす)."""
+        if x.get("pair"):
+            if getattr(self.app, "pairs", None):
+                self.app.pairs.after(char, st, x, now)     # 登録キャラと会った (core/pairs.py)
+            return
         p = self.person(char, st, x["pid"])
         if not p or p.get("gone"):
             return
@@ -894,6 +933,12 @@ class Circle:
         trace = getattr(self.app, "trace", None)
         if trace:
             trace.add("circle", "相談した: %s" % tk["why"], char.get("id"), now, pid=tk["pid"])
+        if tk["why"] == "fight":                # 登録キャラと喧嘩した愚痴 (core/pairs.py): 名前を言う. 喧嘩したことをあなたが知る
+            p = self.person(char, st, tk["pid"])
+            if not p:
+                return None
+            self.app.peers.learn(st, p["cid"], self.app.peers.feel(char["id"], p["cid"]) or "uneasy", "fight", now)
+            return "fight", p["name"]
         return tk["why"], ""
 
     # ------------------------------------------------------------------ 段 4: 恋愛

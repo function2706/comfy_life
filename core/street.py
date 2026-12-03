@@ -229,7 +229,11 @@ class Street:
             app.circle.spotted(c, app.state(cid), x, now)
             app.save_state(cid)
             pend["date"] = True
-        msg = "%sで、%sが誰かと%sいるのを見かけた" % (where, c.get("name", ""), "親しげに一緒に" if date else "一緒に")
+        peer = app.circle.person(c, app.state(cid), x["pid"]) if str(x["pid"]).startswith("c:") else None
+        if peer:                                # ほかの登録キャラと会っている (core/pairs.py): 二人とも知っている顔
+            msg = "%sで、%sと%sが一緒にいるのを見かけた" % (where, c.get("name", ""), peer["name"])
+        else:
+            msg = "%sで、%sが誰かと%sいるのを見かけた" % (where, c.get("name", ""), "親しげに一緒に" if date else "一緒に")
         app.outdoor.note(msg, now)
         app.trace.add("circle", "知り合いと一緒のところを見かけた", cid, now, pid=x["pid"], place=place)
         return {"kind": "spot", "name": c.get("name", ""), "where": where, "text": "（%s）" % msg}
@@ -249,7 +253,13 @@ class Street:
             deltas, line = {}, ""
             if talk:
                 who = app.circle.who_label(char, st, p.get("pid"))
-                app.circle.learn(char, st, p.get("pid"), "spot", now)
+                if p.get("kind") == "peer":         # 二人のやりとりの様子が分かる (peers.together と同じ決め方. 二人の欄の両方に)
+                    f = app.pairs.feel_pair(cid, p["cid"])
+                    app.peers.learn(st, p["cid"], f, "spot", now)
+                    app.peers.learn(app.state(p["cid"]), cid, f, "spot", now)
+                    app.save_state(p["cid"])
+                else:
+                    app.circle.learn(char, st, p.get("pid"), "spot", now)
                 key = "enc.spot_hi_uneasy" if p.get("tone") in ("uneasy", "strained") else "enc.spot_hi"
                 line = self._line(char, key, pend["where"]).replace("{who}", who)
                 eff = dict(SPOT_FX.get(p.get("tone"), SPOT_FX["plain"]))
@@ -260,10 +270,12 @@ class Street:
                 app.bonds.touch(st, now)
                 text = "（%sで、%sに声をかけた。%sと一緒だった）" % (pend["where"], name, who)
             elif choice == "nod":
-                text = ("（%sで、%sと目が合って、会釈だけした。誰かと一緒だった）" if not auto else
-                        "（%sで、%sが誰かと一緒にいるのを見かけた。会釈だけした）") % (pend["where"], name)
+                with_w = "%sと" % p["name"] if p.get("kind") == "peer" else "誰かと"
+                text = ("（%sで、%sと目が合って、会釈だけした。%s一緒だった）" if not auto else
+                        "（%sで、%sが%s一緒にいるのを見かけた。会釈だけした）") % (pend["where"], name, with_w)
             else:
-                text = "（%sで、%sが誰かと一緒にいるのを見かけたが、%s）" % (pend["where"], name, "気づかずに通り過ぎた" if auto else "見なかったことにした")
+                with_w = "%sと" % p["name"] if p.get("kind") == "peer" else "誰かと"
+                text = "（%sで、%sが%s一緒にいるのを見かけたが、%s）" % (pend["where"], name, with_w, "気づかずに通り過ぎた" if auto else "見なかったことにした")
             if line:
                 text += "\n" + line
             if talk or choice == "nod":

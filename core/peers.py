@@ -26,7 +26,8 @@ JEALOUS_SPAN = 2 * 86400
 JEALOUS_F = 3.0
 OLD_DAYS = 30
 DODGE_BASE = 0.12
-VIA_WORD = {"talk": "会って話して", "message": "メッセージで", "phone": "電話で", "ask": "聞いて", "seen": "そばで見て"}
+VIA_WORD = {"talk": "会って話して", "message": "メッセージで", "phone": "電話で", "ask": "聞いて", "seen": "そばで見て",
+            "spot": "出先で二人を見かけて", "fight": "喧嘩の愚痴を聞いて"}
 FEEL_WORD = {"warm": "仲がよさそう", "plain": "ふつうの仲", "uneasy": "あまり合わないらしい"}
 FEEL_OLD = {"warm": "仲がよさそうだった", "plain": "ふつうの仲だった", "uneasy": "あまり合わないらしかった"}
 

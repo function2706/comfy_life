@@ -17,7 +17,13 @@
   (バイアスをかけすぎない), 毎回 は機嫌か信頼がそれより下がる (一人で平気な性格ほど. 不満を言ったときだけ見る.
   機嫌の下げは一時的で平均に残りにくいので, 残るのは信頼と距離. 寄りかかる性格は幅を超えず, 何も起きないことがある).
 
+段 6 (キャラどうしが会う. core/pairs.py. A78): 4 人を互いに知っている形 (好意 40 / 60 / 80 の組) にして 1 年進め,
+  組の予定の数 (1 人あたり週)・喧嘩と和解・1 年後の好意・あなたの誘いの時間 (毎日 19〜21 時) がふさがっている日の割合を,
+  キャラどうしの予定あり / なしで比べる. 目安: 組の予定は 1 人あたり週 0.1〜1 件・好意は 5〜95 に収まる・
+  ふさがる日の割合の増え方は 5 ポイント以内 (あなたの約束に割り込みすぎない).
+
     python tools/check_circle.py
+    python tools/check_circle.py --only6       # 段 6 だけ
     python tools/check_circle.py --days 364 --weeks 4 --seed 3 --runs 5
     python tools/check_circle.py --only5 --who cool   # 段 5 だけ (1 性格で 30 分ほど. 性格ごとに並べて流す)
 """
@@ -271,6 +277,72 @@ def romance(app, vs, a):
     return ok
 
 
+def pairs_year(app, vs, a):
+    """段 6: キャラどうしの予定あり / なしで 1 年. 組の予定の数・喧嘩・好意・あなたの誘いの時間がふさがる割合."""
+    from core import pairs as PM
+    pick = [vs[i] for i in (0, 9, 19, 29)]
+    ids = [c["id"] for _, c, _ in pick]
+    affs = (40, 60, 80, 60, 80, 40)
+    real = app.pairs
+    cnt = Counter()
+    rq, rm = PM.Pairs._quarrel, PM.Pairs._mend_day
+
+    def q(self, *x, **k):
+        cnt["quarrel"] += 1
+        return rq(self, *x, **k)
+
+    def m(self, char, st, b, kk, t):
+        had = kk.get("q")
+        rm(self, char, st, b, kk, t)
+        cnt["mend"] += bool(had and not kk.get("q"))
+    PM.Pairs._quarrel, PM.Pairs._mend_day = q, m
+    res = {}
+    print("== 段 6 キャラどうしが会う (%d 日. 4 人, 組の好意 %s)" % (a.days, "/".join(map(str, affs))))
+    for on in (False, True):
+        random.seed(a.seed)
+        cnt.clear()
+        app.pairs = real if on else None
+        k = 0
+        for i in range(len(ids)):
+            for j in range(i + 1, len(ids)):
+                for x, y in ((ids[i], ids[j]), (ids[j], ids[i])):
+                    rels = {kk: dict(v) for kk, v in (app.relations.get(x) or {}).items()}
+                    rels[y] = {"knows": True, "kind": "", "affinity": affs[k]}
+                    app.save_relations(x, rels)
+                k += 1
+        t0 = T0.timestamp()
+        for _, c, st in pick:
+            st.pop("circle", None)
+            st.pop("pair", None)
+            app.circle.rec(c, st, t0 - 86400)
+        busy, seen = 0, set()
+        for d in range(a.days):
+            t = t0 + d * 86400 + 60
+            for _, c, st in pick:
+                app.circle.daily(c, st, t)
+                app.circle.step(c, st, t, t + 86400 - 120)
+                ev = t - 60 + 19 * 3600
+                busy += bool(app.circle.plan_over(c, st, ev, ev + 2 * 3600))
+                for x in st["circle"]["plans"]:
+                    if x.get("pair"):
+                        seen.add(x["pair"])
+        wk = a.days / 7.0
+        fa = [round(app.relation(x, y)["affinity"], 1) for x in ids for y in ids if x != y]
+        res[on] = busy / float(a.days * len(pick))
+        if on:
+            print("組の予定 %d 件 (1 人あたり週 %.2f)・喧嘩 %d・和解 %d・1 年後の好意 %s" % (
+                len(seen), 2 * len(seen) / (wk * len(pick)), cnt["quarrel"], cnt["mend"], sorted(fa)))
+    app.pairs = real
+    PM.Pairs._quarrel, PM.Pairs._mend_day = rq, rm
+    per = 2 * len(seen) / (a.days / 7.0 * len(pick))
+    d = res[True] - res[False]
+    print("あなたの誘いの時間 (19〜21 時) がふさがる日: なし %.1f%% → あり %.1f%% (差 %+.1f ポイント)" % (100 * res[False], 100 * res[True], 100 * d))
+    ok = 0.1 <= per <= 1.0 and all(5 < v < 95 for v in fa) and d <= 0.05
+    if not ok:
+        print("!! 段 6 が目安を外れた (組の予定 週 0.1〜1 件 / 好意 5〜95 / ふさがる日の増え 5 ポイント以内)")
+    return ok
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--days", type=int, default=364)
@@ -280,6 +352,7 @@ def main():
     ap.add_argument("--years", type=int, default=3)         # 段 4 の場面ごとに, 組み合わせを何年ぶん回すか
     ap.add_argument("--only4", action="store_true")         # 段 4 だけ数える
     ap.add_argument("--only5", action="store_true")         # 段 5 (縛り) だけ数える
+    ap.add_argument("--only6", action="store_true")         # 段 6 (キャラどうしが会う) だけ数える
     ap.add_argument("--who", default="")                    # 段 5 の性格 (カンマで. 並べて流すとき)
     a = ap.parse_args()
     random.seed(a.seed)
@@ -294,6 +367,10 @@ def main():
         rates, tones_all, by_rate = [], Counter(), []
         base = next(iter(app.chars.values()))
         vs = list(variants(app, base))
+        if a.only6:
+            ok = pairs_year(app, vs, a)
+            print("OK" if ok else "NG")
+            return 0 if ok else 1
         if a.only4 or a.only5:
             ok = romance(app, vs, a) if a.only4 else binding(app, vs, a)
             print("OK" if ok else "NG")

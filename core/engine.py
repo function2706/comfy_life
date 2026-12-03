@@ -36,6 +36,7 @@ from . import shoesin as shoesin_mod
 from . import rivalview as rivalview_mod
 from . import bind as bind_mod
 from . import peers as peers_mod
+from . import pairs as pairs_mod
 from . import facetalk as facetalk_mod
 from . import stay as stay_mod
 from . import parting as parting_mod
@@ -248,6 +249,7 @@ class App:
         self.circle = circle_mod.Circle(self)        # 相手の交友関係: 知り合いと, その人たちと会う予定 (A34. 画面には出さない)
         self.regard = regard_mod.Regard(self)        # 相手の中の「あなたの見立て」(思われている度と確かさ. 画面には出さない)
         self.peers = peers_mod.Peers(self)          # キャラどうしの仲を知る手立て: 話す・聞く・三人でいるとき (A76)
+        self.pairs = pairs_mod.Pairs(self)          # キャラどうしが会う・仲が動く (あなたを介さずに. A78)
         self.rivalview = rivalview_mod.RivalView(self)  # 相手の中の「あなたと X の間柄」の見立て・お伺い (嫉妬 段 2. A75)
         self.bind = bind_mod.Bind(self)              # 相手の交友へのあなたの縛り: 前もって言う・行かないでほしい (嫉妬 段 3. A77)
         self.encounters = encounters_mod.Encounters(self)
