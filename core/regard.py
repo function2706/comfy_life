@@ -76,6 +76,7 @@ SIGNS = {
     "cook_bad": (-0.6, "作ってくれたご飯がおいしくなかった"),
     "send_off": (1.0, "友達と会うのを, 快く送り出してくれた"),
     "bind": (-1.5, "行かないでと, 何度も縛られた"),
+    "friend_back": (-4.0, "友達に戻ろうと言われた"),
 }
 CALL_UNKNOWN = 1.2                    # 電話に出る時間帯をまだ覚えていないうちの, 不在着信の重さの倍率 (覚える前は重く出る)
 # あなたの癖 (habit)
@@ -224,7 +225,8 @@ class Regard:
         if t - float(st.get("last_met") or 0) < 86400:
             self.sign(char, st, "met_day", t)
         elif gap >= 3 and B.stage(char["id"]) != "live":
-            self.sign(char, st, "no_contact", t, k=min(2.0, gap / 5.0))
+            # 付き合っている / 片思い寄りの相手ほど, 音沙汰がないことを重く受け取る (A84)
+            self.sign(char, st, "no_contact", t, k=min(2.0, gap / 5.0) * (1 + B.aware_w(char["id"])))
             r["sure"] = round(max(0.05, r["sure"] - 0.01), 3)
 
     # ------------------------------------------------------------------ あなたの癖

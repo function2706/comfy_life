@@ -284,6 +284,22 @@
   "ignore": {"text": "（返事がないので、{name}は「また今度でいいです」と小さく笑った）", "busy_text": "（{name}は、作業の邪魔をしないよう、そっと離れた）", "effects": {"mood": -3, "loneliness": 3}}
  },
  {
+  "id": "love_friend_cool", "love": "friend", "label": "大事な話があるみたい", "icon": "🤝", "when": "lover=true, friend_want=friend_cool", "weight": 0.8, "cooldown_h": 48,
+  "text": "……{call}、少し話してもいいですか。{call}のことは大事です。でも、付き合うのとは違う気がしてきて。……友達に戻れませんか。", "pos": "serious, looking down, hands clasped", "neg": "smile",
+  "accept": {"label": "わかった。友達に戻ろう", "text": "……ありがとう。これからも、よろしくお願いします。", "effects": {"mood": 2, "stress": -4}, "pos": "relieved, faint smile", "neg": ""},
+  "later": {"label": "少し考えさせて", "text": "……はい。急がなくていいです。", "effects": {"stress": 3}},
+  "decline": {"label": "友達には戻れない", "text": "……そう、ですか。……そうですよね。", "effects": {"mood": -6, "stress": 6}, "pos": "sad, looking away", "neg": "smile"},
+  "ignore": {"text": "（返事がないので、{name}は「また今度、話します」と目をそらした）", "busy_text": "（{name}は言いかけた言葉をのみこんで、そっと離れた）", "effects": {"mood": -3, "stress": 3}}
+ },
+ {
+  "id": "love_friend_shy", "love": "friend", "label": "大事な話があるみたい", "icon": "🤝", "when": "lover=true, friend_want=friend_shy", "weight": 0.8, "cooldown_h": 48,
+  "text": "……{call}。{fp}ばかりが好きでいるみたいで、ずっと苦しくて。友達に戻ったほうが、{call}も楽ですよね。", "pos": "sad smile, looking down, hands clasped", "neg": "",
+  "accept": {"label": "わかった。友達に戻ろう", "text": "……うん。……やっぱり、そうですよね。これからも、よろしくお願いします。", "effects": {"mood": -6, "stress": 2}, "pos": "sad smile, teary eyes", "neg": ""},
+  "later": {"label": "少し考えさせて", "text": "……はい。待ってます。", "effects": {"stress": 3}},
+  "decline": {"label": "友達には戻れない", "text": "……友達でも、だめなんですね。……わかりました。", "effects": {"mood": -10, "stress": 8}, "pos": "tears, looking away", "neg": "smile"},
+  "ignore": {"text": "（返事がないので、{name}はうつむいて、それ以上は何も言わなかった）", "busy_text": "（{name}は言いかけた言葉をのみこんで、そっと離れた）", "effects": {"mood": -4, "stress": 3}}
+ },
+ {
   "id": "play_again", "label": "いつものゲームに誘ってきた", "icon": "🎲", "when": "boredom>=40, energy>=25, phase!=midnight, outing=false", "weight": 2, "cooldown_h": 6, "likes": "game:*", "min_pref": 2, "pick_game": true,
   "text": "ねえ、この前の{game}、もう一回やりません？", "pos": "holding game, excited, looking at viewer, indoors", "neg": "",
   "accept": {"label": "やろう", "text": "やった！ 今度は負けませんからね。", "effects": {"boredom": -10, "mood": 4}},

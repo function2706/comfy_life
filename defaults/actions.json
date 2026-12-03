@@ -5257,6 +5257,20 @@
     },
     "pos": "awkward, looking away, apologetic",
     "neg": "smile"
+   },
+   {
+    "key": "friend",
+    "text": "……ありがとうございます。でも、{call}とは、いい友達でいたいです。……ごめんなさい。",
+    "when": "love_ans=friend",
+    "priority": 2,
+    "override": true,
+    "bond": "love_no",
+    "effects": {
+     "mood": -3,
+     "shyness": 2
+    },
+    "pos": "awkward smile, looking down, apologetic",
+    "neg": ""
    }
   ],
   "reason_good": "{call}に好きだと言ってもらえた"
@@ -5310,6 +5324,66 @@
     },
     "pos": "calm, faint smile, looking away",
     "neg": ""
+   }
+  ],
+  "reason_good": ""
+ },
+ {
+  "id": "friend_back",
+  "name": "友達に戻ろうと言う",
+  "icon": "🤝",
+  "category": "会う",
+  "when": "lover=true, apart=false, asleep=false, move_plan=false",
+  "cooldown": 0,
+  "bond": "friend_yes",
+  "generate": false,
+  "confirm": "「友達に戻ろう」と伝えますか？（付き合いは終わり、同居していれば出ていきます。受けてもらえるかは相手しだいで、まだ好きな相手ほど傷つきます）",
+  "effects": {
+   "mood": -8,
+   "trust": -4,
+   "heart": -6
+  },
+  "pos": "sad smile, looking down",
+  "neg": "",
+  "reactions": [
+   {
+    "key": "default",
+    "text": "……そう、ですか。……わかりました。友達として、これからもよろしくお願いします。",
+    "when": "",
+    "pos": "sad smile, looking down",
+    "neg": ""
+   },
+   {
+    "key": "love",
+    "text": "……ごめんなさい。{fp}、まだ{call}のことが好きなんです。友達としてそばにいるのは、つらいです。",
+    "when": "friend_ans=love",
+    "priority": 1,
+    "override": true,
+    "bond": "friend_love",
+    "effects": {
+     "mood": -14,
+     "trust": -4,
+     "heart": -6,
+     "stress": 8
+    },
+    "pos": "tears, looking away, trembling lips",
+    "neg": "smile"
+   },
+   {
+    "key": "none",
+    "text": "……友達、ですか。……正直、いまはそういうふうにも思えないです。",
+    "when": "friend_ans=none",
+    "priority": 2,
+    "override": true,
+    "bond": "friend_none",
+    "effects": {
+     "mood": -8,
+     "trust": -10,
+     "affection": -6,
+     "heart": -6
+    },
+    "pos": "cold expression, looking away",
+    "neg": "smile"
    }
   ],
   "reason_good": ""

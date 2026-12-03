@@ -88,11 +88,12 @@ def main():
         love.clear(cid)
         app.bonds.set_stage(cid, "visit", now)
 
-        def dist(aff, trust, n=400, pid=None):
+        def dist(aff, trust, n=400, pid=None, r=None):
             if pid:
                 char["persona_id"] = pid
             st["params"].update(affection=aff, trust=trust, mood=55)
-            return Counter(love.answer_kind(char, st, now + 60 * i) for i in range(n))
+            love.rec(st)["r"] = {45: 10.0, 68: 52.0, 85: 75.0}[aff] if r is None else r     # 恋心が主な項 (A84)
+            return Counter({"friend": "no"}.get(k, k) for k in (love.answer_kind(char, st, now + 60 * i) for i in range(n)))
         lo, mid, hi = dist(45, 40), dist(68, 55), dist(85, 70)
         assert lo["no"] > 300 and lo["yes"] == 0, lo
         assert hi["yes"] > 300 and hi["hold"] > 0, hi            # 高くても, 必ずではない
@@ -117,6 +118,7 @@ def main():
             for _ in range(3):
                 love.clear(cid)
                 love.rec(st).clear()
+                love.rec(st)["r"] = 90.0 if want_k == "yes" else 0.0
                 st.get("cooldowns", {}).clear() if isinstance(st.get("cooldowns"), dict) else None
                 st["params"].update(affection=aff, trust=aff)
                 k = love.answer_kind(char, st, now)
@@ -129,6 +131,7 @@ def main():
         h = love.rec(st)["hold"]
         assert now + DAY <= h["due"] <= now + 4 * DAY
         st["params"].update(affection=95, trust=90)
+        love.rec(st)["r"] = 90.0
         love.daily(char, st, h["due"] - 60)
         assert not love.lover(cid) and love.rec(st).get("hold")      # まだ
         love.daily(char, st, h["due"] + 60)
@@ -136,6 +139,7 @@ def main():
         love.clear(cid)
         love.confessed(cid, "hold", now)
         st["params"].update(affection=30, trust=30)
+        love.rec(st)["r"] = 0.0
         love.daily(char, st, love.rec(st)["hold"]["due"] + 60)
         assert not love.lover(cid) and love.rec(st)["no"]
         # 実際のコマンドで: 反応の印 (love_hold / love_no) が保留・断りの記録になる
@@ -150,6 +154,7 @@ def main():
         app.bonds.set_stage(cid, "visit", now)
         st["params"].update(affection=80, trust=60, mood=60)
         app.regard.rec(char, st)["v"] = 60
+        love.rec(st)["r"] = 65.0
         assert love.want(char, st, now)
         love.rec(st)["you_no"] = now - 5 * DAY
         assert not love.want(char, st, now)
@@ -164,6 +169,7 @@ def main():
                            ("decline", lambda: love.rec(st).get("you_no"))):
             love.clear(cid)
             love.rec(st).clear()
+            love.rec(st)["r"] = 65.0
             st.pop("approach", None)
             e = app.presence.fire(char, st, now, app.context(char, st, datetime.now()), force="love_confess")
             assert e and st["approach"]["id"] == "love_confess"
@@ -171,6 +177,7 @@ def main():
             assert check(), ans
         love.clear(cid)
         love.rec(st).clear()
+        love.rec(st)["r"] = 65.0
         app.presence.fire(char, st, now, app.context(char, st, datetime.now()), force="love_confess")
         app.presence._expire(char, st, now + 3600)
         assert love.rec(st).get("you_no")
@@ -182,6 +189,7 @@ def main():
         assert love.rec(st).get("you_no") and not love.rec(st).get("held")
         # 保留中にあなたから告白すると受けやすい
         love.rec(st).clear()
+        love.rec(st)["r"] = 65.0
         s0 = love.score(char, st, now, rand=False)
         love.rec(st)["held"] = now - DAY
         assert love.score(char, st, now, rand=False) == s0 + L.HELD_BONUS
@@ -192,6 +200,7 @@ def main():
         love.begin(cid, now - 10 * DAY, "test")
         st["params"].update(affection=85, trust=70)
         app.regard.rec(char, st)["v"] = 70
+        love.rec(st)["r"] = 70.0
         assert not love.live_want(char, st, now)
         ps["bonds"][cid]["lover"] = now - 40 * DAY
         assert love.live_want(char, st, now)
@@ -202,17 +211,17 @@ def main():
         st["home"]["plan"] = None
         print("一緒に住もう: OK")
 
-        # ---- 8. 別れ話 (同居なら出ていく予定・連絡先へ)
+        # ---- 8. 別れ話 (同居なら出ていく予定. 段階は家に行ける仲までしか下げない: 離れていくかは値で. A84)
         app.bonds.end(go_home=False) if app.bonds.with_rec() else None
         app.bonds.set_stage(cid, "live", now)
         assert love.lover(cid)
         r = app.act("break_up", cid)
-        assert not love.lover(cid) and st["home"]["plan"]["to"] == "out" and st["home"]["plan"]["stage"] == "contact", r
+        assert not love.lover(cid) and st["home"]["plan"]["to"] == "out" and st["home"]["plan"]["stage"] == "visit", r
         st["home"]["plan"] = None
         app.bonds.set_stage(cid, "visit", now)
         love.begin(cid, now, "test")
         love.end(cid, now, "you")
-        assert not love.lover(cid) and app.bonds.stage(cid) == "contact"
+        assert not love.lover(cid) and app.bonds.stage(cid) == "visit"
         print("別れ話: OK")
 
         # ---- 9. 冷えた付き合い: 相手から別れる (くじ. 冷えていなければ起きない)
@@ -232,6 +241,7 @@ def main():
         love.begin(cid, now, "test")
         app.bonds.set_stage(cid, "visit", now)
         st["params"].update(affection=80)
+        love.rec(st)["r"] = 70.0
         st["last_touch"] = now
         for d in range(60):
             love.daily(char, st, now + d * 3600)
@@ -261,8 +271,10 @@ def main():
         love.clear(cid)
         st["params"]["affection"] = 80
         app.regard.rec(char, st)["v"] = 70
+        love.rec(st)["r"] = 60.0            # 片思い寄りは恋心で読む (A84)
         assert app.circle.crush(char, st) and app.bonds.aware_w(cid) == 0.5 and love.touch_w(char, st) == 1.0
         st["params"]["affection"] = 40
+        love.rec(st)["r"] = 0.0
         assert app.bonds.aware_w(cid) == 0.0 and love.touch_w(char, st) == L.TOUCH_W["none"] and love.bold_bonus(char) == 0
         # 付き合っていなくても, 好意があれば嫉妬しうる (重さが小さく, 受け止めが違う: 信頼は下げず, 寂しさが増える)
         app.bonds.set_stage(cid, "contact", now)

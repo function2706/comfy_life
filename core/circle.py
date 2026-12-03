@@ -77,6 +77,8 @@ import random
 import time
 from datetime import datetime, timedelta
 
+from . import love as love_mod
+
 KINDS = {"friend": "友達", "classmate": "学校の友達", "coworker": "職場の人", "boss": "上司", "family": "家族",
          "ex": "元恋人", "suitor": "言い寄る人"}
 WHO = {"friend": "friend", "classmate": "friend", "coworker": "coworker", "boss": "coworker", "family": "family",
@@ -955,10 +957,12 @@ class Circle:
         return self.app.bonds.stage(char["id"]) == "live" or bool(love and love.lover(char["id"]))
 
     def crush(self, char, st):
-        """付き合っていないが気持ちがある (弱い自覚. 片思い寄り): 家に行ける仲で好感度 65 以上・見立て 55 以上 (A82 以前の自覚)."""
-        if self.aware(char, st) or self.app.bonds.stage(char["id"]) != "visit":
+        """付き合っていないが気持ちがある (弱い自覚. 片思い寄り): 連絡先・家に行ける仲で, 恋心が線以上 (core/love.py CRUSH_R. A84).
+        友達に戻ったあとも恋心が高いままなら, ここに当たり続ける (新しい規則は作らない)."""
+        if self.aware(char, st) or self.app.bonds.stage(char["id"]) not in ("contact", "visit"):
             return False
-        return st["params"].get("affection", 0) >= 65 and self.app.regard.get(char, st) >= 55
+        love = getattr(self.app, "love", None)
+        return bool(love) and love.r(char, st) >= love_mod.CRUSH_R
 
     def _neglect(self, char, st, now):
         """自覚ありでも, ほかに気持ちが向きうる条件の数 (0〜3): 何週間もご無沙汰・見立てが低い・機嫌が悪い."""
@@ -1086,7 +1090,10 @@ class Circle:
             return
         st["cold_live"] = int(st.get("cold_live", 0)) + 1
         if st["cold_live"] >= COLD_DAYS and random.random() < COLD_OUT_P:
-            self.app.bonds.move_out(char["id"], t, "contact")
+            # 付き合いは終わり, 出ていく. 家に行ける仲に残るかは値しだい (bonds.keep_daily. A84)
+            if getattr(self.app, "love", None):
+                self.app.love.clear(char["id"], t)
+            self.app.bonds.move_out(char["id"], t, "visit")
             st.pop("cold_live", None)
             self._message(char, st, t, "circle.move_out")
             trace = getattr(self.app, "trace", None)
@@ -1189,10 +1196,11 @@ class Circle:
         else:
             pt["secret"] = False
             pt["found"] = None
-            if out == "leave" and self.app.bonds.stage(char["id"]) in ("visit", "live"):
-                self.app.bonds.move_out(char["id"], now, "contact")       # 付き合っている印も消える (core/love.py)
-            elif out == "leave" and getattr(self.app, "love", None):
-                self.app.love.clear(char["id"], now)
+            if out == "leave":          # 付き合いは終わり, 同居なら出ていく. 離れていくかは下がった値しだい (bonds.keep_daily. A84)
+                if getattr(self.app, "love", None):
+                    self.app.love.clear(char["id"], now)
+                if self.app.bonds.stage(char["id"]) == "live":
+                    self.app.bonds.move_out(char["id"], now, "visit")
         trace = getattr(self.app, "trace", None)
         if trace:
             trace.add("circle", "問い詰められて%s" % CONFRONT_LABEL[out], char.get("id"), now, leave=round(leave, 2), defiant=round(defiant, 2))
@@ -1218,5 +1226,6 @@ class Circle:
                                                        "隠している" if pt.get("secret") else "隠していない",
                                                        "・発覚" if pt.get("found") else "") if pt else "いない")(r.get("partner")),
                 "あなたとの関係の自覚": "付き合っている" if self.aware(char, st) else "片思い寄り" if self.crush(char, st) else "なし",
+                "恋心 (A84)": self.app.love.view(char, st, now) if getattr(self.app, "love", None) else {},
                 "あなたが知っている知り合い": ["%s（%s%s）" % (k["label"], k["via"], "・" + k["feel"] if k.get("feel") else "")
                                       for k in self.known_view(char, st)]}

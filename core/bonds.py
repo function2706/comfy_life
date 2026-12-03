@@ -45,7 +45,7 @@ APART_TEXT = {"work": "仕事から帰ってきた。今日の稼ぎは {amount}
               "go_out": "ちょっと出かけた", "go_sleep": "寝ることにした", "go_leave": "ひと休みすることにした",
               "go_busy": "作業を始めた", "_return": "家に戻った"}
 DEFAULTS = {"gain_cap_affection": 6, "gain_cap_trust": 5, "cool_after_days": 3, "cool_per_day": 0.5, "cool_floor": 25,
-            "drift_apart_days": 30, "visit_hours": 3, "meet_min_affection": 35, "deep_affection": 60, "jealousy_per_day": 0.6,
+            "visit_hours": 3, "meet_min_affection": 35, "deep_affection": 60, "jealousy_per_day": 0.6,
             "renotice_days": 7, "selfie_rate": 1.0}
 
 
@@ -399,6 +399,8 @@ class Bonds:
             self.app.save_state(cid)
         elif b == "break_up":
             self.app.love.end(cid, now, "you", plan=True)
+        elif b in ("friend_yes", "friend_love", "friend_none"):     # 「友達に戻ろう」への答え (core/love.py. A84)
+            self.app.love.you_friend(cid, b[7:], now)
 
     # ------------------------------------------------------------------ 条件・表示
     def deep(self, cid):
@@ -713,7 +715,10 @@ class Bonds:
         return round(f, 1)
 
     def cool_down(self, char, st, t, h):
-        """しばらく交流がないと, 好感度・信頼が少しずつ冷める. 長く会わないと家に行ける仲も遠のく (同居は除く)."""
+        """しばらく交流がない (会う・話す・メッセージ・電話のどれも. last_touch) と, 好感度・信頼が少しずつ冷める (同居は除く).
+        冷める速さは一律にしない (A84): 依存度が高いほど早く堪え, 低い人は一人で平気でなかなか冷めない.
+        付き合っている / 片思い寄りの相手が音沙汰のなさを重く受け取るのは, 見立ての「音沙汰がない」の印 (regard.daily) で.
+        日数で段階を下げることはしない: 家に行ける仲を保つかは keep_daily が値で読む."""
         cid = char["id"]
         stage = self.stage(cid)
         if stage == "live" or "last_touch" not in st:
@@ -722,17 +727,40 @@ class Bonds:
         gap = (t - st["last_touch"]) / 86400.0
         if gap < float(c["cool_after_days"]):
             return
-        r = float(c["cool_per_day"]) * h / 24.0
+        fd = self.app.attach.factor(char, st, "dependence")
+        r = float(c["cool_per_day"]) * h / 24.0 * max(0.4, 1 + 0.6 * fd)
         floor = float(c["cool_floor"])
         p = st["params"]
         if p.get("affection", 0) > floor:
             p["affection"] = max(floor, p["affection"] - r)
         if p.get("trust", 0) > floor:
             p["trust"] = max(floor, p["trust"] - r * 0.6)
-        if stage == "visit" and gap >= float(c["drift_apart_days"]) and not self.app.love.lover(cid):     # 付き合っていれば, 冷え方は love の日締め
+
+    KEEP_LINE, KEEP_DAYS = 45.0, 3       # 家に行ける仲を保つ気持ちがこの線を下回る日が続くと, 離れていく
+
+    def keep(self, char, st):
+        """家に行ける仲を保つ気持ち (readiness と同じ値の読み方. 揺らぎ・最近の交流の多さは入れない: 日数ではなく値で決めるため)."""
+        p = st["params"]
+        return round(50 + (p.get("affection", 40) - 60) + 0.8 * (p.get("trust", 40) - 50)
+                     + self.app.regard.ready_shift(char, st), 1)
+
+    def keep_daily(self, char, st, t):
+        """日締め: 家に行ける仲 (付き合っていない) を保つかを, 下がった値で決める (A84. 決め打ちの「30 日で連絡先へ」の代わり).
+        保つ気持ちが線を下回る日が KEEP_DAYS 続くと連絡先に戻る. 会わない日数は, 値を下げることを通してだけ効く."""
+        cid = char["id"]
+        if self.stage(cid) != "visit" or self.app.love.lover(cid) or cid == (self.with_rec() or {}).get("cid"):
+            st.pop("keep_low", None)
+            return
+        if self.keep(char, st) >= self.KEEP_LINE:
+            st.pop("keep_low", None)
+            return
+        st["keep_low"] = int(st.get("keep_low", 0)) + 1
+        if st["keep_low"] >= self.KEEP_DAYS:
+            st.pop("keep_low", None)
             self.set_stage(cid, "contact", t)
-            self.app.life.add_reason(st, "player", "bad", "%sとしばらく会っていなくて、少し距離ができた" % self.app.pronouns(char)[2],
+            self.app.life.add_reason(st, "player", "bad", "%sとのあいだに、少し距離ができた" % self.app.pronouns(char)[2],
                                      t, told=False, action="_drift")
+            self.app.trace.add("bonds", "家に行ける仲から離れた (値で)", cid, t, keep=self.keep(char, st))
 
     # 嫉妬 (S78): 嫉妬するのはあなたとの関係に自覚のある人だけ (circle.aware). 恋敵の重さは, 相手 X も自覚あり (恋愛) なら 1,
     # 深い仲でも自覚なし (友達) なら FRIEND_W, ただし最近 X と会った時間が A より多いほど重く (FRIEND_W_MAX まで).

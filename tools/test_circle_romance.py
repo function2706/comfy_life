@@ -55,16 +55,19 @@ def main():
         assert r["v"] == C.V == 3 and r["partner"] is None and len(r["people"]) == n
         print("記録の版: OK | v3・人 %d" % n)
 
-        # ---- 2. 自覚: 連絡先 = なし / 家に行ける仲 + 好感度・見立て = 片思い寄り (crush) / 付き合っている = あり / 同居 = あり (A82)
+        # ---- 2. 自覚: 好感度だけ = なし / 恋心が線以上 = 片思い寄り (crush. 連絡先・家に行ける仲. A84) / 付き合っている = あり / 同居 = あり (A82)
         st["params"]["affection"] = 80
-        assert not app.circle.aware(char, st)
+        app.love.rec(st)["r"] = 0.0
+        assert not app.circle.aware(char, st) and not app.circle.crush(char, st)
         app.bonds.set_stage(cid, "visit")
         app.regard.rec(char, st)["v"] = 70
+        assert not app.circle.crush(char, st)                    # 好感度・見立てが高くても, 恋心が無ければ友達
+        app.love.rec(st)["r"] = 60.0
         assert not app.circle.aware(char, st) and app.circle.crush(char, st)
         app.love.begin(cid, time.time(), "test")
         assert app.circle.aware(char, st) and not app.circle.crush(char, st)
         app.love.clear(cid)
-        app.regard.rec(char, st)["v"] = 40
+        app.love.rec(st)["r"] = 10.0
         assert not app.circle.aware(char, st) and not app.circle.crush(char, st)
         app.bonds.set_stage(cid, "live")
         assert app.circle.aware(char, st)
@@ -218,7 +221,8 @@ def main():
             elif o == "defiant":
                 assert rr["partner"]["secret"] is False and not app.circle.found(char, st) and app.bonds.stage(cid) == "live"
             else:
-                assert rr["partner"]["secret"] is False and app.bonds.stage(cid) == "contact"
+                # 終わりにする: 付き合いは終わり, 出ていく. 段階は家に行ける仲まで (離れていくかは値で. A84)
+                assert rr["partner"]["secret"] is False and app.bonds.stage(cid) == "visit" and not app.love.lover(cid)
         # 開き直りは 300 回中 20 前後で揺れる (種によって 19). 3 通りとも起きることを見る
         assert all(out[k] > 10 for k in ("sorry", "defiant", "leave")) and out["sorry"] > out["leave"] * 0.6, out
         # コマンドとして (反応の条件 confront)
@@ -266,9 +270,9 @@ def main():
         for d in range(C.COLD_DAYS):
             app.circle._cold_live(char, st, now + d * 86400)
         C.COLD_OUT_P = cp
-        assert app.bonds.stage(cid) == "contact" and not app.bonds.living()
+        assert app.bonds.stage(cid) == "visit" and not app.bonds.living() and not app.love.lover(cid)     # 段階は値で (A84)
         logs = [e for e in app.log(cid) if e.get("circle") == "circle.move_out"] if hasattr(app, "log") else []
-        print("同居をやめる: OK | あなたから → 家に行ける仲 / 相手から → 連絡先%s" % (" (メッセージ %d)" % len(logs) if logs else ""))
+        print("同居をやめる: OK | あなたから → 家に行ける仲 / 相手から → 家に行ける仲 (その先は値で)%s" % (" (メッセージ %d)" % len(logs) if logs else ""))
         app.scheduled_scene = sched
 
         # ---- 12. 予定の最中に付き合っている人と別れる / その人が抜けても, 付き合いの記録は残らない

@@ -1235,6 +1235,8 @@ class App:
             if dr:
                 target = float(dr.get("target", v)) + float(t_drift.get(pid, self.lonely_base(tr) if pid == "loneliness" else 0)) + sum(
                     float(m.get("add", 0)) for m in dr.get("mods") or [] if cond.check(m.get("when", ""), ctx))
+                if pid in ("heart", "shyness") and pres:             # そばにいるとき, 恋心がドキドキ・照れににじむ (A84)
+                    target += self.love.glow(st, pid)
                 if pid == "mood":
                     target += self.waves.mood_shift(char, st)       # 落ち込んでいる時期は, 機嫌の落ち着く先が下がる
                     target += season_mod.winter_blue(self, char, dt)  # 冬の日の短さ: 気分の沈みやすい性格だけ (S39)
@@ -1274,6 +1276,7 @@ class App:
             self._step(char, st, datetime.fromtimestamp(t + STEP_SEC / 2), STEP_SEC / 3600.0)
             self.life.step(char, st, t, t + STEP_SEC, STEP_SEC / 3600.0)   # お金の出入り・キャラ側の出来事
             self.bonds.step(char, st, t + STEP_SEC, STEP_SEC / 3600.0)     # ほかの人との仲に気づく (嫉妬)
+            self.love.step(char, st, t + STEP_SEC, STEP_SEC / 3600.0)      # 恋心が落ち着く先へ寄る (A84)
             self.wardrobe.step(char, st, t + STEP_SEC, STEP_SEC / 3600.0)  # ときどき自分で服を買う
             self.cookby.nibble(char, st, t + STEP_SEC)                     # 同居相手が留守に作り置きを食べる (S77)
             t += STEP_SEC

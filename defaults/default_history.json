@@ -73,6 +73,7 @@
    "9e7e96755fefbc1fdde5280b4493c80b"
   ],
   "ask_live": [
+   "6132fa8e73f50556261a446a8ed2f38f",
    "470a824b0be3de197c60e44d83bdcc9e",
    "65ff4b2ab6a3b09bee8056f1a968a0ab",
    "6bc70dbf61559fe845e687815b709f6b",
@@ -109,8 +110,17 @@
    "a53b4e6955286435a70b18a1bb065dab",
    "466999399884e8e5bf8a0809098f40c9"
   ],
+  "bind_fun": [
+   "e8f0543e54cb67106cfe8d0459aba026"
+  ],
+  "bind_stay": [
+   "bec4a45d23a430c3a8f8ce31a7ff71fa"
+  ],
   "borrow": [
    "ec42e2b96cde5c4fa6ee9d4544dd0cd7"
+  ],
+  "break_up": [
+   "fc944a991910abbb9bdd64f06cb6357d"
   ],
   "bring_home": [
    "ddab6b7e820b7eecf3fb39b1923d4552",
@@ -144,6 +154,10 @@
   "comfort": [
    "0e3250f6ccba254a776709474b8091e4",
    "79877ee7a3fec49d7143504f78191ca7"
+  ],
+  "confess": [
+   "f4895773ba256b0dfc54cf98d87e75db",
+   "d7a594bc18aad857dd218294623f207c"
   ],
   "confront": [
    "afa7ea0c9107fa0551ab5b6fea0cf28b"
@@ -184,6 +198,9 @@
   ],
   "food_talk": [
    "facabb31ba13178b9209174c694d3001"
+  ],
+  "friend_back": [
+   "68a98db6fb4818ac92dd347d8c9b5d9e"
   ],
   "full_body": [
    "b267bb87e12c77bf08262833937a4cc0"
@@ -623,6 +640,18 @@
   "lonely": [
    "1bf14a6835f47ddaccd55c042cc214e4",
    "98325b9b80648caedcbd31ea8261eb21"
+  ],
+  "love_confess": [
+   "36f2b637cbf80a6285698d9568aa857a"
+  ],
+  "love_friend_cool": [
+   "e13804b0a217f448b739907ad768771c"
+  ],
+  "love_friend_shy": [
+   "5b1c68bc837aca231e5404de7ee0b64c"
+  ],
+  "love_live": [
+   "bfbb97776ffc1d5400cce445c32d8828"
   ],
   "movie_invite": [
    "3ba827952309741282e3098e2fd93e46",
