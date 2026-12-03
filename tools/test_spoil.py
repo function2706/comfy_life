@@ -190,6 +190,16 @@ def main():
         d = next(d for d in B.dishes() if d["id"] == "tkg")
         assert d["ok"] and "卵" in d["warn"], d
         print("古いものから・傷んだ食材は料理に引き継ぐ・行動パターンは避ける: OK |", r["text"])
+        # 相手が作るご飯: 見た目では分からず傷んでいた食材なら, 出来ばえが落ちて失敗の扱い
+        cid = next(iter(app.chars))
+        char, st = app.chars[cid], app.state(cid)
+        hidden = [{"id": "pork", "n": 1, "left": -0.3, "nom": 0.2, "f": 1.0}]
+        random.seed(5)
+        qa, fa, _, _ = app.cookby._cooked(char, st, "shogayaki", now)
+        random.seed(5)
+        qb, fb, lb, _ = app.cookby._cooked(char, st, "shogayaki", now, hidden)
+        assert fb and lb == "bad" and qb < qa * 0.7, (qa, fa, qb, fb, lb)     # 作るたびに腕が少し伸びるので, ちょうど 6 割ではない
+        print("相手が気づかず傷んだ食材を使う: OK", round(qa, 2), "→", round(qb, 2))
 
         # ---- 8. 作り置き: 傷んだ食材で作れば初めから傷んでいる. 冷蔵庫が壊れたら日持ちが縮む
         e = B.stock_add("curry", now, 0.9, False, [["rice", "potato", "carrot", "onion", "pork"]],
