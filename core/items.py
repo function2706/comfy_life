@@ -6,6 +6,9 @@
   品切れ・値段の上下もあり, お金が足りなければ買えない. リスト以外の衝動買いも少しある
 - 家での行動が持ち物を使う: 料理=食材, お茶=お茶っ葉など, おやつ=お菓子 (無ければありあわせで効き目が落ちる),
   家事=洗剤 (あるとはかどる), 研鑽=その分野の本・教材 (あると伸びやすい. 減らない)
+- 回分 (SERVINGS・食材の FOODS): 1 つ買うと何回分か. 持ち物の数は回分で数える. 洗剤は家事の時間ぶん減る (1 回分 = 15 分. use_time),
+  お茶っ葉・コーヒー豆は 1 杯 1 回分 (二人なら 2), お菓子は 1 回 1 回分, 風邪薬は 1 日分ずつ. 贈るときは 1 つ丸ごと (回分ぶん) 渡す.
+  カバンにも 1 つ (回分ぶん) ずつ出し入れし, 大きさは 1 つぶんを回分で割る
 - 常備数 (stock): 「卵は 5 回分は置いておく」のように決めておくと, 使って減って下回ったとき, 足りない分が買うものリストに戻る
   (単位は持ち物の数と同じ. 食材は回分). リストから手で消しても, 次に使って減るまでは戻さない
 - 借金のあいだは必需品 (ESSENTIAL_KINDS: 食材・日用品) しか買わない (リストにあっても見送る. 衝動買いもしない)
@@ -106,7 +109,11 @@ NUT = {i: (n, s) for i, (n, _c, s) in FOODS.items()}
 # 以前の食材 (栄養の 3 つにまとめた品. S71 で品ごとに分けた) → 配り直す先 (回数を順に配る. 先頭が買うものリスト・常備の代わり)
 OLD_FOODS = {"veggies": ("cabbage", "onion", "carrot", "negi", "potato"), "meat_fish": ("pork", "chicken", "salmon"),
              "eggs_tofu": ("eggs", "tofu")}
-SERVINGS = {"incense": 10, "aroma_oil": 6}          # 1 つ買うと何回分か (お香・アロマ. S61)
+SERVINGS = {"incense": 10, "aroma_oil": 6,          # 1 つ買うと何回分か (お香・アロマ. S61)
+            "detergent": 60, "tea_leaves": 30, "coffee_beans": 20, "cold_medicine": 4, "cookies": 3}   # 12/04: 1 回で丸ごと使っていた品
+UNIT_V = 1                                           # 回分にした版 (ps["unit_v"]. 前のセーブの数は「つ」なので回分に読み替える)
+UNIT_OLD = ("detergent", "tea_leaves", "coffee_beans", "cold_medicine", "cookies")   # unit_v 1 で回分にした品
+CHORE_MIN = 15                                       # 洗剤 1 回分で家事ができる分
 FOOD_KINDS = ("food", "meal", "tea", "sweets")             # 家計簿で「食費」にするもの
 CATALOG = {i: {"id": i, "name": n, "icon": ic, "kind": k, "price": p, "places": pl, "tags": tg, "giftable": gf,
                "essential": k in ESSENTIAL_KINDS}
@@ -133,6 +140,7 @@ PERSONA_LIKES = {
 }
 # 家での行動 → 使う品物の種類. 無いときのひとこと
 USES = {"cook": "food", "tea": "tea", "snack": "sweets", "clean": "detergent"}
+USE_N = {"tea": 2}                                   # 1 回で使う回分 (お茶は二人ぶん. 一杯ぶんしか無ければ, それだけ)
 MISSING = {"cook": "（食材がなくて、ありあわせで簡単なものしか作れなかった）", "tea": "（お茶っ葉を切らしていて、白湯を出した）",
            "snack": "（お菓子がなくて、残っていたものを少しだけ出した）", "clean": "（洗剤が切れていて、思うようにははかどらなかった）"}
 PRACTICE_BOOK = {"talk": "book_talk", "touch": "book_touch", "cook": "book_cook", "work": "book_work",
@@ -177,8 +185,16 @@ def appl_p(iid, years):
     return APPL_EARLY + 3.0 / (life * 365.0) * (max(0.0, years) / life) ** 2
 
 
+def unit(iid):
+    """1 つ (買う・贈る・カバンに出し入れする単位) が持ち物の数でいくつか (回分の品は回分. ほかは 1)."""
+    return int(CATALOG.get(iid, {}).get("servings", 1)) if iid in SERVINGS else 1
+
+
 def size(iid):
-    """カバンに入れたときの大きさ (1 = 小: 本・お菓子・薬・飲み物・小物 / 3 = 中: 食材・花束・ぬいぐるみ・服 / 6 = 大: お米)."""
+    """カバンに入れたときの大きさ (1 = 小: 本・お菓子・薬・飲み物・小物 / 3 = 中: 食材・花束・ぬいぐるみ・服 / 6 = 大: お米).
+    回分の品 (SERVINGS) は 1 回分の大きさ (1 つぶんを回分で割る)."""
+    if iid in SERVINGS:
+        return SIZE_KIND.get(CATALOG[iid]["kind"], 1) / float(SERVINGS[iid])
     if iid in SIZE_ID:
         return SIZE_ID[iid]
     if str(iid).startswith("outfit:"):
@@ -233,6 +249,12 @@ class Items:
                 if i in APPL_LIFE and i not in ap:
                     ap[i] = {"t": now - random.uniform(*APPL_START_AGE) * 365 * 86400}
             ps["appl_v"] = 2
+        if int(ps.get("unit_v", 0)) < UNIT_V:  # 遡及 (一度だけ): 1 回で丸ごと使っていた品は, 持ち物と常備数を「つ」から回分に読み替える
+            for pool in (ps["items"], ps["bag"], ps["bag_bought"], ps["stock"]):      # 買うものリストは買う単位 (つ) のまま
+                for i in UNIT_OLD:
+                    if pool.get(i, 0) > 0:
+                        pool[i] = min(99 * SERVINGS[i], int(pool[i]) * SERVINGS[i]) if pool is ps["stock"] else int(pool[i]) * SERVINGS[i]
+            ps["unit_v"] = UNIT_V
         if any(o in pool for pool in (ps["items"], ps["bag"], ps["bag_bought"], ps["shop_list"], ps["stock"]) for o in OLD_FOODS):
             self._split_old_foods(ps)
         self._lot_sync(ps)
@@ -594,7 +616,7 @@ class Items:
         r = ps.get("reading")
         from .body import BENTO_SIZE
         bento = sum(int(e.get("bag", 0)) for e in (ps.get("body") or {}).get("stock") or [])     # 作り置きのお弁当 (S77)
-        return sum(size(i) * n for i, n in ps["bag"].items() if n > 0) + (READING_SIZE if r and r.get("where", "bag") == "bag" else 0) \
+        return round(sum(size(i) * n for i, n in ps["bag"].items() if n > 0), 6) + (READING_SIZE if r and r.get("where", "bag") == "bag" else 0) \
             + bento * BENTO_SIZE
 
     def bag_put(self, iid, n=1):
@@ -605,10 +627,13 @@ class Items:
             raise ValueError("カバンの中身を入れ替えられるのは、家にいるときだけです")
         ps = self.ps()
         n = int(n)
+        if iid in SERVINGS and n:            # 回分の品: 1 つ (回分ぶん) ずつ. 開けかけで足りなければ有るだけ
+            pool = ps["items"] if n > 0 else ps["bag"]
+            n = (1 if n > 0 else -1) * min(abs(n) * unit(iid), max(1, int(pool.get(iid, 0))))
         if n > 0:
             if ps["items"].get(iid, 0) < n:
                 raise ValueError("家に%sがありません" % CATALOG[iid]["name"])
-            if self.bag_load() + size(iid) * n > BAG_CAP:
+            if self.bag_load() + size(iid) * n > BAG_CAP + 1e-6:
                 raise ValueError("カバンに入りません")
             self._lot_move(ps, iid, "items", "bag", n)
             ps["items"][iid] -= n
@@ -652,12 +677,27 @@ class Items:
     def catalog_name(iid):
         return CATALOG.get(iid, {}).get("name", iid)
 
-    def use_kind(self, kind):
-        """その種類の品を 1 つ使う. 使えたら品物の id, 無ければ None."""
+    def use_kind(self, kind, n=1):
+        """その種類の品を n 回分使う (足りなければ有るだけ). 使えたら品物の id, 無ければ None."""
         iid = self.has_kind(kind)
         if iid:
-            self.add(iid, -1)
+            self.add(iid, -min(int(n), self.count(iid)))
         return iid
+
+    def use_time(self, kind, h):
+        """時間で減る品 (洗剤: 1 回分 = CHORE_MIN 分) を h 時間ぶん使う. 足りた割合 0〜1 を返す (無ければ 0, 途中で切れたら半端).
+        回分に満たない端数は, その割合のくじで 1 回分にする (平均すれば時間どおり)."""
+        iid = self.has_kind(kind)
+        if not iid:
+            return 0.0
+        x = max(0.0, float(h)) * 60.0 / CHORE_MIN
+        need = int(x) + (1 if random.random() < x - int(x) else 0)
+        if need <= 0:
+            return 1.0
+        have = self.count(iid)
+        took = min(need, have)
+        self.add(iid, -took)
+        return took / float(need)
 
     def set_list(self, iid, qty):
         if iid not in CATALOG:
@@ -817,8 +857,9 @@ class Items:
         r = ps.get("reading")
         return {"items": [dict(CATALOG[i], count=n, home=int(ps["items"].get(i, 0)), bag=int(ps["bag"].get(i, 0)),
                                bought=int(ps["bag_bought"].get(i, 0)), free=self.free(i),
-                               fits=self.bag_load() + size(i) <= BAG_CAP,
+                               fits=self.bag_load() + size(i) * min(unit(i), int(ps["items"].get(i, 0)) or 1) <= BAG_CAP + 1e-6,
                                word=self.food_word(i, ps) if i in PERISH else self.appl_word(i) if i in APPL_LIFE else "",
+                               giftable=CATALOG[i]["giftable"] and n >= unit(i),       # 回分の品は 1 つ丸ごと (開けかけは渡せない)
                                drop=i in PERISH and home and bool(ps["lots"].get("items", {}).get(i)))
                           for i, n in sorted(vis.items()) if i in CATALOG and n > 0],
                 "at_home": home,

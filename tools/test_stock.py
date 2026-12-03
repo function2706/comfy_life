@@ -56,17 +56,17 @@ def main():
         assert sl()["eggs"] == 5, sl()
         print("手で消した・多めにしたリストを尊重: OK")
 
-        # ---- 4. 回分でない品 (洗剤) も. 常備数を解除したら戻らない
+        # ---- 4. 時間で減る品 (洗剤. 1 本 60 回分) も. 常備数を解除したら戻らない
         sl().clear()
-        I.add("detergent", 2)
-        I.set_stock("detergent", 2)
-        I.use_kind("detergent")
+        I.add("detergent", 60)
+        I.set_stock("detergent", 60)
+        I.use_time("detergent", 1.0)
         assert sl()["detergent"] == 1
         sl().clear()
         I.set_stock("detergent", 0)
-        I.use_kind("detergent")
+        I.use_time("detergent", 1.0)
         assert "detergent" not in sl() and "detergent" not in I.view()["stock"]
-        print("回分でない品・解除: OK")
+        print("洗剤・解除: OK")
 
         # ---- 5. 買い物でリストどおり買えば, 常備数まで戻る (ちょうどで, 余計に増えない)
         I.ps()["items"].clear()

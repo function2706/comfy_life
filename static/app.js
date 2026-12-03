@@ -743,7 +743,7 @@ function renderSoloTab() {
       v.meal && v.meal.health && v.meal.health.level ? h('div', { class: 'health-now lv' + v.meal.health.level },
         h('span', {}, `🤒 ${v.meal.health.word}`), v.meal.health.med ? h('span', { class: 'muted small' }, '（薬を飲んだ）') : '',
         h('div', { class: 'row', style: 'gap:6px;margin-top:4px' },
-          h('button', { class: 'btn small', disabled: S.busy || !v.meal.health.medicine, title: v.meal.health.medicine ? `風邪薬 ×${v.meal.health.medicine}` : '風邪薬を持っていない（ドラッグストア・コンビニで買える）',
+          h('button', { class: 'btn small', disabled: S.busy || !v.meal.health.medicine, title: v.meal.health.medicine ? `風邪薬 ${v.meal.health.medicine}日分` : '風邪薬を持っていない（ドラッグストア・コンビニで買える）',
             onclick: takeMedicine }, `💊 薬を飲む${v.meal.health.medicine ? '' : '（なし）'}`),
           h('span', { class: 'muted small' }, v.meal.health.level >= 3 ? '病院は「外出」の行き先から（営業時間あり・お金がかかる）' : '休めば治ることも。こじらせることも'))) : '',
       v.meal && v.meal.health && v.meal.health.exercise ? h('div', { class: 'small', style: 'margin-bottom:4px' }, `🏃 ${v.meal.health.exercise}`,
@@ -1220,7 +1220,7 @@ function drawHome() {
     h('div', { class: 'row' },
       h('button', { class: 'btn primary', disabled: !free || S.busy, why: free ? '' : presWhy(), title: free ? '家事をする（一人の時間）' : 'いまは始められません',
         onclick: () => { S.homeDlg.close(); soloStart('chores'); } }, '🧹 家事をする'),
-      h('span', { class: 'muted small' }, soap ? `洗剤 ${soap.count} 個` : '洗剤なし（買い物で買えます）'))));
+      h('span', { class: 'muted small' }, soap ? `洗剤 ${soap.count}回分（家事 ${Math.round(soap.count / 4 * 10) / 10} 時間ほど）` : '洗剤なし（買い物で買えます）'))));
 }
 
 // 家の様子: 音楽 (かけている間もほかのことができる) と お香 / アロマ (S61). 選んだものは描き直しで戻らないよう S.ambPick に
@@ -2411,7 +2411,7 @@ function slRow(it, iv, opts = {}) {
   const have = Object.fromEntries(iv.items.map((x) => [x.id, x.count]));
   return h('div', { class: 'row item-row' + (want[it.id] ? ' on' : ''), style: 'flex-wrap:wrap' },
     h('span', { style: 'flex:1;min-width:10em' }, `${it.icon} ${it.name}`,
-      h('span', { class: 'muted small' }, ` ${yen(it.price)}前後${it.servings > 1 ? `（${it.servings}回分）` : ''}${have[it.id] ? `・手元 ${have[it.id]}${it.nut ? '回分' : ''}` : ''}`),
+      h('span', { class: 'muted small' }, ` ${yen(it.price)}前後${it.servings > 1 ? `（${it.servings}回分）` : ''}${have[it.id] ? `・手元 ${have[it.id]}${it.servings > 1 ? '回分' : ''}` : ''}`),
       opts.where === false ? '' : h('div', { class: 'muted small' }, it.places.map(PLACE_LABEL).join(' ')),
       iv.in_debt && !it.essential ? h('span', { class: 'muted small down' }, '（借金のあいだは買わない）') : ''),
     sel,
@@ -2441,7 +2441,7 @@ function renderItems() {
   const canGive = !!(t && (t.available.gift || {}).ok);   // いま目の前にいて, 受け取れる状態か
   const sm = slSummary(iv, cat);
   const home = iv.at_home !== false;
-  const u = (it) => (it.nut ? '回分' : '');
+  const u = (it) => (it.servings > 1 ? '回分' : '');
   // 家とカバン (A59): 家では全部使えて, カバンに詰める・出すができる. 外ではカバンと, 外で買った物だけ
   const bagBtns = (it) => (!home || it.free ? '' : h('span', { class: 'row', style: 'gap:4px;align-items:center' },
     h('span', { class: 'small muted', style: 'white-space:nowrap' }, `🎒${it.bag || 0}`),
@@ -2467,7 +2467,7 @@ function renderItems() {
           onclick: () => readingBag(rd.where !== 'bag') }, rd.where === 'bag' ? 'カバンから出す' : 'カバンに入れる') : '') : '',
       !home && (iv.away_home || []).length ? h('div', { class: 'muted small', style: 'margin-top:6px' },
         '家に置いてある物: ' + iv.away_home.map((x) => `${x.icon}${x.name}×${x.count}`).join('・')) : '',
-      h('p', { class: 'hint' }, '料理は食材、お茶はお茶っ葉・コーヒー豆、おやつはお菓子を使います（無ければありあわせで効き目が落ちる）。家事は洗剤があるとはかどり、研鑽はその分野の本があると伸びやすくなります（本は減りません）。外（相手の家・仕事・移動中も）で使える・渡せるのは、カバンに入れた物と外で買った物だけです。カバンの中身は家にいるときに入れ替えられ、入れっぱなしにしておけます。外で買った物は、家に帰ると家に片付きます。')),
+      h('p', { class: 'hint' }, '料理は食材、お茶はお茶っ葉・コーヒー豆（二人で飲めば 2 杯分）、おやつはお菓子を使います（無ければありあわせで効き目が落ちる）。回分のある品は、贈るときは開けていないものを 1 つ丸ごと渡し、カバンにも 1 つずつ出し入れします。家事は洗剤があるとはかどり（洗剤は家事をした時間ぶん減ります。1 本で 15 時間ほど）、研鑽はその分野の本があると伸びやすくなります（本は減りません）。外（相手の家・仕事・移動中も）で使える・渡せるのは、カバンに入れた物と外で買った物だけです。カバンの中身は家にいるときに入れ替えられ、入れっぱなしにしておけます。外で買った物は、家に帰ると家に片付きます。')),
     h('div', { class: 'pgroup' }, h('div', { class: 'row' }, h('h4', { style: 'margin:0' }, '📝 買うものリスト'), h('div', { class: 'spacer' }),
       h('button', { class: 'btn small primary', onclick: () => openShopList() }, '📝 リストを開く（店ごと・種類ごと）')),
       sm.list.length ? [
@@ -2542,7 +2542,7 @@ function giftPicker(aid) {
   const dlg = h('dialog', { class: 'modal', style: 'width:min(480px,94vw);height:auto;overflow:auto' });
   const close = () => { dlg.close(); dlg.remove(); };
   dlg.append(h('div', { style: 'padding:16px' }, h('h3', {}, `${T().name}に渡すもの`),
-    gifts.map((it) => h('div', { class: 'row item-row' }, h('span', { style: 'flex:1' }, `${it.icon} ${it.name} ×${it.count}`),
+    gifts.map((it) => h('div', { class: 'row item-row' }, h('span', { style: 'flex:1' }, `${it.icon} ${it.name} ×${it.servings > 1 ? Math.floor(it.count / it.servings) : it.count}`),
       h('button', { class: 'btn small primary', onclick: () => { close(); giveItem(it.id, tid()); } }, '渡す'))),
     h('div', { class: 'row', style: 'justify-content:flex-end;margin-top:10px' }, h('button', { class: 'btn', onclick: close }, 'やめる'))));
   document.body.append(dlg);

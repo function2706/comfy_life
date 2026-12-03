@@ -909,12 +909,13 @@ class Solo:
             text = "%s%s" % (_dur(h), app.tv.watch_solo(now - h * 3600, now))
         elif kind == "chores":
             L.tire(4 * h)
-            soap = app.items.use_kind("detergent")              # 洗剤があるとはかどる
+            soap = app.items.use_time("detergent", h)           # 洗剤があるとはかどる (家事の時間ぶん減る. 途中で切れたら, そのぶんだけ)
             part = skill if skill in PART_LABEL else None        # 一つだけ (洗い物・洗濯など) なら, そこだけ
             how = app.home.chores(h, soap, jit * (0.85 + 0.35 * L.skill_soft("house")) * (0.85 if phone else 1.0), part, now)   # 電話しながらだと, 少しはかどらない   # 家が片付く (家事スキルで少しはかどる)
             app.chores.did_mine(part, h, now)              # 同居の分担: あなたの担当を片付けた / 相手の担当を代わりにやった
             L.train("house", min(2.0, 0.8 * h)) if h >= 0.25 else 0
-            text = "%s家事をした。%s（%s）" % (_dur(h), "部屋がすっきりした" if soap else "洗剤が切れていて、思うようにははかどらなかった", how)
+            text = "%s家事をした。%s（%s）" % (_dur(h), "部屋がすっきりした" if soap >= 1 else "途中で洗剤が切れて、終わりのほうははかどらなかった" if soap > 0
+                                              else "洗剤が切れていて、思うようにははかどらなかった", how)
             text += app.home.notice_chores(h, soap, now, jit)      # 同居相手が気づくかどうかは偶然
         elif kind == "practice" and str(skill or "").startswith("qual:"):      # 資格の勉強
             L.tire(3 * h)

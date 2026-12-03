@@ -91,7 +91,7 @@ def main():
         char["persona_id"] = "teinei"            # 甘いもの・花・本が好き
         assert I.feel(char, "cookies")["liked"] and not I.feel(char, "game")["liked"]
         char["dislikes"] = ["games"]
-        ps["items"] = {"cookies": 1, "game": 1, "necklace": 1}
+        ps["items"] = {"cookies": 3, "game": 1, "necklace": 1}         # クッキーは 1 箱 3 回分 (贈るのは 1 箱丸ごと)
         st["gifts"] = []
         e = app.give_item("cookies", "hina")["entry"]
         assert I.count("cookies") == 0 and ("大好き" in e["text"] or "クッキー" in e["text"] or e["text"]), e["text"]

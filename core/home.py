@@ -246,8 +246,8 @@ class Home:
         return before, self.score(), notes
 
     def chores(self, h, soap, jit, part=None, now=None):
-        """一人の時間の家事 (h 時間. part: 一つだけ片付けるなら). 片付き具合の説明を返す."""
-        before, after, notes = self.clean(100.0 * h * (1.0 if soap else 0.55) * jit, [part] if part else None, now)
+        """一人の時間の家事 (h 時間. part: 一つだけ片付けるなら. soap: 洗剤が足りた割合 0〜1. 途中で切れたら, そのぶんだけ). 片付き具合の説明を返す."""
+        before, after, notes = self.clean(100.0 * h * (0.55 + 0.45 * float(soap)) * jit, [part] if part else None, now)
         if part:
             r = self.rec()
             how = "%sは「%s」" % (PART_LABEL[part], WORDS[part][min(4, int(float(r[part]) // 20))])
@@ -527,7 +527,7 @@ class Home:
         """一人で家事をした: 同居相手が気づけば機嫌が上がる (気づくかどうかは偶然). 添える説明 or ""."""
         app, L = self.app, self.app.life
         live = app.bonds.living()
-        if not live or h < 0.25 or random.random() >= (0.6 if soap else 0.3):
+        if not live or h < 0.25 or random.random() >= 0.3 + 0.3 * float(soap):
             return ""
         st, char = app.state(live), app.char(live)
         neat = float(app.traits(char).get("neat", 0))

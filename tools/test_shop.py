@@ -92,6 +92,7 @@ def main():
         I.set_list("detergent", 1)
         res = at_shop_done()
         assert res["bought"] or "品切れ" in res["text"], res
+        I.ps()["shop_list"].pop("detergent", None)  # 品切れ (くじ) ならリストに残る. 残っていない形で確かめる
         v = P.view(time.time())["shop"]
         assert "addable" not in v and S.shop_more_why(), "この店の品がリストに無ければ買い足せない"
         I.set_list("game", 1)                       # スーパーに売っていない品だけ: 買い足せない

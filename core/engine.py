@@ -2190,12 +2190,16 @@ class App:
             real_note = None
             item_note = None
             if uses and (not r.get("override") or r.get("taken")) and not narrate:     # 焦がしても食材は使う
-                if not self.items.use_kind(uses):    # 持ち物が無い: ありあわせで, 効き目が落ちる
-                    f = 0.7 if uses == "detergent" else 0.5
+                if uses == "detergent":              # 一緒に掃除: 洗剤は掃除した分 (一人の家事の時間に直して) だけ減る. 途中で切れたら, そのぶん
+                    got = self.items.use_time(uses, float(a.get("home_clean", 40)) / 100.0)
+                else:                                # お茶は二人ぶん (2 杯), おやつは 1 回分
+                    got = 1.0 if self.items.use_kind(uses, items_mod.USE_N.get(uses, 1)) else 0.0
+                if got < 1:                          # 持ち物が無い: ありあわせで, 効き目が落ちる
+                    f = (0.7 if uses == "detergent" else 0.5) + (0.3 if uses == "detergent" else 0.5) * got
                     eff = {k: (v * f if v > 0 else v) for k, v in eff.items()}
-                    item_note = items_mod.MISSING.get(aid)
+                    item_note = items_mod.MISSING.get(aid) if got <= 0 else None
             if gift_item and (not r.get("override") or r.get("taken")):
-                self.items.add(gift_item, -1)        # 受け取ってもらえた (はっきり断られたら手元に残る)
+                self.items.add(gift_item, -items_mod.unit(gift_item))     # 受け取ってもらえた (はっきり断られたら手元に残る. 回分の品は 1 つ丸ごと)
                 okey = gift_item.split(":", 1)[1] if gift_item.startswith("outfit:") else items_mod.WEARABLE.get(gift_item)
                 if okey:                             # 服・身に着ける品: その人の持っている服になる (着るかは本人しだい)
                     had = next((k for k in self.wardrobe.owned_ids(char) if k.split(":", 1)[0] == okey), None) \
@@ -2842,19 +2846,19 @@ class App:
             if ps["money"] < it["price"]:
                 raise ValueError("お金が足りません（%s円必要）" % format(it["price"], ","))
             ps["money"] -= it["price"]
-            self.items.add(iid)
+            self.items.add(iid, items_mod.unit(iid))
             asked = v.get("want") == iid
         try:
             r = self.give_item(iid, cid, bought={"price": it["price"], "label": v["label"]}, asked=asked)
         except Exception:
             with self.lock:                      # 渡せなかった: 買わなかったことにする
-                self.items.add(iid, -1)
+                self.items.add(iid, -items_mod.unit(iid))
                 self.life.player_state()["money"] += it["price"]
                 self.life.save_player()
             raise
         if r.get("declined"):
             with self.lock:                      # 買う前に断られた: 払わず, 品物も買わない
-                self.items.add(iid, -1)
+                self.items.add(iid, -items_mod.unit(iid))
                 self.life.player_state()["money"] += it["price"]
                 self.life.save_player()
                 r["bought"] = {"id": iid, "name": it["name"], "price": it["price"], "declined": True, "kept": False}
@@ -2882,6 +2886,8 @@ class App:
             raise ValueError("プレゼントにできない品物です")
         if self.items.count(iid) <= 0:
             raise ValueError("%sを持っていません" % it["name"])
+        if self.items.count(iid) < items_mod.unit(iid):       # 回分の品は 1 つ丸ごと渡す (開けかけは渡さない)
+            raise ValueError("%sは開けかけしかありません（贈るなら新しいものを）" % it["name"])
         char = self.char(cid)
         aid = "expensive_gift" if it["price"] >= 10000 else "gift"
         feel = self.items.feel(char, iid)

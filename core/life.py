@@ -68,7 +68,7 @@ class Life:
             t = time.time()
             self.player = {"money": int(self.econ().get("start_money_player", 30000)), "last_tick": t,
                            "life_v": 1,        # 新しいワールド: 生活の型の移行 (core/lifetype.py world_step) は要らない
-                           "appl_v": 1, "items": {"stove": 1, "rice_cooker": 1, "microwave": 1, "toaster": 1, "fridge": 1}}
+                           "appl_v": 1, "unit_v": 1, "items": {"stove": 1, "rice_cooker": 1, "microwave": 1, "toaster": 1, "fridge": 1}}
             # 台所の家電は揃っている (暮らしの途中から始まる. 年数は items.ps の appl_v 2 でくじ. 古いほど壊れやすい)
         ps = self.player
         ps.setdefault("skills", {k: 10.0 for k in SKILLS})

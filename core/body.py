@@ -544,7 +544,7 @@ class Body:
         else:
             hl["level"] = 1
             hl["med_until"] = now + 48 * 3600
-            app.items.add(MEDICINE, 2)
+            app.items.add(MEDICINE, 2)               # 2 日分 (風邪薬は 1 日分ずつ数える)
             text = "病院で診てもらい、薬をもらった。少し楽になった気がする"
         app.life.save_player()
         return {"text": "%s（%s円）" % (text, format(paid, ",")), "money": -paid}
