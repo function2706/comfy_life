@@ -116,6 +116,23 @@ def main():
         app.bind.step(hina, st, r, now - 300, now)
         assert x.get("sd") == 0, "隠している付き合いの相手 → 言わない"
         r["partner"] = None
+        # そばにいれば, その場で口で言う (トークには出ない・会話のコマンドで返せる)
+        clean()
+        set_att(85, 85)
+        app.bonds.start(A, "guest", now)
+        x = plan(fr)
+        for _ in range(30):
+            app.bind.step(hina, st, r, now - 300, now)
+            if x.get("sd"):
+                break
+            x.pop("sd")
+        assert x.get("sd") and not app.chat.load(A)["items"], "そばにいる → トークには出ない"
+        e = app.log(A)[-1]
+        assert e["action"] == "_bind_ahead" and "📱" not in e["text"] and "{" not in e["text"] and fr["name"] in e["text"], e
+        st["cooldowns"] = {}
+        assert app.person_view(A)["available"].get("bind_stay", {}).get("ok"), "口で言われた予定に, 会話で返せる"
+        print("  🗣", e["text"])
+        app.bonds.end()
         print("ahead: OK")
 
         # ---- 2. 行かないでほしい: 応じる見込みの向き

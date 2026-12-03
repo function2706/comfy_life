@@ -1,10 +1,10 @@
 """嫉妬の作り直し 段 3 (A77): 相手の交友へのあなたの縛り. 記録は st["bind"] (画面には出さない).
 
 - 前もって言う (step. circle.step から 5 分ごと): あなたとの関係に自覚がある相手 (circle.aware) は, 交友関係の人との予定を,
-  始まる SAY_WIN (20〜1.5 時間前) のうちにメッセージで前もって言うことがある. 予定ごとに一度だけくじ (x["sd"]):
+  始まる SAY_WIN (20〜1.5 時間前) のうちにメッセージ (そばにいれば口で) 前もって言うことがある. 予定ごとに一度だけくじ (x["sd"]):
   SAY_P + 依存度・献身度 (attach.factor) + 人付き合い (approach). 元恋人 ×0.6・言い寄る人 ×0.4 (言いにくい. 言い方は「前に付き合ってた人」
   「誘ってくる人」). 隠している付き合いの相手とのデートは言わない. 言わない人もいる (言わない = 隠している, にはしない: 何も起きない).
-  寝ている・そばにいるあいだは決めずに待つ (窓が過ぎたら言わない).
+  寝ているあいだは決めずに待つ (窓が過ぎたら言わない). そばにいれば, その場で口で言う (記録にひとこと. 返しは会話のコマンドで).
 - 返し (answer): 前もって言われて, まだ始まっていない予定 (open) に「行かないでほしい」(stay) /「楽しんできて」(fun).
   メッセージは読んだとき (engine._deliver_due), 対面はその場で決まる. 予定ごとに一度だけ (x["ans"]).
   stay: くじで drop (やめる. circle.drop) / early (行くが早く帰る: 終わりを前に) / no (断る). 応じる見込みは comply().
@@ -119,9 +119,7 @@ class Bind:
             if app.circle.aware(char, st) is False:
                 x["sd"] = 0
                 continue
-            now_ish = abs(time.time() - t1) < 900
-            if now_ish and app.bonds.together(cid):
-                continue                            # そばにいる: 離れてから
+            near = abs(time.time() - t1) < 900 and app.bonds.together(cid)     # そばにいる: その場で口で言う
             if app.own_scene(char, datetime.fromtimestamp(t1)).get("asleep"):
                 continue
             p = app.circle.person(char, st, x["pid"])
@@ -138,8 +136,13 @@ class Bind:
                 continue
             x["sd"] = t1
             ex = self.extra(char, st, x, t1)
-            app.chat.add(cid, "her", "📱『%s』" % self.line(char, "bind.ahead", ex), kind="bind_ahead", t=t1)
-            app.trace.add("bind", "予定を前もって言った: %s" % p["name"], cid, t1, at=x["t0"], kind=x["kind"], pr=round(pr, 2))
+            text = self.line(char, "bind.ahead", ex)
+            if near:
+                app.note_entry(char, st, t1, "_bind_ahead", "ひとこと", "🗣", text)
+            else:
+                app.chat.add(cid, "her", "📱『%s』" % text, kind="bind_ahead", t=t1)
+            app.trace.add("bind", "予定を前もって言った: %s" % p["name"], cid, t1, at=x["t0"], kind=x["kind"], pr=round(pr, 2),
+                          face=near)
 
     def extra(self, char, st, x, now):
         p = self.app.circle.person(char, st, x["pid"]) or {}
