@@ -279,7 +279,7 @@ class Presence:
         elif pres in ("out", "work"):
             return None
         else:
-            rate = float(self.cfg().get("approach_rate_per_hour", 0.8)) * self.eagerness(ctx)
+            rate = float(self.cfg().get("approach_rate_per_hour", 0.8)) * self.eagerness(ctx)                 * self.app.regard.near_factor(char, st)         # 甘えの控え: 思われていないと感じると控える (依存度が高いと寄ってくる)
         rate *= float(self.app.traits(char).get("approach", 1))
         hit = 1 - math.exp(-rate * dt_h)
         if random.random() >= hit:

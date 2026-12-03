@@ -26,7 +26,8 @@
   流れる (ほかの人に頼んで済んでしまう). 相手の都合で日がずれる・取りやめになることも, まれにある.
 記録は player.json の appoints ([{id, cid, t, place, do, by, status, plan, made, ...}]).
 status: asked (返事待ち) / offered (相手からの誘い) / set (約束した) / waiting (着いて待っている) / met / stood_up (相手が来なかった) /
-        missed (あなたが行かなかった) / declined / cancelled.
+        missed (あなたが行かなかった) / declined / cancelled / lapsed (返事がないまま流れた) /
+        withdrawn (相手が返事を待てずに誘いを引っ込めた. pull_at. core/regard.py の pull_at).
 - 決まった約束 (set) は, こちらから 変えたい (change) / 取りやめる (cancel) と伝えられる. 返事は時間差. 応じるか・受け取り方は,
   相手のその時間の予定・伝えた時期 (直前ほど重い)・何回目か・誰が誘ったか・性格 (時間にきっちりか)・仲と機嫌と献身・
   お互いさま (相手が最近ずらした・来なかった)・変え方の中身 (好きな所へ・早く会える) しだい (change_score). すんなり応じて
@@ -57,7 +58,7 @@ LIKE_PLACES = {k: tuple(places_mod.with_branches(v)) for k, v in LIKE_PLACES.ite
 OPEN = ("asked", "offered", "set", "waiting")
 STATUS_LABEL = {"asked": "返事待ち", "offered": "誘われている", "set": "約束した", "waiting": "待っている", "met": "会えた",
                 "stood_up": "来なかった", "missed": "行かなかった", "declined": "断られた", "cancelled": "キャンセル",
-                "refused": "断った", "lapsed": "流れた"}
+                "refused": "断った", "lapsed": "流れた", "withdrawn": "引っ込められた"}
 HOME_DO = {"visit": "visit_home", "guest": "invite_home"}
 FAVOR_DO = "_favor"
 FAVOR_RESCHED = 0.04     # 約束の 3 時間前ごろに, 相手の都合で日がずれる・取りやめになる確率 (頼まれごと)
@@ -926,6 +927,9 @@ class Appoint:
                 continue
             x = {"id": uuid.uuid4().hex[:8], "cid": cid, "t": day.timestamp(), "place": pid, "do": a["id"], "by": "her",
                  "status": "offered", "made": now}
+            pull = app.regard.pull_at(char, st, now)       # 返事を待てずに引っ込めるつもり (思われていないと感じているとき. A15 段 5)
+            if pull:
+                x["pull_at"] = pull
             self.all().append(x)
             self._her_home(x, now)
             self.save()
@@ -935,6 +939,23 @@ class Appoint:
             app.save_state(cid)
             return x
         return None
+
+    def _pull(self, x, char, st, now, out):
+        """誘ったのに返事が来ない: 思われていないと感じている相手は, 丸一日待たずに「やっぱりいい」と引っ込める (A15 段 5).
+        送るのは起きていて手が空いているとき (そうでなければ, あとで). 流れる (lapsed) より軽い (自分から引いたので)."""
+        app = self.app
+        sc = app.scene_at(char, st, datetime.fromtimestamp(now))
+        if sc["asleep"] or sc["busy"]:
+            return False
+        x["status"] = "withdrawn"
+        x.pop("pull_at", None)
+        app.apply_effects(st, app.trait_effects(char, {"mood": -1, "loneliness": 2}))
+        app.chat.add(x["cid"], "her", app.chat.line(char, "appoint_withdraw", {}), kind="appoint_withdraw", t=now, appoint=x["id"])
+        app.picked_up_phone(char, st, now)
+        app.save_state(x["cid"])
+        app.trace.add("appoint", "誘いを引っ込めた (返事を待てずに)", x["cid"], now, hold=round(app.regard.hold(char, st), 2))
+        out.append("%sから、さっきの誘いは「やっぱりいい」とメッセージが来た" % char.get("name", ""))
+        return True
 
     def _ask_free(self, char, st, now):
         """「最近なかなか合わないですね。いつなら空いてること多いですか？」(A60). 答えは「空いている時間を伝える」で."""
@@ -1954,6 +1975,10 @@ class Appoint:
                         self._relife_send(x, char, st, now, out)      # 送るのは, 相手が起きていて手が空いているとき
                         changed = True
                         continue
+            if x["status"] == "offered" and x.get("pull_at") and now >= x["pull_at"]:
+                if self._pull(x, char, st, now, out):      # 返事を待てずに引っ込めた (A15 段 5. 相手からの連絡なので, 閉じていても)
+                    changed = True
+                    continue
             told = self._her_late_tell(x, char, st, now) or self._her_notes(x, char, st, now)   # 相手からの連絡なので, 閉じていても
             if told:
                 out.append(told)

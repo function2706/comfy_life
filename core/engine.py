@@ -3152,6 +3152,13 @@ class App:
                            shift_min=round((nd - delay) / 60.0, 1))
             delay = nd
             hand = hand and delay <= replyspeed_mod.QUICK[1]
+        # 試す: 思われていないと感じていると, ときどき わざと待たせる (core/regard.py の test_delay. A15 段 5)
+        add = self.regard.test_delay(char, st, now)
+        if add:
+            nd = min(replyspeed_mod.MAX_S, delay + add)
+            self.trace.add("regard", "返事をわざと遅らせた (試す)", char.get("id"), now, base_min=round(delay / 60.0, 1),
+                           add_min=round((nd - delay) / 60.0, 1))
+            delay, hand = nd, False
         return delay, False, hand
 
     def _nudge_seen(self, char, st, pend, now):

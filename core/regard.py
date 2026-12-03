@@ -14,6 +14,10 @@
 - hold (好きなのに, 思われていないと感じる): 誘いを控える (appoint._maybe_invite / _maybe_now). 自分からの連絡は,
   依存度が高ければ不安で増え, そうでなければ減る (presence.live). ときどき探りを入れる (「話そう」の理由 unsure: 最近忙しい？).
 - lean (思われていると感じる): 誘い・連絡に少し踏み出しやすい. 段階の提案を受ける気持ち (bonds.readiness) にも足す.
+- 段 5 (試す・甘えの控え): hold のとき, そばにいても構いに来るのを控える (near_factor. 依存度が高いと不安で寄ってくる).
+  ときどき返事をわざと遅らせる (test_delay. 張り合う・気位の高い性格ほど. 依存度が高いと待てない). 誘ったあと返事を待てずに
+  「やっぱりいい」と引っ込める (pull_at → appoint の withdrawn. 低く見積もる性格ほど). 試した結果は新しい値にせず,
+  あなたの振る舞いの印 (連絡を始めた・返事の速さ など) がそのまま見立てを動かす.
 
 あなたの癖 (habit. 1.7.0 の段 2〜3): 相手は, あなたの返信の傾向を時間帯 (夜中・朝・昼・夕方・夜) × 平日 / 休日 の枠ごとに覚える
 (来たメッセージの数・返した数・返すまでの分). 覚えた枠で ふだんどおりの遅さ・返ってこなさ は「無視されたわけではない」と軽く受け取り
@@ -99,7 +103,18 @@ MATCH_BASE = 0.25
 MATCH_CAP = 30 * 60                   # 寄せる幅 (秒) の上限
 MATCH_DEP = 0.6                       # 依存度 (attach.factor) がここまで上がると係数が 0 (合わせられず, すぐ返す). 0 以下では弱めない
 # あなたの空いている時間 (free. A60): 誘いが合ったか・合わなかったか・あなたが誘う時刻・伝えられたこと を枠ごとに覚え, 誘う時刻を寄せる
-FREE_SLOTS = (1, 2, 3, 4)             # 伝えられる枠 (朝・昼・夕方・夜. 夜中は誘わないので聞かない)
+# 試す・引っ込める (A15 段 5). 思われていないと感じている度合い hold がこれ以上のときだけ
+TEST_HOLD = 0.3
+TEST = {"tsundere": 1.0, "sadist": 0.8, "ojousama": 0.8, "kedakai": 0.6, "amaenbo": 0.7, "itazura": 0.6,
+        "hikutsu": 0.15, "uchiki": 0.15, "fushigi": 0.0, "tenshin": 0.0}   # わざと返事を遅らせる性格の係数. ほかは TEST_BASE
+TEST_BASE = 0.25
+TEST_P = 0.5                          # 見込み = これ × hold × 係数 (上限 0.6)
+TEST_GAP = 2 * 86400                  # 一度試したら, これだけあける
+TEST_ADD = (30, 120)                  # 足す待ち (分) × (0.5 + hold)
+PULL_P = 0.6                          # 誘いを引っ込める見込み = これ × hold × pull_coef (上限 0.6)
+PULL_AFTER = (3, 10)                  # 誘ってから引っ込めるまで (時間). 丸一日で流れる (lapsed) より前
+
+FREE_SLOTS = (1, 2, 3, 4)            # 伝えられる枠 (朝・昼・夕方・夜. 夜中は誘わないので聞かない)
 FREE_MIN = 1.5                        # 枠の記録がこれより少ないうちは, その枠では寄せない
 FREE_FULL = 4.0                       # 慣れ = 記録の数 / (これ × 性格の覚えやすさ)
 FREE_W = {"yes": 1.0, "no": 0.6, "counter_from": 1.0, "counter_to": 1.0, "propose": 0.6, "told": 4.0}
@@ -563,6 +578,48 @@ class Regard:
             return 1 + 0.1 * self.lean(char, st)
         dep = self.app.attach.factor(char, st, "dependence")
         return 1 + 0.5 * h * dep if dep > 0.2 else 1 - 0.35 * h
+
+    def near_factor(self, char, st):
+        """そばにいるときの, 自分から構いに来る多さ (presence.eagerness) への倍率 (0.5〜1.27): 甘えの控え (A15 段 5).
+        思われていないと感じると控える. 依存度が高ければ, 不安でかえって寄ってくる (離れているときの contact_factor と同じ形)."""
+        h = self.hold(char, st)
+        if h <= 0:
+            return 1 + 0.1 * self.lean(char, st)
+        dep = self.app.attach.factor(char, st, "dependence")
+        return 1 + 0.3 * h * dep if dep > 0.2 else 1 - 0.5 * h
+
+    def test_coef(self, char, st):
+        """わざと返事を遅らせる (試す) なりやすさの性格の係数. 依存度が高いと待っていられない. traits の regard_test があればそちら."""
+        c = float(self.app.traits(char).get("regard_test", TEST.get(char.get("persona_id") or "", TEST_BASE)))
+        dep = self.app.attach.factor(char, st, "dependence")
+        return max(0.0, c * (1 - 0.6 * max(0.0, dep)))
+
+    def test_p(self, char, st, now):
+        """いまの返信を, わざと遅らせる見込み (0〜). 思われていないと感じている (hold ≥ TEST_HOLD) ときだけ.
+        言い争いの最中 (別に遅くなる)・前に試してから TEST_GAP のうちはしない."""
+        h = self.hold(char, st)
+        if h < TEST_HOLD or now - float(self.rec(char, st).get("test_t") or 0) < TEST_GAP or self.app.quarrel.active(st, now):
+            return 0.0
+        return min(0.6, TEST_P * h * self.test_coef(char, st))
+
+    def test_delay(self, char, st, now):
+        """試す: 返信の待ちに足す秒 (0 = 試さない). 返事を待たせて, あなたが気にかけるかを見る. 結果は既存の印 (連絡を始めた など) で読む."""
+        p = self.test_p(char, st, now)
+        if p <= 0 or self.rng.random() >= p:
+            return 0.0
+        self.rec(char, st)["test_t"] = now
+        return self.rng.uniform(*TEST_ADD) * 60 * (0.5 + self.hold(char, st))
+
+    def pull_coef(self, char):
+        """誘いを引っ込める なりやすさ: 低く見積もる人ほど「やっぱりいい」と引く (読み違えの向きから. 卑屈 0.9・ドS 0.2)."""
+        return 0.5 - 0.5 * self.reading(char)[0]
+
+    def pull_at(self, char, st, now):
+        """相手が誘った直後に: 返事が来ないまま待てずに引っ込める時刻 (None = 引っ込めない). 思われていないと感じているときだけ."""
+        h = self.hold(char, st)
+        if h < TEST_HOLD or self.rng.random() >= min(0.6, PULL_P * h * self.pull_coef(char)):
+            return None
+        return now + self.rng.uniform(*PULL_AFTER) * 3600
 
     def ready_shift(self, char, st):
         """段階の提案を受ける気持ち (bonds.readiness) に足す分 (±12 まで. 確かなほど効く)."""
