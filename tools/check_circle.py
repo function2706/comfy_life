@@ -12,9 +12,14 @@
 段 4 (恋愛): 同じ組み合わせを 1 年ずつ, あなたとの間柄の場面ごとに進めて, 誰かと付き合い始めた割合を数える.
   目安 (REMAINING の A34): 連絡先止まりで好かれていない → 2〜3 割ほど / 好かれている → その半分以下 /
   自覚ありで ふつうに接している → 1% 以下 (浮気) / 自覚ありで ご無沙汰・見立てが低い・機嫌が悪いがそろう → 数 % まで.
+段 5 (縛り. core/bind.py. A77): 自覚ありの相手を, 前もって言われた予定に 縛らない / たまに (4 回に 1 回) / 毎回「行かないでほしい」
+  の 3 つの遊び方 (聞きすぎも 0 / 日に 0.075 / 0.3 回) で進め, 機嫌・信頼の時間平均と, 予定をやめた・距離を置いた回数を比べる. 目安: たまに − 縛らない は機嫌 ±1.5 以内
+  (バイアスをかけすぎない), 毎回 は機嫌か信頼がそれより下がる (一人で平気な性格ほど. 不満を言ったときだけ見る.
+  機嫌の下げは一時的で平均に残りにくいので, 残るのは信頼と距離. 寄りかかる性格は幅を超えず, 何も起きないことがある).
 
     python tools/check_circle.py
     python tools/check_circle.py --days 364 --weeks 4 --seed 3 --runs 5
+    python tools/check_circle.py --only5 --who cool   # 段 5 だけ (1 性格で 30 分ほど. 性格ごとに並べて流す)
 """
 import argparse
 import os
@@ -138,6 +143,94 @@ SCENES = (("連絡先・好かれていない", False, 0, 30, (0.15, 0.35)),
           ("自覚あり・ご無沙汰がそろう", True, 3, 45, (0.0, 0.06)))
 
 
+BIND_POL = (("縛らない", 0.0), ("たまに", 0.25), ("毎回", 1.0))
+BIND_WHO = ("amaenbo", "genki", "cool")          # 寄りかかる / 中間 / 一人で平気 (性格の初めの献身度・依存度で)
+
+
+def bind_run(app, char, st, weeks, q, seed):
+    """段 5: 前もって言われた予定に, 割合 q で「行かないでほしい」と返しながら進める. 機嫌・信頼の平均と数."""
+    random.seed(seed)
+    pol = random.Random(seed * 31 + 1)
+    for k in ("circle", "waves", "bind", "attach", "regard", "fight"):
+        st.pop(k, None)
+    st["params"].update(mood=60, stress=20, loneliness=30, boredom=35, affection=75, trust=60, energy=80, satiety=70, hydration=70)
+    t = T0.timestamp()
+    acc = {"mood": [], "trust": []}
+    n = Counter()
+    try:
+        for i in range(weeks * 7 * 288):
+            t1 = t + 300
+            if datetime.fromtimestamp(t).date() != datetime.fromtimestamp(t1).date():
+                app.waves.daily(char, st, t1)
+                if pol.random() < q * 0.3:                  # 聞きすぎの「今何してる？ / 誰といたの？」も (縛る遊び方ほど)
+                    app.bind.note_ask(char, st, t1)
+                    n["ask"] += 1
+                app.circle.daily(char, st, t1)
+                n["cool"] += app.bind.cool(st, t1 + 1) and st["bind"].get("cool_n") != st["bind"]["cool"]
+                if app.bind.cool(st, t1 + 1):
+                    st["bind"]["cool_n"] = st["bind"]["cool"]
+            app._step(char, st, datetime.fromtimestamp(t + 150), 300 / 3600.0)
+            app.circle.step(char, st, t, t1)
+            x = app.bind.open(char, st, t1)
+            if x and "pol" not in x:
+                x["pol"] = 1
+                n["told"] += 1
+                if pol.random() < q:
+                    o, _ = app.bind.answer(char, st, "stay", t1, x)
+                    n["stay"] += 1
+                    n[o] += 1
+            if i % 12 == 0:
+                for k in acc:
+                    acc[k].append(st["params"].get(k, 0))
+            t = t1
+    finally:
+        pass
+    return {k: statistics.mean(v) for k, v in acc.items()}, n
+
+
+def binding(app, vs, a):
+    """段 5: 遊び方 (縛らない / たまに / 毎回) で, 機嫌の時間平均の差を数える."""
+    print("== 段 5 縛り (%d 週 × %d 回の平均. 自覚あり・家に行ける仲. 差は 縛らない との差)" % (a.weeks * 2, a.runs))
+    real_aware = C.Circle.aware
+    C.Circle.aware = lambda self, char, st: True
+    ok = True
+    try:
+        for who in (a.who.split(",") if a.who else BIND_WHO):
+            name, char, st = next(v for v in vs if v[0].startswith(who + "/office"))
+            app.bonds.set_stage(char["id"], "visit")
+            res = {}
+            for pn, q in BIND_POL:
+                rs = [bind_run(app, char, st, a.weeks * 2, q, a.seed + i) for i in range(a.runs)]
+                m = {k: statistics.mean(x[0][k] for x in rs) for k in rs[0][0]}
+                c = Counter()
+                for _, cn in rs:
+                    c.update(cn)
+                res[pn] = (m, c)
+            base = res["縛らない"][0]
+            att = app.attach.view(char, st)
+            print("%-16s (献身 %.0f・依存 %.0f)" % (name, att["devotion"], att["dependence"]))
+            for pn, _ in BIND_POL:
+                m, c = res[pn]
+                print("   %-6s 機嫌 %5.1f (%+.2f) / 信頼 %5.1f (%+.2f) / 言われた %d・行かないで %d → やめた %d・早く帰る %d・断る %d・不満 %d / 聞きすぎ %d / 距離を置いた %d" % (
+                    pn, m["mood"], m["mood"] - base["mood"], m["trust"], m["trust"] - base["trust"], c["told"], c["stay"],
+                    c["drop"], c["early"], c["no"], c["fed_up"], c["ask"], c["cool"]))
+            some = res["たまに"][0]["mood"] - base["mood"]
+            every = res["毎回"][0]["mood"] - base["mood"]
+            if abs(some) > 1.5:
+                print("!! たまに縛るだけで, 機嫌の時間平均が ±1.5 を超えて動く")
+                ok = False
+            # 不満のたびの機嫌の下げは一時的で, 何週間もの平均には残りにくい. 残るのは信頼 (と距離). どちらかで下がればよい.
+            # 寄りかかる性格 (我慢の幅が広い) は, 縛り続けても平気なことがある (幅を超えなければ何も起きない)
+            t_some = res["たまに"][0]["trust"] - base["trust"]
+            t_every = res["毎回"][0]["trust"] - base["trust"]
+            if res["毎回"][1]["fed_up"] and every > some + 0.3 and t_every > t_some - 0.3:
+                print("!! 縛り続けて不満を言うのに, 機嫌も信頼も, たまにより下がらない")
+                ok = False
+    finally:
+        C.Circle.aware = real_aware
+    return ok
+
+
 def romance(app, vs, a):
     """段 4: 場面ごとに, 1 年で付き合い始めた割合 (自覚ありなら浮気)."""
     print("== 段 4 恋愛 (%d 日 × %d 回. 場面ごとに 1 年で付き合い始めた割合)" % (a.days, a.years))
@@ -186,6 +279,8 @@ def main():
     ap.add_argument("--runs", type=int, default=5)          # 機嫌の偏りを平均する回数
     ap.add_argument("--years", type=int, default=3)         # 段 4 の場面ごとに, 組み合わせを何年ぶん回すか
     ap.add_argument("--only4", action="store_true")         # 段 4 だけ数える
+    ap.add_argument("--only5", action="store_true")         # 段 5 (縛り) だけ数える
+    ap.add_argument("--who", default="")                    # 段 5 の性格 (カンマで. 並べて流すとき)
     a = ap.parse_args()
     random.seed(a.seed)
     tmp = tempfile.mkdtemp(prefix="kurashi_check_")
@@ -199,8 +294,8 @@ def main():
         rates, tones_all, by_rate = [], Counter(), []
         base = next(iter(app.chars.values()))
         vs = list(variants(app, base))
-        if a.only4:
-            ok = romance(app, vs, a)
+        if a.only4 or a.only5:
+            ok = romance(app, vs, a) if a.only4 else binding(app, vs, a)
             print("OK" if ok else "NG")
             return 0 if ok else 1
         _counting()
@@ -253,6 +348,7 @@ def main():
 
         if a.years:                                     # --years 0 で段 4 の数えを飛ばす (機嫌の偏りだけ見たいとき)
             ok &= romance(app, vs, a)
+        ok &= binding(app, vs, a)
 
         print("== 機嫌の偏り (%d 週 × %d 回の平均. 予定・段 3 の出来事あり − なし. 予定の多い人・苦手な人とよく会う人・言い寄る人 / 元恋人のいる人)"
               % (a.weeks, a.runs))

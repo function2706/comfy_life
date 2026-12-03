@@ -51,6 +51,8 @@ KINDS = {
     "tell_bday": ("誕生日を伝える", "🎁", "（自分の誕生日を伝えた）"),
     "tell_free": ("空いている時間を伝える", "🗓", "（空いている時間を伝えた）"),
     "tell_plan": ("〇〇と会ってくるね", "🗣", "（ほかの人と会うと伝えた）"),      # 誰と・何をしにを選ぶ (core/rivalview.py. A75)     # どの枠かを選ぶ (core/regard.py の tell_free. A60)
+    "bind_stay": ("行かないでほしい", "🥺", "（行かないでほしいと送った）"),     # 交友の予定を前もって言われたときだけ (core/bind.py. A77)
+    "bind_fun": ("楽しんできて", "👋", "（楽しんできてと送り出した）"),          # 同上
     "congrats": ("おめでとう", "🎉", "（おめでとうと送った）"),
     "late": ("遅れる", "⏰", "（約束に遅れると伝えた）"),
     "where_appoint": ("今どこ？", "📍", "（今どこにいるか聞いた）"),
@@ -60,7 +62,7 @@ KINDS = {
 GROUPS = [
     ("chat", "💬", "話す", ["greet_morning", "greet_night", "otsukare", "ask_how", "what_doing", "who_with", "ask_single", "you_ok", "take_care", "smalltalk", "topic", "tease", "flirt"]),
     ("feel", "🙏", "気持ち", ["thanks", "apology", "consult", "congrats"]),
-    ("invite", "📅", "誘う・約束", ["invite", "late", "where_appoint", "tell_free", "tell_plan", "ask_bday", "tell_bday", "ask_home"]),
+    ("invite", "📅", "誘う・約束", ["invite", "late", "where_appoint", "tell_free", "tell_plan", "bind_stay", "bind_fun", "ask_bday", "tell_bday", "ask_home"]),
     ("photo", "📷", "写真", ["photo", "ask_selfie"]),
     ("call", "☎", "電話", ["may_call"]),
 ]
@@ -525,6 +527,8 @@ class Chat:
             if not x:
                 raise ValueError(self.app.appoint.where_why(cid))
             extra = dict(extra or {}, appoint=x["id"])
+        if kind in ("bind_stay", "bind_fun") and not self.app.bind.open_any(self.app.chars[cid], self.app.state(cid), time.time()):
+            raise ValueError("いまは返す予定がありません")
         if kind == "ask_home" and not self.app.moving.can_ask(cid):
             raise ValueError("いまは聞くことがありません")
         if kind == "tell_bday" and not self.app.anniv.my_birthday():
@@ -606,6 +610,9 @@ class Chat:
         if kind == "tell_plan":                 # X と〇〇してくるね (受け止めは読んだときに決まっている. engine._deliver_due. A75)
             r = meta.get("rv") or {}
             return "rv_" + r.get("key", "ok"), {}, {"who": r.get("who", ""), "what": r.get("what", "")}
+        if kind in ("bind_stay", "bind_fun"):    # 行かないでほしい / 楽しんできて (結果は読んだときに決まっている. engine._deliver_due. A77)
+            r = meta.get("bd") or {}
+            return "bd_" + r.get("key", "late"), {}, {k: r.get(k, "") for k in ("who", "did", "when")}
         space = None if ctx.get("_voice") else self._space(char, st, kind, now, ctx)     # 電話で話している最中 (S84) は見ない
         if space:
             return space, {}, extra
@@ -729,6 +736,8 @@ class Chat:
             return app.quarrel.line(char, "cold", phone=True)
         if key.startswith("rv_"):                # お伺いへの返事: 会って伝えたときと同じセリフを 📱 で (A75)
             return "📱『%s』" % app.rivalview.line(char, "rv." + key[3:], extra)
+        if key.startswith("bd_"):                # 行かないでほしい / 楽しんできて への返事: 会って言ったときと同じセリフを 📱 で (A77)
+            return "📱『%s』" % app.bind.line(char, "bind." + key[3:], extra)
         if key.startswith("moving."):            # 引っ越し・家の場所 (core/moving.py): 会って話すのと同じセリフを 📱 で
             return "📱『%s』" % app.moving.line(char, key, extra)
         if key in ANNIV_SCENES:                  # 誕生日・記念日: 会ったときと同じセリフを 📱 で
@@ -779,6 +788,7 @@ class Chat:
         late_ok = not app.bonds.together(cid) and bool(app.appoint.late_target(cid))       # 遅れそうな約束があるときだけ「遅れる」
         where_ok = not app.bonds.together(cid) and bool(app.appoint.where_target(cid))     # 待ち合わせの前後だけ「今どこ？」
         home_ok = not app.bonds.together(cid) and app.moving.can_ask(cid)                  # 家の場所を知らないときだけ (S47)
+        bind_ok = not app.bonds.together(cid) and app.bind.open_any(app.chars[cid], st, time.time())     # 交友の予定を前もって言われたときだけ (A77)
         return {"id": cid, "name": app.chars[cid].get("name", ""), "face": self.face(cid), "items": self.with_photos(cid, d["items"][-200:]),
                 "seen_t": d["seen_t"], "waiting": bool(st.get("msg_pending")), "together": app.bonds.together(cid),
                 "promise": st.get("date_promise", 0) if st.get("date_promise", 0) > time.time() else 0,
@@ -788,7 +798,8 @@ class Chat:
                 "call_ask": app.ring.ask_view(st, time.time()),          # 電話していい？ (A23 段 2. core/ring.py)
                 "kinds": [{"id": k, "label": v[0], "icon": v[1]} for k, v in KINDS.items()],
                 "groups": ([rg] if rg else []) + [{"id": g, "icon": ic, "label": lb, "kinds": [k for k in ks if (k != "late" or late_ok) and (k != "where_appoint" or where_ok)
-                                                                                                and (k != "ask_home" or home_ok)]}
+                                                                                                and (k != "ask_home" or home_ok)
+                                                                                                and (k not in ("bind_stay", "bind_fun") or bind_ok)]}
                                                   for g, ic, lb, ks in GROUPS],
                 "late_ok": late_ok,
                 "react": {"t": tg["t"]} if rg else None,     # 返していない相手のメッセージ (「返す」のまとまりを出す)

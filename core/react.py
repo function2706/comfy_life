@@ -56,7 +56,7 @@ _TONES = {
               "appoint_cancel_sour_late", "appoint_cancel_sour_again", "appoint_cancel_hurt", "appoint_cancel_favor_sour",
               "appoint_change_others", "appoint_missed", "visit_now_missed", "favor_missed", "money_distrust", "want_space", "own_time", "too_often",
               "too_often_mild", "too_often_again", "late_night", "selfie_pester", "stamp_spam", "nudge_bad", "fight_cold", "apology_refuse",
-              "apology_irritated", "stamp_sorry_bad", "stamp_only", "what_doing_much", "consult_jealous", "apology_not_yet"),
+              "apology_irritated", "stamp_sorry_bad", "stamp_only", "what_doing_much", "consult_jealous", "apology_not_yet", "bd_fed_up"),
     "down": ("appoint_change_sad", "appoint_cancel_sad", "appoint_late_sad", "favor_plants_dead", "money_worry", "favor_lapsed"),
     "news": ("ask_how",),
     "advice": ("consult", "consult_good", "consult_off"),
@@ -71,7 +71,7 @@ _TONES = {
                "appoint_where_cant", "appoint_where_much", "appoint_where_gone", "favor_ask_move", "favor_ask_offer", "favor_ask_when", "favor_ask_plants",
                "favor_yes", "favor_busy", "favor_counter", "favor_resched", "favor_cancel", "help_yes", "help_no", "help_busy", "help_counter",
                "help_iou_remind", "may_call_ok", "may_call_later", "invite_no", "invite_again", "care_call", "care_call_want", "repaid",
-               "req_money_again", "selfie_no"),
+               "req_money_again", "selfie_no", "bind_ahead", "bd_drop", "bd_early", "bd_no", "bd_late", "bd_fun"),
     "greet": ("greet_morning", "greet_night", "greet_odd_morning", "greet_odd_night", "greet_again", "otsukare", "otsukare_odd"),
     "close": ("close_busy", "close_night", "close_cold", "call_end"),
     "sorry": ("appoint_sorry", "call_sorry"),         # call_sorry: 電話を用事で切り上げて謝った (core/phonetalk.py)            # 約束をすっぽかしたあとで謝る. 返し忘れて謝った返事は, トークの印 sorry で sorry_late

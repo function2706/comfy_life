@@ -1632,6 +1632,7 @@ class PhoneTalk:
             app.life.add_reason(st, "player", "bad", "%sに何度も、誰といるのか聞かれた" % app.pronouns(char)[2], now, told=True,
                                 delta=-2.0, action="_what_doing")
             app.apply_effects(st, {"mood": -3, "trust": -1, "affection": -1}, now)
+            app.bind.note_ask(char, st, now)                     # 縛りの記録 (core/bind.py. A77)
             key, bump = "phone.whoask_much", -12
         else:
             mode = self.answer_mode(char, st, x) if x.get("who") else "honest"

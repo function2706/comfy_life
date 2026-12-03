@@ -366,6 +366,8 @@ class Circle:
         if self.events_on and r.get("d3", "") < _day(t):        # 段 3 の日締めは日に一度 (開き直し・追いつきで二重にしない)
             r["d3"] = _day(t)
             self._daily3(char, st, r, t)
+            if getattr(self.app, "bind", None):
+                self.app.bind.daily(char, st, t)    # 縛られ続けて距離を置く (core/bind.py. A77)
 
     def day_off(self, char, day):
         """本人の休みの日か (10〜18 時に外の予定・手の離せない予定が無い). 休みが平日の人 (シフト・接客) もいる."""
@@ -555,9 +557,10 @@ class Circle:
     def contact_f(self, char, st, t):
         """離れて自分から連絡してくる度合いへの倍率: 予定の最中は CONTACT_IN, ほかの時間はわずかに上げて, 時間平均を 1 にそろえる."""
         sh = self.in_share(char, st)
+        cool = self.app.bind.cool_f(st, t) if getattr(self.app, "bind", None) else 1.0     # 縛られ続けて距離を置いている (A77)
         if self.plan_at(char, st, t):
-            return CONTACT_IN
-        return round((1 - sh * CONTACT_IN) / (1 - sh), 4)
+            return CONTACT_IN * cool
+        return round((1 - sh * CONTACT_IN) / (1 - sh) * cool, 4)
 
     def fill_f(self, char, st, t, pid):
         """寂しさ・退屈のたまる速さへの倍率: 予定の最中は 1 (紛れる分は場面の効き目), ほかの時間は予定にいる割合でわずかに上げる.
@@ -698,6 +701,9 @@ class Circle:
             if not x.get("done") and x["t1"] <= t1:
                 x["done"] = True
                 self._after(char, st, r, x, t1)
+        bind = getattr(self.app, "bind", None)
+        if bind:
+            bind.step(char, st, r, t0, t1)          # 予定を前もって言う (core/bind.py. A77)
         evs = r.get("events") or []
         due = [e for e in evs if e["t"] <= t1]
         if due:
@@ -1061,16 +1067,18 @@ class Circle:
     def ready_shift(self, char, st):
         """段階の提案を受ける気持ち (bonds.readiness) に足す分: 付き合っている人がいれば受けにくい."""
         pt = self.partner(char, st)
+        cool = self.app.bind.cool_ready(st) if getattr(self.app, "bind", None) else 0.0     # 縛られ続けて距離を置いている (A77)
         if not pt:
-            return 0.0
-        return -6.0 if pt.get("secret") else -22.0
+            return cool
+        return cool + (-6.0 if pt.get("secret") else -22.0)
 
     def invite_f(self, char, st):
         """あなたを誘う多さへの倍率: 付き合っている人がいれば減る."""
         pt = self.partner(char, st)
+        cool = self.app.bind.cool_f(st) if getattr(self.app, "bind", None) else 1.0     # 縛られ続けて距離を置いている (A77)
         if not pt:
-            return 1.0
-        return 0.85 if pt.get("secret") else 0.55
+            return cool
+        return cool * (0.85 if pt.get("secret") else 0.55)
 
     def single(self, char, st):
         """付き合ってる人いるの？ への答え (付き合っている人がいるときだけ): yes (正直に) / no (うそ) / vague. いなければ None."""

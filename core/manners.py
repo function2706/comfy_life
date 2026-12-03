@@ -437,6 +437,7 @@ class Manners:
             if meta.get("asked", 0) >= 2:
                 L.add_reason(st, "player", "bad", "%sに何度も「今何してる？」と聞かれた" % app.pronouns(char)[2], now, told=True,
                              delta=-2.0, action="_what_doing")
+                app.bind.note_ask(char, st, now)                 # 縛りの記録 (core/bind.py. A77)
                 return "what_doing_much", {"mood": -3, "trust": -1, "affection": -1}, {}
             dt = datetime.fromtimestamp(now)
             sc = app.scene_at(char, st, dt)
@@ -448,6 +449,7 @@ class Manners:
             if meta.get("asked", 0) >= 2:
                 L.add_reason(st, "player", "bad", "%sに何度も、誰といたのか聞かれた" % app.pronouns(char)[2], now, told=True,
                              delta=-2.0, action="_what_doing")
+                app.bind.note_ask(char, st, now)                 # 縛りの記録 (core/bind.py. A77)
                 return "what_doing_much", {"mood": -3, "trust": -1, "affection": -1}, {}
             x = app.phonetalk.with_recent(char, st, meta.get("sent") or now)
             if not x or not x.get("who"):

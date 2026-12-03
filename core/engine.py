@@ -34,6 +34,7 @@ from . import care as care_mod
 from . import clean as clean_mod
 from . import shoesin as shoesin_mod
 from . import rivalview as rivalview_mod
+from . import bind as bind_mod
 from . import peers as peers_mod
 from . import facetalk as facetalk_mod
 from . import stay as stay_mod
@@ -248,6 +249,7 @@ class App:
         self.regard = regard_mod.Regard(self)        # 相手の中の「あなたの見立て」(思われている度と確かさ. 画面には出さない)
         self.peers = peers_mod.Peers(self)          # キャラどうしの仲を知る手立て: 話す・聞く・三人でいるとき (A76)
         self.rivalview = rivalview_mod.RivalView(self)  # 相手の中の「あなたと X の間柄」の見立て・お伺い (嫉妬 段 2. A75)
+        self.bind = bind_mod.Bind(self)              # 相手の交友へのあなたの縛り: 前もって言う・行かないでほしい (嫉妬 段 3. A77)
         self.encounters = encounters_mod.Encounters(self)
         self.solo = solo_mod.Solo(self)
         self.outdoor = outdoor_mod.Outdoor(self)
@@ -1129,6 +1131,7 @@ class App:
         ctx.update(self.waves.ctx(char, st))                   # wave / wave_apart / wave_near / fresh (core/waves.py)
         ctx["wave_apart"] = round(ctx["wave_apart"] * self.circle.contact_f(char, st, dt.timestamp()), 3)    # 知り合いと会っている最中 (core/circle.py)
         ctx["fight"] = self.quarrel.active(st, dt.timestamp())                            # 言い争いのあと (素っ気ない)
+        ctx["bind_open"] = self.bind.open_any(char, st, dt.timestamp())   # 交友の予定を前もって言われて, まだ返していない (core/bind.py. A77)
         ctx["affair_found"] = self.circle.found(char, st)      # ほかに会っている人がいると分かって, まだ問い詰めていない (core/circle.py 段 4)
         ctx["roll"] = random.randint(0, 99)
         ctx.update(self.player_ctx())                          # player_gender / player_age / player_has_job / player_likes
@@ -2045,6 +2048,12 @@ class App:
                 other, what = self.rivalview.parse(cid, pick)
                 k, ex = self.rivalview.tell(char, st, other, what, now)
                 extra["rv"] = self.rivalview.line(char, "rv." + k, ex)
+            elif ma0 in ("bind_stay", "bind_fun"):     # 会って「行かないでほしい」/「楽しんできて」: 判定はメッセージと同じ (core/bind.py. A77)
+                x = self.bind.open(char, st, now)
+                if not x:
+                    raise ValueError("いまは返す予定がありません")
+                k, ex = self.bind.answer(char, st, ma0[5:], now, x)
+                extra["bd"] = self.bind.line(char, "bind." + k, ex)
             elif ma0 == "ask_peer":      # 会って「〇〇のこと、どう思う？」: 好意の帯のとおりに / ぼかす / 知らない (core/peers.py. A76)
                 extra["peer"] = self.peers.ask(char, st, pick, now)
             elif ma0 == "ask_single":    # 会って「付き合ってる人いるの？」: 判定はメッセージと同じ (反応の条件 single. core/manners.py)
@@ -3443,6 +3452,10 @@ class App:
                 if q.get("kind") == "tell_plan" and m.get("who") in self.chars and "rv" not in m:     # お伺い (A75)
                     k, ex = self.rivalview.tell(char, st, m["who"], m.get("what", "errand"), now, sent=q.get("kind_t") or q.get("t") or pend["t"])
                     m["rv"] = dict(ex, key=k)
+                if q.get("kind") in ("bind_stay", "bind_fun") and "bd" not in m:     # 行かないでほしい / 楽しんできて (A77)
+                    m = q["meta"] = q.get("meta") or {}
+                    k, ex = self.bind.answer(char, st, q["kind"][5:], now, self.bind.open(char, st, q.get("kind_t") or q.get("t") or pend["t"]))
+                    m["bd"] = dict(ex, key=k)
             if pend.get("nudge"):
                 self._nudge_seen(char, st, pend, now)
             if not pend.get("reply"):

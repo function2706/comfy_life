@@ -1224,6 +1224,46 @@
   ]
  },
  {
+  "id": "bind_stay",
+  "name": "行かないでほしい",
+  "icon": "🥺",
+  "category": "会話",
+  "when": "bind_open=true, apart=false, asleep=false",
+  "cooldown": 0,
+  "mood_action": "bind_stay",
+  "no_llm": true,
+  "effects": {},
+  "pos": "sitting together, talking, looking at viewer",
+  "neg": "",
+  "reactions": [
+   {
+    "key": "default",
+    "when": "",
+    "text": "{bd}"
+   }
+  ]
+ },
+ {
+  "id": "bind_fun",
+  "name": "楽しんできて",
+  "icon": "👋",
+  "category": "会話",
+  "when": "bind_open=true, apart=false, asleep=false",
+  "cooldown": 0,
+  "mood_action": "bind_fun",
+  "no_llm": true,
+  "effects": {},
+  "pos": "sitting together, talking, smile",
+  "neg": "",
+  "reactions": [
+   {
+    "key": "default",
+    "when": "",
+    "text": "{bd}"
+   }
+  ]
+ },
+ {
   "id": "ask_peer",
   "name": "〇〇のこと、どう思う？",
   "icon": "👥",
