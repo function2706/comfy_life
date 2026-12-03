@@ -4882,6 +4882,72 @@
   ],
   "msgr.why.fight.bad": [
    "📱『……そう。もういい』"
+  ],
+  "confess.yes": [
+   "……うん。……{fp}も。"
+  ],
+  "confess.hold": [
+   "……少し、考えさせて。"
+  ],
+  "confess.no": [
+   "……ごめん。そういうのじゃない。"
+  ],
+  "break_up.default": [
+   "……わかった。"
+  ],
+  "break_up.cling": [
+   "……なんで。……言って。直すから。"
+  ],
+  "break_up.cool": [
+   "……うん。……今までありがとう。"
+  ],
+  "ap.love_confess.call": [
+   "……{call}。……好き。付き合って。"
+  ],
+  "ap.love_confess.accept": [
+   "……うん。……よろしく。"
+  ],
+  "ap.love_confess.later": [
+   "……待ってる。"
+  ],
+  "ap.love_confess.decline": [
+   "……そう。……忘れて。"
+  ],
+  "ap.love_live.call": [
+   "……{call}。……一緒に、住みたい。"
+  ],
+  "ap.love_live.accept": [
+   "……うん。……日にち、決めよう。"
+  ],
+  "ap.love_live.later": [
+   "……わかった。"
+  ],
+  "ap.love_live.decline": [
+   "……そう。……早かった。"
+  ],
+  "love.hold_yes": [
+   "……この前の。……付き合う。"
+  ],
+  "love.hold_no": [
+   "……この前の。……ごめん。いまのままがいい。"
+  ],
+  "love.held_out": [
+   "……この前の。……もういい。"
+  ],
+  "love.split": [
+   "……考えた。……もう、無理。別れよう。"
+  ],
+  "ap.love_confess.ignore": [
+   "（返事がないので、{name}はうつむいて、それ以上は何も言わなかった）"
+  ],
+  "ap.love_confess.busy": [
+   "（{name}は言いかけた言葉をのみこんで、そっと離れた）"
+  ],
+  "ap.love_live.ignore": [
+   "（返事がないので、{name}は「また今度でいいです」と小さく笑った）"
+  ],
+  "ap.love_live.busy": [
+   "（{name}は、作業の邪魔をしないよう、そっと離れた）"
   ]
  }
 }

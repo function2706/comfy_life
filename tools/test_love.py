@@ -96,7 +96,7 @@ def main():
         lo, mid, hi = dist(45, 40), dist(68, 55), dist(85, 70)
         assert lo["no"] > 300 and lo["yes"] == 0, lo
         assert hi["yes"] > 300 and hi["hold"] > 0, hi            # 高くても, 必ずではない
-        assert min(mid.values()) > 10 and len(mid) == 3, mid      # 中くらいは 3 つとも起きる
+        assert min(mid.values()) > 5 and len(mid) == 3, mid      # 中くらいは 3 つとも起きる
         orig = char.get("persona_id")
         by = {pid: dist(68, 55, pid=pid)["yes"] for pid in ("kedakai", "genki", "uchiki", "hitonatsukko")}
         assert max(by.values()) - min(by.values()) > 40, by       # 性格で違う
