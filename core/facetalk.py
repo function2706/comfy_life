@@ -95,6 +95,7 @@ SIG_SRC = ("服装", "場面", "状態")
 
 class FaceTalk(PhoneTalk):
     KEY = "face"
+    PEER_VIA = "talk"                                 # ほかのキャラの話を知った経路 (core/peers.py)
     RETURNS = FACE_RETURNS
     THINK_MULT = 1.15                                 # 表情で間を埋められるので, 電話より少しゆっくり
     hold = False                                      # 会話の中で振っている最中 (外のコマンドを通す間, 話を終わらせない)

@@ -1224,6 +1224,27 @@
   ]
  },
  {
+  "id": "ask_peer",
+  "name": "〇〇のこと、どう思う？",
+  "icon": "👥",
+  "category": "会話",
+  "when": "free=true",
+  "cooldown": 10,
+  "mood_action": "ask_peer",
+  "pick": "peer",
+  "no_llm": true,
+  "effects": {},
+  "pos": "sitting together, talking",
+  "neg": "",
+  "reactions": [
+   {
+    "key": "default",
+    "when": "",
+    "text": "{peer}"
+   }
+  ]
+ },
+ {
   "id": "ask_single",
   "name": "付き合ってる人いるの？",
   "icon": "💭",
@@ -2960,8 +2981,7 @@
     "pos": "blush, reaching out",
     "neg": ""
    }
-  ],
-  "home_only": true
+  ]
  },
  {
   "id": "sleep_together",

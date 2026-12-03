@@ -3015,7 +3015,7 @@ async function askVisitNow(cid) {
 // 送る欄 (A2): 分類のタブ → その分類の種類. 謝る・お礼・相談・スタンプは「何を」を選ぶ欄を開いてから送る (A1).
 // 謝る理由は分類せず決まった順に 1 列 (どれのことかを自分で探して選ぶ)
 const PICK_TITLE = { apology: '何を謝る？', thanks: '何のお礼？', consult: '何を相談する？', stamp: 'どのスタンプ？',
-  movie_genre: 'どんな映画を観る？（おまかせなら相手が選ぶ）',
+  movie_genre: 'どんな映画を観る？（おまかせなら相手が選ぶ）', peer: '誰のことを聞く？',
   late: 'どのくらい遅れる？（伝えた分は待ってくれる。そのうちに着けば、黙って遅れるより軽い）' };
 const PICK_KEY = { apology: 'reason', thanks: 'reason', consult: 'consult', stamp: 'stamp', late: 'late' };
 // 電話の対話 (A23 段 1. core/phonetalk.py): 通話中は, 相手のひとことに返し方を選んで返す. 返さずにいると「もしもし？」, それでも黙っていると相手から切れる.
@@ -4858,6 +4858,9 @@ function renderPeople() {
           stock.length ? row('株の噂', stock.slice(0, 3).map((k) => h('div', {}, `${ago(k.t)}　${k.text}（${k.about ? `${k.about}のことを人づてに` : k.via === 'message' ? 'メッセージで' : '本人から'}）`))) : '',
           (p.circle || []).length ? row('知っている知り合い', p.circle.slice(0, 7).map((k) => h('div', {},
             `${k.label}${k.feel ? `（${CIRCLE_FEEL[k.feel] || ''}）` : ''}　${CIRCLE_VIA[k.via] || '聞いた'}・${ago(k.t)}`))) : '',
+          // ほかのキャラとの仲 (A76): 話・聞いた・三人でいたときに知ったことだけ, 言葉で (数値は出さない. 古いものは「前は」)
+          (p.peers || []).length ? row('ほかの人との仲', p.peers.slice(0, 6).map((k) => h('div', { class: k.old ? 'muted' : '' },
+            `${k.old ? '前は、' : ''}${k.name}とは${k.text}　${k.via ? k.via + '知った' : ''}・${ago(k.t)}`))) : '',
           (p.sched || []).length ? row('予定について', p.sched.slice(0, 6).map((k) => h('div', { class: k.stale || k.old ? 'muted' : '' },
             `${k.text}（${SCHED_VIA[k.via] || '聞いた'}・${ago(k.t)}）`, k.stale ? h('span', { class: 'tag', style: 'margin-left:4px' }, 'もう違うかも') : k.old ? h('span', { class: 'tag', style: 'margin-left:4px' }, '前に聞いた話') : ''))) : '',
           p.forfeit && ffLines(p.forfeit, p.name, 'her').length ? row('罰ゲーム', ffLines(p.forfeit, p.name, 'her').map((t) => h('div', {}, t))) : '',   // あなたの受ける分は「一人で」のあなたの欄

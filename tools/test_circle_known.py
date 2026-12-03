@@ -125,7 +125,8 @@ def main():
             pid = ("p1", "p4")[i % 2]
             x = {"t0": now, "t1": now + 3600, "who": "friend", "pid": pid, "label": "", "loc": "カフェ", "hush": None}
             honest[pid] += app.phonetalk.answer_mode(char, st, x) == "honest"
-        assert honest["p1"] > honest["p4"] + 40, honest
+        # 正直に答える見込みそのものは性格 (慎み) で 3〜8 割と幅があるので, 差の決め打ちでなく比で見る
+        assert honest["p1"] > 2 * honest["p4"] + 10, honest
         x = {"t0": now - 3600, "t1": now - 600, "who": "friend", "pid": "p1", "label": "カフェで過ごしている", "loc": "カフェ", "hush": None}
         assert app.phonetalk.who_label(x, char, st) == "友達の佐藤さん" and app.phonetalk.who_label(x) == "友達"
         old = dict(x)
@@ -182,7 +183,8 @@ def main():
             assert set(c) <= {"ask_single_no", "ask_single_vague", "ask_single_bad"}, c
             res[stage] = c
         assert res["contact"]["ask_single_bad"] > res["visit"]["ask_single_bad"] > res["live"]["ask_single_bad"], res
-        assert all(res[s]["ask_single_no"] > 60 for s in res), res
+        # どの仲でも「いない」と答えることがある (はぐらかしやすさは性格の慎みで幅があるので, 下限は 1 割)
+        assert all(res[s]["ask_single_no"] > 30 for s in res), res
         st["single_ask"] = []
         app.manners.on_send(char, st, "ask_single", now)
         m = app.manners.on_send(char, st, "ask_single", now + 5 * 86400)

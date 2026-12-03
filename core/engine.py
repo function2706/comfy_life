@@ -34,6 +34,7 @@ from . import care as care_mod
 from . import clean as clean_mod
 from . import shoesin as shoesin_mod
 from . import rivalview as rivalview_mod
+from . import peers as peers_mod
 from . import facetalk as facetalk_mod
 from . import stay as stay_mod
 from . import parting as parting_mod
@@ -245,6 +246,7 @@ class App:
         self.waves = waves_mod.Waves(self)          # 相手の生活の波 (時期) と, あなたへの慣れ・新鮮さ (画面には出さない)
         self.circle = circle_mod.Circle(self)        # 相手の交友関係: 知り合いと, その人たちと会う予定 (A34. 画面には出さない)
         self.regard = regard_mod.Regard(self)        # 相手の中の「あなたの見立て」(思われている度と確かさ. 画面には出さない)
+        self.peers = peers_mod.Peers(self)          # キャラどうしの仲を知る手立て: 話す・聞く・三人でいるとき (A76)
         self.rivalview = rivalview_mod.RivalView(self)  # 相手の中の「あなたと X の間柄」の見立て・お伺い (嫉妬 段 2. A75)
         self.encounters = encounters_mod.Encounters(self)
         self.solo = solo_mod.Solo(self)
@@ -2043,6 +2045,8 @@ class App:
                 other, what = self.rivalview.parse(cid, pick)
                 k, ex = self.rivalview.tell(char, st, other, what, now)
                 extra["rv"] = self.rivalview.line(char, "rv." + k, ex)
+            elif ma0 == "ask_peer":      # 会って「〇〇のこと、どう思う？」: 好意の帯のとおりに / ぼかす / 知らない (core/peers.py. A76)
+                extra["peer"] = self.peers.ask(char, st, pick, now)
             elif ma0 == "ask_single":    # 会って「付き合ってる人いるの？」: 判定はメッセージと同じ (反応の条件 single. core/manners.py)
                 ctx["single"] = self.manners.ask_single_face(char, st, now)
             elif ma0 == "confront":      # 浮気を問い詰める: 謝って別れる / 開き直る / あなたと終わりにする (反応の条件 confront. core/circle.py 段 4)
@@ -2432,6 +2436,13 @@ class App:
             told = self.circle.tell(char, st, now, "talk")           # 知り合いと会ったあと: 「昨日〇〇とご飯に行った」(core/circle.py)
             if told:
                 text += "\n" + self.chat.line(char, told[0], told[1]).replace("📱", "").strip().strip("『』")
+            pt = self.peers.tell(char, st, now, "talk")             # 知っているほかのキャラのこと (core/peers.py. A76)
+            if pt:
+                text += "\n" + pt[0]
+        if not apart and not narrate:
+            pn = self.peers.together(cid, now)                       # 三人でいるとき: 二人のやりとりの様子 (日に一度. A76)
+            if pn:
+                text += "\n" + pn
         if home_note:
             text += "\n" + self.format_text(home_note, char, scene, dt)
         if dress_note:
@@ -3318,7 +3329,8 @@ class App:
                         "last_contact": st.get("last_contact"), "last_touch": st.get("last_touch"),
                         "known": list(reversed([k for k in st.get("known") or [] if k.get("kind") != "schedule"]))[:12],
                         "sched": list(reversed(self.knowsched.view(c, st, now))),
-                        "circle": self.circle.known_view(c, st),          # あなたが知っている, 相手の知り合い (core/circle.py)
+                        "circle": self.circle.known_view(c, st),
+                        "peers": self.peers.view(c, st, now),            # 知っている, この人とほかのキャラの仲 (言葉だけ. core/peers.py. A76)          # あなたが知っている, 相手の知り合い (core/circle.py)
                         # 誕生日 (聞いた・教えてもらったときだけ)・あなたが伝えた誕生日・伝えた空いている時間 (core/anniv.py・core/regard.py)
                         "bday": anniv_mod.fmt_md(self.anniv.birthday(c)) if st.get("bday_known") else None,
                         "my_bday_told": st.get("my_bday_told") if st.get("knows_my_bday") else None,
@@ -4216,7 +4228,8 @@ class App:
                 "picks": {"apology": "quiz", "thanks": "quiz",          # 謝る・お礼は記憶の問い (別の窓. core/memquiz.py)
                           "consult": [{"id": k, "label": w} for k, w, _ in msgpick_mod.CONSULT],
                           "movie_genre": [{"id": "", "label": "おまかせ"}] + [{"id": g[0], "label": g[1]} for g in topics_mod.MOVIE_GENRES],
-                          "tell_plan": self.rivalview.options(tid, now) if tid else {"people": [], "whats": []}},     # 誰と・何をしに (A75)
+                          "tell_plan": self.rivalview.options(tid, now) if tid else {"people": [], "whats": []},
+                          "peer": self.peers.options(tid) if tid else []},     # 〇〇のこと、どう思う？ (A76)     # 誰と・何をしに (A75)
                 "memos_today": [m["text"] for m in self.anniv.memos_on(datetime.fromtimestamp(now).date())],
                 "chores": self.chores.view(), "chores_slack": self.chores.pending(), "quarrel": self.quarrel.pending(), "money_talk": self.moneytalk.pending(), "ac_talk": self.aircon.pending(), "amb_talk": self.ambience.pending(), "tv": self.tv.view(now),
                 "bonds": self.bonds.list_view(), "encounter": self.encounters.view(), "people": self.people_view(now),

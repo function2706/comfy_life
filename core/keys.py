@@ -107,6 +107,9 @@ def all_keys(actions, minigames, approaches=()):
     from .rivalview import LINES as RV_LINES, SCENE_LABEL as RV_SCENES     # 嫉妬 段 2: お伺いの受け止め・察した・嘘 (A75)
     for k, t in RV_LINES.items():
         out[k] = {"scene": "ほかの人と会う / %s" % RV_SCENES[k.split(".", 1)[1]], "when": "", "text": t}
+    from .peers import LINES as PE_LINES, SCENE_LABEL as PE_SCENES     # キャラどうしの仲: 話す・聞かれて答える (A76)
+    for k, t in PE_LINES.items():
+        out[k] = {"scene": PE_SCENES[k], "when": "", "text": t}
     from .aircon import LINES as AC_LINES, SCENE_LABEL as AC_SCENES     # 同居のエアコン争い (S58)
     for k, t in AC_LINES.items():
         out[k] = {"scene": "冷暖房 / %s" % AC_SCENES[k.split(".", 1)[1]], "when": "", "text": t}

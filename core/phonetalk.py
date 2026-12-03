@@ -546,6 +546,9 @@ class PhoneTalk:
                 return "topic", "phone.topic_news", (app.persona_text(char, "chat.ask_how_news")
                                                      or CHAT_LINES["chat.ask_how_news"]).replace("{tell}", news)
             return "topic", "phone.topic_news", self.line(char, "phone.topic_news", news=news)
+        pt = app.peers.tell(char, st, t, getattr(self, "PEER_VIA", "phone"))   # 知っているほかのキャラのこと (core/peers.py. A76)
+        if pt:
+            return "topic", pt[1], pt[0]
         if random.random() < 0.25 + 0.2 * deep:
             from . import hima
             got = hima.speak(app, char, st, t)            # まだ知らない好み (知っていることに残る) / 知っている好みについての意見

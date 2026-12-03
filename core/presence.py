@@ -419,6 +419,10 @@ class Presence:
                 if told:
                     said = self.app.chat.line(char, told[0], told[1]).replace("📱", "").strip().strip("『』")
                     body = body[:-1] + " " + said + "』" if body.endswith("』") else body + " " + said
+                else:
+                    pt = self.app.peers.tell(char, st, now, "message")     # 知っているほかのキャラのこと (core/peers.py. A76)
+                    if pt:
+                        body = body[:-1] + " " + pt[0] + "』" if body.endswith("』") else body + " " + pt[0]
             # 何の話か (返し方の合う・外す). asks: 近況・会ったことを後ろに添えても, 問いかけだった印は残す (react.target は文面より印を見る)
             self.app.chat.add(char["id"], "her", body, kind="approach", t=now, ap=a["id"], why=why, wave=wk,
                               **({"asks": st["approach"]["asks"]} if why else {}))
