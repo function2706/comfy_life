@@ -4876,6 +4876,12 @@
   ],
   "bind_fun.default": [
    "{bd}"
+  ],
+  "ap.msg_chat.call_fight": [
+   "📱『……{call}。{who}と言い合いになった。……まだ、落ち着かない』"
+  ],
+  "msgr.why.fight.bad": [
+   "📱『……そう。もういい』"
   ]
  }
 }

@@ -5171,6 +5171,12 @@
   ],
   "bind_fun.default": [
    "{bd}"
+  ],
+  "ap.msg_chat.call_fight": [
+   "📱『{call}、ちょっと聞いてよ。{who}とケンカした。昔からの{call}にしか言えないけどさ、まだ腹立ってるんだよね』"
+  ],
+  "msgr.why.fight.bad": [
+   "📱『……はいはい。言った{fp}が馬鹿だった』"
   ]
  }
 }

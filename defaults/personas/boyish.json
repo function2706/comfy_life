@@ -4870,6 +4870,12 @@
   ],
   "bind_fun.default": [
    "{bd}"
+  ],
+  "ap.msg_chat.call_fight": [
+   "📱『{call}、ちょっと聞いてよ。{who}とケンカした。向こうの言い方にカチンときてさ、{fp}もつい言い返しちゃった』"
+  ],
+  "msgr.why.fight.bad": [
+   "📱『……あっそ。じゃあいいや』"
   ]
  }
 }
