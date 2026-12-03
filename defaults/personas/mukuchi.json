@@ -4849,6 +4849,33 @@
   ],
   "ask_peer.default": [
    "{peer}"
+  ],
+  "bind.ahead": [
+   "……{when}、{who}と{did}。……一応。"
+  ],
+  "bind.drop": [
+   "……わかった。{who}には、断る。"
+  ],
+  "bind.early": [
+   "……じゃあ、早く帰る。"
+  ],
+  "bind.no": [
+   "……ごめん。約束、してるから。行く。"
+  ],
+  "bind.fed_up": [
+   "……また。……{fp}にも、会いたい人はいる。"
+  ],
+  "bind.late": [
+   "……もう、来てる。"
+  ],
+  "bind.fun": [
+   "……うん。ありがと。"
+  ],
+  "bind_stay.default": [
+   "{bd}"
+  ],
+  "bind_fun.default": [
+   "{bd}"
   ]
  }
 }

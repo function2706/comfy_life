@@ -4788,6 +4788,33 @@
   ],
   "ask_peer.default": [
    "{peer}"
+  ],
+  "bind.ahead": [
+   "{when}、{who}と{did}予定だ。先に言っておく。"
+  ],
+  "bind.drop": [
+   "わかった。{who}には、今回は断っておく。"
+  ],
+  "bind.early": [
+   "なら、早めに切り上げて帰る。それでいいだろ。"
+  ],
+  "bind.no": [
+   "悪い、もう約束してるんだ。行ってくる。"
+  ],
+  "bind.fed_up": [
+   "また、か。{fp}が誰と会うかまで、決められたくない。"
+  ],
+  "bind.late": [
+   "悪い、もう来てるんだ。"
+  ],
+  "bind.fun": [
+   "ああ、ありがとう。行ってくる。"
+  ],
+  "bind_stay.default": [
+   "{bd}"
+  ],
+  "bind_fun.default": [
+   "{bd}"
   ]
  }
 }
