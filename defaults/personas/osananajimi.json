@@ -5243,6 +5243,63 @@
   ],
   "ap.love_live.busy": [
    "（{name}は、作業の邪魔をしないよう、そっと離れた）"
+  ],
+  "confess.friend": [
+   "……ありがと。でもさ、{call}とは、いままでどおりがいいんだ。ごめん。"
+  ],
+  "friend_back.default": [
+   "……そっか。わかった。まあ、前に戻るだけだよね。これからもよろしく。"
+  ],
+  "friend_back.love": [
+   "……ごめん、無理。{fp}、まだ{call}のこと好きなんだよ。前みたいな顔して隣にいるの、できない。"
+  ],
+  "friend_back.none": [
+   "友達？ ……悪いけど、いまはそういうふうにも思えない。"
+  ],
+  "ap.love_friend_cool.call": [
+   "ねえ、{call}。ちょっと真面目な話。{call}のことは大事だよ。でも、付き合ってるのとは違う気がしてきた。前みたいに戻らない？"
+  ],
+  "ap.love_friend_cool.accept": [
+   "……ありがと。じゃあ、これからも前みたいに、よろしく。"
+  ],
+  "ap.love_friend_cool.later": [
+   "うん。考えといて。"
+  ],
+  "ap.love_friend_cool.decline": [
+   "……そっか。前みたいにも戻れないんだ。"
+  ],
+  "ap.love_friend_shy.call": [
+   "{call}。{fp}ばっかり好きでいるみたいでさ、ちょっとしんどい。前みたいに戻ったほうが、{call}も楽でしょ。"
+  ],
+  "ap.love_friend_shy.accept": [
+   "……だよね。うん。前みたいに、よろしく。"
+  ],
+  "ap.love_friend_shy.later": [
+   "うん。待ってる。"
+  ],
+  "ap.love_friend_shy.decline": [
+   "……前みたいにも戻れないか。わかった。"
+  ],
+  "love.hold_friend": [
+   "この前のこと考えたんだけど……ごめん。{call}とは、いままでどおりがいい。"
+  ],
+  "love.friend_msg_cool": [
+   "ずっと考えてたんだけど、{call}のことは大事だよ。でも、付き合ってるのとは違う気がしてきた。前みたいに戻れないかな。"
+  ],
+  "love.friend_msg_shy": [
+   "ずっと考えてたんだけど、{fp}ばっかり好きでいるみたいで。前みたいに戻ったほうが、{call}も楽だと思う。"
+  ],
+  "ap.love_friend_cool.ignore": [
+   "（返事がないので、{name}は「また今度、話します」と目をそらした）"
+  ],
+  "ap.love_friend_cool.busy": [
+   "（{name}は言いかけた言葉をのみこんで、そっと離れた）"
+  ],
+  "ap.love_friend_shy.ignore": [
+   "（返事がないので、{name}はうつむいて、それ以上は何も言わなかった）"
+  ],
+  "ap.love_friend_shy.busy": [
+   "（{name}は言いかけた言葉をのみこんで、そっと離れた）"
   ]
  }
 }
