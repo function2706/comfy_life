@@ -141,12 +141,40 @@ PRACTICE_BOOK = {"talk": "book_talk", "touch": "book_touch", "cook": "book_cook"
 
 
 FREE_KINDS = ("vehicle", "clothes", "appliance")      # 場所に縛られない品 (乗り物は置き場所を geo が持つ. 自分の服は家の服. 家電は家に届く)
-KITCHEN = ("stove", "rice_cooker", "microwave", "toaster", "fridge")     # 台所の家電 (以前のセーブには揃っていた扱い)
+KITCHEN = ("stove", "rice_cooker", "microwave", "toaster", "fridge")     # 台所の家電 (新しいワールドも, 暮らしの途中から始まるので揃っている)
+
+# 食材の日持ち (S83 = A79): 品ごとの (冷蔵庫の中, 外) の日数. ここに無い食材 (お米・乾麺・缶詰・じゃがいも・玉ねぎ・人参) は傷まない.
+# 持ち物の回数とは別に, 買ったまとまり (lot) ごとの残りを持つ: {"n": 回数, "left": 実際の残り, "nom": ふだんの残り, "f": 前後}.
+# left / nom は 1 (買ったばかり) から減り, left が 0 を下回ると傷んでいる. 見えるのは nom から判じた言葉だけ (実際とずれる).
+PERISH = {"salmon": (2, 0.5), "saba": (2, 0.5), "pork": (3, 0.5), "chicken": (3, 0.5), "beef": (3, 0.5), "mince": (2, 0.5),
+          "moyashi": (3, 1), "spinach": (3, 1), "tofu": (4, 1), "eggs": (14, 4), "cabbage": (14, 4), "daikon": (14, 4),
+          "bread": (4, 3), "udon": (5, 2), "chukamen": (5, 2), "natto": (7, 2), "tomato": (7, 3), "mushroom": (5, 2), "negi": (7, 3)}
+LOT_SPREAD = (0.75, 1.25)        # 実際の日持ちの前後 (買ったときに決まる. 見えない)
+FREEZE_DAYS = 20                 # 冷凍した肉・魚の日持ち (冷蔵庫の冷凍室)
+FREEZABLE = ("meat", "fish")
+POOLS = ("items", "bag", "bag_bought")
+FOOD_WORDS = ("", "そろそろ使ったほうがよさそう", "傷んでいるかもしれない", "傷んでいそうだ")
+
+# 家電の故障: 年数が経つほど壊れやすい (毎日のくじ. 決まった日には壊れない). 寿命の目安 (年). ここに足せば, ほかの家電も同じ仕組みで壊れる
+APPL_LIFE = {"stove": 10, "rice_cooker": 6, "microwave": 9, "toaster": 7, "fridge": 11}
+APPL_START_AGE = (2.0, 12.0)     # 新しいワールド・以前のセーブの家電の年数 (暮らしてきた間に揃えた. 古めに寄せる)
+APPL_EARLY = 0.00004             # 買ったばかりでも, まれに壊れる (1 日あたり)
+APPL_OMEN = 0.6                  # 壊れる前に兆しが出る割合 (出ないまま突然壊れることもある)
+APPL_OMEN_DAYS = (2, 14)
+OMEN_WORD = {"fridge": "冷えが悪い気がする", "microwave": "温まりが悪い気がする", "rice_cooker": "炊き上がりがおかしい気がする",
+             "toaster": "焼きむらが出る", "stove": "火のつきが悪い"}
+LANDLORD = {"stove": (1, 3)}     # 備え付け (大家が直す. お金はかからないが, 直るまで日数がかかる)
 BAG_CAP = 10                             # カバンに入る大きさの合計 (数字は画面に出さない)
 READING_SIZE = 1                         # 読みかけの本
 SIZE_KIND = {"food": 3, "goods": 3, "outfit": 3}       # 種類ごとの大きさ (無ければ 1 = 小)
 SIZE_ID = {"rice": 6, "novel": 1, "hairpin": 1, "necklace": 1, "cake": 3, "fruit": 3, "bread": 1, "natto": 1, "tuna_can": 1,
            "mushroom": 1, "pasta": 1, "soba": 1, "moyashi": 1}
+
+
+def appl_p(iid, years):
+    """家電が 1 日のうちに壊れる (兆しが出始める) 見込み: 年数 years で. ワイブル (形 3) + 買ったばかりのまれな故障."""
+    life = APPL_LIFE[iid]
+    return APPL_EARLY + 3.0 / (life * 365.0) * (max(0.0, years) / life) ** 2
 
 
 def size(iid):
@@ -183,6 +211,7 @@ def sold_at(it, place):
 class Items:
     def __init__(self, app):
         self.app = app
+        self.taken = []          # 取り出した食材のまとまり (body.take が料理ごとに読んで空にする)
 
     def ps(self):
         ps = self.app.life.player_state()
@@ -195,11 +224,237 @@ class Items:
             for i in KITCHEN:
                 ps["items"][i] = max(1, int(ps["items"].get(i, 0)))
             ps["appl_v"] = 1
+        if int(ps.get("appl_v", 0)) < 2:       # 遡及 (一度だけ): 台所の家電を揃え (ガスコンロだけで始めたワールドにも), 年数を付ける
+            now = time.time()
+            ap = ps.setdefault("appl", {})
+            for i in KITCHEN:
+                ps["items"][i] = max(1, int(ps["items"].get(i, 0)))
+            for i in ps["items"]:
+                if i in APPL_LIFE and i not in ap:
+                    ap[i] = {"t": now - random.uniform(*APPL_START_AGE) * 365 * 86400}
+            ps["appl_v"] = 2
         if any(o in pool for pool in (ps["items"], ps["bag"], ps["bag_bought"], ps["shop_list"], ps["stock"]) for o in OLD_FOODS):
             self._split_old_foods(ps)
+        self._lot_sync(ps)
         if ps["bag_bought"] and self._loc() is None and self.home():
             self._unpack(ps)
         return ps
+
+    # ------------------------------------------------------------------ 食材の日持ち (S83)
+    @staticmethod
+    def _new_lot(n):
+        return {"n": int(n), "left": 1.0, "nom": 1.0, "f": round(random.uniform(*LOT_SPREAD), 3)}
+
+    def _lot_sync(self, ps):
+        """回数とまとまりを突き合わせる (足りなければ, いま買った扱いのまとまりを足す = 以前のセーブの遡及・買い物・もらい物.
+        多すぎれば, 古く見えるものから減らす). 置き場所の移し替え (カバン・袋) は _lot_move で日持ちごと移す."""
+        lots = ps.setdefault("lots", {})
+        for pool in POOLS:
+            lp = lots.setdefault(pool, {})
+            inv = ps[pool]
+            for iid in set(lp) | {i for i in inv if i in PERISH}:
+                have = int(inv.get(iid, 0) or 0) if iid in PERISH else 0
+                ls = [x for x in lp.get(iid) or [] if int(x.get("n", 0)) > 0]
+                s = sum(int(x["n"]) for x in ls)
+                if have > s:
+                    ls.append(self._new_lot(have - s))
+                elif have < s:
+                    self._lot_pop(ls, s - have)
+                if ls:
+                    lp[iid] = ls
+                else:
+                    lp.pop(iid, None)
+
+    @staticmethod
+    def _lot_pop(ls, n, fresh_only=False):
+        """まとまりから n 回分取る (古く見えるものから. fresh_only: 傷んでいそうに見えるものは避ける). 取った分 [lot の写し] を返す."""
+        out = []
+        order = sorted(ls, key=lambda x: x["nom"])
+        if fresh_only:
+            order = [x for x in order if x["nom"] > 0] + [x for x in order if x["nom"] <= 0]
+        for x in order:
+            if n <= 0:
+                break
+            k = min(n, int(x["n"]))
+            if k <= 0:
+                continue
+            x["n"] = int(x["n"]) - k
+            n -= k
+            out.append(dict(x, n=k))
+        ls[:] = [x for x in ls if int(x["n"]) > 0]
+        return out
+
+    def _lot_move(self, ps, iid, src, dst, n):
+        """回数と一緒に, まとまり (日持ち) を移す (家 ⇔ カバン, 袋 → 家)."""
+        if iid not in PERISH:
+            return
+        lots = ps.setdefault("lots", {})
+        self._lot_sync(ps)
+        got = self._lot_pop(lots.setdefault(src, {}).setdefault(iid, []), n)
+        lots.setdefault(dst, {}).setdefault(iid, []).extend(dict(x, z=0) if dst != "items" else x for x in got)
+
+    def fresh_count(self, iid):
+        """傷んでいそうに見えない回数 (いま使える置き場所で). 傷まない品は数そのまま."""
+        ps = self.ps()
+        if iid not in PERISH:
+            return self.count(iid)
+        n = 0
+        for pool in self._pools(iid, ps):
+            name = next(k for k in POOLS if ps[k] is pool)
+            n += sum(int(x["n"]) for x in ps["lots"].get(name, {}).get(iid, []) if x["nom"] > 0)
+        return n
+
+    def fresh_visible(self):
+        """行動パターン・相手が料理に使う気になる持ち物 (傷んでいそうな食材は数えない)."""
+        out = {}
+        for i, n in self.visible().items():
+            k = self.fresh_count(i) if i in PERISH else n
+            if k > 0:
+                out[i] = k
+        return out
+
+    def food_word(self, iid, ps=None):
+        """その食材の様子の言葉 (いちばん古く見えるまとまりで. 見えるのは言葉だけ). 冷凍してあれば (冷凍)."""
+        ps = ps or self.ps()
+        ls = [x for pool in self._pools(iid, ps) for k in POOLS if ps[k] is pool
+              for x in ps["lots"].get(k, {}).get(iid, [])]
+        if not ls:
+            return ""
+        x = min(ls, key=lambda y: y["nom"])
+        w = self.lot_word(x)
+        return w or ("冷凍してある" if any(y.get("z") for y in ls) else "")
+
+    @staticmethod
+    def lot_word(x):
+        nom = float(x["nom"])
+        return FOOD_WORDS[0 if nom > 0.4 else 1 if nom > 0 else 2 if nom > -1.0 else 3]
+
+    @staticmethod
+    def lot_bad(lots):
+        """取り出したまとまりのうち, 実際に傷んでいたもの: (いちばんの傷みの深さ 0〜, 食材の分類の並び). 傷んでいなければ (0, [])."""
+        bad = [x for x in lots if float(x.get("left", 1)) < 0]
+        if not bad:
+            return 0.0, []
+        return max(-float(x["left"]) for x in bad), [FOODS[x["id"]][1] for x in bad if x.get("id") in FOODS]
+
+    def age(self, t, h, mode):
+        """食材の日持ちを h 時間ぶん進める (tick_world の 5 分ごと). 冷蔵庫が動いていれば家の物は冷蔵 (肉・魚は冷凍することも),
+        カバン・外で買った物と, 冷蔵庫が無い / 壊れている家の物は外の扱い (暑いほど早い)."""
+        ps = self.ps()
+        lots = ps.get("lots") or {}
+        if not any(lots.get(k) for k in POOLS):
+            return
+        from . import season as season_mod
+        from datetime import datetime
+        out = season_mod.temp(datetime.fromtimestamp(t))
+        room = season_mod.indoor(out)
+        fridge = int(ps["items"].get("fridge", 0)) > 0
+        for pool in POOLS:
+            temp = out if pool != "items" and mode in ("out", "work") else room
+            warm = max(0.6, min(2.2, 1.0 + (temp - 20.0) * 0.07))      # 20℃ で 1. 30℃ で 1.7 倍早い・10℃ で 0.6
+            for iid, ls in (lots.get(pool) or {}).items():
+                fd, rd = PERISH.get(iid, (0, 0))
+                if not fd:
+                    continue
+                for x in ls:
+                    cold = pool == "items" and fridge
+                    if cold and x.get("z"):
+                        days = FREEZE_DAYS
+                    elif cold:
+                        days = fd
+                    else:
+                        days = rd / warm
+                        x["z"] = 0                       # 冷蔵庫の外 (壊れた) なら, 凍っていたものも解ける
+                    d = h / 24.0 / days
+                    x["nom"] = round(float(x["nom"]) - d, 4)
+                    x["left"] = round(float(x["left"]) - d / float(x.get("f", 1.0)), 4)
+                    if cold and not x.get("z") and not x.get("zc") and FOODS.get(iid, ("", ""))[1] in FREEZABLE and x["nom"] < 0.5:
+                        x["zc"] = 1                      # 使い切れなさそう: 冷凍するか (一度だけ). 気づくかは家事・料理の腕しだい
+                        if x["left"] > 0 and random.random() < 0.25 + 0.35 * self.app.life.skill_soft("house") \
+                                + 0.3 * self.app.life.skill_soft("cook"):
+                            x["z"] = 1
+                            x["nom"] = x["left"] = 1.0   # 冷凍すれば, そこから冷凍の日持ち
+
+    def discard(self, iid, now=None):
+        """いちばん傷んでいそうに見える食材のまとまりを捨てる (家でだけ. 勝手には捨てない)."""
+        if iid not in PERISH:
+            raise ValueError("それは捨てるものではありません")
+        if not self.home():
+            raise ValueError("捨てるのは家でします")
+        ps = self.ps()
+        ls = ps["lots"].get("items", {}).get(iid) or []
+        if not ls:
+            raise ValueError("家に%sはありません" % CATALOG[iid]["name"])
+        x = min(ls, key=lambda y: y["nom"])
+        n = int(x["n"])
+        ls.remove(x)
+        ps["items"][iid] = int(ps["items"].get(iid, 0)) - n
+        if ps["items"][iid] <= 0:
+            ps["items"].pop(iid)
+        self._lot_sync(ps)
+        self.restock(iid)
+        self.save()
+        text = "%sを捨てた（%d回分）" % (CATALOG[iid]["name"], n)
+        try:
+            self.app.solo.note("meal", text, now or time.time())
+        except Exception:  # noqa: BLE001 - 記録は無くても捨てられる
+            pass
+        return {"text": text, "items": self.view()}
+
+    # ------------------------------------------------------------------ 家電の故障
+    def appl_daily(self, t):
+        """日付が変わったとき: 家電ごとに, 年数で壊れやすくなるくじ. 兆しが出てから壊れることも, 突然壊れることもある.
+        備え付け (ガスコンロ) は大家が直す (数日)."""
+        ps = self.ps()
+        ap = ps.setdefault("appl", {})
+        notes = []
+        for iid, life in APPL_LIFE.items():
+            a = ap.get(iid)
+            if a and a.get("fix_at"):
+                if t >= float(a["fix_at"]):            # 大家が直した (新しくなった)
+                    ps["items"][iid] = max(1, int(ps["items"].get(iid, 0)))
+                    ap[iid] = {"t": t}
+                    notes.append("大家さんに%sを直してもらった" % CATALOG[iid]["name"])
+                continue
+            if int(ps["items"].get(iid, 0)) <= 0:
+                ap.pop(iid, None)
+                continue
+            if not a:                                  # 買った (年数 0 から)
+                ap[iid] = a = {"t": t}
+            if a.get("fail_at"):
+                if t >= float(a["fail_at"]):
+                    notes.append(self._break(ps, iid, t))
+                continue
+            if random.random() < appl_p(iid, (t - float(a["t"])) / (365 * 86400.0)):
+                if random.random() < APPL_OMEN:
+                    a["omen"], a["fail_at"] = t, t + random.uniform(*APPL_OMEN_DAYS) * 86400
+                else:
+                    notes.append(self._break(ps, iid, t))
+        self.save()
+        for n in notes:
+            try:
+                self.app.solo.note("home", n, t)
+            except Exception:  # noqa: BLE001
+                pass
+        return notes
+
+    def _break(self, ps, iid, t):
+        ps["items"].pop(iid, None)
+        ap = ps.setdefault("appl", {})
+        name = CATALOG[iid]["name"]
+        if iid == "fridge":
+            self.app.body.fridge_lost(t)               # 作り置きは冷蔵庫の外の日持ちに
+        if iid in LANDLORD:
+            ap[iid] = {"fix_at": t + random.uniform(*LANDLORD[iid]) * 86400}
+            return "%sが壊れた。備え付けなので大家さんに連絡した（直るまで数日かかる）" % name
+        ap.pop(iid, None)
+        return "%sが壊れてしまった（買い替えないと使えない）" % name
+
+    def appl_word(self, iid):
+        a = (self.ps().get("appl") or {}).get(iid) or {}
+        if a.get("fix_at"):
+            return "大家さんに修理を頼んでいる"
+        return OMEN_WORD.get(iid, "調子が悪い") if a.get("omen") else ""
 
     def _split_old_foods(self, ps):
         """以前の食材 (野菜・肉と魚・卵と豆腐) を, 品ごとの食材に配り直す (S71. 回数はそのまま. 古い id が無くなるので一度だけ).
@@ -245,8 +500,9 @@ class Items:
         return CATALOG.get(iid, {}).get("kind") in FREE_KINDS
 
     def _unpack(self, ps):
-        for i, n in ps["bag_bought"].items():
+        for i, n in list(ps["bag_bought"].items()):
             if n > 0:
+                self._lot_move(ps, i, "bag_bought", "items", n)
                 ps["items"][i] = ps["items"].get(i, 0) + n
         ps["bag_bought"] = {}
         self.save()
@@ -302,11 +558,17 @@ class Items:
             ids.sort(key=lambda i: CATALOG[i]["price"] / float(CATALOG[i].get("servings", 1)))
         return ids[0] if ids else None
 
-    def add(self, iid, n=1):
+    def add(self, iid, n=1, fresh_only=False, lots=None):
+        """持ち物を増やす (n > 0. lots: 戻す食材のまとまり = 料理をやめてしまうとき. 無ければ買ったばかり) / 減らす (n < 0.
+        食材は古く見えるまとまりから. fresh_only: 傷んでいそうに見えるものは後回し. 取り出したまとまりは self.taken に足す)."""
         ps = self.ps()
         if n >= 0:
             inv = ps["items"] if self.free(iid) or self.home() else ps["bag_bought"]
             inv[iid] = inv.get(iid, 0) + n
+            if lots and iid in PERISH:
+                name = next(k for k in POOLS if ps[k] is inv)
+                ps["lots"].setdefault(name, {}).setdefault(iid, []).extend(
+                    {k: v for k, v in x.items() if k != "id"} for x in lots[:n])
         else:
             left = -n
             for pool in self._pools(iid, ps):
@@ -314,6 +576,10 @@ class Items:
                 if take > 0:
                     pool[iid] -= take
                     left -= take
+                    if iid in PERISH:
+                        name = next(k for k in POOLS if ps[k] is pool)
+                        got = self._lot_pop(ps["lots"].setdefault(name, {}).setdefault(iid, []), take, fresh_only)
+                        self.taken = (self.taken + [dict(x, id=iid) for x in got])[-40:]
                 if pool.get(iid, 1) <= 0:
                     pool.pop(iid, None)
                 if left <= 0:
@@ -344,6 +610,7 @@ class Items:
                 raise ValueError("家に%sがありません" % CATALOG[iid]["name"])
             if self.bag_load() + size(iid) * n > BAG_CAP:
                 raise ValueError("カバンに入りません")
+            self._lot_move(ps, iid, "items", "bag", n)
             ps["items"][iid] -= n
             if ps["items"][iid] <= 0:
                 ps["items"].pop(iid)
@@ -351,6 +618,7 @@ class Items:
         elif n < 0:
             if ps["bag"].get(iid, 0) < -n:
                 raise ValueError("カバンに%sは入っていません" % CATALOG[iid]["name"])
+            self._lot_move(ps, iid, "bag", "items", -n)
             ps["bag"][iid] += n
             if ps["bag"][iid] <= 0:
                 ps["bag"].pop(iid)
@@ -424,6 +692,8 @@ class Items:
             return 0
         per = int(CATALOG[iid].get("servings", 1))
         need = -(-lack // per)
+        if iid in PERISH and need > 1 and random.random() < 0.8 * self.app.life.skill_soft("budget"):
+            need = 1               # 傷む食材: やりくりがうまいほど, 一度に買いすぎない (常備数に届かなくても, 使って減ればまた戻る)
         if ps["shop_list"].get(iid, 0) >= need:
             return 0
         ps["shop_list"][iid] = min(99, need)
@@ -547,7 +817,9 @@ class Items:
         r = ps.get("reading")
         return {"items": [dict(CATALOG[i], count=n, home=int(ps["items"].get(i, 0)), bag=int(ps["bag"].get(i, 0)),
                                bought=int(ps["bag_bought"].get(i, 0)), free=self.free(i),
-                               fits=self.bag_load() + size(i) <= BAG_CAP)
+                               fits=self.bag_load() + size(i) <= BAG_CAP,
+                               word=self.food_word(i, ps) if i in PERISH else self.appl_word(i) if i in APPL_LIFE else "",
+                               drop=i in PERISH and home and bool(ps["lots"].get("items", {}).get(i)))
                           for i, n in sorted(vis.items()) if i in CATALOG and n > 0],
                 "at_home": home,
                 "away_home": [dict(CATALOG[i], count=n) for i, n in sorted(ps["items"].items())

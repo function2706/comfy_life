@@ -311,6 +311,9 @@ def route(method, path, q, body):
         if path == "/api/items/bag":             # カバンに入れる (n > 0) / 出す (n < 0). 家にいるときだけ (A59)
             with a.lock:
                 return a.items.bag_put(b["id"], int(b.get("n", 0)))
+        if path == "/api/items/discard":         # 傷んでいそうな食材を捨てる (いちばん古く見えるまとまり. 家でだけ. S83)
+            with a.lock:
+                return a.items.discard(b["id"])
         if path == "/api/items/reading":         # 読みかけの本をカバンに入れる / 出す
             with a.lock:
                 return a.items.reading_put(bool(b.get("bag")))

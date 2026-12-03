@@ -28,6 +28,20 @@ from . import places as places_mod
 from . import season as season_mod
 from .home import PART_LABEL
 
+
+def _lot_of(sl, iid):
+    """料理をやめて食材をしまうとき: 取り出したときの日持ち (S83) を 1 回分返す (しまっても新しくはならない)."""
+    for k in ("lots", "more_lots"):
+        ls = sl.get(k) or []
+        for x in ls:
+            if x.get("id") == iid and int(x.get("n", 0)) > 0:
+                x["n"] = int(x["n"]) - 1
+                if x["n"] <= 0:
+                    ls.remove(x)
+                return [dict(x, n=1)]
+    return None
+
+
 KINDS = {
     "rest": {"label": "休む", "icon": "🛋", "mode": "busy", "doing": "休憩中", "go": "go_busy"},
     "chores": {"label": "家事をする", "icon": "🧹", "mode": "busy", "doing": "片付け中", "go": "go_busy"},
@@ -251,6 +265,7 @@ class Solo:
             eat = 0.0
             label = "%s（二人ぶん）" % next(x for x in body_mod.DISHES if x[0] == did)[1]
             used2 = app.body.take(did)
+            lots2 = app.body.last_lots
         elif cid:                                 # 作ってあげる: 相手のひと言が答え (待つ・手伝いを申し出る)
             need = COOK_PLAIN * (1.0 - body_mod.COOK_SKILLED * min(1.0, app.life.skill("cook") / 100.0)) * body_mod.COOK_TWO \
                 * random.uniform(0.9, 1.15)
@@ -276,10 +291,16 @@ class Solo:
         p = app.presence.rec()
         p["solo"] = {"kind": "cook", "skill": None, "t": now, "dish": did, "need": round(need, 1), "eat": round(eat, 1),
                      "for": cid, "label": label, "used": app.body.take(did) if did else []}
+        p["solo"]["lots"] = list(app.body.last_lots) if did else []      # 取り出した食材の日持ち (S83)
         if used2:
             p["solo"].update(used2=used2, koi=int(koi), kara=int(kara))
+            p["solo"]["lots"] += lots2
         if did and not cid and int(n or 1) > 1:     # まとめて作る (S77): 残りの回数ぶんの食材も, ここで取り出す
-            p["solo"]["more"] = [app.body.take(did) for _ in range(int(n) - 1)]
+            more, more_lots = [], []
+            for _k in range(int(n) - 1):
+                more.append(app.body.take(did))
+                more_lots += app.body.last_lots
+            p["solo"]["more"], p["solo"]["more_lots"] = more, more_lots
         app.presence.save()
         self.untold(silent)
         text = "%sを作り始めた（%d分ほど）" % (label, max(1, round(need)))
@@ -345,7 +366,7 @@ class Solo:
         if not sl.get("ate"):
             if now < done_t:
                 return None
-            r = app.body.cook_at(sl["dish"], done_t, used=sl.get("used") or [])
+            r = app.body.cook_at(sl["dish"], done_t, used=sl.get("used") or [], lots=sl.get("lots"))
             sl["ate"] = done_t
             extra = self._cook_keep(sl, done_t, r)
             app.presence.save()
@@ -362,7 +383,7 @@ class Solo:
         more = sl.pop("more", None)
         if not more:
             return ""
-        self.app.body.stock_add(sl["dish"], t, r["q"], r["fail"], more)
+        self.app.body.stock_add(sl["dish"], t, r["q"], r["fail"], more, lots=sl.pop("more_lots", None))
         return "。残りの%d回分は作り置きにした" % len(more)
 
     def _cook_for_done(self, sl, done_t):
@@ -374,7 +395,7 @@ class Solo:
         here = cid in app.bonds.company(done_t)
         meal = None
         if sl.get("dish"):                        # 献立つき (S55): あなたも食べる (食事の記録・お腹・栄養). 出来ばえは相手の手ごたえにも
-            r = app.body.cook_at(sl["dish"], done_t, used=sl.get("used") or [], dirty=not here)
+            r = app.body.cook_at(sl["dish"], done_t, used=sl.get("used") or [], dirty=not here, lots=sl.get("lots"))
             app.life.tire(2)
             self.note("meal", r["text"], done_t, id="e%d" % int(done_t * 1000), icon="🍳", name="自炊")
             meal = {"did": sl["dish"], "koi": sl.get("koi", 0), "kara": sl.get("kara", 0), "q": r["q"], "fail": r["fail"]}
@@ -399,17 +420,17 @@ class Solo:
             text = "食べ終えた"
         elif sl.get("for") and sl.get("used2") and el < COOK_KEEP:     # 献立つきで作ってあげる: 手をつける前なら食材はしまえる
             for i in (sl.get("used") or []) + sl["used2"]:
-                app.items.add(i, 1)
+                app.items.add(i, 1, lots=_lot_of(sl, i))
             text = "%sを作るのをやめた。まだ手をつける前だったので、食材はしまった" % label
         elif sl.get("for"):
             text = "%sを作るのを途中でやめた" % label
         elif el < COOK_KEEP:
             for i in (sl.get("used") or []) + [x for u in sl.get("more") or [] for x in u]:
-                app.items.add(i, 1)
+                app.items.add(i, 1, lots=_lot_of(sl, i))
             text = "%sを作るのをやめた。まだ手をつける前だったので、食材はしまった" % label
         elif el >= sl["need"] * COOK_EARLY:
             done = min(t, sl["t"] + sl["need"] * 60)
-            r = app.body.cook_at(sl["dish"], done, used=sl.get("used") or [], q_mult=1.0 if el >= sl["need"] else 0.9,
+            r = app.body.cook_at(sl["dish"], done, used=sl.get("used") or [], lots=sl.get("lots"), q_mult=1.0 if el >= sl["need"] else 0.9,
                                  note="" if el >= sl["need"] else "少し早めに切り上げた")
             app.life.tire(2)
             extra = self._cook_keep(sl, done, r)

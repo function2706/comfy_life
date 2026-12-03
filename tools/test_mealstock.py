@@ -9,7 +9,7 @@
 - 同居相手: 留守の食事どきに作り置きを食べることがある (食事どきごとに一度だけ). 一緒になったら言うか黙っているか
 - 閉じて開き直す: 作り置きは残る. 出来上がりを二度見ても増えない
 - 台所の家電: 献立ごとに要る (炊飯器・オーブントースター・ガスコンロ)・無ければ作れず買う品に出る・相手の家では確かめない.
-  新しいセーブは備え付けのガスコンロだけ / 以前のセーブは揃っていた扱い (一度だけ). 一台だけ買う. 冷蔵庫が無いと作り置きは
+  新しいセーブも以前のセーブも揃っている (一度だけ配る. 故障は tools/test_spoil.py). 一台だけ買う. 冷蔵庫が無いと作り置きは
   その日のうちくらい. 温め直せないと冷たいまま (少し落ちる)
 
     python tools/test_mealstock.py
@@ -296,7 +296,7 @@ def main():
         print("開き直す: OK")
 
         # ---- 9. 台所の家電
-        assert I.ps()["appl_v"] == 1 and I.count("stove") == 1, "新しいセーブは備え付けのガスコンロ"
+        assert I.ps()["appl_v"] == 2 and all(I.count(k) == 1 for k in items_mod.KITCHEN), "新しいセーブも台所の家電は揃っている"
         reset()
         need = {d[0]: body_mod.kitchen_need(d[0]) for d in body_mod.DISHES}
         assert need["tkg"] == ["rice_cooker"] and need["toast"] == ["toaster"] and set(need["toast_egg"]) == {"toaster", "stove"}
@@ -316,7 +316,7 @@ def main():
         ps.pop("appl_v")
         ps["items"] = {"rice": 3}
         I.ps()
-        assert all(I.count(k) == 1 for k in items_mod.KITCHEN) and ps["appl_v"] == 1
+        assert all(I.count(k) == 1 for k in items_mod.KITCHEN) and ps["appl_v"] == 2
         ps["items"].pop("fridge")
         I.ps()
         assert not I.count("fridge"), "二度は配らない"
@@ -336,8 +336,9 @@ def main():
         reset()
         I.ps()["items"].pop("fridge")
         e = B.stock_add("curry", now, 0.9, False, [["rice", "potato", "carrot", "onion", "pork"]])
-        assert not e["fridge"] and abs(e["base"] - (body_mod.KEEP_CAT["meat"] + 0.5) * body_mod.NO_FRIDGE) < 1e-6, e
-        assert B.stock_word(e, now + 0.5 * 86400) == "そろそろ食べたほうがよさそう" and B.stock_word(e, now + 0.8 * 86400) == "傷んでいるかもしれない"
+        assert not e["fridge"] and abs(e["base"] - round((body_mod.KEEP_CAT["meat"] + 0.5) * body_mod.NO_FRIDGE / B._warm(now), 3)) < 1e-6, e
+        assert B.stock_word(e, now + 0.6 * float(e["base"]) * 86400 + 60) == "そろそろ食べたほうがよさそう" \
+            and B.stock_word(e, now + 1.1 * float(e["base"]) * 86400) == "傷んでいるかもしれない"
         I.ps()["items"].pop("microwave")
         I.ps()["items"].pop("stove")
         e["t"] = time.time() - 600

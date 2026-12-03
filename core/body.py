@@ -248,6 +248,7 @@ def _meal_label(t):
 class Body:
     def __init__(self, app):
         self.app = app
+        self.last_lots = []      # take で取り出した食材のまとまり (S83)
 
     def rec(self):
         ps = self.app.life.player_state()
@@ -599,10 +600,14 @@ class Body:
             out.append(pick)
         return out
 
-    def dishes(self):
-        """献立の一覧: 作れるか (食材だけで決まる)・何が足りないか (買うものリストに入れる品つき)・慣れ・難しさの目安 (数値は出さない)."""
-        from .items import CATALOG
-        have = self.app.items.visible()
+    def dishes(self, fresh_only=False):
+        """献立の一覧: 作れるか (食材だけで決まる)・何が足りないか (買うものリストに入れる品つき)・慣れ・難しさの目安 (数値は出さない).
+        食材の様子 (S83): warn = 傷んでいるかもしれない食材を使う / soon = そろそろ使ったほうがよさそうな食材を使える数.
+        fresh_only: 行動パターン・相手が選ぶとき (傷んでいそうに見える食材は数えない)."""
+        from .items import CATALOG, FOOD_WORDS
+        items = self.app.items
+        have = items.fresh_visible() if fresh_only else items.visible()
+        words = {i: items.food_word(i) for i in have}
         out = []
         for did, name, need, diff, genre, mins in DISHES:
             got = self._assign(need, have)
@@ -630,6 +635,8 @@ class Body:
                         "slots": [{"label": self._slot_label(x), "use": CATALOG[g]["name"] if g else None} for x, g in zip(need, got)],
                         "nut": _nut_of(use), "diff": diff, "gap": round(gap, 1),
                         "familiar": n >= FAMILIAR, "hint": "・".join(x for x in (fam, hard) if x),
+                        "warn": "・".join(CATALOG[g]["name"] for g in dict.fromkeys(got) if g and words.get(g) in FOOD_WORDS[2:]),
+                        "soon": sum(1 for g in got if g and words.get(g) == FOOD_WORDS[1]),
                         "ok": not miss, "missing": miss, "min": int(round(self.cook_minutes(did, rand=False))), "base": mins,
                         "why": "%sがない" % "・".join(m["label"] for m in miss) if miss else ""})
         return out
@@ -690,13 +697,52 @@ class Body:
             miss += [{"label": CATALOG[x]["name"], "buy": x, "tool": True} for x in tools]
         return {"ok": not miss, "missing": miss, "why": why}
 
-    def take(self, did):
-        """献立の食材を 1 回分ずつ取り出す (料理を始めるとき). 取り出した品の id の並びを返す."""
+    def take(self, did, fresh_only=False):
+        """献立の食材を 1 回分ずつ取り出す (料理を始めるとき). 取り出した品の id の並びを返す.
+        取り出した食材のまとまり (日持ち. S83) は self.last_lots に (呼んだ側が料理に引き継ぐ).
+        fresh_only: 行動パターン・相手が作るとき (傷んでいそうに見える食材は使わない)."""
         d = next(x for x in DISHES if x[0] == did)
-        used = [i for i in self._assign(d[2], self.app.items.visible()) if i]
+        items = self.app.items
+        used = [i for i in self._assign(d[2], items.fresh_visible() if fresh_only else items.visible()) if i]
+        items.taken = []
         for i in used:
-            self.app.items.add(i, -1)
+            items.add(i, -1, fresh_only=fresh_only)
+        self.last_lots = list(items.taken)
+        items.taken = []
         return used
+
+    def spoil(self, lots, q, part=1.0):
+        """傷んだ食材で作ったものを食べる (S83): 箸が進まない・味が落ちる・お腹を壊す (食材と傷みの深さしだい).
+        (q, part, notes, sick) を返す. 傷んでいなければそのまま."""
+        from .items import Items
+        over, cats = Items.lot_bad(lots or [])
+        if not cats:
+            return q, part, [], 0
+        harm = max(HARM_CAT.get(c, 0.15) for c in cats)
+        p_sick = min(0.9, harm * (0.5 + over))
+        x = random.random()
+        if x < p_sick:
+            sick = 2 if harm >= 0.4 and random.random() < min(0.5, 0.15 + 0.2 * over) else 1
+            return q, part * 0.6, [], sick
+        if x < p_sick + 0.5:
+            return q, part * 0.5, ["なんだか味が変で、あまり箸が進まなかった"], 0
+        return q * 0.85, part, ["少し味が落ちていた"], 0
+
+    def _sick(self, t, sick, r):
+        """傷んだものでお腹を壊した (S83)."""
+        if not sick:
+            return r
+        b = self.rec()
+        hl = b["health"]
+        if int(hl["level"]) < sick:
+            if not int(hl["level"]):
+                hl["since"] = t
+            hl["level"] = sick
+        b["today"]["spoiled"] = 1
+        self.app.life.save_player()
+        r["text"] += "。そのあと、お腹を壊してしまったみたいだ"
+        self.app.solo.note("health", "お腹を壊した（%s）" % HEALTH_WORD[int(hl["level"])], t)
+        return r
 
     def cook(self, did, now=None, n=1):
         """自炊を始める (S74: 献立ごとの時間がかかる. 出来上がったら食べる = solo.cook_tick). 持ち物の食材を使う. 家でだけ.
@@ -817,17 +863,21 @@ class Body:
         base = min(KEEP_CAT.get(c, 3.0) for c in cats) + (0.5 if did in STEW else 0.0)
         return base, max(HARM_CAT.get(c, 0.15) for c in cats)
 
-    def stock_add(self, did, t, q, fail, useds):
-        """まとめて作った残りを作り置きにする. useds: 残りの回数ぶんの, 取り出した食材の並び."""
+    def stock_add(self, did, t, q, fail, useds, lots=None):
+        """まとめて作った残りを作り置きにする. useds: 残りの回数ぶんの, 取り出した食材の並び.
+        lots: 取り出した食材のまとまり (傷んだ食材で作ったなら, 作り置きも初めから傷んでいる. S83)."""
         if not useds:
             return None
         b = self.rec()
         base, harm = self.keep_of(did, useds[0])
         fridge = self.app.items.count("fridge") > 0
-        if not fridge:                            # 冷蔵庫が無い: その日のうちくらい
-            base = round(base * NO_FRIDGE, 3)
+        if not fridge:                            # 冷蔵庫が無い / 壊れている: その日のうちくらい (暑い日はもっと短い)
+            base = round(base * NO_FRIDGE / self._warm(t), 3)
+        keep = round(base * random.uniform(*KEEP_SPREAD), 2)
+        if self.app.items.lot_bad(lots or [])[1]:
+            keep = 0.0
         e = {"fridge": fridge, "sid": "k%d" % int(t * 1000), "did": did, "t": t, "q": round(float(q), 3), "fail": bool(fail), "used": list(useds[0]),
-             "base": base, "keep": round(base * random.uniform(*KEEP_SPREAD), 2), "harm": harm, "n": len(useds), "bag": 0}
+             "base": base, "keep": keep, "harm": harm, "n": len(useds), "bag": 0}
         while any(x["sid"] == e["sid"] for x in b["stock"]):
             e["sid"] += "x"
         b["stock"].append(e)
@@ -837,6 +887,25 @@ class Body:
     @staticmethod
     def _age(e, t):
         return (t - float(e["t"])) / 86400.0
+
+    @staticmethod
+    def _warm(t):
+        """冷蔵庫の外の傷みやすさ (家の中の温度. 20℃ で 1. items.age と同じ式)."""
+        from . import season as season_mod
+        room = season_mod.indoor(season_mod.temp(datetime.fromtimestamp(t)))
+        return max(0.6, min(2.2, 1.0 + (room - 20.0) * 0.07))
+
+    def fridge_lost(self, t):
+        """冷蔵庫が壊れた: 家の作り置きは, そこからは冷蔵庫の外の日持ち (残りが NO_FRIDGE / 暑さ ぶんに縮む)."""
+        k = NO_FRIDGE / self._warm(t)
+        for e in self.rec().get("stock") or []:
+            if not e.get("fridge"):
+                continue
+            age = self._age(e, t)
+            e["keep"] = round(age + max(0.0, float(e["keep"]) - age) * k, 3)
+            e["base"] = round(age + max(0.0, float(e["base"]) - age) * k, 3)
+            e["fridge"] = False
+        self.app.life.save_player()
 
     def stock_word(self, e, t):
         """作り置きの様子の言葉 (ふだんの日持ちで判じる. 実際に傷んでいるかは別)."""
@@ -1018,7 +1087,7 @@ class Body:
                     r = self._eat_stock_at(e, t, bag=not e.get("n"), cold=bool(e.get("n")) and not self.can_heat())
                     self.app.home.add(dishes=3)
                     return r["text"], True
-                ok = [d for d in self.dishes() if d["ok"]]
+                ok = [d for d in self.dishes(fresh_only=True) if d["ok"]]     # 傷んでいそうな食材は使わない (S83)
                 if not ok:
                     meal = next((i for i in ITEM_MEALS if self.app.items.count(i) > 0), None)
                     if meal:                    # 食材がない: 買い置きで済ませる
@@ -1026,7 +1095,7 @@ class Body:
                         return "食材がなくて自炊はできず、" + r["text"], True
                     return "食材がなくて、何も作れなかった（食べなかった）", False
                 did = self.best_dish(ok)["id"]          # 作る時間ぶん遅れて食べる (S74)
-                return self.cook_at(did, t + self.cook_minutes(did) * 60)["text"], True
+                return self.cook_at(did, t + self.cook_minutes(did) * 60, fresh_only=True)["text"], True
             place = b.get("place") or ("teishoku" if how == "out" else "convenience")
             menu = self.menu(place, t)
             if not menu:
@@ -1047,9 +1116,12 @@ class Body:
         """作れる献立のうち, いま足りないものを補えるもの (行動パターンの自炊で選ぶ)."""
         n = self.rec()["nutri"]
         easy = [d for d in ok if d["familiar"] or d["gap"] <= 8] or ok       # 普段は, 作り慣れたもの・腕前に合ったものを作る
+        if random.random() < 0.4 + 0.5 * self.app.life.skill_soft("budget"):   # 傷みかけの食材を先に使う (やりくりがうまいほど気づく. S83)
+            soon = [d for d in easy if d.get("soon")]
+            easy = soon or easy
         return max(easy, key=lambda d: (sum((100 - n[k]) * w for k, w in d["nut"].items()), d["familiar"], -d["gap"]))
 
-    def cook_at(self, did, t, used=None, q_mult=1.0, note="", dirty=True):
+    def cook_at(self, did, t, used=None, q_mult=1.0, note="", dirty=True, lots=None, fresh_only=False):
         """自炊して食べる (行動パターンからも. 家にいる扱い. 在席の確かめはしない).
         出来ばえは腕前 (_skill_for: スキル・作り慣れ・初めて) と難しさの差: 届かないほど崩れやすく, 栄養とお腹の入り方が落ちる.
         失敗しても食べられる. 作った回数を数える (作り慣れ).
@@ -1062,11 +1134,14 @@ class Body:
         eff = self._skill_for(did)
         short = max(0.0, d[3] - eff)                 # 腕前の足りない分
         if used is None:
-            used = self.take(did)
+            used = self.take(did, fresh_only=fresh_only)
+            lots = self.last_lots
         prof = _nut_of(used)
         q, fail = quality(eff, d[3])
         q *= q_mult
-        nutri = {k: 13.0 * w * q * (0.8 if fail else 1.0) for k, w in prof.items()}
+        qe, part, spoil_notes, sick = self.spoil(lots, q)      # 傷んだ食材を使った (S83)
+        bad = bool(self.app.items.lot_bad(lots or [])[1])
+        nutri = {k: 13.0 * w * qe * (0.8 if fail else 1.0) * part for k, w in prof.items()}
         self.app.life.train("cook", 0.6 * (1.3 if first or short > 0 else 1.0))      # 慣れないもの・背伸びしたものほど身につく
         if dirty:
             self.app.home.add(dishes=8)
@@ -1078,16 +1153,20 @@ class Body:
             notes.append("うまくいかず、味がいまいちだった" if short > 15 else "少し焦がしてしまった")
         if b["cooked"][did] == FAMILIAR and d[3] > BASIC:
             notes.append("%sは作り慣れてきた" % d[1])
-        r = self._eat(t, "cook", d[1], nutri, fill(prof, fail) * min(1.0, q_mult + 0.05), note="。".join(notes))
-        return dict(r, q=round(q, 3), fail=fail)
+        notes += spoil_notes
+        r = self._eat(t, "cook", d[1], nutri, fill(prof, fail) * min(1.0, q_mult + 0.05) * part, note="。".join(notes))
+        self._sick(t, sick, r)
+        return dict(r, q=round(q * (0.6 if bad else 1.0), 3), fail=fail or bad, bad=bad)
 
-    def eat_made(self, t, label, did, q, fail, used=None, note=""):
+    def eat_made(self, t, label, did, q, fail, used=None, note="", lots=None):
         """誰かが作ってくれた献立を食べる (S72): 出来ばえ q・失敗 fail は作った人の腕前から (quality). used: 使った食材
         (無ければ献立の枠の最初の候補で栄養を見る). 作り慣れ・料理のスキルは動かない (作ったのはあなたではない)."""
         d = next(x for x in DISHES if x[0] == did)
         prof = _nut_of(used or [self._opts(s)[0] for s in d[2]])
-        nutri = {k: 13.0 * w * q * (0.8 if fail else 1.0) for k, w in prof.items()}
-        return self._eat(t, "made", label, nutri, fill(prof, fail), note=note)
+        q, part, notes, sick = self.spoil(lots, q)              # 気づかずに傷んだ食材を使っていた (S83)
+        nutri = {k: 13.0 * w * q * (0.8 if fail else 1.0) * part for k, w in prof.items()}
+        r = self._eat(t, "made", label, nutri, fill(prof, fail) * part, note="。".join(x for x in [note] + notes if x))
+        return self._sick(t, sick, r)
 
     def eat_item_at(self, iid, t):
         self.app.items.add(iid, -1)

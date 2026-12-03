@@ -126,7 +126,7 @@ class CookBy:
         app = self.app
         p = taste_mod.prefs(char)
         sk = self.skill(char, st)
-        have = app.items.visible() if src == "mine" else None
+        have = app.items.fresh_visible() if src == "mine" else None     # 傷んでいそうに見える食材は使わない (S83)
         recent = [x.get("did") for x in (st.get("cook_by_log") or [])[-3:]]
         cands = []
         for did, _, _, diff, genre, _ in body_mod.DISHES:
@@ -220,10 +220,14 @@ class CookBy:
     def _start(self, char, st, did, src, now, key, pre="", duty=False):
         """作り始める: あなたの家なら, あなたの食材を二人ぶん使う. 来ている時間・相手の家にいられる時間は, 食べ終えるまでのばす."""
         app = self.app
-        used = app.body.take(did) + app.body.take(did) if src == "mine" else []
+        used, lots = [], []
+        if src == "mine":
+            for _ in range(2):
+                used += app.body.take(did, fresh_only=True)
+                lots += app.body.last_lots
         mins = self.minutes(char, st, did)
         until = now + mins * 60
-        st["cook_by"] = {"t": now, "until": until, "did": did, "src": src, "used": used, "duty": duty}
+        st["cook_by"] = {"t": now, "until": until, "did": did, "src": src, "used": used, "duty": duty, "lots": lots}
         w = app.bonds.with_rec()
         if w and w.get("cid") == char["id"] and w.get("until"):
             w["until"] = max(float(w["until"]), until + 40 * 60)
@@ -234,10 +238,13 @@ class CookBy:
         app.save_state(char["id"])
         return e
 
-    def _cooked(self, char, st, did, t):
-        """作った: 出来ばえ (相手の腕で) と, 相手が食べたときの値の動き. (q, fail, level, 相手の効き目)."""
+    def _cooked(self, char, st, did, t, lots=None):
+        """作った: 出来ばえ (相手の腕で) と, 相手が食べたときの値の動き. (q, fail, level, 相手の効き目).
+        lots: 使った食材の日持ち (見た目では分からず傷んでいた食材があれば, 味が落ちて失敗の扱い. S83)."""
         app = self.app
         q, fail = body_mod.quality(self.skill(char, st), _dish(did)[3])
+        if app.items.lot_bad(lots or [])[1]:
+            q, fail = q * 0.6, True
         level = "bad" if fail else "good" if q * random.uniform(0.85, 1.1) >= 0.95 else "ok"     # 上手でも, ふつうの日はある
         st["cook_n"] = int(st.get("cook_n", 0)) + 1
         log = (st.get("cook_by_log") or []) + [{"t": t, "did": did, "level": level}]
@@ -246,10 +253,11 @@ class CookBy:
         fx = {"satiety": 50 * (0.8 if fail else 1.0), "hydration": 10, "mood": mood}
         return q, fail, level, fx
 
-    def _fed(self, char, st, t, did, src, used, q, fail, home_dirty=True):
+    def _fed(self, char, st, t, did, src, used, q, fail, home_dirty=True, lots=None):
         """あなたも食べた: 食事の記録・お腹・栄養. 帳簿・お礼の心当たり. 洗い物はあなたの家なら."""
         app = self.app
-        r = app.body.eat_made(t, "%sの作った%s" % (char.get("name", ""), _dish(did)[1]), did, q, fail, used=used or None)
+        r = app.body.eat_made(t, "%sの作った%s" % (char.get("name", ""), _dish(did)[1]), did, q, fail, used=used or None,
+                              lots=lots)
         app.attach.give(char, st, "her", 2, "ご飯を作ってくれた")
         app.manners.favor(st, "cook", t)
         if src == "mine" and home_dirty:
@@ -305,10 +313,10 @@ class CookBy:
         t = float(cb["until"])
         cid = char["id"]
         did = cb["did"]
-        q, fail, level, fx = self._cooked(char, st, did, t)
+        q, fail, level, fx = self._cooked(char, st, did, t, cb.get("lots"))
         here = app.bonds.together(cid, t) and app.bonds.together(cid, now)
         if here:
-            r = self._fed(char, st, t, did, cb["src"], cb.get("used"), q, fail)
+            r = self._fed(char, st, t, did, cb["src"], cb.get("used"), q, fail, lots=cb.get("lots"))
             app.solo.note("meal", r["text"], t, id="e%d" % int(t * 1000), icon="🍳", name="ご飯")
             d = app.apply_effects(st, app.trait_effects(char, fx))
             self._say(char, st, now, "done_" + level, "", "\n（%s）" % r["text"], {"dish": _dish(did)[1]}, d)
@@ -399,10 +407,13 @@ class CookBy:
         if not did:
             app.save_state(cid)
             return None
-        used = app.body.take(did) + app.body.take(did)
+        used, lots = [], []
+        for _ in range(2):
+            used += app.body.take(did, fresh_only=True)
+            lots += app.body.last_lots
         te = t + self.minutes(char, st, did) * 60
-        q, fail, level, fx = self._cooked(char, st, did, te)
-        r = self._fed(char, st, te, did, "mine", used, q, fail)
+        q, fail, level, fx = self._cooked(char, st, did, te, lots)
+        r = self._fed(char, st, te, did, "mine", used, q, fail, lots=lots)
         app.apply_effects(st, app.trait_effects(char, fx))
         app.attach.give(char, st, "her", 1, "家事: 夕飯の支度")
         app.trace.add("cookby", "閉じていた間の分担の夕飯: %s → %s" % (_dish(did)[1], level), cid, t)

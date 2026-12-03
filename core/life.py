@@ -68,7 +68,8 @@ class Life:
             t = time.time()
             self.player = {"money": int(self.econ().get("start_money_player", 30000)), "last_tick": t,
                            "life_v": 1,        # 新しいワールド: 生活の型の移行 (core/lifetype.py world_step) は要らない
-                           "appl_v": 1, "items": {"stove": 1}}   # 台所の家電は備え付けのガスコンロだけ (ほかは買う)
+                           "appl_v": 1, "items": {"stove": 1, "rice_cooker": 1, "microwave": 1, "toaster": 1, "fridge": 1}}
+            # 台所の家電は揃っている (暮らしの途中から始まる. 年数は items.ps の appl_v 2 でくじ. 古いほど壊れやすい)
         ps = self.player
         ps.setdefault("skills", {k: 10.0 for k in SKILLS})
         ps.setdefault("stamina", 100.0)          # あなたの体力 (仕事・内職・外出で減り, 家にいる間に時間で戻る. 寝ると早い)
@@ -196,6 +197,7 @@ class Life:
             self.app.earn.step(t, step)          # フリマの売れ行き・宝くじの抽せん (core/earn.py)
             mode = self.app.presence.at(t)
             self.app.body.step(t, step / 3600.0, mode)          # お腹と栄養 (あなた)
+            self.app.items.age(t, step / 3600.0, mode)          # 食材の日持ち (S83)
             wl = self.app.with_load(t) if mode not in ("work", "sleep") else None
             room = None
             if mode not in ("work", "out") and (self.app.bonds.with_rec() or {}).get("mode") not in ("visit", "meet") \
@@ -222,6 +224,7 @@ class Life:
                 self.app.earn.daily(t, d0.month != d1.month)      # 時給の見直し・賞与・バイトの休み (core/earn.py)
                 self.rust(t)
                 self.app.body.daily(t)                         # 体調 (その日の過ごし方しだい)
+                self.app.items.appl_daily(t)                   # 家電の故障 (年数しだい)
                 self.app.topics.from_weather(t)                # 極端に暑い・寒い日の話題 (S59)
                 ps["money"] += int(e.get("player_daily_income", 1000))
                 self.ledger(t, int(e.get("player_daily_income", 1000)), "income", "日々の収入")

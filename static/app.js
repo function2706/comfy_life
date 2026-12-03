@@ -1046,7 +1046,8 @@ function openMeal() {
     return row(h('span', {}, d.name, h('span', { class: 'muted small' }, `　${d.genre_label}`)),
       h('span', {}, ...d.slots.map((x, i) => h('span', { class: x.use ? '' : 'down' }, (i ? '・' : '') + (x.use || `✗${x.label}`))),
         ...(d.tools || []).map((x) => h('span', { class: 'down' }, `・✗${x}`)),
-        `（${d.hint || 'ふつう'}・目安 ${d.base}分）`),
+        `（${d.hint || 'ふつう'}・目安 ${d.base}分）`,
+        d.warn ? h('span', { class: 'down small' }, `　${d.warn}が傷んでいるかもしれない`) : ''),
       many && !d.stock_ok ? h('button', { class: 'btn small ghost', disabled: true }, '作り置きに向かない')
         : many && d.max_n < n ? h('button', { class: 'btn small ghost', disabled: true, title: '食材が足りません' }, `${d.max_n}回分まで`)
         : many ? h('button', { class: 'btn small', disabled: S.busy || blocked, title: `${n}回分まとめて作り、1回分を食べて、残りは作り置きにします`, onclick: () => eat('cook', d.id, n) }, `${n}回分作る（${d.mins[n - 1]}分ほど）`)
@@ -2388,6 +2389,10 @@ function itemGroups(list, rowFn, key, redraw, it0 = (x) => x) {
 async function bagSet(id, n) {
   try { await api('/api/items/bag', { id, n }); await refresh(); } catch (e) { toast(e.message, 'err'); }
 }
+async function discardFood(it) {
+  if (!confirm(`${it.name}を捨てますか？（いちばん古いまとまり）`)) return;
+  try { const r = await api('/api/items/discard', { id: it.id }); toast(r.text); await refresh(); } catch (e) { toast(e.message, 'err'); }
+}
 async function readingBag(bag) {
   try { await api('/api/items/reading', { bag }); await refresh(); } catch (e) { toast(e.message, 'err'); }
 }
@@ -2448,8 +2453,11 @@ function renderItems() {
   box.replaceChildren(
     h('div', { class: 'pgroup' }, h('h4', {}, home ? '🎒 持ち物（家）' : '🎒 いま持っている物（カバン・外で買った物）'),
       iv.items.length ? itemGroups(iv.items, (it) => h('div', { class: 'row item-row' },
-        h('span', { style: 'flex:1' }, `${it.icon} ${it.name} ×${it.count}${u(it)}${where(it)}`),
+        h('span', { style: 'flex:1' }, `${it.icon} ${it.name} ×${it.count}${u(it)}${where(it)}`,
+          it.word ? h('span', { class: 'muted small' }, `　${it.word}`) : ''),
         bagBtns(it),
+        it.drop ? h('button', { class: 'btn small ghost', disabled: S.busy, title: 'いちばん古く見えるまとまりを捨てます',
+          onclick: () => discardFood(it) }, '捨てる') : '',
         it.giftable && canGive ? h('button', { class: 'btn small', disabled: S.busy, title: `${t.name}に渡す`,
           onclick: () => giveItem(it.id, t.character) }, `🎁 ${t.name}に渡す`) : ''), 'items', renderItems)
         : h('p', { class: 'muted small' }, home ? 'なにも持っていない。買うものリストに入れておくと、買い物のときに買ってくる。'
