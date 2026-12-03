@@ -4955,6 +4955,9 @@
   ],
   "ap.love_friend_shy.busy": [
    "（{name}は言いかけた言葉をのみこんで、そっと離れた）"
+  ],
+  "chat.appoint_withdraw": [
+   "📱『さっきの誘い、取り下げる。{call}の都合を考えてなかった。日を改める』"
   ]
  }
 }

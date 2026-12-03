@@ -5454,6 +5454,9 @@
   ],
   "ap.love_friend_shy.busy": [
    "（{name}は言いかけた言葉をのみこんで、そっと離れた）"
+  ],
+  "chat.appoint_withdraw": [
+   "📱『さっきの誘い、やっぱなしで。返事来ないし、{call}も忙しいんでしょ』"
   ]
  }
 }
