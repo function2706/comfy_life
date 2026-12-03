@@ -73,13 +73,15 @@ def main():
         assert ks.get("upset", 0) and ks.get("ok", 0), ("同じ中身でも分かれる (その場で / 黙って / 気にしない)", ks)
         B.jealousy = jl0
         sa["params"].update(p0)
-        # 自覚がなければ, ただの近況
+        # 自覚も好意も無ければ, ただの近況 (付き合っていなくても好感度 55 以上なら軽く気にする: A82. tools/test_love.py)
         app.circle.aware = lambda ch, st: False
+        sa["params"]["affection"] = 50
         sa["told_asks"] = []
         for i in range(50):
             k, ex = R.tell(hina, sa, X, "stay", now)
             assert k == "ok", k
         assert sa["params"]["mood"] == p0["mood"], "自覚がなければ効き目なし"
+        sa["params"]["affection"] = p0["affection"]
         app.circle.aware = lambda ch, st: True if ch["id"] == A else x_aware["v"]
         # 頻繁すぎる伺いには腹を立てる
         sa["rview"] = {X: {"v": "friend", "t": now, "src": "told"}}

@@ -84,6 +84,7 @@ def jealousy_matrix(app, hina, mio):
         app.set_params({"affection": 80}, X)
         sx["with_log"] = {}
         B.know_k = lambda *a, **k: 1.0
+        app.circle.aware = lambda ch, st: ch["id"] == A      # 2 回とも A は付き合っている (受け止めの形をそろえて, 重さだけ比べる. A82)
         app.set_params({"mood": 60, "trust": 60})
         view("romance")
         dr = B.notice(hina, sa, X, now)

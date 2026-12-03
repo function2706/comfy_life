@@ -744,17 +744,34 @@ class Bonds:
     NIGHT_MIN, NIGHT_W = 120, 600.0      # 眠っている間も一緒に 120 分以上いた日 = 泊まり. 1 晩をこの分に数える
     MSG_W, CALL_W = 5.0, 20.0            # あなたが送ったメッセージ 1 通・電話 1 本を, この分に数える
 
+    FOND_AFF = 55.0                      # 付き合っていなくても, 好意がこれ以上なら嫉妬しうる (重さ FOND_W)
+    FOND_W = (0.15, 0.35)                # 好感度 55 → 80 で
+
     def aware(self, cid):
-        """cid があなたとの関係に自覚を持っているか (嫉妬するのはこの人だけ). 付き合っている (circle.aware) か,
-        付き合っていないが気持ちがある (circle.crush. 弱い自覚: 重さは aware_w で半分). A82"""
+        """cid があなたを意識しているか (嫉妬しうるのはこの人だけ). 付き合っている (circle.aware) / 片思い寄り
+        (circle.crush) / 付き合っていないが好意がある (好感度 FOND_AFF 以上). 重さは aware_w. A82"""
         return self.aware_w(cid) > 0
 
+    def romantic(self, cid):
+        """あなたと cid の仲が恋愛と言えるか (事実. 付き合っている / 片思い寄り). 好意だけ (aware_w < 0.5) は入れない.
+        恋敵の見立ての事実寄りのくじ・見かけた仲の判断に使う (嫉妬しうるかの aware とは別)."""
+        return self.aware_w(cid) >= 0.5
+
     def aware_w(self, cid):
+        """嫉妬の重さの元: 付き合っている 1 / 片思い寄り 0.5 / 好意がある 0.15〜0.35 / それ以外 0."""
         circle = getattr(self.app, "circle", None)
         if not circle or cid not in self.app.chars:
             return 0.0
         char, st = self.app.chars[cid], self.app.state(cid)
-        return 1.0 if circle.aware(char, st) else 0.5 if circle.crush(char, st) else 0.0
+        if circle.aware(char, st):
+            return 1.0
+        if circle.crush(char, st):
+            return 0.5
+        aff = float(st["params"].get("affection", 0))
+        if self.stage(cid) in ("contact", "visit") and aff >= self.FOND_AFF:
+            lo, hi = self.FOND_W
+            return round(lo + (hi - lo) * min(1.0, (aff - self.FOND_AFF) / 25.0), 3)
+        return 0.0
 
     def met_mins(self, cid, now, days=None):
         """最近 days 日にあなたが cid と会った量 (分. 泊まり > 相手の家・招く > 外で会う > 家で同居)."""
@@ -794,7 +811,7 @@ class Bonds:
         if other == cid or other not in self.app.chars or not self.deep(other) or not self.aware(cid):
             return 0.0
         rv = getattr(self.app, "rivalview", None)
-        if rv.romance(cid, other) if rv else self.aware(other):
+        if rv.romance(cid, other) if rv else self.romantic(other):
             return 1.0
         mx, ma = self.met_mins(other, now), self.met_mins(cid, now)
         lean = max(0.0, min(1.0, (mx - ma) / max(mx, 1.0))) if mx > ma else 0.0     # こっちより優先されている
@@ -837,7 +854,7 @@ class Bonds:
                 continue
             if self.rival_w(cid, o, t) <= 0:
                 continue
-            rate = float(c["jealousy_per_day"]) / 24.0 * j * self.seen_rate(cid, o, t) * self.aware_w(cid)     # 片思い寄りは半分
+            rate = float(c["jealousy_per_day"]) / 24.0 * j * self.seen_rate(cid, o, t) * self.aware_w(cid)     # 片思い寄りは半分・好意だけなら 0.15〜0.35
             rate *= 3 if self.stage(cid) == "live" else 1          # 一緒に暮らしていると気づきやすい
             rate *= 2 if self.stage(o) == "live" else 1
             rate *= 1.5 if self.app.relation(cid, o)["knows"] else 1
@@ -875,13 +892,22 @@ class Bonds:
         w = self.rival_w(cid, other, t) or self.FRIEND_W
         kk = self.know_k(cid, other, st)
         k = k * j * w * kk * (1.5 if self.stage(cid) == "live" else 1) * (0.5 if again else 1)
-        eff = {"mood": -8 * k, "trust": -6 * k, "affection": -3 * k}
+        aw = self.aware_w(cid)
+        lover = aw >= 1.0
+        if lover:              # 付き合っている: 裏切られた受け止め
+            eff = {"mood": -8 * k, "trust": -6 * k, "affection": -3 * k}
+        else:                  # 付き合っていない: 責める筋合いはないので信頼は下げず, 機嫌が少し下がり, 寂しさ・焦りが増える (A82)
+            k *= max(aw, 0.15) * 2         # 片思い寄り 1 倍・好意 0.3〜0.7 倍
+            eff = {"mood": -5 * k, "loneliness": 6 * k}
         deltas = self.app.apply_effects(st, self.app.trait_effects(char, eff))
         st.setdefault("jealous", {})[other] = t
         name = self.app.chars[other].get("name", other)
         self.app.regard.sign(char, st, "rival", t, k=(0.5 if again else 1.0) * w)
         call = self.app.pronouns(char)[2]
-        tell = "%sが%sと親しくしている" % (call, name) + ("のが、まだ続いている" if again else "")
+        if lover:
+            tell = "%sが%sと親しくしている" % (call, name) + ("のが、まだ続いている" if again else "")
+        else:
+            tell = "%sが%sと親しくしているのが、%s気になる" % (call, name, "まだ" if again else "なんとなく")
         self.app.life.add_reason(st, "player", "bad", tell, t, told=False, delta=deltas.get("mood", 0), action="_jealous")
         # other への好意の下がり方: 知っていれば振れ幅が広いだけ (平均は同じ. 友達だから小さい / 大きい, とはしない)
         drop = 6 * j * w * (self.know_k(cid, other, st, wide=1.25) if self.app.relation(cid, other)["knows"] else 1.0)

@@ -264,6 +264,28 @@ def main():
         assert app.circle.crush(char, st) and app.bonds.aware_w(cid) == 0.5 and love.touch_w(char, st) == 1.0
         st["params"]["affection"] = 40
         assert app.bonds.aware_w(cid) == 0.0 and love.touch_w(char, st) == L.TOUCH_W["none"] and love.bold_bonus(char) == 0
+        # 付き合っていなくても, 好意があれば嫉妬しうる (重さが小さく, 受け止めが違う: 信頼は下げず, 寂しさが増える)
+        app.bonds.set_stage(cid, "contact", now)
+        st["params"]["affection"] = 54
+        assert app.bonds.aware_w(cid) == 0.0 and not app.bonds.aware(cid)
+        st["params"]["affection"] = 80
+        assert app.bonds.aware_w(cid) == app.bonds.FOND_W[1] and app.bonds.aware(cid)
+        if len(app.chars) < 2:
+            app.new_character("みお")
+        others = [o for o in app.chars if o != cid]
+        assert others, "ほかのキャラがいない (確かめが空振りする)"
+        if others:
+            o = others[0]
+            st["params"].update(affection=80, trust=60, mood=60, loneliness=20)
+            d = app.bonds.notice(char, st, o, now)
+            assert d.get("mood", 0) < 0 and "trust" not in d and d.get("loneliness", 0) > 0, d
+            assert any("なんとなく気になる" in r["tell"] for r in st["reasons"]), st["reasons"][-3:]
+            app.bonds.set_stage(cid, "visit", now)
+            love.begin(cid, now, "test")
+            st["params"].update(affection=80, trust=60, mood=60)
+            d2 = app.bonds.notice(char, st, o, now)
+            assert d2.get("trust", 0) < 0 and d2.get("mood", 0) < d.get("mood", 0) * 1.0 + 0.01, (d, d2)
+            love.clear(cid)
         print("自覚・ふれあい: OK")
 
         # ---- 11. 付き合った記念日 (別れていれば出ない)

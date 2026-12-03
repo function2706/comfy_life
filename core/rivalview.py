@@ -81,7 +81,7 @@ class RivalView:
         v = self.view(cid, other)
         if v:
             return v == "romance"
-        fact = self.app.bonds.aware(other)
+        fact = self.app.bonds.romantic(other)
         return random.Random("rv:%s:%s:%d" % (cid, other, fact)).random() < (0.8 if fact else 0.1)
 
     def _set(self, st, other, v, src, now):
@@ -189,8 +189,10 @@ class RivalView:
         h = datetime.fromtimestamp(sent).hour
         late = h >= 22 or h < 5
         mood = float(st["params"].get("mood", 50))
+        aw = app.bonds.aware_w(cid)
+        lover = aw >= 1.0                          # 付き合っていなければ軽く, 責める立場ではないので信頼は下げない (A82. bonds.notice と同じ)
         score = BASE[LV[what]] * (1.0 if rom else FRIEND_F) * (1.3 if late else 1.0) * j \
-            * max(0.6, min(1.4, 1 + (50 - mood) / 100.0)) * random.uniform(0.6, 1.4)
+            * max(0.6, min(1.4, 1 + (50 - mood) / 100.0)) * random.uniform(0.6, 1.4) * (1.0 if lover else max(aw, 0.15) * 2)
         many = len(asks) - 2
         p_annoy = (0.2 * many if many > 0 else 0.0) + (0.12 * (j - 0.8) if rom else 0.0)
         name = app.pronouns(char)[2]
@@ -201,7 +203,8 @@ class RivalView:
         elif score < 0.4:
             key, eff = "light", {"mood": -round(4 * score, 1)}
         elif random.random() < 0.45 + 0.3 * (j - 1.0):
-            key, eff = "upset", {"mood": -round(6 * score, 1), "trust": -round(1.5 * score, 1)}
+            key, eff = ("upset", {"mood": -round(6 * score, 1), "trust": -round(1.5 * score, 1)}) if lover else \
+                ("upset", {"mood": -round(6 * score, 1), "loneliness": round(3 * score, 1)})
         else:                                      # 黙って気にする: 言うことは「いってらっしゃい」
             key, eff = "ok", {"mood": -round(4 * score, 1)}
             app.life.add_reason(st, "player", "bad", "%sが%sと会う（%s）と言っていた" % (name, extra["who"], SHORT[what]),
@@ -244,7 +247,7 @@ class RivalView:
         elif last == "lie":
             k, say = K_LIE, "lie"
         old = (st.get("rview") or {}).get(other) or {}
-        seen_rom = hidden_romance or app.bonds.stage(other) == "live" or app.bonds.aware(other)
+        seen_rom = hidden_romance or app.bonds.stage(other) == "live" or app.bonds.romantic(other)
         if seen_rom:
             if old.get("v") == "friend" and old.get("src") == "told":
                 k *= K_SAID
