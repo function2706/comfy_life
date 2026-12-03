@@ -26,7 +26,7 @@ def line_keys(items):
     return keys
 
 
-AP_SCENES = (("call", "話しかける"), ("accept", "応じた"), ("later", "あとで"), ("ignore", "返事なし"),
+AP_SCENES = (("call", "話しかける"), ("accept", "応じた"), ("later", "あとで"), ("decline", "断った"), ("ignore", "返事なし"),
              ("busy", "返事なし (作業中)"))
 
 
@@ -110,6 +110,9 @@ def all_keys(actions, minigames, approaches=()):
     from .bind import LINES as BD_LINES, SCENE_LABEL as BD_SCENES     # 嫉妬 段 3: 予定を前もって言う・行かないでほしいへの返し (A77)
     for k, t in BD_LINES.items():
         out[k] = {"scene": "ほかの人と会う / %s" % BD_SCENES[k.split(".", 1)[1]], "when": "", "text": t}
+    from .love import LINES as LV_LINES, SCENE_LABEL as LV_SCENES     # あなたとの恋愛: 保留の返事・別れ (A82. メッセージでは 📱 で包む)
+    for k, t in LV_LINES.items():
+        out[k] = {"scene": "恋愛 / %s" % LV_SCENES[k], "when": "", "text": t}
     from .peers import LINES as PE_LINES, SCENE_LABEL as PE_SCENES     # キャラどうしの仲: 話す・聞かれて答える (A76)
     for k, t in PE_LINES.items():
         out[k] = {"scene": PE_SCENES[k], "when": "", "text": t}

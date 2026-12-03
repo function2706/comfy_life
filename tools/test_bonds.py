@@ -281,6 +281,7 @@ def main():
         st["cooldowns"] = {}
         app.act("visit_home", opts=APPT)
         app.set_params({"affection": 85, "trust": 85, "mood": 70})
+        app.love.begin("hina", time.time(), "test")      # 一緒に住まない？ は付き合っている相手にだけ (A82)
         app.act("ask_live")
         pl = app.moving.plan("hina")                  # 受けた日は予定だけ. 当日に越してくる (S47)
         assert B.stage("hina") == "visit" and pl and pl["to"] == "me", pl

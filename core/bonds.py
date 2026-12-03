@@ -34,6 +34,7 @@ import random
 import time
 
 from . import store
+from . import love as love_mod
 
 STAGES = ("known", "contact", "visit", "live")
 STAGE_LABEL = {"known": "知り合い", "contact": "連絡先", "visit": "家に行ける仲", "live": "同居"}
@@ -102,12 +103,16 @@ class Bonds:
         if stage in ("contact", "visit", "live") and prev.get("stage") != stage:
             hist[stage] = now or time.time()
         ps["bonds"][cid] = {"stage": stage, "t": now or time.time(), "hist": hist}
+        if prev.get("lover"):                        # 付き合っている印は段階と別 (core/love.py)
+            ps["bonds"][cid]["lover"] = prev["lover"]
         self.save()
 
     def move_out(self, cid, now, stage="visit"):
         """同居をやめる (あなたから: コマンド move_out / 相手から: 浮気を問い詰められて・冷え切って. core/circle.py 段 4).
         家事の分担・家計・看病などは, 同居相手 (living) で決まっているので, 段階を下げればそのまま外れる.
         家に行ける仲以上でなくなるなら, 家に来ている・相手の家にいる間柄も終える."""
+        if stage == "contact" and hasattr(self.app, "love"):      # 連絡先まで下がる = 付き合いも終わる (core/love.py)
+            self.app.love.clear(cid, now)
         if self.stage(cid) not in ("live", "visit"):
             return
         w = self.with_rec() or {}
@@ -389,6 +394,11 @@ class Bonds:
             self.start(cid, "guest", now)
         elif b == "visit_end":
             self.end()
+        elif b in ("love_yes", "love_hold", "love_no"):      # 告白の答え (core/love.py)
+            self.app.love.confessed(cid, b[5:], now)
+            self.app.save_state(cid)
+        elif b == "break_up":
+            self.app.love.end(cid, now, "you", plan=True)
 
     # ------------------------------------------------------------------ 条件・表示
     def deep(self, cid):
@@ -448,7 +458,9 @@ class Bonds:
         waiting = m is None and bool(w and w.get("cid") == cid and w.get("mode") == "guest")
         if waiting:
             label = "あなたの家で待っている（留守番）"
-        return {"stage": self.stage(cid), "stage_label": STAGE_LABEL[self.stage(cid)], "mode": m, "label": label,
+        lover = bool(getattr(self.app, "love", None) and self.app.love.lover(cid))
+        return {"stage": self.stage(cid), "stage_label": STAGE_LABEL[self.stage(cid)] + ("・付き合っている" if lover else ""),
+                "lover": lover, "mode": m, "label": label,
                 "living": self.living(), "until": (w or {}).get("until") if m in ("visit", "guest") else None, "waiting": waiting}
 
     def list_view(self):
@@ -655,7 +667,8 @@ class Bonds:
         ・相手からの連絡の多さ (上限あり)・機嫌 (いいと少し増え, 悪いと減る)・寂しさ・その日の揺らぎ.
         仕事中・手が離せないかどうかでは変えない (読むのが遅れるだけ. 溜まった分は読んだときに数える)."""
         base = 2 + 2 * float(self.app.traits(char).get("approach", 1)) \
-            + {"known": 0, "contact": 0, "visit": 2, "live": 4}.get(self.stage(cid), 0)
+            + {"known": 0, "contact": 0, "visit": 2, "live": 4}.get(self.stage(cid), 0) \
+            + (self.app.love.add(cid, love_mod.TOL_BONUS) if getattr(self.app, "love", None) else 0.0)     # 付き合っている (A82)
         if st is None:
             return base
         now = now or time.time()
@@ -716,7 +729,7 @@ class Bonds:
             p["affection"] = max(floor, p["affection"] - r)
         if p.get("trust", 0) > floor:
             p["trust"] = max(floor, p["trust"] - r * 0.6)
-        if stage == "visit" and gap >= float(c["drift_apart_days"]):
+        if stage == "visit" and gap >= float(c["drift_apart_days"]) and not self.app.love.lover(cid):     # 付き合っていれば, 冷え方は love の日締め
             self.set_stage(cid, "contact", t)
             self.app.life.add_reason(st, "player", "bad", "%sとしばらく会っていなくて、少し距離ができた" % self.app.pronouns(char)[2],
                                      t, told=False, action="_drift")
@@ -732,9 +745,16 @@ class Bonds:
     MSG_W, CALL_W = 5.0, 20.0            # あなたが送ったメッセージ 1 通・電話 1 本を, この分に数える
 
     def aware(self, cid):
-        """cid があなたとの関係に自覚を持っているか (嫉妬するのはこの人だけ)."""
+        """cid があなたとの関係に自覚を持っているか (嫉妬するのはこの人だけ). 付き合っている (circle.aware) か,
+        付き合っていないが気持ちがある (circle.crush. 弱い自覚: 重さは aware_w で半分). A82"""
+        return self.aware_w(cid) > 0
+
+    def aware_w(self, cid):
         circle = getattr(self.app, "circle", None)
-        return bool(circle) and cid in self.app.chars and circle.aware(self.app.chars[cid], self.app.state(cid))
+        if not circle or cid not in self.app.chars:
+            return 0.0
+        char, st = self.app.chars[cid], self.app.state(cid)
+        return 1.0 if circle.aware(char, st) else 0.5 if circle.crush(char, st) else 0.0
 
     def met_mins(self, cid, now, days=None):
         """最近 days 日にあなたが cid と会った量 (分. 泊まり > 相手の家・招く > 外で会う > 家で同居)."""
@@ -817,7 +837,7 @@ class Bonds:
                 continue
             if self.rival_w(cid, o, t) <= 0:
                 continue
-            rate = float(c["jealousy_per_day"]) / 24.0 * j * self.seen_rate(cid, o, t)
+            rate = float(c["jealousy_per_day"]) / 24.0 * j * self.seen_rate(cid, o, t) * self.aware_w(cid)     # 片思い寄りは半分
             rate *= 3 if self.stage(cid) == "live" else 1          # 一緒に暮らしていると気づきやすい
             rate *= 2 if self.stage(o) == "live" else 1
             rate *= 1.5 if self.app.relation(cid, o)["knows"] else 1

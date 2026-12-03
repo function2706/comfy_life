@@ -1002,7 +1002,8 @@ class Wardrobe:
         need = (bold_need(bold) + (12 * bold if outside else 0) + (6 * bold if others else 0) if bold > 0 else 0) + s_need
         score = 0.5 * (p.get("affection", 40) - 40) + 0.4 * (p.get("trust", 40) - 40) \
             + STAGE_BONUS.get(self.app.bonds.stage(char["id"]), 0) + 0.3 * (p.get("mood", 50) - 50) \
-            - (self.modesty(char) * (1 + 0.3 * bold) if bold > 0 else 0) - 12 * refused + float(bonus) + random.uniform(-15, 15)
+            - (self.modesty(char) * (1 + 0.3 * bold) if bold > 0 else 0) - 12 * refused + float(bonus) + random.uniform(-15, 15) \
+            + (self.app.love.bold_bonus(char) if getattr(self.app, "love", None) else 0.0)     # 付き合っている (A82. 点の足し. 決め打ちにしない)
         if random.random() < 0.04 * bold:          # 仲が深くても, 今日はそういう気分じゃないこともある
             score = min(score, need - 13)
         if score >= need + 25:

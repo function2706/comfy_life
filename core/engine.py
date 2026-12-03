@@ -35,6 +35,7 @@ from . import clean as clean_mod
 from . import shoesin as shoesin_mod
 from . import rivalview as rivalview_mod
 from . import bind as bind_mod
+from . import love as love_mod
 from . import peers as peers_mod
 from . import pairs as pairs_mod
 from . import facetalk as facetalk_mod
@@ -252,6 +253,7 @@ class App:
         self.pairs = pairs_mod.Pairs(self)          # キャラどうしが会う・仲が動く (あなたを介さずに. A78)
         self.rivalview = rivalview_mod.RivalView(self)  # 相手の中の「あなたと X の間柄」の見立て・お伺い (嫉妬 段 2. A75)
         self.bind = bind_mod.Bind(self)              # 相手の交友へのあなたの縛り: 前もって言う・行かないでほしい (嫉妬 段 3. A77)
+        self.love = love_mod.Love(self)              # あなたとの恋愛: 付き合っている印・告白・一緒に住もう・別れ (A82)
         self.encounters = encounters_mod.Encounters(self)
         self.solo = solo_mod.Solo(self)
         self.outdoor = outdoor_mod.Outdoor(self)
@@ -1127,6 +1129,7 @@ class App:
         ctx.update(self.life.mood_ctx(st, dt.timestamp()))     # cause / knows / reason / untold / request / away_events
         ctx.update(self.presence.ctx(dt.timestamp()))          # presence / said / left_mode / left_h
         ctx.update(self.bonds.ctx(char["id"], st, dt.timestamp()))   # stage / apart / with_mode / company / living_other / rivals
+        ctx.update(self.love.ctx(char, st, dt.timestamp()))   # lover / love_ans / love_want / live_want (core/love.py)
         if ctx["apart"] and view:
             ctx["away"] = True      # あなたから見れば, そばにいない (free は相手自身の予定のまま = 誘えるか)
         ctx.update({k: round(v, 1) for k, v in self.attach.view(char, st).items()})      # devotion / dependence
@@ -2300,6 +2303,8 @@ class App:
             at_home = self.bonds.mode(cid) in ("home", "guest")
             if at_home and a.get("home_dirty") and (not r.get("override") or r.get("taken")):
                 self.home.add(**a["home_dirty"])          # 料理をすれば洗い物が出る (焦がしても)
+            if r.get("override") and r.get("bond"):         # 断り・保留の反応に印がある (告白の保留・断り. core/love.py)
+                self.bonds.apply(r, cid, now)
             if not r.get("override") and not home_go:       # 一緒に家へ向かうところ: 上がるのは着いてから (_outing_arrived)
                 self.bonds.apply(a, cid, now)
                 heff = {}

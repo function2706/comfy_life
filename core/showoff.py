@@ -14,6 +14,7 @@ import random
 import time
 from datetime import datetime
 
+from . import love as love_mod
 from . import prefs as prefs_mod
 
 START = 0.6
@@ -122,7 +123,8 @@ class Showoff:
         tr = self.app.traits(char)
         if st["params"].get("affection", 0) < 50:
             return 0.0
-        return 0.05 * float(tr.get("approach", 1) or 1) + 0.08 * max(0.0, float(tr.get("play", 0) or 0))
+        k = self.app.love.add(char["id"], love_mod.SHOW_K, 1.0) if getattr(self.app, "love", None) else 1.0     # 付き合っている (A82)
+        return k * (0.05 * float(tr.get("approach", 1) or 1) + 0.08 * max(0.0, float(tr.get("play", 0) or 0)))
 
     # ------------------------------------------------------------------ 離れていて写メ
     def date_soon(self, cid, now):

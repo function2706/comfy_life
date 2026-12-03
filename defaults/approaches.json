@@ -268,6 +268,22 @@
   "ignore": {"text": "（反応がないので、{name}は真っ赤になって顔をそむけた）", "busy_text": "（{name}は、作業の邪魔をしないよう、そっと離れた）", "effects": {"mood": -2, "loneliness": 3}}
  },
  {
+  "id": "love_confess", "love": "confess", "label": "大事な話があるみたい", "icon": "💌", "when": "lover=false, love_want=true", "weight": 0.6, "cooldown_h": 72,
+  "text": "……あの、{call}。少しだけ、真面目な話をしてもいいですか。……{fp}、{call}のことが好きです。付き合ってもらえませんか。", "pos": "blush, nervous, hands clasped, looking at viewer", "neg": "",
+  "accept": {"label": "うれしい。付き合おう", "text": "……ほんとに？ ……よかった。これから、よろしくお願いします。", "effects": {"heart": 10, "affection": 3, "mood": 8}, "pos": "tears of joy, smile, blush", "reason_good": "{call}が気持ちに応えてくれた"},
+  "later": {"label": "少し考えさせて", "text": "……はい。待ってます。急がなくていいので。", "effects": {"heart": 3, "stress": 3}},
+  "decline": {"label": "ごめん", "text": "……そう、ですよね。……変なこと言って、ごめんなさい。忘れてください。", "effects": {"mood": -8, "affection": -3, "stress": 6}, "pos": "sad smile, looking down", "neg": "smile"},
+  "ignore": {"text": "（返事がないので、{name}はうつむいて、それ以上は何も言わなかった）", "busy_text": "（{name}は言いかけた言葉をのみこんで、そっと離れた）", "effects": {"mood": -6, "loneliness": 4}}
+ },
+ {
+  "id": "love_live", "love": "live", "label": "一緒に住みたいみたい", "icon": "🏡", "when": "lover=true, live_want=true, living_other=false, move_plan=false, outing=false", "weight": 0.5, "cooldown_h": 168,
+  "text": "……ねえ、{call}。一緒に住みませんか。行ったり来たりするより、そのほうがいいなって、ずっと思ってて。", "pos": "blush, smile, looking at viewer, indoors", "neg": "",
+  "accept": {"label": "一緒に住もう", "text": "……ほんとに？ じゃあ、荷物をまとめる日、決めないとですね。", "effects": {"heart": 8, "mood": 8}, "pos": "happy, smile, blush, indoors", "reason_good": "{call}が一緒に住もうと言ってくれた"},
+  "later": {"label": "少し考えさせて", "text": "……はい。すぐじゃなくていいので、考えてみてください。", "effects": {"stress": 2}},
+  "decline": {"label": "まだ早いかな", "text": "……そっか。そうですよね。……ちょっと、急ぎすぎました。", "effects": {"mood": -5, "stress": 4}, "pos": "awkward smile, looking away, indoors", "neg": ""},
+  "ignore": {"text": "（返事がないので、{name}は「また今度でいいです」と小さく笑った）", "busy_text": "（{name}は、作業の邪魔をしないよう、そっと離れた）", "effects": {"mood": -3, "loneliness": 3}}
+ },
+ {
   "id": "play_again", "label": "いつものゲームに誘ってきた", "icon": "🎲", "when": "boredom>=40, energy>=25, phase!=midnight, outing=false", "weight": 2, "cooldown_h": 6, "likes": "game:*", "min_pref": 2, "pick_game": true,
   "text": "ねえ、この前の{game}、もう一回やりません？", "pos": "holding game, excited, looking at viewer, indoors", "neg": "",
   "accept": {"label": "やろう", "text": "やった！ 今度は負けませんからね。", "effects": {"boredom": -10, "mood": 4}},

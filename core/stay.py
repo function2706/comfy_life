@@ -14,6 +14,8 @@ import random
 import time
 from datetime import datetime, timedelta
 
+from . import love as love_mod
+
 STAY_MORNING = 9.5
 SLEEP_AFF = 80
 SLEEP_TRUST = 70
@@ -70,6 +72,7 @@ class Stay:
             c += 0.25 * app.athome.fam(char["id"], st, now)[0]
             if app.care.ill(st, now) and w.get("care"):
                 c += 0.2                                   # 看病に来てくれている
+        c += app.love.add(char["id"], love_mod.STAY_BONUS)      # 付き合っている (A82)
         if app.quarrel.active(st, now):
             c -= 0.5
         return max(0.0, min(0.9, c))
@@ -187,7 +190,8 @@ class Stay:
         if not self.staying(cid):
             return "泊まっていないので、添い寝はしません"
         p = self.app.state(cid)["params"]
-        if p.get("affection", 0) < SLEEP_AFF or p.get("trust", 0) < SLEEP_TRUST:
+        ease = self.app.love.add(cid, love_mod.SLEEP_EASE)     # 付き合っていれば線が下がる (A82)
+        if p.get("affection", 0) < SLEEP_AFF - ease or p.get("trust", 0) < SLEEP_TRUST - ease:
             return "泊まっていても、寝るのは別々です"
         return "ok"
 

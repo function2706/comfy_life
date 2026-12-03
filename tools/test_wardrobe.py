@@ -89,6 +89,7 @@ def main():
         W = app.wardrobe
         sw = W.get("swimsuit")
         char = app.char(cid)
+        app.love.clear(cid)          # 付き合っている足し (A82. tools/test_love.py) を除いた, 仲・機嫌・性格・場所の効き方を見る
 
         def ok_rate(aff, trust, mood=60, outside=False, bold_o=sw):
             def one():

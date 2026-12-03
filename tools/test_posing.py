@@ -41,6 +41,7 @@ def main():
         print("一覧: ポーズ %d / 見せて %d" % (len(poses), len(shows)))
 
         # ---- 2. 頼む: 大胆なほど・仲が浅いほど断られる. 仲が深くても断られることがある. しつこいと怒る
+        app.love.clear(cid)          # 付き合っている足し (A82. tools/test_love.py) を除いた効き方を見る
         def ok_rate(pid, aff, trust, mood=60, outside=False):
             o = P.get(pid)
             n = 0

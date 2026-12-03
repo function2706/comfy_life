@@ -22,7 +22,7 @@ from datetime import date, datetime, timedelta
 
 from . import market as market_mod
 
-STAGE_WHAT = {"contact": "出会って", "visit": "家に行けるようになって", "live": "一緒に住み始めて"}
+STAGE_WHAT = {"contact": "出会って", "visit": "家に行けるようになって", "live": "一緒に住み始めて", "lover": "付き合って"}
 # 誕生日・記念日を気にする度合い (性格. 無ければ 1)
 CARE = {"amaenbo": 1.3, "ojousama": 1.3, "hitonatsukko": 1.2, "teinei": 1.1, "tsundere": 1.1, "genki": 1.1, "kedakai": 1.1,
         "byoujaku": 1.0, "uchiki": 1.0, "ottori": 1.0, "sadist": 1.0, "itazura": 1.0, "hikutsu": 0.9, "aneki": 0.9,
@@ -135,6 +135,8 @@ class Anniv:
         for stage, t in self.hist(char["id"]).items():
             s = datetime.fromtimestamp(t).date()
             if s >= d or stage not in STAGE_WHAT:
+                continue
+            if stage == "lover" and not self.app.love.lover(char["id"]):     # 別れていれば, 付き合った記念日は無い
                 continue
             months = (d.year - s.year) * 12 + d.month - s.month
             if same_md((s.month, s.day), d) and months >= 12:

@@ -950,13 +950,15 @@ class Circle:
         return (st.get("circle") or {}).get("partner")
 
     def aware(self, char, st):
-        """あなたとの関係の自覚 (ゲームに「恋人」の段階は無いので, 相手の中で決める)."""
-        stage = self.app.bonds.stage(char["id"])
-        if stage == "live":
-            return True
-        if stage == "visit":
-            return st["params"].get("affection", 0) >= 65 and self.app.regard.get(char, st) >= 55
-        return False
+        """あなたとの関係の自覚: 付き合っている (core/love.py の印. 同居は付き合っていることが条件なので, 同居も)."""
+        love = getattr(self.app, "love", None)
+        return self.app.bonds.stage(char["id"]) == "live" or bool(love and love.lover(char["id"]))
+
+    def crush(self, char, st):
+        """付き合っていないが気持ちがある (弱い自覚. 片思い寄り): 家に行ける仲で好感度 65 以上・見立て 55 以上 (A82 以前の自覚)."""
+        if self.aware(char, st) or self.app.bonds.stage(char["id"]) != "visit":
+            return False
+        return st["params"].get("affection", 0) >= 65 and self.app.regard.get(char, st) >= 55
 
     def _neglect(self, char, st, now):
         """自覚ありでも, ほかに気持ちが向きうる条件の数 (0〜3): 何週間もご無沙汰・見立てが低い・機嫌が悪い."""
@@ -969,6 +971,8 @@ class Circle:
         f = 1 - 0.6 * max(0.0, min(1.0, (aff - 40) / 45.0))
         if self.aware(char, st):
             f *= (0.03, 0.1, 0.3, 0.6)[self._neglect(char, st, now)]
+        elif self.crush(char, st):              # 片思い寄り: 浮気ではないが, ほかに気持ちが向きにくい
+            f *= 0.5
         caution = float(self.app.traits(char).get("caution", 0))
         return f * max(0.6, min(1.4, 1 + caution / 30.0))
 
@@ -1186,7 +1190,9 @@ class Circle:
             pt["secret"] = False
             pt["found"] = None
             if out == "leave" and self.app.bonds.stage(char["id"]) in ("visit", "live"):
-                self.app.bonds.move_out(char["id"], now, "contact")
+                self.app.bonds.move_out(char["id"], now, "contact")       # 付き合っている印も消える (core/love.py)
+            elif out == "leave" and getattr(self.app, "love", None):
+                self.app.love.clear(char["id"], now)
         trace = getattr(self.app, "trace", None)
         if trace:
             trace.add("circle", "問い詰められて%s" % CONFRONT_LABEL[out], char.get("id"), now, leave=round(leave, 2), defiant=round(defiant, 2))
@@ -1211,6 +1217,6 @@ class Circle:
                 "付き合っている人": (lambda pt: "%s（%s%s）" % ((self.person(char, st, pt["pid"]) or {}).get("name", "?"),
                                                        "隠している" if pt.get("secret") else "隠していない",
                                                        "・発覚" if pt.get("found") else "") if pt else "いない")(r.get("partner")),
-                "あなたとの関係の自覚": self.aware(char, st),
+                "あなたとの関係の自覚": "付き合っている" if self.aware(char, st) else "片思い寄り" if self.crush(char, st) else "なし",
                 "あなたが知っている知り合い": ["%s（%s%s）" % (k["label"], k["via"], "・" + k["feel"] if k.get("feel") else "")
                                       for k in self.known_view(char, st)]}

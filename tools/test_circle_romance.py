@@ -55,14 +55,17 @@ def main():
         assert r["v"] == C.V == 3 and r["partner"] is None and len(r["people"]) == n
         print("記録の版: OK | v3・人 %d" % n)
 
-        # ---- 2. 自覚: 連絡先 = なし / 家に行ける仲 + 好感度・見立て = あり / 同居 = あり
+        # ---- 2. 自覚: 連絡先 = なし / 家に行ける仲 + 好感度・見立て = 片思い寄り (crush) / 付き合っている = あり / 同居 = あり (A82)
         st["params"]["affection"] = 80
         assert not app.circle.aware(char, st)
         app.bonds.set_stage(cid, "visit")
         app.regard.rec(char, st)["v"] = 70
-        assert app.circle.aware(char, st)
+        assert not app.circle.aware(char, st) and app.circle.crush(char, st)
+        app.love.begin(cid, time.time(), "test")
+        assert app.circle.aware(char, st) and not app.circle.crush(char, st)
+        app.love.clear(cid)
         app.regard.rec(char, st)["v"] = 40
-        assert not app.circle.aware(char, st)
+        assert not app.circle.aware(char, st) and not app.circle.crush(char, st)
         app.bonds.set_stage(cid, "live")
         assert app.circle.aware(char, st)
         app.bonds.set_stage(cid, "contact")

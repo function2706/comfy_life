@@ -356,6 +356,8 @@ class Presence:
         a = random.choices(cands, [float(x.get("weight", 1)) * feel_weight(x, ctx) * self.like_weight(char, st, x, now)
                                    * (self.app.cookby.offer_weight(char, st) if x.get("cook_offer") else 1.0)     # 「何か作ろうか？」(S72)
                                    * (self.app.facetalk.start_weight(st, now) if x["id"] in facetalk_mod.TALK_START else 1.0)   # 話が弾んだ相手には, 話しかけやすい (S56)
+                                   * (self.app.love.ask_w(char, st) if x.get("love") else 1.0)       # 告白・一緒に住もうの言い出しやすさ (A82)
+                                   * (self.app.love.touch_w(char, st) if x.get("touch_of") else 1.0)     # 付き合っていると, ふれあいが出やすい
                                    for x in cands])[0]
         self.app.trace.add("approach", "働きかけ: %s" % a["id"], char["id"], now, cands=[x["id"] for x in cands], force=force)
         st.setdefault("ap_last", {})[a["id"]] = now
@@ -573,6 +575,8 @@ class Presence:
             ("（返事がないので、{name}は帰り支度をしながら、もう一度こちらを見た）" if a.get("leave") else "（返事がないので、{name}はそっと離れていった）")
         if a.get("leave"):
             self.app.parting.cut_ignored(st, now)     # 返事がない: 少ししたら, もう一度だけ言う
+        if a.get("love"):
+            self.app.love.answered(char, st, a["love"], "ignore", now)     # 告白を流された: 断られたのと同じく覚える
         st["ap_quiet_until"] = now + float(self.cfg().get("approach_quiet_minutes", 20)) * 60
         call = self.app.pronouns(char)[2]
         if deltas.get("mood", 0) <= -2 and (lon >= 75 or (lon >= 50 and not busy)):
@@ -629,6 +633,8 @@ class Presence:
             self.app.body.cared(char, now)
             self.app.attach.give(char, st, "her", 3, "看病してくれた")
             self.app.manners.favor(st, "care", now)      # 看病してくれた (お礼の心当たり)
+        if a.get("love"):                                # 相手からの告白・一緒に住もう: 付き合う / 保留 / 断った (core/love.py)
+            self.app.love.answered(char, st, a["love"], ans, now)
         if out.get("reason_good") and deltas.get("mood", 0) > 0:
             self.app.life.add_reason(st, "player", "good", out["reason_good"].replace("{call}", self.app.pronouns(char)[2]),
                                      now, told=True, delta=deltas.get("mood", 0), action="_ap_" + a["id"])
@@ -807,6 +813,7 @@ class Presence:
         return {"id": ap["id"], "entry": ap.get("entry"), "until": ap["until"], "label": a.get("label", ""), "act": ap.get("act"),
                 "icon": a.get("icon", "💬"), "apart": bool(a.get("apart")),
                 "accept": (a.get("accept") or {}).get("label") or "うん", "later": (a.get("later") or {}).get("label") or "あとでね",
+                "decline": (a.get("decline") or {}).get("label"),      # 断る (告白・一緒に住もう. A82)
                 "choices": msgreply.options(ap["id"], ap.get("why")) if a.get("apart")
                 else react.face_choices(a["talk"]) if a.get("talk") else None}       # そばで話しかけられた: 返し方を選ぶ
 

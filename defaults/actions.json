@@ -5162,7 +5162,7 @@
   "name": "一緒に住まない？",
   "icon": "🏡",
   "category": "会う",
-  "when": "stage=visit, apart=false, living_other=false, asleep=false, busy=false, move_plan=false",
+  "when": "stage=visit, lover=true, apart=false, living_other=false, asleep=false, busy=false, move_plan=false",
   "cooldown": 1440,
   "bond": "to_live",
   "effects": {
@@ -5204,6 +5204,115 @@
    }
   ],
   "reason_good": "{call}に一緒に住もうと言ってもらえた"
+ },
+ {
+  "id": "confess",
+  "name": "好きだと伝える",
+  "icon": "💌",
+  "category": "会う",
+  "when": "stage=contact|visit, lover=false, apart=false, asleep=false, busy=false",
+  "cooldown": 1440,
+  "bond": "love_yes",
+  "generate": false,
+  "effects": {
+   "heart": 15,
+   "affection": 3,
+   "mood": 8
+  },
+  "pos": "blush, surprised, hands on own chest, looking at viewer",
+  "neg": "",
+  "reactions": [
+   {
+    "key": "yes",
+    "text": "……え。……はい。{fp}も、同じ気持ちでした。よろしくお願いします。",
+    "when": "",
+    "pos": "blush, tears of joy, smile",
+    "neg": ""
+   },
+   {
+    "key": "hold",
+    "text": "……うれしいです。でも、すぐには答えられなくて。少しだけ、考えさせてもらえますか。",
+    "when": "love_ans=hold",
+    "priority": 1,
+    "override": true,
+    "bond": "love_hold",
+    "effects": {
+     "heart": 6,
+     "shyness": 4
+    },
+    "pos": "blush, looking down, fidgeting",
+    "neg": ""
+   },
+   {
+    "key": "no",
+    "text": "……ごめんなさい。そういうふうには、考えられないです。",
+    "when": "love_ans=no",
+    "priority": 2,
+    "override": true,
+    "bond": "love_no",
+    "effects": {
+     "mood": -4,
+     "shyness": 3,
+     "heart": -2
+    },
+    "pos": "awkward, looking away, apologetic",
+    "neg": "smile"
+   }
+  ],
+  "reason_good": "{call}に好きだと言ってもらえた"
+ },
+ {
+  "id": "break_up",
+  "name": "別れ話をする",
+  "icon": "💔",
+  "category": "会う",
+  "when": "lover=true, apart=false, asleep=false, move_plan=false",
+  "cooldown": 0,
+  "bond": "break_up",
+  "generate": false,
+  "confirm": "別れ話をしますか？（付き合いが終わり、同居していれば出ていきます。大きく心象が下がります）",
+  "effects": {
+   "mood": -30,
+   "trust": -20,
+   "affection": -20,
+   "stress": 20,
+   "heart": -10
+  },
+  "pos": "sad, looking down",
+  "neg": "smile",
+  "reactions": [
+   {
+    "key": "default",
+    "text": "……そう、ですか。……わかりました。",
+    "when": "",
+    "pos": "sad, looking down",
+    "neg": "smile"
+   },
+   {
+    "key": "cling",
+    "text": "待って、どうして……。{fp}、何かしましたか。直せるところがあるなら言ってください……。",
+    "when": "affection>=70",
+    "priority": 1,
+    "effects": {
+     "stress": 10
+    },
+    "pos": "tears, pleading, reaching out",
+    "neg": "smile"
+   },
+   {
+    "key": "cool",
+    "text": "……うん。そうなるかなって、少し思ってました。今までありがとう。",
+    "when": "affection<40",
+    "priority": 2,
+    "effects": {
+     "mood": 15,
+     "stress": -10
+    },
+    "pos": "calm, faint smile, looking away",
+    "neg": ""
+   }
+  ],
+  "reason_good": ""
  },
  {
   "id": "move_out",
