@@ -4823,6 +4823,33 @@
   ],
   "tell_plan.default": [
    "{rv}"
+  ],
+  "peer.talk_warm": [
+   "そういえばこの前、{who}と話したよ！ 楽しかったなあ。"
+  ],
+  "peer.talk_plain": [
+   "{who}にこの前会ったよ。軽く話した。"
+  ],
+  "peer.talk_uneasy": [
+   "{who}はね、ちょっと苦手。なんか、空気が合わないの。"
+  ],
+  "peer.ask_warm": [
+   "{who}？ 好きだよ！ 一緒にいると楽しいもん。"
+  ],
+  "peer.ask_plain": [
+   "{who}？ ふつうかな。よくわかんない。"
+  ],
+  "peer.ask_uneasy": [
+   "{who}は苦手。あんまり一緒にいたくないかも。"
+  ],
+  "peer.ask_dodge": [
+   "{who}のこと？ んー、どうだろ？"
+  ],
+  "peer.ask_unknown": [
+   "{who}？ 知らなーい。誰？"
+  ],
+  "ask_peer.default": [
+   "{peer}"
   ]
  }
 }

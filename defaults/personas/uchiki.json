@@ -4825,6 +4825,33 @@
   ],
   "tell_plan.default": [
    "{rv}"
+  ],
+  "peer.talk_warm": [
+   "この前、{who}さんと少しお話ししたんです。……優しい人でした。"
+  ],
+  "peer.talk_plain": [
+   "{who}さんに、この前会いました。ちょっとだけ話しました。"
+  ],
+  "peer.talk_uneasy": [
+   "……{who}さんは、ちょっと苦手で……。緊張しちゃうんです。"
+  ],
+  "peer.ask_warm": [
+   "{who}さんは……好きです。話しかけてもらえると、ほっとします。"
+  ],
+  "peer.ask_plain": [
+   "{who}さんは……ふつう、です。たぶん。"
+  ],
+  "peer.ask_uneasy": [
+   "……{who}さんは、苦手です。……ないしょにしてください。"
+  ],
+  "peer.ask_dodge": [
+   "{who}さんのこと……ですか。……それは、その……。"
+  ],
+  "peer.ask_unknown": [
+   "{who}さん……？ 知らない人、だと思います。"
+  ],
+  "ask_peer.default": [
+   "{peer}"
   ]
  }
 }

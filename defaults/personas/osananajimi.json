@@ -5117,6 +5117,33 @@
   ],
   "tell_plan.default": [
    "{rv}"
+  ],
+  "peer.talk_warm": [
+   "そういえばこの前、{who}と話したよ。やっぱ話しやすいんだよね。"
+  ],
+  "peer.talk_plain": [
+   "{who}にこの前会った。軽く話しただけだけど。"
+  ],
+  "peer.talk_uneasy": [
+   "{who}ってさ、{fp}ちょっと苦手なんだよね。{call}は知ってたっけ。"
+  ],
+  "peer.ask_warm": [
+   "{who}？ 好きだよ。気楽に話せるし。"
+  ],
+  "peer.ask_plain": [
+   "{who}？ ふつうだよ。特に何もない。"
+  ],
+  "peer.ask_uneasy": [
+   "{who}は苦手。{call}だから言うけど。"
+  ],
+  "peer.ask_dodge": [
+   "{who}のこと？ さあね。なんで急にそんなこと聞くのさ。"
+  ],
+  "peer.ask_unknown": [
+   "{who}？ 知らないよ。誰？"
+  ],
+  "ask_peer.default": [
+   "{peer}"
   ]
  }
 }

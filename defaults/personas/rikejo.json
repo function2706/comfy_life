@@ -4772,6 +4772,33 @@
   ],
   "tell_plan.default": [
    "{rv}"
+  ],
+  "peer.talk_warm": [
+   "そういえばこの前、{who}と話したんだ。話が噛み合うから楽しいんだよね。"
+  ],
+  "peer.talk_plain": [
+   "{who}にこの前会った。軽く話しただけ。"
+  ],
+  "peer.talk_uneasy": [
+   "{who}は、ちょっと苦手。話の前提が合わないんだよね。"
+  ],
+  "peer.ask_warm": [
+   "{who}？ 好きだよ。話していて退屈しない。"
+  ],
+  "peer.ask_plain": [
+   "{who}？ ふつう。評価できるほど知らないし。"
+  ],
+  "peer.ask_uneasy": [
+   "{who}は苦手。理由はいくつかあるけど、まあいいや。"
+  ],
+  "peer.ask_dodge": [
+   "{who}について？ それは答えないでおく。"
+  ],
+  "peer.ask_unknown": [
+   "{who}？ 知らない。会ったことないと思う。"
+  ],
+  "ask_peer.default": [
+   "{peer}"
   ]
  }
 }

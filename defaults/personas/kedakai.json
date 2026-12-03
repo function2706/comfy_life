@@ -4809,6 +4809,33 @@
   ],
   "tell_plan.default": [
    "{rv}"
+  ],
+  "peer.talk_warm": [
+   "そういえば先日、{who}とお話ししたわ。品のある方よね。"
+  ],
+  "peer.talk_plain": [
+   "{who}とは先日お会いしたわ。少しお話ししただけだけれど。"
+  ],
+  "peer.talk_uneasy": [
+   "{who}は、正直申し上げて苦手よ。合わないの。"
+  ],
+  "peer.ask_warm": [
+   "{who}？ 好ましく思っているわ。きちんとした方だもの。"
+  ],
+  "peer.ask_plain": [
+   "{who}ね。……特に何とも思っていないわ。"
+  ],
+  "peer.ask_uneasy": [
+   "はっきり言うわ。{who}は苦手よ。"
+  ],
+  "peer.ask_dodge": [
+   "{who}のこと？ {call}に申し上げる必要があって？"
+  ],
+  "peer.ask_unknown": [
+   "{who}？ 存じ上げないわ。どなた？"
+  ],
+  "ask_peer.default": [
+   "{peer}"
   ]
  }
 }

@@ -4817,6 +4817,33 @@
   ],
   "tell_plan.default": [
    "{rv}"
+  ],
+  "peer.talk_warm": [
+   "そういえばこの前、{who}と話したんだ。やっぱり一緒にいると楽しいな。"
+  ],
+  "peer.talk_plain": [
+   "{who}にこの前会ったよ。軽く話しただけだけど。"
+  ],
+  "peer.talk_uneasy": [
+   "{who}って、ちょっと苦手なんだよね。なんか、話してると疲れちゃう。"
+  ],
+  "peer.ask_warm": [
+   "{who}？ 好きだよ。優しいし、一緒にいると落ち着くの。"
+  ],
+  "peer.ask_plain": [
+   "{who}かあ。……うーん、ふつう、かな。"
+  ],
+  "peer.ask_uneasy": [
+   "ほんとはね、{who}は苦手。言わないでね？"
+  ],
+  "peer.ask_dodge": [
+   "{who}のこと？ なんで{who}のこと聞くの？ {fp}のことは？"
+  ],
+  "peer.ask_unknown": [
+   "{who}？ 知らない人だと思う。誰？"
+  ],
+  "ask_peer.default": [
+   "{peer}"
   ]
  }
 }

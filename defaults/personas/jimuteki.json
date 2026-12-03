@@ -4822,6 +4822,33 @@
   ],
   "tell_plan.default": [
    "{rv}"
+  ],
+  "peer.talk_warm": [
+   "この前、{who}と話したわ。話が早くて助かる人ね。"
+  ],
+  "peer.talk_plain": [
+   "{who}にこの前会ったわ。軽く話しただけよ。"
+  ],
+  "peer.talk_uneasy": [
+   "{who}とは、正直やりにくいわ。考え方が合わないの。"
+  ],
+  "peer.ask_warm": [
+   "{who}？ 好きよ。信頼できる人だと思っている。"
+  ],
+  "peer.ask_plain": [
+   "{who}？ 特に何とも。ふつうね。"
+  ],
+  "peer.ask_uneasy": [
+   "{who}は苦手よ。仕事なら割り切るけれど。"
+  ],
+  "peer.ask_dodge": [
+   "{who}について？ 答える理由が思いつかないわね。"
+  ],
+  "peer.ask_unknown": [
+   "{who}？ 面識はないと思うわ。"
+  ],
+  "ask_peer.default": [
+   "{peer}"
   ]
  }
 }

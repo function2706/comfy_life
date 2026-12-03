@@ -4779,6 +4779,33 @@
   ],
   "tell_plan.default": [
    "{rv}"
+  ],
+  "peer.talk_warm": [
+   "この前、{who}と話したわ。なかなか面白い子よね。"
+  ],
+  "peer.talk_plain": [
+   "{who}にこの前会ったわ。軽く話しただけよ。"
+  ],
+  "peer.talk_uneasy": [
+   "{who}は苦手。退屈なのよ、あの子。"
+  ],
+  "peer.ask_warm": [
+   "{who}？ 好きよ。見ていて飽きないもの。"
+  ],
+  "peer.ask_plain": [
+   "{who}？ ふつうね。興味もないわ。"
+  ],
+  "peer.ask_uneasy": [
+   "{who}は嫌い。それだけよ。"
+  ],
+  "peer.ask_dodge": [
+   "{who}のこと？ どうして{call}がそれを気にするのかしら。"
+  ],
+  "peer.ask_unknown": [
+   "{who}？ 知らないわね。誰のこと？"
+  ],
+  "ask_peer.default": [
+   "{peer}"
   ]
  }
 }

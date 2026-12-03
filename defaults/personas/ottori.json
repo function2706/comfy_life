@@ -4895,6 +4895,33 @@
   ],
   "tell_plan.default": [
    "{rv}"
+  ],
+  "peer.talk_warm": [
+   "そういえばこの前、{who}さんとお話ししたの。いい人よねぇ。"
+  ],
+  "peer.talk_plain": [
+   "{who}さんにこの前会ったわ。ちょっとお話ししただけ。"
+  ],
+  "peer.talk_uneasy": [
+   "{who}さんはねぇ、ちょっと苦手なの。悪い人じゃないんだけど。"
+  ],
+  "peer.ask_warm": [
+   "{who}さん？ 好きよ。一緒にいるとほっとするの。"
+  ],
+  "peer.ask_plain": [
+   "{who}さん？ そうねぇ、ふつうかしら。"
+  ],
+  "peer.ask_uneasy": [
+   "実はね、{who}さんは苦手なの。"
+  ],
+  "peer.ask_dodge": [
+   "{who}さんのこと？ さあ、どうかしらねぇ。"
+  ],
+  "peer.ask_unknown": [
+   "{who}さん？ 知らない方だと思うわ。どんな人？"
+  ],
+  "ask_peer.default": [
+   "{peer}"
   ]
  }
 }

@@ -4847,6 +4847,33 @@
   ],
   "tell_plan.default": [
    "{rv}"
+  ],
+  "peer.talk_warm": [
+   "そういえばこの前、{who}とお話ししたの。いい人だなって、あらためて思った。"
+  ],
+  "peer.talk_plain": [
+   "{who}にこの前会ったよ。少しお話しただけだけど。"
+  ],
+  "peer.talk_uneasy": [
+   "{who}って、ちょっとだけ苦手なんだ。{fp}が気にしすぎなのかもしれないけど。"
+  ],
+  "peer.ask_warm": [
+   "{who}？ 好きだよ。いつも気にかけてくれるの。"
+  ],
+  "peer.ask_plain": [
+   "{who}は……ふつう、かな。あんまりお話ししたことないし。"
+  ],
+  "peer.ask_uneasy": [
+   "正直に言うとね、{who}は苦手なの。"
+  ],
+  "peer.ask_dodge": [
+   "{who}のこと？ どうしてそんなこと聞くの？"
+  ],
+  "peer.ask_unknown": [
+   "{who}？ 知らない人だと思う。どんな人？"
+  ],
+  "ask_peer.default": [
+   "{peer}"
   ]
  }
 }
