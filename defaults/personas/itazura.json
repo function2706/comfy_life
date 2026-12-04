@@ -5589,6 +5589,48 @@
   ],
   "jansou.mood_ge_60": [
    "打っていこうよ。{call}が悔しがる顔、ここでも見られるかな。"
+  ],
+  "mg.daifugo.start.default": [
+   "大富豪ね。{call}が大貧民になるところ、楽しみにしてる。"
+  ],
+  "mg.daifugo.start.cpu": [
+   "CPU込みの四人。{call}、CPUに負けたら笑うからね。"
+  ],
+  "mg.daifugo.my_rev.default": [
+   "わ、革命。……{call}、いま得意げな顔したでしょ。"
+  ],
+  "mg.daifugo.her_rev.default": [
+   "革命。さて、{call}の手札、いまどうなってる？"
+  ],
+  "mg.daifugo.me_top.default": [
+   "{call}が大富豪か。威張ってられるのも今のうちだよ。"
+  ],
+  "mg.daifugo.her_top.default": [
+   "一番乗り。大富豪の{fp}に、何か言うことは？"
+  ],
+  "mg.daifugo.me_last.default": [
+   "{call}が大貧民。次の局、いちばん強い札をよろしくね。"
+  ],
+  "mg.daifugo.her_last.default": [
+   "大貧民か……。{call}、笑わないでよ。"
+  ],
+  "mg.daifugo.her_miyako.default": [
+   "都落ち。……いまの、見なかったことにして。"
+  ],
+  "mg.daifugo.her_foul.default": [
+   "あ、反則上がり。ちょっと急ぎすぎたかな。"
+  ],
+  "mg.daifugo.end_win.default": [
+   "合計で{call}の上か。……まあ、今日は譲ってあげる。"
+  ],
+  "mg.daifugo.end_lose.default": [
+   "合計で{fp}の勝ち。で、罰は覚えてるよね？"
+  ],
+  "mg.daifugo.quit.default": [
+   "今日はここまで。続きはまた{call}をいじめるときに。"
+  ],
+  "mg.daifugo.interrupted.default": [
+   "続きはまた今度ね。逃げないでよ？"
   ]
  }
 }

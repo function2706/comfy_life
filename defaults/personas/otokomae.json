@@ -5141,6 +5141,48 @@
   ],
   "jansou.mood_ge_60": [
    "せっかく来たんだ、一局打っていこう。"
+  ],
+  "mg.daifugo.start.default": [
+   "大富豪か。いいだろう、勝負だ。"
+  ],
+  "mg.daifugo.start.cpu": [
+   "CPU込みで四人だな。手加減はしない。"
+  ],
+  "mg.daifugo.my_rev.default": [
+   "革命か。……いい手を打たれたな。"
+  ],
+  "mg.daifugo.her_rev.default": [
+   "革命だ。流れを変えさせてもらう。"
+  ],
+  "mg.daifugo.me_top.default": [
+   "{call}が大富豪か。見事だ。"
+  ],
+  "mg.daifugo.her_top.default": [
+   "一番に上がった。大富豪は{fp}だ。"
+  ],
+  "mg.daifugo.me_last.default": [
+   "{call}が大貧民か。次は強い札を受け取ろう。"
+  ],
+  "mg.daifugo.her_last.default": [
+   "大貧民か。……次で取り返す。"
+  ],
+  "mg.daifugo.her_miyako.default": [
+   "都落ちか。大富豪の座を守れなかったな。"
+  ],
+  "mg.daifugo.her_foul.default": [
+   "反則上がりか。{fp}の不注意だ。"
+  ],
+  "mg.daifugo.end_win.default": [
+   "合計で{call}が上だな。いい勝負だった。"
+  ],
+  "mg.daifugo.end_lose.default": [
+   "合計で{fp}の勝ちだ。楽しかったぞ。"
+  ],
+  "mg.daifugo.quit.default": [
+   "今日はここまでにしよう。"
+  ],
+  "mg.daifugo.interrupted.default": [
+   "続きはまた今度だな。"
   ]
  }
 }

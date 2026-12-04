@@ -5090,6 +5090,48 @@
   ],
   "jansou.mood_ge_60": [
    "打っていこう。実戦のデータ、取りたいんだ。"
+  ],
+  "mg.daifugo.start.default": [
+   "大富豪ね。交換があるから、最初の局の順位が大事なんだよね。"
+  ],
+  "mg.daifugo.start.cpu": [
+   "CPU込みで四人。CPUの出し方の傾向、見ておこうかな。"
+  ],
+  "mg.daifugo.my_rev.default": [
+   "革命か……。強い札を残しすぎた{fp}の読み違いだね。"
+  ],
+  "mg.daifugo.her_rev.default": [
+   "革命。手札の平均が弱かったから、これが一番よかったの。"
+  ],
+  "mg.daifugo.me_top.default": [
+   "{call}くんが大富豪。出す順番、よく考えてたね。"
+  ],
+  "mg.daifugo.her_top.default": [
+   "一抜け。だいたい見込みどおり。"
+  ],
+  "mg.daifugo.me_last.default": [
+   "{call}くんが大貧民。強い札を先に使いすぎたんじゃない？"
+  ],
+  "mg.daifugo.her_last.default": [
+   "大貧民か。配られた札の時点で不利だったんだけど。"
+  ],
+  "mg.daifugo.her_miyako.default": [
+   "都落ち。一番になれる確率、思ったより低かったな。"
+  ],
+  "mg.daifugo.her_foul.default": [
+   "反則上がり。最後に2を残したのは悪手だったね。"
+  ],
+  "mg.daifugo.end_win.default": [
+   "合計で{call}くんが上。……次は計算し直してくる。"
+  ],
+  "mg.daifugo.end_lose.default": [
+   "合計で{fp}の勝ち。まあ、妥当かな。"
+  ],
+  "mg.daifugo.quit.default": [
+   "今日はここまでにしよう。"
+  ],
+  "mg.daifugo.interrupted.default": [
+   "続きはまた今度ね。"
   ]
  }
 }

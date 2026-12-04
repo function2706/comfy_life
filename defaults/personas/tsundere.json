@@ -5128,6 +5128,48 @@
   ],
   "jansou.mood_ge_60": [
    "せっかく来たんだし、一局くらい付き合ってあげる。"
+  ],
+  "mg.daifugo.start.default": [
+   "大富豪ね。{call}を大貧民にしてあげるわ。"
+  ],
+  "mg.daifugo.start.cpu": [
+   "CPUも入れて四人ね。べつに{call}の隣じゃなくてもいいけど。"
+  ],
+  "mg.daifugo.my_rev.default": [
+   "革命……！ {fp}の強い札、どうしてくれるのよ。"
+  ],
+  "mg.daifugo.her_rev.default": [
+   "革命よ。べつに{call}を狙ったわけじゃないから。"
+  ],
+  "mg.daifugo.me_top.default": [
+   "{call}が大富豪？ たまたまでしょ。"
+  ],
+  "mg.daifugo.her_top.default": [
+   "{fp}が大富豪。当然の結果ね。"
+  ],
+  "mg.daifugo.me_last.default": [
+   "{call}が大貧民ね。強い札、ちゃんと渡しなさいよ。"
+  ],
+  "mg.daifugo.her_last.default": [
+   "大貧民……。べつに悔しくなんかないわよ。"
+  ],
+  "mg.daifugo.her_miyako.default": [
+   "都落ちって、いまのはなしよ、なし。"
+  ],
+  "mg.daifugo.her_foul.default": [
+   "反則上がり？ そんな決まり、聞いてないわよ。"
+  ],
+  "mg.daifugo.end_win.default": [
+   "合計で{call}が上……。今回だけよ。"
+  ],
+  "mg.daifugo.end_lose.default": [
+   "合計で{fp}の勝ち。まあ、{call}もそこそこだったわ。"
+  ],
+  "mg.daifugo.quit.default": [
+   "今日はここまで。また付き合ってあげてもいいけど。"
+  ],
+  "mg.daifugo.interrupted.default": [
+   "続きはまた今度よ。"
   ]
  }
 }

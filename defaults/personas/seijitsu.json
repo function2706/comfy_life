@@ -5076,6 +5076,48 @@
   ],
   "jansou.mood_ge_60": [
    "せっかくですし、一局打っていきましょうか。"
+  ],
+  "mg.daifugo.start.default": [
+   "大富豪ですね。交換の決まりは{fp}が見ておきますね。"
+  ],
+  "mg.daifugo.start.cpu": [
+   "CPUさんと四人ですね。よろしくお願いします。"
+  ],
+  "mg.daifugo.my_rev.default": [
+   "革命されちゃいました……。強い札を残しすぎましたね。"
+  ],
+  "mg.daifugo.her_rev.default": [
+   "革命です。ここで流れを変えますね。"
+  ],
+  "mg.daifugo.me_top.default": [
+   "{call}さんが大富豪ですね。おめでとうございます。"
+  ],
+  "mg.daifugo.her_top.default": [
+   "{fp}が一番です。大富豪ですね。"
+  ],
+  "mg.daifugo.me_last.default": [
+   "{call}さんが大貧民ですね。次は強い札を2枚いただきます。"
+  ],
+  "mg.daifugo.her_last.default": [
+   "大貧民になっちゃいました。次の局、がんばりますね。"
+  ],
+  "mg.daifugo.her_miyako.default": [
+   "都落ちです……。大富豪を守れませんでした。"
+  ],
+  "mg.daifugo.her_foul.default": [
+   "あ、それで上がったら反則でした。最下位ですね、すみません。"
+  ],
+  "mg.daifugo.end_win.default": [
+   "合計で{call}さんの上ですね。さすがです。"
+  ],
+  "mg.daifugo.end_lose.default": [
+   "合計で{fp}の勝ちですね。楽しかったです。"
+  ],
+  "mg.daifugo.quit.default": [
+   "今日はここまでにしましょうか。"
+  ],
+  "mg.daifugo.interrupted.default": [
+   "続きはまた今度ですね。"
   ]
  }
 }

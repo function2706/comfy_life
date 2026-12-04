@@ -5141,6 +5141,48 @@
   ],
   "jansou.mood_ge_60": [
    "打っていこうよ！ 常連さんと打てるなんて、わくわくする。"
+  ],
+  "mg.daifugo.start.default": [
+   "大富豪！ 一回大富豪になってみたかったんだ。"
+  ],
+  "mg.daifugo.start.cpu": [
+   "ゲーム機で大富豪だね。CPUさんたちも一緒だ。"
+  ],
+  "mg.daifugo.my_rev.default": [
+   "革命された！ 3が一番強いなんて、変なの。"
+  ],
+  "mg.daifugo.her_rev.default": [
+   "革命！ 一回やってみたかったの。"
+  ],
+  "mg.daifugo.me_top.default": [
+   "{call}が大富豪かあ。いいなあ。"
+  ],
+  "mg.daifugo.her_top.default": [
+   "一番に上がったよ。{fp}、大富豪！"
+  ],
+  "mg.daifugo.me_last.default": [
+   "{call}が大貧民だね。次は強いのちょうだい。"
+  ],
+  "mg.daifugo.her_last.default": [
+   "大貧民になっちゃった。でも楽しい。"
+  ],
+  "mg.daifugo.her_miyako.default": [
+   "都落ちだって。大富豪、すぐ終わっちゃった。"
+  ],
+  "mg.daifugo.her_foul.default": [
+   "それで上がったら反則なの？ 知らなかった。"
+  ],
+  "mg.daifugo.end_win.default": [
+   "合計で{call}の勝ちだね。次は負けないよ。"
+  ],
+  "mg.daifugo.end_lose.default": [
+   "合計で{fp}の勝ちだって！"
+  ],
+  "mg.daifugo.quit.default": [
+   "今日はここまでにしよう。"
+  ],
+  "mg.daifugo.interrupted.default": [
+   "続きはまた今度ね。"
   ]
  }
 }

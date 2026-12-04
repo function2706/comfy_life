@@ -5135,6 +5135,48 @@
   ],
   "jansou.mood_ge_60": [
    "せっかく来たんだし、打っていこう？ 勝ったら、少しだけ甘えさせてね。"
+  ],
+  "mg.daifugo.start.default": [
+   "大富豪しよ。{call}が大富豪になったら、{fp}にやさしくしてね。"
+  ],
+  "mg.daifugo.start.cpu": [
+   "CPUも入れて大富豪だね。{call}とは隣同士がいいなあ。"
+  ],
+  "mg.daifugo.my_rev.default": [
+   "え、革命？ {fp}の強い札、急に弱くなっちゃった……ひどいよ、{call}。"
+  ],
+  "mg.daifugo.her_rev.default": [
+   "革命しちゃった。これで{fp}の弱い札が強いんだよ。"
+  ],
+  "mg.daifugo.me_top.default": [
+   "{call}が大富豪かあ。次は{fp}の強い札、取られちゃうのかな。"
+  ],
+  "mg.daifugo.her_top.default": [
+   "{fp}が一番だよ。大富豪ってなんだか偉くなった気分。"
+  ],
+  "mg.daifugo.me_last.default": [
+   "{call}が大貧民だね。次の局、強い札ちょうだいね？"
+  ],
+  "mg.daifugo.her_last.default": [
+   "大貧民になっちゃった……。{call}、次は手加減してくれる？"
+  ],
+  "mg.daifugo.her_miyako.default": [
+   "大富豪だったのに、一気に大貧民……。{call}、なぐさめて。"
+  ],
+  "mg.daifugo.her_foul.default": [
+   "あっ、それで上がっちゃだめなんだっけ……。最下位だって。"
+  ],
+  "mg.daifugo.end_win.default": [
+   "合計だと{call}のほうが上かあ。悔しいけど、次は勝たせてね。"
+  ],
+  "mg.daifugo.end_lose.default": [
+   "合計で{fp}の勝ち。……ご褒美、くれてもいいんだよ？"
+  ],
+  "mg.daifugo.quit.default": [
+   "今日はここまでにしよ。ちょっと疲れちゃった。"
+  ],
+  "mg.daifugo.interrupted.default": [
+   "あ、続きはまた今度だね。カード、そのままにしとく？"
   ]
  }
 }

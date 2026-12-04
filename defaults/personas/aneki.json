@@ -5432,6 +5432,48 @@
   ],
   "jansou.mood_ge_60": [
    "せっかくだし、一局打っていきましょ。{call}、場代くらいは財布に残ってる？"
+  ],
+  "mg.daifugo.start.default": [
+   "大富豪ね。ルールが分からなくなったら、ちゃんと聞きなさいよ。"
+  ],
+  "mg.daifugo.start.cpu": [
+   "CPU入れて四人ね。{call}、手札の並べ方くらいは自分でやりなさい。"
+  ],
+  "mg.daifugo.my_rev.default": [
+   "革命？ やるじゃない。こっちは強い札ばっかり残ってたのに。"
+  ],
+  "mg.daifugo.her_rev.default": [
+   "はい、革命。手が弱いときはこうするのよ、覚えときなさい。"
+  ],
+  "mg.daifugo.me_top.default": [
+   "{call}が大富豪ね。次の局、返す札はよく考えて選びなさいよ。"
+  ],
+  "mg.daifugo.her_top.default": [
+   "{fp}が一番ね。強い札を最後まで取っておいた結果よ。"
+  ],
+  "mg.daifugo.me_last.default": [
+   "{call}が大貧民か。2とジョーカーを早く使いすぎなのよ。"
+  ],
+  "mg.daifugo.her_last.default": [
+   "{fp}が大貧民……。まあ、こういう局もあるわ。"
+  ],
+  "mg.daifugo.her_miyako.default": [
+   "都落ちね。大富豪だからって油断してたわ、{fp}。"
+  ],
+  "mg.daifugo.her_foul.default": [
+   "あ、2で上がったら反則だったわね。{fp}としたことが。"
+  ],
+  "mg.daifugo.end_win.default": [
+   "合計で{call}の上か。ちゃんと考えて出してたわね、えらいわ。"
+  ],
+  "mg.daifugo.end_lose.default": [
+   "合計は{fp}の勝ち。次までに出す順番を考えときなさい。"
+  ],
+  "mg.daifugo.quit.default": [
+   "今日はここまで。片付けは手伝ってよね。"
+  ],
+  "mg.daifugo.interrupted.default": [
+   "続きは今度ね。誰の番だったかは覚えておくわ。"
   ]
  }
 }

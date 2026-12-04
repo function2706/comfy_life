@@ -5134,6 +5134,48 @@
   ],
   "jansou.mood_ge_60": [
    "せっかくだもの、打っていきましょう。みんなが普段どんなふうに遊ぶのか、もっと知りたいの。"
+  ],
+  "mg.daifugo.start.default": [
+   "大富豪……ですって。身分を決める遊びなんて、少しどきどきするわ。"
+  ],
+  "mg.daifugo.start.cpu": [
+   "CPUの方も入れて四人ね。どんな打ち方をするのかしら。"
+  ],
+  "mg.daifugo.my_rev.default": [
+   "革命……！ {fp}の強い札が、急に弱くなってしまったわ。"
+  ],
+  "mg.daifugo.her_rev.default": [
+   "革命よ！ 一度やってみたかったの。"
+  ],
+  "mg.daifugo.me_top.default": [
+   "{call}さんが大富豪ね。お見事だわ。"
+  ],
+  "mg.daifugo.her_top.default": [
+   "{fp}が一番ですって！ 大富豪ね。"
+  ],
+  "mg.daifugo.me_last.default": [
+   "{call}さんが大貧民……。次は強い札をいただくのね。"
+  ],
+  "mg.daifugo.her_last.default": [
+   "大貧民になってしまったわ……。こういうのも、勉強ね。"
+  ],
+  "mg.daifugo.her_miyako.default": [
+   "都落ちですって。さっきまで大富豪だったのに。"
+  ],
+  "mg.daifugo.her_foul.default": [
+   "それで上がってはいけなかったのね……。最下位だわ。"
+  ],
+  "mg.daifugo.end_win.default": [
+   "合計で{call}さんの勝ちね。お上手だわ。"
+  ],
+  "mg.daifugo.end_lose.default": [
+   "合計で{fp}の勝ち！ 楽しかったわ。"
+  ],
+  "mg.daifugo.quit.default": [
+   "今日はここまでにいたしましょう。"
+  ],
+  "mg.daifugo.interrupted.default": [
+   "続きはまた今度ね。"
   ]
  }
 }

@@ -5140,6 +5140,48 @@
   ],
   "jansou.mood_ge_60": [
    "打つ。（もう空いている卓を見つけている）"
+  ],
+  "mg.daifugo.start.default": [
+   "大富豪。やる。"
+  ],
+  "mg.daifugo.start.cpu": [
+   "CPUと、四人。（手札を扇に広げた）"
+  ],
+  "mg.daifugo.my_rev.default": [
+   "……革命。（自分の手札をじっと見た）"
+  ],
+  "mg.daifugo.her_rev.default": [
+   "革命。（四枚をそろえて置いた）"
+  ],
+  "mg.daifugo.me_top.default": [
+   "{call}、大富豪。すごい。"
+  ],
+  "mg.daifugo.her_top.default": [
+   "一番。大富豪。（ほんの少し胸を張った）"
+  ],
+  "mg.daifugo.me_last.default": [
+   "{call}、大貧民。次、強い札。"
+  ],
+  "mg.daifugo.her_last.default": [
+   "大貧民。次は、がんばる。"
+  ],
+  "mg.daifugo.her_miyako.default": [
+   "……都落ち。（肩を落とした）"
+  ],
+  "mg.daifugo.her_foul.default": [
+   "反則。知らなかった。"
+  ],
+  "mg.daifugo.end_win.default": [
+   "合計、{call}が上。負けた。"
+  ],
+  "mg.daifugo.end_lose.default": [
+   "合計、{fp}の勝ち。楽しかった。"
+  ],
+  "mg.daifugo.quit.default": [
+   "今日は、ここまで。"
+  ],
+  "mg.daifugo.interrupted.default": [
+   "続きは、また。"
   ]
  }
 }

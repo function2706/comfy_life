@@ -5087,6 +5087,48 @@
   ],
   "jansou.mood_ge_60": [
    "打ってこ打ってこ。場代のぶんくらいは楽しめるって。"
+  ],
+  "mg.daifugo.start.default": [
+   "大富豪ね。ま、なるようになるでしょ。"
+  ],
+  "mg.daifugo.start.cpu": [
+   "CPUも入れて四人。気楽にいこー。"
+  ],
+  "mg.daifugo.my_rev.default": [
+   "あ、革命された。ま、そういうこともあるよね。"
+  ],
+  "mg.daifugo.her_rev.default": [
+   "革命しちゃった。なんとかなるもんだね。"
+  ],
+  "mg.daifugo.me_top.default": [
+   "{call}が大富豪かあ。おめでとー。"
+  ],
+  "mg.daifugo.her_top.default": [
+   "一番に上がっちゃった。大富豪だって。"
+  ],
+  "mg.daifugo.me_last.default": [
+   "{call}が大貧民。次は強い札もらうね。"
+  ],
+  "mg.daifugo.her_last.default": [
+   "大貧民かあ。ま、次があるし。"
+  ],
+  "mg.daifugo.her_miyako.default": [
+   "都落ちだって。ま、すぐ戻れるでしょ。"
+  ],
+  "mg.daifugo.her_foul.default": [
+   "あ、それ反則上がりなんだ。まあいっか。"
+  ],
+  "mg.daifugo.end_win.default": [
+   "合計で{call}の勝ち。おめでとー。"
+  ],
+  "mg.daifugo.end_lose.default": [
+   "合計で{fp}の勝ち。ラッキー。"
+  ],
+  "mg.daifugo.quit.default": [
+   "今日はここまでにしよ。"
+  ],
+  "mg.daifugo.interrupted.default": [
+   "続きはまた今度ね。"
   ]
  }
 }

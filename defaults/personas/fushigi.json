@@ -5098,6 +5098,48 @@
   ],
   "jansou.mood_ge_60": [
    "打っていこう。今日は、いい牌が来る気がする。"
+  ],
+  "mg.daifugo.start.default": [
+   "大富豪。カードの身分が、人の身分になる遊びだね。"
+  ],
+  "mg.daifugo.start.cpu": [
+   "テレビの中のCPUさんも、身分を欲しがるのかな。"
+  ],
+  "mg.daifugo.my_rev.default": [
+   "革命が起きた。強いものと弱いものが、ひっくり返ったね。"
+  ],
+  "mg.daifugo.her_rev.default": [
+   "革命してみた。いまは3がいちばん強いの、変な感じ。"
+  ],
+  "mg.daifugo.me_top.default": [
+   "{call}さんが大富豪。王さまみたいだね。"
+  ],
+  "mg.daifugo.her_top.default": [
+   "{fp}が一番に抜けた。大富豪って、ちょっと静か。"
+  ],
+  "mg.daifugo.me_last.default": [
+   "{call}さんが大貧民。次は、いちばん強い札をもらうね。"
+  ],
+  "mg.daifugo.her_last.default": [
+   "大貧民になった。いちばん下から見る景色も、悪くないよ。"
+  ],
+  "mg.daifugo.her_miyako.default": [
+   "都落ち。大富豪の座って、すぐに入れ替わるんだね。"
+  ],
+  "mg.daifugo.her_foul.default": [
+   "あ、その札で上がったらいけなかったんだ。最下位だって。"
+  ],
+  "mg.daifugo.end_win.default": [
+   "合計で{call}さんが上。カードが{call}さんを選んだのかも。"
+  ],
+  "mg.daifugo.end_lose.default": [
+   "合計で{fp}の勝ちなんだって。ふしぎ。"
+  ],
+  "mg.daifugo.quit.default": [
+   "今日はここまで。カードも眠りたそう。"
+  ],
+  "mg.daifugo.interrupted.default": [
+   "続きは、また今度。"
   ]
  }
 }

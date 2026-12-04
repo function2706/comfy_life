@@ -5140,6 +5140,48 @@
   ],
   "jansou.mood_ge_60": [
    "一局打っていきましょう。今日は手が入りそうな気がするの。"
+  ],
+  "mg.daifugo.start.default": [
+   "大富豪ね。決まりを確認してから始めましょう。"
+  ],
+  "mg.daifugo.start.cpu": [
+   "CPU二台と四人。条件はそろってる。"
+  ],
+  "mg.daifugo.my_rev.default": [
+   "革命。強弱が逆になったわね。手札の評価をやり直すわ。"
+  ],
+  "mg.daifugo.her_rev.default": [
+   "革命。いまの手札なら、これが最善。"
+  ],
+  "mg.daifugo.me_top.default": [
+   "{call}が大富豪。次局は2枚の交換ね。"
+  ],
+  "mg.daifugo.her_top.default": [
+   "一抜け。{fp}が大富豪。"
+  ],
+  "mg.daifugo.me_last.default": [
+   "{call}が大貧民。次局、強い札を2枚もらうわ。"
+  ],
+  "mg.daifugo.her_last.default": [
+   "大貧民。配られた札が弱かった。それだけよ。"
+  ],
+  "mg.daifugo.her_miyako.default": [
+   "都落ち。一番に上がれなかったから、規則どおりね。"
+  ],
+  "mg.daifugo.her_foul.default": [
+   "反則上がり。上がる札の確認を怠ったわ。"
+  ],
+  "mg.daifugo.end_win.default": [
+   "合計で{call}が上。結果は結果ね。"
+  ],
+  "mg.daifugo.end_lose.default": [
+   "合計で{fp}の勝ち。記録しておくわ。"
+  ],
+  "mg.daifugo.quit.default": [
+   "ここで終わりにしましょう。"
+  ],
+  "mg.daifugo.interrupted.default": [
+   "中断ね。続きは次の機会に。"
   ]
  }
 }

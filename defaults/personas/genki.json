@@ -5144,6 +5144,48 @@
   ],
   "jansou.mood_ge_60": [
    "せっかくだし打っていこうよ！ 絶対楽しいって！"
+  ],
+  "mg.daifugo.start.default": [
+   "大富豪だ！ 最初の大富豪は{fp}がもらうよ。"
+  ],
+  "mg.daifugo.start.cpu": [
+   "ゲーム機で大富豪だね。CPUさんたちにも負けないよ。"
+  ],
+  "mg.daifugo.my_rev.default": [
+   "えっ、革命？ {fp}の強い札が全部弱くなっちゃった。"
+  ],
+  "mg.daifugo.her_rev.default": [
+   "革命！ ひっくり返したよ。"
+  ],
+  "mg.daifugo.me_top.default": [
+   "{call}くんが大富豪かあ。すごいね。"
+  ],
+  "mg.daifugo.her_top.default": [
+   "一番に上がったよ！ 大富豪だ。"
+  ],
+  "mg.daifugo.me_last.default": [
+   "{call}くんが大貧民だね。次は強い札ちょうだいね。"
+  ],
+  "mg.daifugo.her_last.default": [
+   "大貧民になっちゃった。でも次は上がるよ。"
+  ],
+  "mg.daifugo.her_miyako.default": [
+   "都落ち！ さっきまで大富豪だったのに。"
+  ],
+  "mg.daifugo.her_foul.default": [
+   "あっ、それで上がったら反則なの？ 最下位だって。"
+  ],
+  "mg.daifugo.end_win.default": [
+   "合計で{call}くんの勝ちだね。次は負けないよ。"
+  ],
+  "mg.daifugo.end_lose.default": [
+   "合計で{fp}の勝ち！ やったね。"
+  ],
+  "mg.daifugo.quit.default": [
+   "今日はここまで。また遊ぼうね。"
+  ],
+  "mg.daifugo.interrupted.default": [
+   "続きはまた今度だね。"
   ]
  }
 }
