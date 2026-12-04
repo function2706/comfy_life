@@ -115,6 +115,29 @@ def main():
         app.act = real_act
         ap = next(t for t in rep["timeline"] if t["do"] == "appoint")
         assert app.appoint.get("ap1")["status"] == "met" and seen.get("auto_weak"), (ap, seen)
+        # 約束へも移動する: 約束の時刻に着くように前の予定 (公園) を切り上げて出て, 約束のあとは約束の場所から帰る
+        # (以前は移動なしで, 14:00 ちょうどまで公園にいて約束の場所に現れていた)
+        x.update(status="set", t=at(tom, "14:00"))
+        app.appoint.save()
+        inst, geo.INSTANT = geo.INSTANT, False
+        ev = (geo.EV_DELAY, geo.EV_JAM)
+        geo.EV_DELAY = geo.EV_JAM = 0.0
+        try:
+            L.player_state()["stamina"], L.player_state()["money"] = 100, 50000
+            app.presence.rec()["pos"] = "home:me"
+            rep = O.simulate(at(tom, "12:30"), at(tom, "18:00"))
+        finally:
+            geo.INSTANT = inst
+            geo.EV_DELAY, geo.EV_JAM = ev
+        tl = [(t["do"], t.get("text", ""), t["t"], t["end"]) for t in rep["timeline"]]
+        hm = lambda v: datetime.fromtimestamp(v).strftime("%H:%M")      # noqa: E731
+        i_ap = next(i for i, y in enumerate(tl) if y[0] == "appoint")
+        mv = tl[i_ap - 1]
+        assert mv[0] == "move" and "カフェ" in mv[1] and mv[3] <= at(tom, "14:00") + 60, [(a, b, hm(c), hm(d)) for a, b, c, d in tl]
+        park = next(y for y in tl if y[0] == "out")
+        assert park[3] <= mv[2] + 60, ("公園を切り上げずに約束へ", [(a, b, hm(c), hm(d)) for a, b, c, d in tl])
+        assert any(y[0] == "move" and y[1].startswith("カフェ") and "から家へ" in y[1] for y in tl[i_ap:]), ("約束のあと, 約束の場所から帰らない", tl)
+        print("約束への移動: OK | 公園 〜%s → %s（%s〜%s）→ 約束 %s" % (hm(park[3]), mv[1][:20], hm(mv[2]), hm(mv[3]), hm(tl[i_ap][2])))
         # 自動で過ごした分は, 良い影響が出にくい (効き目を 4 割に)
         real_realize = app.bonds.realize
         app.bonds.realize = lambda char, st, eff, aid, now, gift=None: (dict(eff), "")
