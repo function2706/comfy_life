@@ -437,6 +437,13 @@ button.tile:disabled { cursor: default; }
 .board.mj4 .river .tile.small { --tw: 24px; }
 .board.mj4 .mj4-seat .hand.backs .tile { --tw: 15px; }
 .board.tv-frame { border: 10px solid #1b1b20; border-radius: 18px; box-shadow: 0 0 0 2px #3a3a44, inset 0 0 24px rgba(0, 0, 0, .35); }
+.dfg-seat.turn .mj4-tag { outline: 2px solid var(--accent); border-radius: 6px; }
+.dfg-center { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 96px; }
+.dfg-badges { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; }
+.dfg-backs { max-width: 100%; overflow: hidden; }
+.dfg-hand { padding-top: 14px; }
+.dfg-ex { display: flex; gap: 4px; align-items: center; justify-content: center; flex-wrap: wrap; }
+.dfg-log { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 4px; }
 .mj-result { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px; text-align: center; }
 .mj-res-head { font-size: 16px; font-weight: 700; color: var(--accent2); display: flex; gap: 8px; justify-content: center; align-items: center; }
 .mj-res-head .han { background: var(--accent); color: #2a1018; font-size: 12px; padding: 1px 8px; border-radius: 99px; }

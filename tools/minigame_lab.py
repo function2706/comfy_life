@@ -60,9 +60,14 @@ class Lab:
             from datetime import datetime
             char, st = app.char(self.cid), app.state(self.cid)
             gv = app.games.view(char, st, app.context(char, st, datetime.now()))
-            for s in ((gv.get("current") or {}).get("mj4") or {}).get("seats") or []:
+            cur = gv.get("current") or {}
+            for s in ((cur.get("mj4") or {}).get("seats") or []) + ((cur.get("dfg") or {}).get("seats") or []):
                 if s["who"] == "char":
-                    s["name"] = OPPONENT        # 4 人麻雀の席の名前も「相手」に
+                    s["name"] = OPPONENT        # 4 人麻雀・大富豪の席の名前も「相手」に
+            cn = char.get("name", "")
+            if cur.get("dfg") and cn:          # 大富豪は記録・結果・場・一手ずつ見せる盤面にも名前が入る: まとめて「相手」に
+                for k in ("dfg", "frames"):
+                    cur[k] = json.loads(json.dumps(cur.get(k), ensure_ascii=False).replace(cn, OPPONENT))
             for g in gv["list"]:
                 g["ok"] = True                  # 条件は無視する
                 g["desc"] = (g.get("desc") or "").replace(char.get("name", ""), OPPONENT)

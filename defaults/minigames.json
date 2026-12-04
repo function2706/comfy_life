@@ -681,6 +681,145 @@
   }
  },
  {
+  "id": "daifugo",
+  "kind": "daifugo",
+  "name": "大富豪",
+  "icon": "👑",
+  "desc": "あなた・{name}・空いた席の CPU の 3〜4 人で遊ぶ大富豪（大貧民）。家のゲーム機で遊ぶ。2 局目からは身分でカードを交換する。ジョーカーの枚数・階段・革命・8 切り・11 バック・縛り・スペ 3 返し・都落ち・反則上がり・局数は始めるときに選ぶ。罰ゲームは人前でできるものだけで、全部の局の点の合計で、あなたと{name}のどちらが上の順位で終わるかで決まる。",
+  "require": "free=true",
+  "seats": 4,
+  "rounds": 3,
+  "skill": 0.7,
+  "err": 0.05,
+  "pos": "playing cards, holding cards, fan of cards, sitting, looking at viewer, upper body",
+  "neg": "",
+  "effects": {
+   "start": {
+    "heart": 2,
+    "boredom": -12
+   },
+   "my_rev": {
+    "mood": -1
+   },
+   "her_rev": {
+    "mood": 4
+   },
+   "me_top": {
+    "heart": 1
+   },
+   "her_top": {
+    "mood": 4
+   },
+   "me_last": {
+    "mood": 1
+   },
+   "her_last": {
+    "mood": -3
+   },
+   "her_miyako": {
+    "mood": -4
+   },
+   "her_foul": {
+    "mood": -2
+   },
+   "end_win": {
+    "affection": 1
+   },
+   "end_lose": {
+    "mood": 5,
+    "affection": 1
+   },
+   "quit": {}
+  },
+  "lines": {
+   "start": [
+    {
+     "text": "大富豪ですね。最初は誰が大富豪になるか、分からないですから。",
+     "pos": "holding cards, smile, sitting"
+    },
+    {
+     "text": "ゲーム機で大富豪ですか。CPU がどんな出し方をするのか、見ものですね。",
+     "pos": "holding game controller, sitting on sofa, smile",
+     "key": "cpu",
+     "when": "cpu=true",
+     "priority": 1
+    }
+   ],
+   "my_rev": [
+    {
+     "text": "えっ、革命……！ 強い札、ずっと取っておいたのに。",
+     "pos": "shocked, holding cards, open mouth"
+    }
+   ],
+   "her_rev": [
+    {
+     "text": "革命です。これで弱い札が強くなりました。",
+     "pos": "smug, smile, laying down cards"
+    }
+   ],
+   "me_top": [
+    {
+     "text": "大富豪はあなたですか。次は札を交換させられちゃいますね。",
+     "pos": "wry smile, holding cards"
+    }
+   ],
+   "her_top": [
+    {
+     "text": "一番に上がれました。大富豪です。",
+     "pos": "cheering, smile, holding cards"
+    }
+   ],
+   "me_last": [
+    {
+     "text": "あなたが大貧民……。次は強い札を出してもらいますよ。",
+     "pos": "teasing smile, holding cards"
+    }
+   ],
+   "her_last": [
+    {
+     "text": "大貧民になっちゃいました。次は一番強い札を渡さないと……",
+     "pos": "sad, slumped, holding cards"
+    }
+   ],
+   "her_miyako": [
+    {
+     "text": "都落ち……。大富豪だったのに、一気に大貧民です。",
+     "pos": "shocked, slumped, holding cards"
+    }
+   ],
+   "her_foul": [
+    {
+     "text": "あっ、それで上がったら反則でした……。最下位です。",
+     "pos": "embarrassed, covering face, holding cards"
+    }
+   ],
+   "end_win": [
+    {
+     "text": "合計であなたの上でした。……ちょっと悔しいです。",
+     "pos": "wry smile, putting down cards"
+    }
+   ],
+   "end_lose": [
+    {
+     "text": "合計で私の上ですね。楽しかったです。",
+     "pos": "smile, putting down cards"
+    }
+   ],
+   "quit": [
+    {
+     "text": "今日はここまでにしましょうか。",
+     "pos": "putting down cards, smile"
+    }
+   ],
+   "interrupted": [
+    {
+     "text": "あ、続きはまた今度ですね。",
+     "pos": "putting down cards, looking away"
+    }
+   ]
+  }
+ },
+ {
   "id": "connect4",
   "kind": "connect4",
   "name": "コネクトフォー",

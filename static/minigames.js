@@ -75,7 +75,7 @@ function renderGames() {
    サーバは操作 1 回の間の途中の盤面 (frames: [{v, cap, w}]) を返す. 画面はそれを「相手の手の間隔」× w ずつ順に出し,
    出し終えてから今の盤面にする. 見せている間は操作できず, 相手の一言 (gameHint) も見せ終えてから.
    開き直した直後 (S.frA が undefined) の並びは見せ直さない. 一覧から始めたとき (null) と, 遊んでいる間の新しい並びは見せる */
-const FRAME_KINDS = ['connect4', 'hex', 'reversi', 'yacht', 'koikoi', 'poker', 'blackjack', 'concentration', 'oldmaid', 'doubt'];
+const FRAME_KINDS = ['connect4', 'hex', 'reversi', 'yacht', 'koikoi', 'poker', 'blackjack', 'concentration', 'oldmaid', 'doubt', 'daifugo'];
 function frameNow(cur) {
   const fr = cur.frames || [];
   const key = `${cur.id}|${cur.frame_id}`;
@@ -93,13 +93,13 @@ function frameNow(cur) {
 }
 function renderFramed(cur) {
   const fr = frameNow(cur);
-  const slot = cur.kind === 'yacht' ? 'yacht' : ['connect4', 'hex', 'reversi'].includes(cur.kind) ? 'board' : 'cards';
+  const slot = cur.kind === 'yacht' ? 'yacht' : cur.kind === 'daifugo' ? 'dfg' : ['connect4', 'hex', 'reversi'].includes(cur.kind) ? 'board' : 'cards';
   const view = fr ? Object.assign({}, cur, { [slot]: fr.v }) : cur;
   const busy0 = S.busy, hint0 = S.gameHint;
   if (fr) { S.busy = true; S.gameHint = null; }         // 見せている間は押せない・一言はあとで
   let el;
   try {
-    el = cur.kind === 'yacht' ? renderYacht(view) : slot === 'board' ? renderBoard(view) : renderCardGame(view);
+    el = cur.kind === 'yacht' ? renderYacht(view) : slot === 'dfg' ? renderDaifugo(view) : slot === 'board' ? renderBoard(view) : renderCardGame(view);
   } finally { S.busy = busy0; S.gameHint = hint0; }
   if (fr) {
     const R = S.frA, left = (cur.frames || []).length - R.i;
@@ -127,12 +127,13 @@ function speedPick(label) {
     } }, l)));
 }
 
-/* ---- 卓のゲーム (3 人以上. S22 / S23): 東風戦 / 半荘・CPU の強さ (家のゲーム機)・場代 (店) */
+/* ---- 卓のゲーム (3 人以上. S22 / S23 / S25): 長さ (東風戦 / 半荘・局数)・人数・CPU の強さ (家のゲーム機)・場代 (店) */
 function tblSel(g) {
   S.tbl = S.tbl || {};
   if (!S.tbl[g.id]) {
-    const last = g.table.last || {};                       // 前回始めたときの長さと決まり
-    S.tbl[g.id] = { length: last.length || (g.table.lengths[0] || {}).id || 'tonpu', cpu: 'normal', rules: Object.assign({}, last.rules || {}) };
+    const last = g.table.last || {};                       // 前回始めたときの長さ・決まり・人数
+    S.tbl[g.id] = { length: last.length || (g.table.lengths[0] || {}).id || 'tonpu', cpu: 'normal', seats: last.seats || g.table.seats,
+      rules: Object.assign({}, last.rules || {}) };
   }
   return S.tbl[g.id];
 }
@@ -141,8 +142,10 @@ function tableOpts(g) {
   const fee = t.fee && t.fee[sel.length];
   const where = t.mode === 'video' ? '家のゲーム機で（空いた席は CPU）' : t.mode === 'real' ? `${t.place}の卓で（空いた席は常連）` : '';
   return h('div', { class: 'ff-opts tbl-opts' },
-    h('label', { class: 'ff-opt' }, '長さ ', h('select', { disabled: S.busy, onchange: (e) => { sel.length = e.target.value; renderGames(); } },
+    h('label', { class: 'ff-opt' }, (t.length_label || '長さ') + ' ', h('select', { disabled: S.busy, onchange: (e) => { sel.length = e.target.value; renderGames(); } },
       t.lengths.map((x) => h('option', { value: x.id, selected: x.id === sel.length }, x.label)))),
+    (t.seat_choices || []).length ? h('label', { class: 'ff-opt' }, '人数 ', h('select', { disabled: S.busy, onchange: (e) => { sel.seats = +e.target.value; } },
+      t.seat_choices.map((x) => h('option', { value: x, selected: x === +sel.seats }, `${x} 人`)))) : '',
     t.cpu.length ? h('label', { class: 'ff-opt' }, 'CPU の強さ ', h('select', { disabled: S.busy, onchange: (e) => { sel.cpu = e.target.value; } },
       t.cpu.map((x) => h('option', { value: x.id, selected: x.id === sel.cpu }, x.label)))) : '',
     (t.rules || []).map((r) => h('label', { class: 'ff-opt' }, r.label + ' ', h('select', { disabled: S.busy,
@@ -301,7 +304,7 @@ function stripScore(cur, mid) {
 }
 
 function boardHead(cur, extra) {
-  const over = (cur.mj && cur.mj.over) || (cur.mj4 && cur.mj4.over) || (cur.board && cur.board.over);
+  const over = (cur.mj && cur.mj.over) || (cur.mj4 && cur.mj4.over) || (cur.dfg && cur.dfg.over) || (cur.board && cur.board.over);
   return h('div', { class: 'board-head' }, h('b', {}, cur.name), extra || '', h('div', { class: 'spacer' }),
     h('button', { class: 'btn ghost', disabled: S.busy, onclick: () => gameAct('/api/game/quit', {}) }, over ? '閉じる' : 'やめる'));
 }
@@ -948,6 +951,78 @@ function renderYacht(cur) {
       y.dice ? `振り直す（あと${y.rolls_left}回）` : 'サイコロを振る'),
       h('span', { class: 'muted small' }, y.dice ? (y.rolls_left ? '残すサイコロをクリック → 振り直す、または役を選ぶ' : '役を選んでください') : '')),
     table);
+}
+
+/* ---- 大富豪 (S25. core/daifugo.py): 自分が下, ほかは右・上・左. 場の札・革命 / 11 バック / 縛り・手札から選んで出す / パス.
+   2 局目からの交換で上の身分なら, 渡す札を選ぶ. 選んだ札は手札の並びの番号で持つ (ジョーカー 2 枚を区別するため) */
+function renderDaifugo(cur) {
+  const d = cur.dfg;
+  const act = (body) => gameAct('/api/game/move', body);
+  const busy = S.busy;
+  if (!d) return h('div', { class: 'board' }, boardHead(cur), h('p', { class: 'muted' }, '配っています…'));
+  const key = `${d.deal}|${d.phase}|${d.hand.join(',')}`;
+  if (S.dfgKey !== key) { S.dfgKey = key; S.dfgSel = []; }
+  const sel = S.dfgSel;
+  const picked = () => sel.map((i) => d.hand[i]);
+  const myTurn = d.phase === 'play' && d.turn === 0 && !d.over;
+  const giving = d.phase === 'exchange' && d.exchange && d.exchange.wait;
+  const canSet = new Set(d.can || []);
+  const toggle = (i) => { S.dfgSel = sel.includes(i) ? sel.filter((j) => j !== i) : [...sel, i]; renderGames(); };
+  const seatEl = (pos) => {
+    const s = d.seats.find((x) => x.pos === pos);
+    if (!s) return h('div', { class: 'mj4-seat ' + pos });
+    const st = s.place != null ? (s.foul ? '反則' : s.miyako ? '都落ち' : `${s.place + 1} 抜け`) : `${s.count} 枚`;
+    return h('div', { class: 'mj4-seat dfg-seat ' + pos + (s.turn ? ' turn' : '') },
+      h('div', { class: 'mj4-tag' }, s.name, s.title ? h('span', { class: 'muted small' }, ` ${s.title}`) : '', h('span', { class: 'muted small' }, ` ${s.points}点`)),
+      s.place == null && s.count ? h('div', { class: 'cardrow tight dfg-backs' }, Array.from({ length: Math.min(s.count, 12) }, () => pcardEl(null, { small: true }))) : '',
+      h('div', { class: 'small' + (s.turn ? '' : ' muted') }, s.turn ? '▶ ' + st : st));
+  };
+  const badges = [d.rev ? '革命中' : '', d.jback ? '11 バック' : '', d.lock.length ? `縛り ${d.lock.join('')}` : ''].filter(Boolean);
+  const center = h('div', { class: 'mj4-center dfg-center' },
+    h('div', { class: 'muted small' }, `第${d.deal}局 / ${d.rounds}局`),
+    badges.length ? h('div', { class: 'dfg-badges' }, badges.map((b) => h('span', { class: 'riichi-badge' }, b))) : '',
+    d.field ? [h('div', { class: 'cardrow' }, d.field.cards.map((x) => pcardEl(x))), h('div', { class: 'muted small' }, `${d.field.by}が出した`)]
+      : h('div', { class: 'muted small' }, d.phase === 'play' ? '場は空（親から好きに出せる）' : ''));
+  const board = h('div', { class: 'mj4-grid' }, seatEl('top'), seatEl('left'), center, seatEl('right'));
+  let controls = '';
+  if (d.final) {
+    controls = [h('div', { class: 'card-res' }, h('b', {}, '試合の結果'), d.final.rows.map((r) => h('div', {}, `${r.rank} 位　${r.name}　${r.points}点`))),
+      h('div', { class: 'row', style: 'justify-content:center' }, h('button', { class: 'btn primary', disabled: busy, onclick: () => act({ act: 'next' }) },
+        d.over === 'win' ? '🎉 勝利！ 閉じる' : d.over === 'lose' ? '😵 敗北… 閉じる' : '閉じる'))];
+  } else if (d.phase === 'deal_end' && d.result) {
+    controls = [h('div', { class: 'card-res' }, h('b', {}, `第${d.deal}局の結果`),
+      d.result.rows.map((r) => h('div', {}, `${r.title}　${r.name}${r.foul ? '（反則上がり）' : r.miyako ? '（都落ち）' : ''}　計 ${r.points}点`))),
+      h('div', { class: 'row', style: 'justify-content:center' }, h('button', { class: 'btn primary', disabled: busy, onclick: () => act({ act: 'next' }) }, '次の局へ'))];
+  } else if (giving) {
+    const ex = d.exchange;
+    controls = [h('div', { class: 'card-res' }, `${ex.other}から一番強い札 ${ex.got.length} 枚をもらいました：`, h('span', { class: 'cardrow', style: 'display:inline-flex' }, ex.got.map((x) => pcardEl(x, { small: true }))),
+      h('br'), `返す札を ${ex.k} 枚選んでください`),
+      h('div', { class: 'row', style: 'justify-content:center' }, h('button', { class: 'btn primary', disabled: busy || sel.length !== ex.k,
+        onclick: () => act({ act: 'give', cards: picked() }) }, `${sel.length}/${ex.k} 枚を渡す`))];
+  } else if (myTurn) {
+    controls = h('div', { class: 'row', style: 'justify-content:center' },
+      h('button', { class: 'btn primary', disabled: busy || !sel.length, onclick: () => act({ act: 'play', cards: picked() }) }, sel.length ? `${sel.length} 枚を出す` : '札を選んで出す'),
+      h('button', { class: 'btn', disabled: busy || !d.can_pass, onclick: () => act({ act: 'pass' }), title: d.can_pass ? '' : '場が空のときはパスできません' }, 'パス'),
+      sel.length ? h('button', { class: 'btn ghost', disabled: busy, onclick: () => { S.dfgSel = []; renderGames(); } }, '選び直す') : '');
+  } else if (d.phase === 'play') {
+    controls = h('div', { class: 'muted small', style: 'text-align:center' }, (d.seats[0] || {}).place != null ? 'あなたは上がりました。ほかの人を待っています' : 'ほかの人の番です');
+  }
+  const exNote = d.exchange && !giving && d.deal > 1 && d.phase === 'play' && d.exchange.gave.length
+    ? h('div', { class: 'muted small dfg-ex' }, `交換：${d.exchange.other}へ`, d.exchange.gave.map((x) => pcardEl(x, { small: true })),
+      '渡し、', d.exchange.got.map((x) => pcardEl(x, { small: true })), 'をもらった') : '';
+  const handRow = h('div', { class: 'cardrow fan room dfg-hand' }, d.hand.map((x, i) => pcardEl(x, {
+    sel: sel.includes(i), dim: myTurn && !canSet.has(x),
+    onclick: (myTurn || giving) && !busy ? () => toggle(i) : null,
+    title: myTurn ? (canSet.has(x) ? 'クリックで選ぶ' : 'いまは出せない札（組み合わせなら出せることも）') : giving ? 'クリックで渡す札に選ぶ' : '' })));
+  const me = d.seats[0] || {};
+  return h('div', { class: 'board dfg' + (d.mode === 'video' ? ' tv-frame' : '') },
+    boardHead(cur, h('span', { class: 'muted small' }, `第${d.deal}局`)),
+    d.rules ? h('div', { class: 'muted small mj4-rules' }, d.rules) : '',
+    board,
+    S.gameHint ? h('div', { class: 'hint-bubble' }, '💭 ' + S.gameHint) : '',
+    h('div', { class: 'sc-who', style: 'text-align:center;margin-top:6px' }, `あなた${me.title ? '（' + me.title + '）' : ''}　${me.points || 0}点${myTurn ? '　▶ あなたの番' : ''}`),
+    handRow, exNote, controls,
+    d.log && d.log.length ? h('div', { class: 'dfg-log muted small' }, d.log.map((e) => h('div', {}, `${e.name}：${e.text}`))) : '');
 }
 
 /* ---- トランプ・花札 */

@@ -17,6 +17,7 @@ from . import boardgames as BG
 from . import cond
 from .keys import line_keys
 from . import cards as CD
+from . import daifugo as DF
 from . import forfeit as FF
 from . import hanafuda as HF
 from . import mahjong as MJ
@@ -34,14 +35,14 @@ HANDS = ("rock", "scissors", "paper")
 DIRS = ("up", "down", "left", "right")
 CARD_KINDS = ("koikoi", "poker", "blackjack", "concentration", "oldmaid", "doubt")
 ROUND_KINDS = ("koikoi", "poker", "blackjack")   # 何局かやって決着する (脱衣 or 勝ち数/合計点)
-TABLE_KINDS = ("mahjong4",)      # 3 人以上の卓のゲーム (S22 / S23. 席は core/table.py)
+TABLE_KINDS = ("mahjong4", "daifugo")      # 3 人以上の卓のゲーム (S22 / S23 / S25. 席は core/table.py)
 KINDS = ("yakyuken", "acchimuite", "mahjong", "connect4", "hex", "reversi", "yacht", "numeron", "speed") + CARD_KINDS + TABLE_KINDS
 STRIP_KINDS = ("yakyuken", "mahjong")   # stages が必須のもの
 BOARD_KINDS = ("connect4", "hex", "reversi")
 UNIT_ROUND_KINDS = ("yakyuken", "mahjong") + ROUND_KINDS     # 1 局 = 1 勝負 (ほかは 1 ゲーム = 1 勝負. core/forfeit.py)
 # 相手の手を一手ずつ見せるゲーム: 操作 1 回の間の途中の盤面を game["_frames"] にためて返し, 画面が間隔をあけて順に見せる
 # (_snap. 以前は結果の盤面だけを返していたので, 相手の番が一瞬で終わって何が起きたか分からなかった. 12/05 ユーザー)
-FRAME_KINDS = ("connect4", "hex", "reversi", "yacht") + CARD_KINDS
+FRAME_KINDS = ("connect4", "hex", "reversi", "yacht", "daifugo") + CARD_KINDS
 
 # できる場所 (A12 の 1 行目). ゲーム名ではなく, 要る道具 (needs) と罰の重さ (privacy) と, いる場所の属性の組み合わせで決める.
 # needs: 要る道具 (none = 道具なし). 道具は家 (あなたの家・相手の家) にしか無い (持ち歩かない) ので, 道具の要るゲームは家だけ.
@@ -50,7 +51,7 @@ FRAME_KINDS = ("connect4", "hex", "reversi", "yacht") + CARD_KINDS
 NEEDS = {"tiles": "麻雀牌", "board": "盤とコマ", "dice": "サイコロ", "hanafuda": "花札", "cards": "トランプ", "console": "ゲーム機"}
 KIND_NEEDS = {"mahjong": "tiles", "mahjong4": "tiles", "connect4": "board", "hex": "board", "reversi": "board", "yacht": "dice",
               "koikoi": "hanafuda", "poker": "cards", "blackjack": "cards", "concentration": "cards", "oldmaid": "cards",
-              "doubt": "cards", "speed": "cards"}     # 野球拳・あっち向いてホイ・数当て (口とスマホのメモで足りる) は道具なし
+              "doubt": "cards", "speed": "cards", "daifugo": "cards"}     # 野球拳・あっち向いてホイ・数当て (口とスマホのメモで足りる) は道具なし
 PRIVACY = ("public", "private")
 SPOT_LABEL = {"home": "あなたの家", "her_home": "相手の家", "shop": "お店", "outdoor": "外", "moving": "移動中"}
 
@@ -308,10 +309,11 @@ class Games:
         sp = "her_home" if app.bonds.mode(cid, now) == "visit" else "home"
         return {"spot": sp, "indoor": True, "tools": True, "private": app.bonds.alone_with(cid, now)}
 
-    def place_why(self, g, cid, now=None, char=None, pens=None):
+    def place_why(self, g, cid, now=None, char=None, pens=None, sp=False):
         """いる場所で g を遊べない理由. 遊べるなら None (そばにいないときも None: それは別に断る).
         pens: 選んだ罰ゲーム (人前でできない罰があれば, 二人きりの家だけ). 無ければ定義の既定の組み合わせ."""
-        sp = self.spot(cid, now)
+        if sp is False:                 # sp: 求め済みの居場所 (一覧で 1 回だけ求める. spot は 1 回 0.05 秒ほどかかる)
+            sp = self.spot(cid, now)
         if sp is None:
             return None
         if g.get("kind") in TABLE_KINDS:
@@ -330,24 +332,25 @@ class Games:
         games = []
         near = self.app.bonds.together(char["id"])      # そばにいない相手とは遊べない
         now = time.time()
+        here = self.spot(char["id"], now) if near else None     # 居場所は一覧で 1 回だけ求める
         for g in self.app.minigames:
             if g.get("hidden"):          # 一覧に出さない (ダウトは既定で. 定義の "hidden" を消すと戻る)
                 continue
             desc = (g.get("desc") or "").replace("{name}", char.get("name", "")).replace(
                 "{target}", str(g.get("target", 3)))
-            why = self.place_why(g, char["id"], now) if near else None
+            why = self.place_why(g, char["id"], now, sp=here) if near else None
             games.append({"id": g["id"], "name": g.get("name", g["id"]), "icon": g.get("icon", "🎲"), "desc": desc,
                           "kind": g.get("kind"), "ok": near and not why and cond.check(g.get("require", ""), ctx),
                           "require": g.get("require", ""), "why": why or "", "needs": needs_of(g),
                           "privacy": privacy_of(g), "preset": FF.Forfeit.preset(g),
                           "base_ok": bool(near and cond.check(g.get("require", ""), ctx)),
-                          "pub_why": (self.place_why(g, char["id"], now, pens=[]) or "") if near else "",
-                          "stages0": self.stages0(g), "table": self._table_opts(g, char["id"], now) if near else None})
+                          "pub_why": (self.place_why(g, char["id"], now, pens=[], sp=here) or "") if near else "",
+                          "stages0": self.stages0(g), "table": self._table_opts(g, char["id"], now, sp=here) if near else None})
         cur = st.get("game")
         out = None
         ff = self.app.forfeit
         opts = ff.options(char, st, char["id"])
-        sp = self.spot(char["id"], now) if near else None
+        sp = here
         opts["private_ok"] = bool(sp and sp["indoor"] and sp["private"] and sp["tools"])
         opts["stage_slots"] = self.stage_slots()
         opts["stages_default"] = bool(self.app.settings.get("strip_stages"))
@@ -386,8 +389,10 @@ class Games:
                 out["nm"] = self._nm_view(cur)
             if kind == "speed":
                 out["speed"] = self._speed_view(cur)
-            if kind in TABLE_KINDS:
+            if kind == "mahjong4":
                 out["mj4"] = self._mj4_view(cur, char)
+            if kind == "daifugo":
+                out["dfg"] = self._dfg_view(cur)
             if kind in FRAME_KINDS:
                 out["frames"] = cur.get("_frames") or []
                 out["frame_id"] = cur.get("_frid", 0)
@@ -441,10 +446,11 @@ class Games:
                     "lives": int(g.get("lives", 3)), "lives_max": int(g.get("lives", 3)), "me": 0, "her": 0, "bout": b}
             tx = {}
             if tw:
-                game["table"] = table_mod.new(cid, int(g.get("seats", 4)), tw["mode"], tw["place"], tw["cpu"])
+                game["table"] = table_mod.new(cid, tw["seats"], tw["mode"], tw["place"], tw["cpu"])
                 game["table"]["length"] = tw["length"]
                 game["table"]["rules"] = tw["rules"]
-                self.app.settings["mj4_table"] = {"length": tw["length"], "rules": tw["rules"]}      # 次の初期値
+                game["table"]["cname"] = char.get("name", "")
+                self.app.settings[self._table_key(g)] = {"length": tw["length"], "rules": tw["rules"], "seats": tw["seats"]}      # 次の初期値
                 store_mod.save_settings(self.app.settings)
                 tx = self._table_extra(game, char)
             gctx = self._ctx(char, st, dt, game, **tx)
@@ -477,7 +483,7 @@ class Games:
                 L = app.life
                 ps = L.player_state()
                 ps["money"] -= tw["fee"]
-                L.ledger(dt.timestamp(), -tw["fee"], "fun", "%sの場代（%s）" % (app.places.label(tw["place"]), MJ4.LENGTH[tw["length"]][0]))
+                L.ledger(dt.timestamp(), -tw["fee"], "fun", "%sの場代（%s）" % (app.places.label(tw["place"]), tw["length_label"]))
                 L.save_player()
             if learn:
                 prefs_mod.learn(st, "game:" + gid, 1.0)
@@ -513,6 +519,9 @@ class Games:
             game["sp"]["ai_next"] = game["sp"]["start_at"] + SC.delay(SC.quickness(st["params"]))
         elif kind in CARD_KINDS:
             hint = self._cards_start(cid, char, st, g, game)
+        elif kind == "daifugo":
+            game["phase"] = "dfg"
+            hint = self._dfg_start(cid, char, st, g, game)
         elif kind in TABLE_KINDS:
             game["phase"] = "mj4"
             hint = self._mj4_start(cid, char, st, g, game)
@@ -572,6 +581,8 @@ class Games:
                     return r
             elif kind in CARD_KINDS:
                 r = self._move_cards(cid, char, st, g, game, payload)
+            elif kind == "daifugo":
+                r = self._move_dfg(cid, char, st, g, game, payload)
             elif kind in TABLE_KINDS:
                 r = self._move_mj4(cid, char, st, g, game, payload)
             else:
@@ -594,6 +605,8 @@ class Games:
             return self._cards_view(g, game)
         if kind in BOARD_KINDS:
             return self._board_view(g, game)
+        if kind == "daifugo":
+            return self._dfg_view(game)
         return self._yacht_view(game)
 
     def _snap(self, g, game, cap, w=1.0, **over):
@@ -996,37 +1009,71 @@ class Games:
             t = table_mod.place_table(pl)
             if t and needs_of(g) in t["needs"]:
                 return "real", pl, None
-        return None, None, "卓が無いので、ここでは遊べません（雀荘か、ゲーム機のある家で）"
+        if needs_of(g) == "tiles":
+            return None, None, "卓が無いので、ここでは遊べません（雀荘か、ゲーム機のある家で）"
+        return None, None, "ここでは遊べません（ゲーム機のある家で。空いた席は CPU）"
 
-    def _table_opts(self, g, cid, now):
-        """始める画面の卓の欄 (卓のゲームだけ): 遊び方・東風戦 / 半荘・CPU の強さ・場代."""
+    @staticmethod
+    def _table_key(g):
+        """前回始めたときの卓の欄を覚える settings のキー (種類ごと)."""
+        return "mj4_table" if g.get("kind") == "mahjong4" else "%s_table" % g.get("kind")
+
+    @staticmethod
+    def _table_spec(g):
+        """種類ごとの卓の欄: 長さの見出しと選べる値・決まり・席の数."""
+        if g.get("kind") == "daifugo":
+            return {"length_label": "局数", "lengths": [(str(k), v) for k, v in DF.ROUNDS.items()],
+                    "length0": str(DF.norm_rounds(g.get("rounds", 3))), "rule_choices": DF.RULE_CHOICES, "norm": DF.norm_rules,
+                    "seats": [3, 4], "seats0": 4 if int(g.get("seats") or 4) == 4 else 3}
+        return {"length_label": "長さ", "lengths": [(k, v[0]) for k, v in MJ4.LENGTH.items()], "length0": g.get("length", "tonpu"),
+                "rule_choices": MJ4.RULE_CHOICES, "norm": MJ4.norm_rules, "seats": [4], "seats0": 4}
+
+    def _table_opts(self, g, cid, now, sp=None):
+        """始める画面の卓の欄 (卓のゲームだけ): 遊び方・長さ (東風戦 / 半荘・局数)・人数・CPU の強さ・決まり・場代."""
         if g.get("kind") not in TABLE_KINDS:
             return None
-        mode, pl, why = self.table_where(g, cid, now)
+        mode, pl, why = self.table_where(g, cid, now, sp)
         t = table_mod.place_table(pl) if mode == "real" else None
-        return {"seats": int(g.get("seats", 4)), "mode": mode, "mode_label": table_mod.MODE_LABEL.get(mode, ""),
+        sp = self._table_spec(g)
+        return {"seats": sp["seats0"], "seat_choices": sp["seats"] if len(sp["seats"]) > 1 else [], "mode": mode,
+                "mode_label": table_mod.MODE_LABEL.get(mode, ""),
                 "place": self.app.places.label(pl) if pl else "", "fee": (t or {}).get("fee") or {},
-                "lengths": [{"id": k, "label": v[0]} for k, v in MJ4.LENGTH.items()],
+                "length_label": sp["length_label"], "lengths": [{"id": k, "label": v} for k, v in sp["lengths"]],
                 "cpu": [{"id": k, "label": v["label"]} for k, v in table_mod.CPU.items()] if mode == "video" else [],
-                "rules": [{"id": k, "label": lb, "choices": [{"id": v, "label": vl} for v, vl in ch]} for k, lb, ch in MJ4.RULE_CHOICES],
-                "last": self._mj4_last()}
+                "rules": [{"id": k, "label": lb, "choices": [{"id": v, "label": vl} for v, vl in ch]} for k, lb, ch in sp["rule_choices"]],
+                "last": self._table_last(g)}
+
+    def _table_last(self, g):
+        """始める画面の初期値: 前回始めたときの長さ・決まり・人数 (settings の種類ごとのキー)."""
+        sp = self._table_spec(g)
+        last = self.app.settings.get(self._table_key(g)) or {}
+        ids = [k for k, _ in sp["lengths"]]
+        length = str(last.get("length")) if str(last.get("length")) in ids else sp["length0"]
+        seats = last.get("seats") if last.get("seats") in sp["seats"] else sp["seats0"]
+        return {"length": length, "rules": sp["norm"](last.get("rules")), "seats": seats}
 
     def _mj4_last(self):
-        """4 人麻雀の始める画面の初期値: 前回始めたときの長さと決まり (settings["mj4_table"])."""
-        last = self.app.settings.get("mj4_table") or {}
-        length = last.get("length") if last.get("length") in MJ4.LENGTH else "tonpu"
-        return {"length": length, "rules": MJ4.norm_rules(last.get("rules"))}
+        """4 人麻雀の始める画面の初期値 (前回の長さと決まり)."""
+        return self._table_last({"kind": "mahjong4"})
 
     def _table_check(self, g, cid, b, topt, now):
-        """始める前の確かめ: 罰 (人前でできるものだけ)・勝負の形 (一発だけ)・東風戦 / 半荘・CPU の強さ・場代."""
+        """始める前の確かめ: 罰 (人前でできるものだけ)・勝負の形 (一発だけ)・長さ・人数・CPU の強さ・場代."""
+        sp = self._table_spec(g)
+        labels = dict(sp["lengths"])
         if any(FF.PEN[p]["privacy"] != "public" for p in b["pens"]):
             raise ValueError("「%s」は人前で遊ぶので、人前でできない罰（🔒）は選べません" % g.get("name"))
         if b["form"] != "one":
-            raise ValueError("「%s」は 1 試合（%s）で決まる一発勝負だけです" % (g.get("name"), "・".join(v[0] for v in MJ4.LENGTH.values())))
+            raise ValueError("「%s」は 1 試合（%s）で決まる一発勝負だけです" % (g.get("name"), "・".join(labels.values())))
         topt = topt or {}
-        length = topt.get("length") or g.get("length", "tonpu")
-        if length not in MJ4.LENGTH:
-            raise ValueError("東風戦か半荘を選んでください")
+        length = str(topt.get("length") or sp["length0"])
+        if length not in labels:
+            raise ValueError("%sを選んでください（%s）" % (sp["length_label"], "・".join(labels.values())))
+        try:
+            seats = int(topt.get("seats") or sp["seats0"])
+        except (TypeError, ValueError):
+            seats = 0
+        if seats not in sp["seats"]:
+            raise ValueError("人数は %s 人です" % "・".join(str(x) for x in sp["seats"]))
         cpu = topt.get("cpu") or "normal"
         if cpu not in table_mod.CPU:
             raise ValueError("CPU の強さが違います")
@@ -1036,7 +1083,8 @@ class Games:
         fee = int(((table_mod.place_table(pl) or {}).get("fee") or {}).get(length, 0)) if mode == "real" else 0
         if fee and self.app.life.player_state()["money"] < fee:
             raise ValueError("場代（%s円）が足りません" % format(fee, ","))
-        return {"mode": mode, "place": pl, "length": length, "cpu": cpu, "fee": fee, "rules": MJ4.norm_rules(topt.get("rules"))}
+        return {"mode": mode, "place": pl, "length": length, "length_label": labels[length], "seats": seats, "cpu": cpu, "fee": fee,
+                "rules": sp["norm"](topt.get("rules"))}
 
     def _table_extra(self, game, char):
         """セリフの差し込み: {npcs} 空いた席の人 (「常連の三浦さんと常連の小野さん」/「CPU」). 条件 cpu (ゲーム機で遊ぶ)."""
@@ -1235,6 +1283,156 @@ class Games:
             out["result"] = r
         if m.get("final"):
             out["final"] = m["final"]
+        return out
+
+    # ================================================================== 大富豪 (3〜4 人の卓. S25. 進行は core/daifugo.py)
+    # 卓・罰・決着は 4 人麻雀と同じ: 試合 (何局か) が終わったら, あなたと相手のどちらが上の順位かで forfeit.unit を 1 回.
+    # 相手の手は一手ずつ見せる (FRAME_KINDS. _snap). 記録に残すのは革命・局の終わり (相手 / あなたの身分)・試合の終わりだけ.
+    def _dfg_ai(self, g, char, st, game):
+        tbl = game["table"]
+
+        def ai(seat):
+            s = tbl["seats"][seat]
+            if s["who"] == "char":          # 相手キャラ: 強さ・誤りは 2 人のときと同じ. 慎重な性格ほど強い札を取っておく
+                skill, err = self._skill(g, st)
+                caution = float(self.app.traits(char).get("caution", 0))
+                return {"skill": skill, "err": err, "attack": min(1.0, max(0.0, 0.5 - caution / 20.0))}
+            return {"skill": float(s.get("skill", 0.6)), "err": float(s.get("err", 0.08)), "attack": float(s.get("attack", 0.5))}
+        return ai
+
+    def _dfg_name(self, game, i):
+        tbl = game["table"]
+        return table_mod.name_of(tbl, i, tbl.get("cname", ""))
+
+    def _dfg_start(self, cid, char, st, g, game):
+        tbl = game["table"]
+        m = DF.new_match(len(tbl["seats"]), tbl.get("length", 3), rules=tbl.get("rules"))
+        game["dfg"] = m
+        DF.start_deal(m)
+        self._dfg_run(cid, char, st, g, game)
+        return None
+
+    def _dfg_run(self, cid, char, st, g, game):
+        m = game["dfg"]
+        DF.run(m, self._dfg_ai(g, char, st, game),
+               on_step=lambda seat, text: self._snap(g, game, "%s：%s" % (self._dfg_name(game, seat), text)))
+        self._dfg_events(cid, char, st, g, game)
+
+    def _dfg_events(self, cid, char, st, g, game):
+        """進行で起きたこと (革命・局の終わり) を記録にする. 試合が終われば決着も."""
+        m, tbl = game["dfg"], game["table"]
+        evs, m["events"] = m.get("events") or [], []
+        me, her = 0, table_mod.seat_of(tbl, "char")
+        tx = self._table_extra(game, char)
+        for e in evs:
+            dt = datetime.now()
+            if e["type"] == "rev" and e["seat"] in (me, her):
+                ev = "her_rev" if e["seat"] == her else "my_rev"
+                line = self._line(g, ev, self._ctx(char, st, dt, game, **tx))
+                game["_entry"], game["_job"] = self._record(cid, char, st, g, line, {}, "", ev,
+                                                            "（%s）" % ("革命" if e["on"] else "革命返し"))
+            elif e["type"] == "deal_end":
+                pl, n = e["places"], m["n"]
+                ev = "her_foul" if her in e["fouls"] else "her_miyako" if e.get("miyako") == her else \
+                    "her_top" if pl[her] == 0 else "me_top" if pl[me] == 0 else \
+                    "her_last" if pl[her] == n - 1 else "me_last" if pl[me] == n - 1 else None
+                if not ev:
+                    continue
+                extra = {"title": DF.title_of(n, pl[her]), "my_title": DF.title_of(n, pl[me]),
+                         "top": self._dfg_name(game, pl.index(0))}
+                ctx = self._ctx(char, st, dt, game, deal=m["deal"], **dict(tx, **extra))
+                line = self._line(g, ev, ctx)
+                game["_entry"], game["_job"] = self._record(cid, char, st, g, line, extra, "", ev,
+                                                            "（第%d局 あなた %s・%s %s）" % (m["deal"], extra["my_title"],
+                                                                                         char.get("name", ""), extra["title"]))
+        if m["phase"] == "deal_end" and m.get("over") and not game.get("over"):
+            self._dfg_finish(cid, char, st, g, game)
+
+    def _dfg_finish(self, cid, char, st, g, game):
+        """試合の終わり: 点の合計の順位で, あなたと相手のどちらが上か (罰はここで)."""
+        m, tbl = game["dfg"], game["table"]
+        rk = DF.ranks(m)
+        me, her = 0, table_mod.seat_of(tbl, "char")
+        name = char.get("name", "")
+        m["final"] = {"ranks": rk, "points": list(m["points"])}
+        winner = "p" if rk[me] < rk[her] else "a"
+        ended = self.app.forfeit.unit(cid, char, st, g, game, winner, 1, whole=True) or ("win" if winner == "p" else "lose")
+        game["over"] = ended
+        ev = "end_win" if ended == "win" else "end_lose"
+        tx = self._table_extra(game, char)
+        extra = {"my_rank": rk[me], "her_rank": rk[her], "top": self._dfg_name(game, rk.index(1))}
+        ctx = self._ctx(char, st, datetime.now(), game, my_rank=rk[me], her_rank=rk[her], **tx)
+        line = self._line(g, ev, ctx)
+        game["_entry"], game["_job"] = self._record(cid, char, st, g, line, extra, "", ev,
+                                                    "（%s 終わり・あなた %d 位・%s %d 位）" % (DF.ROUNDS[m["rounds"]], rk[me], name, rk[her]))
+
+    def _move_dfg(self, cid, char, st, g, game, payload):
+        m = game["dfg"]
+        act = payload.get("act")
+        game.pop("_entry", None)
+        game.pop("_job", None)
+        if act == "next":
+            if m["phase"] != "deal_end":
+                raise ValueError("まだ局の途中です")
+            if game.get("over"):
+                st["game"] = None
+                return {"entry": None, "job": None, "ended": "closed"}
+            DF.start_deal(m)
+        elif act == "give":
+            DF.player_give(m, payload.get("cards") or [])
+            self._snap(g, game, "あなた：%s を渡した" % DF.cards_label(payload.get("cards") or []), w=0.6)
+        elif act == "play":
+            cs = payload.get("cards") or []
+            if not isinstance(cs, list) or not cs:
+                raise ValueError("出す札を選んでください")
+            DF.play(m, 0, [str(c) for c in cs])
+            self._snap(g, game, "あなた：%s" % (m.get("log") or [{}])[-1].get("text", ""))
+        elif act == "pass":
+            DF.pass_turn(m, 0)
+            self._snap(g, game, "あなた：パス", w=0.6)
+        else:
+            raise ValueError("不明な操作です: %s" % act)
+        self._dfg_run(cid, char, st, g, game)
+        ended = game.get("over") if (st.get("game") is game and m["phase"] == "deal_end" and m.get("over")) else None
+        return {"entry": game.pop("_entry", None), "job": game.pop("_job", None), "hint": None, "ended": ended}
+
+    def _dfg_view(self, game):
+        m, tbl = game.get("dfg") or {}, game.get("table") or {}
+        if not m.get("hands"):
+            return None
+        n = m["n"]
+        seats = table_mod.view(tbl, tbl.get("cname", ""))
+        prev = m.get("prev")
+        for i, s in enumerate(seats):
+            place = m["out"].index(i) if i in m["out"] else (n - 1 - m["tail"].index(i)) if i in m["tail"] else None
+            s.update(count=len(m["hands"][i]), points=m["points"][i], turn=m.get("turn") == i and m["phase"] == "play",
+                     title=DF.title_of(n, prev[i]) if prev else "", place=place, foul=i in (m.get("fouls") or []),
+                     miyako=m.get("miyako") == i)
+        f = m.get("field")
+        ex = m.get("exchange")
+        exv = None
+        if ex:
+            row = next((r for r in ex["pairs"] if 0 in (r["rich"], r["poor"])), None)
+            if row:
+                mine = row["rich"] == 0
+                exv = {"rich": mine, "k": row["k"], "other": seats[row["poor"] if mine else row["rich"]]["name"],
+                       "got": row["up"] if mine else (row["down"] or []), "gave": (row["down"] or []) if mine else row["up"],
+                       "wait": bool(ex.get("wait")) and mine}
+        out = {"phase": m["phase"], "deal": m["deal"], "rounds": m["rounds"], "rules": DF.rule_label(m["rules"]),
+               "hand": list(m["hands"][0]), "seats": seats, "turn": m.get("turn"),
+               "field": {"cards": f["cards"], "by": seats[f["by"]]["name"], "type": f["type"]} if f else None,
+               "rev": bool(m.get("rev")), "jback": bool(m.get("jback")), "lock": [DF.SUIT_JA[x] for x in m.get("lock") or []],
+               "can": DF.player_can(m), "can_pass": m["phase"] == "play" and m.get("turn") == 0 and bool(f),
+               "log": [{"name": seats[e["seat"]]["name"], "text": e["text"]} for e in (m.get("log") or [])[-6:]],
+               "exchange": exv, "over": game.get("over"), "mode": tbl.get("mode")}
+        if m.get("result"):
+            r = m["result"]
+            out["result"] = {"rows": [{"name": seats[i]["name"], "title": r["titles"][i], "foul": i in r["fouls"],
+                                       "miyako": r.get("miyako") == i, "points": m["points"][i]} for i in r["order"]]}
+        if m.get("final"):
+            fn = m["final"]
+            out["final"] = {"rows": sorted([{"name": seats[i]["name"], "rank": fn["ranks"][i], "points": fn["points"][i]}
+                                            for i in range(n)], key=lambda x: x["rank"])}
         return out
 
     # ================================================================== 盤面ゲーム

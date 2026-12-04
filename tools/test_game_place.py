@@ -21,7 +21,7 @@ from testclock import fix_noon  # noqa: E402
 fix_noon(engine)
 
 FREE = {"acchimuite", "numeron"}                       # どこでも
-TABLE = {"mahjong4"}                                   # 卓のゲーム: ゲーム機のある家か雀荘だけ (ここではゲーム機を持たない. 卓は tools/test_table.py)
+TABLE = {"mahjong4", "daifugo"}                                 # 卓のゲーム: ゲーム機のある家か雀荘だけ (ここではゲーム機を持たない. 卓は tools/test_table.py)
 STRIP = {"yakyuken", "mahjong", "poker"}               # 二人きりの家だけ
 
 

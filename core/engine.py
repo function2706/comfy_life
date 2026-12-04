@@ -5993,7 +5993,12 @@ class App:
                     self._check_conds(lines, "「%s」の %s" % (g.get("name", g["id"]), ev))
                 if g["kind"] in games.STRIP_KINDS and not g.get("stages"):
                     raise ValueError("「%s」の stages が空です" % g.get("name", g["id"]))
-                if g["kind"] in games.TABLE_KINDS:          # 4 人麻雀: 席は 4・長さは東風戦 / 半荘
+                if g["kind"] == "daifugo":                  # 大富豪: 席は 3 か 4・局数は 1 / 3 / 5
+                    if int(g.get("seats") or 4) not in (3, 4):
+                        raise ValueError("「%s」の seats は 3 か 4 です" % g.get("name", g["id"]))
+                    if int(g.get("rounds") or 3) not in games.DF.ROUNDS:
+                        raise ValueError("「%s」の rounds は 1 / 3 / 5 のどれかです" % g.get("name", g["id"]))
+                elif g["kind"] in games.TABLE_KINDS:          # 4 人麻雀: 席は 4・長さは東風戦 / 半荘
                     if int(g.get("seats") or 4) != 4:
                         raise ValueError("「%s」の seats は 4 だけです" % g.get("name", g["id"]))
                     if (g.get("length") or "tonpu") not in games.MJ4.LENGTH:
