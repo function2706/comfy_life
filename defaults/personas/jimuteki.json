@@ -5008,6 +5008,30 @@
   ],
   "chat.appoint_withdraw": [
    "📱『さっきの件、取り下げるわ。{call}の都合もあるでしょうし、また改めて』"
+  ],
+  "vm.found_jealous": [
+   "{thing}。{who}が来ていたのね。その話は聞いていないわ"
+  ],
+  "vm.found_anxious": [
+   "{thing}。{who}が来ていたのね。……そう"
+  ],
+  "vm.found_tease": [
+   "{thing}。{who}が来ていたのね。片付けるなら最後まで"
+  ],
+  "vm.found_plain": [
+   "{thing}。誰か来ていたの？"
+  ],
+  "vm.meet_live": [
+   "ただいま。……{who}。来ていたのね。こんにちは"
+  ],
+  "vm.meet_live_ok": [
+   "ただいま。来客ね。{who}、いらっしゃい"
+  ],
+  "ap.msg_chat.call_trace": [
+   "📱『{call}、確認したいことがあるの。この前、{who}……誰か来ていたの？』"
+  ],
+  "msgr.why.trace.bad": [
+   "📱『……そう。答えないなら、この話は終わりにするわ』"
   ]
  }
 }

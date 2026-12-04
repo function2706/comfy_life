@@ -4996,6 +4996,30 @@
   ],
   "chat.appoint_withdraw": [
    "📱『さっきの、やっぱりなし。別に{call}と行きたかったわけじゃないし……忙しいんでしょ』"
+  ],
+  "vm.found_jealous": [
+   "{thing}。{who}が来てたの？ べつに、言ってくれなくてもいいけど"
+  ],
+  "vm.found_anxious": [
+   "{thing}。{who}、来てたんだ。……ふーん"
+  ],
+  "vm.found_tease": [
+   "{thing}。{who}来てたでしょ。仲よさそうでいいじゃない"
+  ],
+  "vm.found_plain": [
+   "{thing}。誰か来てたの？"
+  ],
+  "vm.meet_live": [
+   "ただいま。……{who}。来てたの。……こんにちは"
+  ],
+  "vm.meet_live_ok": [
+   "ただいま。お客さん？ {who}、いらっしゃい"
+  ],
+  "ap.msg_chat.call_trace": [
+   "📱『{call}、ちょっと聞くけど。この前、{who}……誰か来てたの？』"
+  ],
+  "msgr.why.trace.bad": [
+   "📱『……なによ。答えたくないなら、べつにいいわよ』"
   ]
  }
 }

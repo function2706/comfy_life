@@ -5009,6 +5009,30 @@
   ],
   "chat.appoint_withdraw": [
    "📱『さっきの誘いは、なしでいい。{call}にも都合があるだろうからな。落ち着いたら、また誘う』"
+  ],
+  "vm.found_jealous": [
+   "{thing}。{who}が来ていたのか。……聞いていないな"
+  ],
+  "vm.found_anxious": [
+   "{thing}。{who}が来ていたんだな。……そうか"
+  ],
+  "vm.found_tease": [
+   "{thing}。{who}だろう。わかりやすいな"
+  ],
+  "vm.found_plain": [
+   "{thing}。誰か来ていたのか？"
+  ],
+  "vm.meet_live": [
+   "ただいま。……{who}か。来ていたんだな。どうも"
+  ],
+  "vm.meet_live_ok": [
+   "ただいま。客か。{who}、ゆっくりしていけ"
+  ],
+  "ap.msg_chat.call_trace": [
+   "📱『{call}、ひとつ聞きたい。この前、{who}……誰か来ていたのか？』"
+  ],
+  "msgr.why.trace.bad": [
+   "📱『……そうか。言いたくないなら、いい』"
   ]
  }
 }

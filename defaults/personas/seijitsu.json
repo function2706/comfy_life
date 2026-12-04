@@ -4944,6 +4944,30 @@
   ],
   "chat.appoint_withdraw": [
    "📱『{call}、さっきのお誘い、やっぱり大丈夫です。お忙しいですよね。また今度にしましょう』"
+  ],
+  "vm.found_jealous": [
+   "{thing}。{who}さんが来てたんですね。……{fp}、聞いてなかったです"
+  ],
+  "vm.found_anxious": [
+   "{thing}……。{who}さん、来てたんですね。……そうなんですね"
+  ],
+  "vm.found_tease": [
+   "{thing}。{who}さんが来てたんですよね。仲がいいんですね"
+  ],
+  "vm.found_plain": [
+   "{thing}。誰か来てたんですか？"
+  ],
+  "vm.meet_live": [
+   "ただいま戻りました。……あ、{who}さん。来てたんですね。こんにちは"
+  ],
+  "vm.meet_live_ok": [
+   "ただいま戻りました。お客さんですか？ {who}さん、いらっしゃい"
+  ],
+  "ap.msg_chat.call_trace": [
+   "📱『{call}、聞いてもいいですか。この前、{who}……誰か来てたんですか？』"
+  ],
+  "msgr.why.trace.bad": [
+   "📱『……すみません、余計なことを聞きました』"
   ]
  }
 }

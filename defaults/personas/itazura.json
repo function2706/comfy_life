@@ -5457,6 +5457,30 @@
   ],
   "chat.appoint_withdraw": [
    "📱『さっきの誘い、やっぱなしで。返事来ないし、{call}も忙しいんでしょ』"
+  ],
+  "vm.found_jealous": [
+   "{thing}。{who}が来てたんだ？ ……{fp}に内緒で？"
+  ],
+  "vm.found_anxious": [
+   "{thing}。{who}、来てたんだね。……ふーん"
+  ],
+  "vm.found_tease": [
+   "{thing}。{who}来てたでしょ。隠してもわかるからね"
+  ],
+  "vm.found_plain": [
+   "{thing}。誰か来てた？"
+  ],
+  "vm.meet_live": [
+   "ただいま。……あれ、{who}。来てたんだ。へえ"
+  ],
+  "vm.meet_live_ok": [
+   "ただいま。お、{who}じゃん。いらっしゃい"
+  ],
+  "ap.msg_chat.call_trace": [
+   "📱『{call}、ちょっと聞きたいことあるんだけど。この前、{who}……誰か来てたの？』"
+  ],
+  "msgr.why.trace.bad": [
+   "📱『……ふーん。そういう答えなんだ。わかった』"
   ]
  }
 }

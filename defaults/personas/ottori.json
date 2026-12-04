@@ -5081,6 +5081,30 @@
   ],
   "chat.appoint_withdraw": [
    "📱『{call}、さっきのお誘い、やっぱりいいわ。お忙しいわよね。また今度にしましょう』"
+  ],
+  "vm.found_jealous": [
+   "{thing}。{who}さんが来てたの？ {fp}、聞いてなかったわねぇ"
+  ],
+  "vm.found_anxious": [
+   "{thing}……。{who}さん、来てたのね。……そう"
+  ],
+  "vm.found_tease": [
+   "{thing}。{who}さんが来てたんでしょう？ 仲よしねぇ"
+  ],
+  "vm.found_plain": [
+   "{thing}。誰か来てたの？"
+  ],
+  "vm.meet_live": [
+   "ただいま。……あら、{who}さん。来てたのね。こんにちは"
+  ],
+  "vm.meet_live_ok": [
+   "ただいまぁ。あら、お客さん？ {who}さん、いらっしゃい"
+  ],
+  "ap.msg_chat.call_trace": [
+   "📱『{call}、ちょっと聞いてもいいかしら。この前、{who}……誰か来てたの？』"
+  ],
+  "msgr.why.trace.bad": [
+   "📱『……そう。ごめんなさいね、変なこと聞いて』"
   ]
  }
 }

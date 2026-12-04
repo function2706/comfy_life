@@ -4958,6 +4958,30 @@
   ],
   "chat.appoint_withdraw": [
    "📱『さっきの誘い、取り下げる。{call}の都合を考えてなかった。日を改める』"
+  ],
+  "vm.found_jealous": [
+   "{thing}。{who}が来てたってことだよね。{fp}、聞いてないんだけど"
+  ],
+  "vm.found_anxious": [
+   "{thing}。{who}が来てたんだ。……なるほどね"
+  ],
+  "vm.found_tease": [
+   "{thing}。状況からして{who}でしょ。証拠が残ってるよ"
+  ],
+  "vm.found_plain": [
+   "{thing}。誰か来てた？"
+  ],
+  "vm.meet_live": [
+   "ただいま。……{who}。来てたんだ。どうも"
+  ],
+  "vm.meet_live_ok": [
+   "ただいま。来客か。{who}、いらっしゃい"
+  ],
+  "ap.msg_chat.call_trace": [
+   "📱『{call}、ちょっと確認。この前、{who}……誰か来てたの？』"
+  ],
+  "msgr.why.trace.bad": [
+   "📱『……そう。答えたくないなら、それでいい』"
   ]
  }
 }
