@@ -99,6 +99,7 @@ LINES = {
     "vm.meet_live_ok": "ただいま。あ、お客さん？ {who}、いらっしゃい。",
     # 逆向き (A85): 相手の家に人が来ていた
     "vm.her_send": "あ、{call}……。いま{who}が来てて。……今日はもう帰ってもらいますね。",
+    "vm.her_send_live": "あ、おかえりなさい。……いま{who}が来てて。今日はもう帰ってもらいますね。",
     "vm.her_out": "あ、おかえりなさい。……{who}が来てたんですけど、ちょっと外で話してきますね。",
     "vm.her_away": "あ……{call}。ごめんなさい、いま{who}が来てて。今日はちょっと……また今度でいいですか。",
     "vm.ans_honest": "ああ、{who}が来てたんです。ちょっと家で過ごしてました。",
@@ -120,7 +121,8 @@ SCENE_LABEL = {
     "found_plain": "ほかの人が来た跡に気づいて, 口にするだけ (あなたを意識していない)",
     "meet_live": "同居相手が帰ってきたら, あなたが招いた人がいた (鉢合わせ. あなたを意識している. {who} に来ている人の名前)",
     "meet_live_ok": "同居相手が帰ってきたら, お客さんがいた (気にしない)",
-    "her_send": "相手が自分の家に人を呼んでいるところへ, あなたが来た / 帰ってきた: その人には帰ってもらう ({who} 来ている人の言い方「友達の佐藤さん」「知り合い」など)",
+    "her_send": "相手が自分の家に人を呼んでいるところへ, あなたが約束なしに訪ねてきた: その人には帰ってもらって, あなたを上げる ({who} 来ている人の言い方「友達の佐藤さん」「知り合い」など)",
+    "her_send_live": "同居の家に人を呼んでいるところへ, あなたが帰ってきた: その人には帰ってもらう ({who} 来ている人の言い方)",
     "her_out": "同居の家に人を呼んでいるところへ, あなたが帰ってきた: その人と外へ出かける (そっちを優先する)",
     "her_away": "自分の家に人を呼んでいるところへ, あなたが約束なしに訪ねてきた: 上げずに帰ってもらう (門前払い)",
     "ans_honest": "あなたに「誰か来てた？」とさりげなく聞かれて, 正直に答える ({who} 来ていた人の言い方)",
@@ -513,7 +515,7 @@ class VisitMark:
             self._go_out(char, x, "鉢合わせて連れ出した")
         who = app.circle.who_label(char, st, x["pid"])
         note = HER_NOTE["send_live" if shared and kind == "send" else kind]
-        text = note.replace("{name}", char.get("name", "")).replace("{seen}", self._seen_label(p)) + "\n" + self.line(char, "vm.her_" + kind, "", who)
+        text = note.replace("{name}", char.get("name", "")).replace("{seen}", self._seen_label(p)) + "\n" + self.line(char, "vm.her_" + kind + ("_live" if shared and kind == "send" else ""), "", who)
         if b in app.chars:
             self._peer_met(char, b, kind, t)
         self.open_q(char, st, t, x["pid"], "meet", 1.0, told=bool(x.get("sd")))
