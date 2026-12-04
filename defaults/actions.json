@@ -1264,6 +1264,66 @@
   ]
  },
  {
+  "id": "vm_ask",
+  "name": "誰か来てた？",
+  "icon": "🚪",
+  "category": "会話",
+  "when": "vm_open=true, apart=false, asleep=false",
+  "cooldown": 0,
+  "mood_action": "vm_ask",
+  "no_llm": true,
+  "effects": {},
+  "pos": "sitting together, talking, looking at viewer",
+  "neg": "",
+  "reactions": [
+   {
+    "key": "default",
+    "when": "",
+    "text": "{vm}"
+   }
+  ]
+ },
+ {
+  "id": "vm_joke",
+  "name": "誰か来てたでしょ（冗談めかして）",
+  "icon": "😏",
+  "category": "会話",
+  "when": "vm_open=true, apart=false, asleep=false",
+  "cooldown": 0,
+  "mood_action": "vm_joke",
+  "no_llm": true,
+  "effects": {},
+  "pos": "sitting together, talking, smile, teasing",
+  "neg": "",
+  "reactions": [
+   {
+    "key": "default",
+    "when": "",
+    "text": "{vm}"
+   }
+  ]
+ },
+ {
+  "id": "vm_press",
+  "name": "誰が来てたのか問い詰める",
+  "icon": "❗",
+  "category": "会話",
+  "when": "vm_open=true, apart=false, asleep=false",
+  "cooldown": 0,
+  "mood_action": "vm_press",
+  "no_llm": true,
+  "effects": {},
+  "pos": "looking at viewer, upper body, serious",
+  "neg": "smile",
+  "reactions": [
+   {
+    "key": "default",
+    "when": "",
+    "text": "{vm}"
+   }
+  ]
+ },
+ {
   "id": "ask_peer",
   "name": "〇〇のこと、どう思う？",
   "icon": "👥",

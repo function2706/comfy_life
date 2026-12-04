@@ -122,6 +122,7 @@ WORK_ACTS = ("work", "parttime")
 HIDE_KINDS = ("ex", "suitor")           # 名前を言いたがらない間柄 (段 3・4 で人に加わる)
 REL_WORD = {"friend": "友達", "classmate": "友達", "coworker": "職場", "boss": "上司"}
 FAMILY_ROLES = ("母", "父", "姉", "兄", "妹", "弟", "いとこ")
+DID_HOME = "家で過ごした"            # 家に呼んだ (A85)
 DID = {"meal": "ご飯に行った", "hang": "出かけた", "drink": "飲みに行った", "work_after": "仕事帰りにご飯に行った", "date": "出かけた"}
 TELL_SPAN = 30 * 3600                   # 会ってからこれだけのうちなら, 話に出ることがある
 TELL_P = {"message": 0.35, "talk": 0.5}     # 予定ごとに一度だけのくじ (最初に話す機会で)
@@ -360,6 +361,15 @@ class Circle:
             for k, v in MEAL_FX.items():
                 fx[k] = fx.get(k, 0) + v
         who = "知り合い" if p.get("kind") in HIDE_KINDS or x["kind"] == "date" else             p.get("name", "知り合い") if p.get("kind") == "peer" else KINDS.get(p.get("kind"), "知り合い")
+        if x.get("home"):                   # 自分の家に呼んでいる (A85): 家にいて手が離せない
+            return dict(base, activity="circle_home", label="%sが家に来ている" % who, away=False, busy=True, asleep=False, outing=False,
+                        effects=fx, source="circle", pos="sitting in living room at home, chatting, holding cup", neg="", circle=x)
+        if x.get("at") in self.app.chars:   # 登録キャラの家に行っている (A85)
+            loc = "%sの家" % self.app.chars[x["at"]].get("name", "")
+            return dict(base, activity="circle", label="%sの家にいる" % self.app.chars[x["at"]].get("name", ""), location=loc,
+                        away=True, busy=False, asleep=False, outing=True, effects=fx, source="circle",
+                        pos="sitting in living room, chatting, holding cup", neg="", plain_outfit=True,
+                        outfit=char.get("outfit_outing") or char.get("outfit_default", ""), circle=x)
         return dict(base, activity="circle", label=pk["label"] % (who, loc), location=loc,
                     away=True, busy=False, asleep=False, outing=True, effects=fx, source="circle",
                     pos="sitting at %s, holding smartphone, casual outing" % ("table, restaurant" if x["kind"] != "hang" else "outdoors, town"),
@@ -433,6 +443,8 @@ class Circle:
         if not place:
             return None
         x = {"t0": t0, "t1": t1, "pid": p["pid"], "place": place, "kind": kind, "made": now}
+        if getattr(self.app, "visitmark", None):
+            self.app.visitmark.mark_home(char, st, p, x, now)      # 家で会う (A85. くじ)
         r["plans"].append(x)
         r["plans"].sort(key=lambda y: y["t0"])
         trace = getattr(self.app, "trace", None)
@@ -462,6 +474,8 @@ class Circle:
         if not place:
             return None
         x = {"t0": t0, "t1": t1, "pid": p["pid"], "place": place, "kind": kind, "made": now}
+        if getattr(self.app, "visitmark", None):
+            self.app.visitmark.mark_home(char, st, p, x, now)      # 家で会う (A85. くじ)
         r["plans"].append(x)
         r["plans"].sort(key=lambda y: y["t0"])
         trace = getattr(self.app, "trace", None)
@@ -674,6 +688,8 @@ class Circle:
         if x["kind"] == "date" and (self.partner(char, st) or {}).get("secret"):
             return None                         # 隠している付き合いの相手とのデートは話さない
         uneasy = p["tone"] in ("uneasy", "strained")
+        if x.get("home") and getattr(self.app, "visitmark", None):
+            self.app.visitmark.told(char, st, x, now)      # 家に来ていた話: 聞く・冗談めかす・問い詰める の窓 (A85)
         if p["kind"] == "peer":
             self.learn(char, st, x["pid"], via, now, feel=self.app.peers.feel(char["id"], p["cid"]))
         else:
@@ -681,7 +697,8 @@ class Circle:
         trace = getattr(self.app, "trace", None)
         if trace:
             trace.add("circle", "会ったことを話した: %s" % p["name"], char.get("id"), now, via=via, tone=p["tone"])
-        return ("circle_told_uneasy" if uneasy else "circle_told"), {"who": self.who_label(char, st, x["pid"]), "did": DID[x["kind"]],
+        did = DID_HOME if x.get("home") else DID[x["kind"]]
+        return ("circle_told_uneasy" if uneasy else "circle_told"), {"who": self.who_label(char, st, x["pid"]), "did": did,
                                                                        "when": self._when(x["t1"], now)}
 
     def grumble(self, char, st, now):
@@ -714,7 +731,7 @@ class Circle:
     def spot_here(self, char, st, place, t):
         """時刻 t に, 行き先 place で知り合いと会っている最中なら, その予定 (ばったり見かけうる). 無ければ None."""
         x = self.plan_at(char, st, t)
-        if x and x.get("place") == place:
+        if x and x.get("place") == place and not x.get("home") and not x.get("at"):     # 家で会っている人は, 外で見かけない (A85)
             return x
         return None
 
@@ -735,9 +752,16 @@ class Circle:
             if pairs and x.get("pair") and not x.get("go") and x["t0"] <= t1:
                 if pairs.check_start(char, st, x, t1):     # 二人とも行けるか (片方がふさがれば流れる. core/pairs.py)
                     continue
+            vm = getattr(self.app, "visitmark", None)
+            if vm and x.get("home") and "hs" not in x and x["t0"] <= t1:
+                vm.start_her(char, st, x, t1)       # 家で会う予定の始まり (同居の家にあなたがいれば外へ. A85)
             if not x.get("done") and x["t1"] <= t1:
                 x["done"] = True
                 self._after(char, st, r, x, t1)
+                if vm:
+                    vm.her_close(char, st, x, t1)   # 家に跡が残る (A85)
+        if getattr(self.app, "visitmark", None):
+            self.app.visitmark.step_her(char, st, t1)       # 来客のことの窓が閉じる (A85)
         bind = getattr(self.app, "bind", None)
         if bind:
             bind.step(char, st, r, t0, t1)          # 予定を前もって言う (core/bind.py. A77)

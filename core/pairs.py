@@ -161,6 +161,10 @@ class Pairs:
             base = {"t0": t0, "t1": t1, "place": place, "kind": kind, "made": now, "pair": key}
             xa = dict(base, pid="c:" + b)
             xb = dict(base, pid="c:" + char["id"])
+            host = app.visitmark.pair_home(char, cb, self.mean_aff(char["id"], b)) if getattr(app, "visitmark", None) else None
+            if host:                        # どちらかの家で会う (A85): 家主の写しに home, 来る側に at
+                (xa if host == char["id"] else xb)["home"] = True
+                (xb if host == char["id"] else xa)["at"] = host
             r["plans"].append(xa)
             r["plans"].sort(key=lambda y: y["t0"])
             rb["plans"].append(xb)

@@ -32,7 +32,7 @@ def main():
         now = time.time()
 
         # ---- 以前のセーブ: 慣れを入れる前から家に行ける仲なら, 一度上がったことにする
-        B.set_stage(cid, "visit", now - 30 * 86400)
+        B.set_stage(cid, "visit", VI.FAM_SINCE - 30 * 86400)      # 慣れを入れた時刻より前 (日付で古いセーブが新しくならないよう, 入れた時刻から数える)
         st.pop("home_fam", None)
         v, n = V.fam(cid, st, now)
         assert n == 1 and 0.15 < v <= 0.2, (v, n)

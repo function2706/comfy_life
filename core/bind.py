@@ -147,7 +147,8 @@ class Bind:
     def extra(self, char, st, x, now):
         p = self.app.circle.person(char, st, x["pid"]) or {}
         who = HIDE_WORD.get(p.get("kind")) or self.app.circle.who_label(char, st, x["pid"])
-        return {"who": who, "did": DID_AHEAD.get(x["kind"], DID.get(x["kind"], "会う")), "when": _when(x["t0"], now)}
+        did = "家で過ごす" if x.get("home") else DID_AHEAD.get(x["kind"], DID.get(x["kind"], "会う"))     # 家に呼ぶ (A85)
+        return {"who": who, "did": did, "when": _when(x["t0"], now)}
 
     def open(self, char, st, now):
         """前もって言われて, まだ返していない・始まっていない予定 (最後の 1 つ). 無ければ None."""

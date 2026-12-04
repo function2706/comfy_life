@@ -528,7 +528,12 @@ def home_glimpse(app, char, st):
         seen.append("家具は少なく、質素な暮らしぶりだ")
     elif money > 60000 and random.random() < 0.5:
         seen.append("家具は少しいいものをそろえているようだ")
-    return "（%sの部屋は%s。%s）" % (char.get("name", ""), tidy, "。".join(seen)) if seen else "（%sの部屋は%s）" % (char.get("name", ""), tidy)
+    out = "（%sの部屋は%s。%s）" % (char.get("name", ""), tidy, "。".join(seen)) if seen else "（%sの部屋は%s）" % (char.get("name", ""), tidy)
+    vm = getattr(app, "visitmark", None)
+    found = vm.look_her(char, st, time.time()) if vm and st.get("vm_her") else None       # ほかの人が来ていた跡 (A85)
+    if vm and st.get("vm_her"):
+        app.save_state(char["id"])          # 見た印・窓 (呼び元が先に保存していることがある)
+    return out + "\n" + found if found else out
 
 
 class Places:

@@ -1139,6 +1139,7 @@ class App:
         ctx["wave_apart"] = round(ctx["wave_apart"] * self.circle.contact_f(char, st, dt.timestamp()), 3)    # 知り合いと会っている最中 (core/circle.py)
         ctx["fight"] = self.quarrel.active(st, dt.timestamp())                            # 言い争いのあと (素っ気ない)
         ctx["bind_open"] = self.bind.open_any(char, st, dt.timestamp())   # 交友の予定を前もって言われて, まだ返していない (core/bind.py. A77)
+        ctx["vm_open"] = self.visitmark.q_open(char, st, dt.timestamp())      # 相手の家の来客に気づいた / 聞かされた / 鉢合わせた (A85)
         ctx["affair_found"] = self.circle.found(char, st)      # ほかに会っている人がいると分かって, まだ問い詰めていない (core/circle.py 段 4)
         ctx["roll"] = random.randint(0, 99)
         ctx.update(self.player_ctx())                          # player_gender / player_age / player_has_job / player_likes
@@ -2064,6 +2065,11 @@ class App:
                     raise ValueError("いまは返す予定がありません")
                 k, ex = self.bind.answer(char, st, ma0[5:], now, x)
                 extra["bd"] = self.bind.line(char, "bind." + k, ex)
+            elif ma0 in ("vm_ask", "vm_joke", "vm_press"):     # 相手の家の来客のこと: 聞く / 冗談めかす / 問い詰める (A85. core/visitmark.py)
+                if not self.visitmark.q_open(char, st, now):
+                    raise ValueError("いまは聞くことがありません")
+                k, ex = self.visitmark.answer(char, st, ma0[3:], now)
+                extra["vm"] = self.visitmark.line(char, "vm." + k, "", ex.get("who", ""))
             elif ma0 == "ask_peer":      # 会って「〇〇のこと、どう思う？」: 好意の帯のとおりに / ぼかす / 知らない (core/peers.py. A76)
                 extra["peer"] = self.peers.ask(char, st, pick, now)
             elif ma0 == "ask_single":    # 会って「付き合ってる人いるの？」: 判定はメッセージと同じ (反応の条件 single. core/manners.py)
@@ -3485,6 +3491,10 @@ class App:
                 if q.get("kind") == "tell_plan" and m.get("who") in self.chars and "rv" not in m:     # お伺い (A75)
                     k, ex = self.rivalview.tell(char, st, m["who"], m.get("what", "errand"), now, sent=q.get("kind_t") or q.get("t") or pend["t"])
                     m["rv"] = dict(ex, key=k)
+                if q.get("kind") in ("vm_ask", "vm_joke", "vm_press") and "vm" not in m:     # 相手の家の来客のこと (A85)
+                    m = q["meta"] = q.get("meta") or {}
+                    k, ex = self.visitmark.answer(char, st, q["kind"][3:], now)
+                    m["vm"] = dict(ex, key=k)
                 if q.get("kind") in ("bind_stay", "bind_fun") and "bd" not in m:     # 行かないでほしい / 楽しんできて (A77)
                     m = q["meta"] = q.get("meta") or {}
                     k, ex = self.bind.answer(char, st, q["kind"][5:], now, self.bind.open(char, st, q.get("kind_t") or q.get("t") or pend["t"]))
@@ -3799,7 +3809,15 @@ class App:
             name = char.get("name", "")
             p = st["params"]
             key, eff, door = None, {}, None
-            if scene["away"] or ctx["outing"]:
+            hx = self.circle.plan_at(char, st, now)          # 家に人を呼んでいる最中 (A85): 鉢合わせ (帰ってもらう / 門前払い)
+            hv = None
+            if hx and hx.get("home") and not hx.get("met") and not scene["asleep"]:
+                hv = self.visitmark.meet_her(char, st, hx, now, shared=False)
+            if hv and hv[0] == "away":
+                text, door = hv[1], "refused"
+            elif hv:
+                key, eff, text = "drop.yes", {"loneliness": -8, "mood": 2, "affection": 1}, hv[1]
+            elif scene["away"] or ctx["outing"]:
                 text, door = "（%sの家を訪ねたが、留守のようだった）" % name, "absent"
             elif scene["asleep"]:
                 text, door = "（%sの家のインターホンを鳴らしたが、出てこなかった。寝ているのかもしれない）" % name, "asleep"

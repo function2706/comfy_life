@@ -53,14 +53,18 @@ KINDS = {
     "tell_plan": ("〇〇と会ってくるね", "🗣", "（ほかの人と会うと伝えた）"),      # 誰と・何をしにを選ぶ (core/rivalview.py. A75)     # どの枠かを選ぶ (core/regard.py の tell_free. A60)
     "bind_stay": ("行かないでほしい", "🥺", "（行かないでほしいと送った）"),     # 交友の予定を前もって言われたときだけ (core/bind.py. A77)
     "bind_fun": ("楽しんできて", "👋", "（楽しんできてと送り出した）"),          # 同上
+    "vm_ask": ("誰か来てた？", "🚪", "（誰か来ていたのか、さりげなく聞いた）"),     # 相手の家の来客に気づいた / 聞かされた / 鉢合わせたときだけ (core/visitmark.py. A85)
+    "vm_joke": ("誰か来てたでしょ", "😏", "（誰か来ていたでしょ、と冗談めかして送った）"),     # 同上
+    "vm_press": ("誰が来てたの？", "❗", "（誰が来ていたのか問い詰めた）"),          # 同上
     "congrats": ("おめでとう", "🎉", "（おめでとうと送った）"),
     "late": ("遅れる", "⏰", "（約束に遅れると伝えた）"),
     "where_appoint": ("今どこ？", "📍", "（今どこにいるか聞いた）"),
     "ask_home": ("新しい家どこ？", "🏠", "（新しい家の場所を聞いた）"),       # 家の場所を知らない家に行ける仲だけ (core/moving.py. S47)     # 待ち合わせの相手に (core/appoint.py の where_target. 約束の 30 分前から)          # 何分遅れるかを選ぶ (core/appoint.py の tell_late. 遅れそうな約束があるときだけ)
 }
+VM_KINDS = ("vm_ask", "vm_joke", "vm_press")      # 相手の家の来客のこと (A85)
 # 送る欄の分類 (A2): (id, 印, 名前, 種類). スタンプは種類を選ぶ欄, 「返事まだ？」は返事待ちのときだけ (画面)
 GROUPS = [
-    ("chat", "💬", "話す", ["greet_morning", "greet_night", "otsukare", "ask_how", "what_doing", "who_with", "ask_single", "you_ok", "take_care", "smalltalk", "topic", "tease", "flirt"]),
+    ("chat", "💬", "話す", ["greet_morning", "greet_night", "otsukare", "ask_how", "what_doing", "who_with", "ask_single", "you_ok", "take_care", "smalltalk", "topic", "tease", "flirt", "vm_ask", "vm_joke", "vm_press"]),
     ("feel", "🙏", "気持ち", ["thanks", "apology", "consult", "congrats"]),
     ("invite", "📅", "誘う・約束", ["invite", "late", "where_appoint", "tell_free", "tell_plan", "bind_stay", "bind_fun", "ask_bday", "tell_bday", "ask_home"]),
     ("photo", "📷", "写真", ["photo", "ask_selfie"]),
@@ -530,6 +534,8 @@ class Chat:
             extra = dict(extra or {}, appoint=x["id"])
         if kind in ("bind_stay", "bind_fun") and not self.app.bind.open_any(self.app.chars[cid], self.app.state(cid), time.time()):
             raise ValueError("いまは返す予定がありません")
+        if kind in VM_KINDS and not self.app.visitmark.q_open(self.app.chars[cid], self.app.state(cid), time.time()):
+            raise ValueError("いまは聞くことがありません")
         if kind == "ask_home" and not self.app.moving.can_ask(cid):
             raise ValueError("いまは聞くことがありません")
         if kind == "tell_bday" and not self.app.anniv.my_birthday():
@@ -611,6 +617,9 @@ class Chat:
         if kind == "tell_plan":                 # X と〇〇してくるね (受け止めは読んだときに決まっている. engine._deliver_due. A75)
             r = meta.get("rv") or {}
             return "rv_" + r.get("key", "ok"), {}, {"who": r.get("who", ""), "what": r.get("what", "")}
+        if kind in VM_KINDS:                     # 相手の家の来客のこと (結果は読んだときに決まっている. engine._deliver_due. A85)
+            r = meta.get("vm") or {}
+            return "vmr_" + r.get("key", "none"), {}, {"who": r.get("who", "")}
         if kind in ("bind_stay", "bind_fun"):    # 行かないでほしい / 楽しんできて (結果は読んだときに決まっている. engine._deliver_due. A77)
             r = meta.get("bd") or {}
             return "bd_" + r.get("key", "late"), {}, {k: r.get(k, "") for k in ("who", "did", "when")}
@@ -737,6 +746,8 @@ class Chat:
             return app.quarrel.line(char, "cold", phone=True)
         if key.startswith("rv_"):                # お伺いへの返事: 会って伝えたときと同じセリフを 📱 で (A75)
             return "📱『%s』" % app.rivalview.line(char, "rv." + key[3:], extra)
+        if key.startswith("vmr_"):               # 来客のことへの答え: 会って聞いたときと同じセリフを 📱 で (A85)
+            return "📱『%s』" % app.visitmark.line(char, "vm." + key[4:], "", (extra or {}).get("who", ""))
         if key.startswith("bd_"):                # 行かないでほしい / 楽しんできて への返事: 会って言ったときと同じセリフを 📱 で (A77)
             return "📱『%s』" % app.bind.line(char, "bind." + key[3:], extra)
         if key.startswith("moving."):            # 引っ越し・家の場所 (core/moving.py): 会って話すのと同じセリフを 📱 で
@@ -790,6 +801,7 @@ class Chat:
         where_ok = not app.bonds.together(cid) and bool(app.appoint.where_target(cid))     # 待ち合わせの前後だけ「今どこ？」
         home_ok = not app.bonds.together(cid) and app.moving.can_ask(cid)                  # 家の場所を知らないときだけ (S47)
         bind_ok = not app.bonds.together(cid) and app.bind.open_any(app.chars[cid], st, time.time())     # 交友の予定を前もって言われたときだけ (A77)
+        vm_ok = not app.bonds.together(cid) and app.visitmark.q_open(app.chars[cid], st, time.time())    # 相手の家の来客のことがあるときだけ (A85)
         return {"id": cid, "name": app.chars[cid].get("name", ""), "face": self.face(cid), "items": self.with_photos(cid, d["items"][-200:]),
                 "seen_t": d["seen_t"], "waiting": bool(st.get("msg_pending")), "together": app.bonds.together(cid),
                 "promise": st.get("date_promise", 0) if st.get("date_promise", 0) > time.time() else 0,
@@ -800,7 +812,8 @@ class Chat:
                 "kinds": [{"id": k, "label": v[0], "icon": v[1]} for k, v in KINDS.items()],
                 "groups": ([rg] if rg else []) + [{"id": g, "icon": ic, "label": lb, "kinds": [k for k in ks if (k != "late" or late_ok) and (k != "where_appoint" or where_ok)
                                                                                                 and (k != "ask_home" or home_ok)
-                                                                                                and (k not in ("bind_stay", "bind_fun") or bind_ok)]}
+                                                                                                and (k not in ("bind_stay", "bind_fun") or bind_ok)
+                                                                                                and (k not in VM_KINDS or vm_ok)]}
                                                   for g, ic, lb, ks in GROUPS],
                 "late_ok": late_ok,
                 "react": {"t": tg["t"]} if rg else None,     # 返していない相手のメッセージ (「返す」のまとまりを出す)

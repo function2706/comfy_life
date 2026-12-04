@@ -194,7 +194,10 @@ def main():
         setrel(A, X, 70)
         setrel(X, A, 70)
         xs = make()
-        x = xs[0]
+        x = next(y for y in xs if not y.get("home") and not y.get("at"))     # 外で会う予定 (家で会う予定は外で見かけない. A85)
+        xh = next((y for y in xs if y.get("home") or y.get("at")), None)
+        if xh is not None:
+            assert C.spot_here(clo, slo, xh["place"], xh["t0"] + 60) is None, "家で会っている二人は外で見かけない"
         nm = app.chars[hi]["name"]
         assert C.who_word(clo, slo, x) == nm, "断る理由に相手の名前"
         assert C.learn(clo, slo, x["pid"], "decline", now) is None, "約束があると聞いただけでは仲は分からない"

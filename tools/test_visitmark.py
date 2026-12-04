@@ -176,10 +176,15 @@ def main():
         sa["told_plan"] = {}
 
         # ---- 6. 黙って抱えた跡は, あとで聞く (一度だけ)
-        say0 = vm_mod.SAY_P
+        say0, find0 = vm_mod.SAY_P, vm_mod.FIND
         vm_mod.SAY_P = -5
-        fresh()
-        assert V.look(ha, sa, t + 3600) is None and sa.get("vm_q"), "黙って抱える"
+        vm_mod.FIND = 50.0          # 見つけるのは確実に (ここで確かめるのは黙って抱えるほう. 見つける見込みは 1. で)
+        for i in range(30):         # 口に出す見込みには下限 0.15 がある (SAY_P を下げても 0 にならない): 抱えるまで引き直す
+            fresh()
+            if V.look(ha, sa, t + 3600) is None:
+                break
+        assert sa.get("vm_q"), "黙って抱える"
+        vm_mod.FIND = find0
         cf = app.circle.confide(ha, sa, t + 2 * 3600)
         assert cf and cf[0] == "trace" and cf[1], cf
         assert app.circle.confide(ha, sa, t + 3 * 3600) is None, "一度だけ"
