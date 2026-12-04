@@ -409,7 +409,9 @@ button.tile:disabled { cursor: default; }
 .mj4-callbtn { display: inline-flex; align-items: center; gap: 4px; }
 .mj4-calltiles { --rw: 18px; display: inline-flex; gap: 1px; }
 .mj4-calltiles .tile.small { --tw: var(--rw); }
-.mj4-callout { font-weight: 700; color: var(--accent2); font-size: 15px; }
+/* 鳴き・和了の吹き出し (その人の席の真ん中に重ねる四角) */
+.mj4-seat { position: relative; }
+.mj4-bubble { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 5; pointer-events: none; padding: 4px 14px; border: 2px solid var(--accent2); border-radius: 6px; background: var(--panel3); color: var(--accent2); font-weight: 700; font-size: 18px; letter-spacing: 2px; white-space: nowrap; box-shadow: 0 2px 8px rgba(0, 0, 0, .45); }
 .mj4-dora { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; justify-content: center; }
 .mj4-rules { text-align: center; margin: -4px 0 4px; }
 .mj4-win + .mj4-win { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--line); }

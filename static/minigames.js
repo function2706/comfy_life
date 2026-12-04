@@ -438,10 +438,10 @@ function riverEl(tiles, hl, cls, yoko) {
 }
 
 /* 4 人麻雀の捨て牌・鳴きを一人ずつ見せる. サーバは操作 1 回ぶんをまとめて進め, その順を steps で返す
-   (打牌 {s, t, r: リーチ} / 鳴き {s, call, frm, ti: 鳴かれた牌の番号} / 槓 {s, call: ankan・kakan, k}).
+   (打牌 {s, t, r: リーチ} / 鳴き {s, call, frm, ti: 鳴かれた牌の番号} / 槓 {s, call: ankan・kakan, k} / 和了 {s, win: ron・tsumo}).
    画面はそれを間隔をあけて 1 つずつ出す (自分のものはすぐ). 間隔はゲーム画面で選び, この端末に覚える */
 const MJ4_SPEEDS = [[0, 'なし'], [300, '速い'], [700, 'ふつう'], [1200, 'ゆっくり']];
-const MJ4_CALL = { pon: 'ポン', chi: 'チー', minkan: 'カン', ankan: 'カン', kakan: 'カン' };
+const MJ4_CALL = { pon: 'ポン', chi: 'チー', minkan: 'カン', ankan: 'カン', kakan: 'カン', ron: 'ロン', tsumo: 'ツモ' };
 function mj4Speed() {
   if (S.mj4Speed == null) {
     let v = 700;
@@ -475,6 +475,13 @@ function mj4Anim(m) {
       if (st.frm != null) untake.add(`${st.frm}:${st.ti}`);
     }
   }
+  // 吹き出し: 見せた鳴き・和了をその人の席に. 鳴きはその人の次の打牌が見えたら消える. 和了は結果を見ている間ずっと
+  const bubble = Array(n).fill('');
+  for (let k = 0; k < A.shown; k++) {
+    const st = steps[k];
+    if (st.t != null) bubble[st.s] = '';
+    else if (st.call || st.win) bubble[st.s] = MJ4_CALL[st.call || st.win];
+  }
   let lastSeat = null, callout = '';
   for (let k = A.shown - 1; k >= 0; k--) {
     if (steps[k].t != null) { lastSeat = steps[k].s; break; }
@@ -482,7 +489,7 @@ function mj4Anim(m) {
   if (!steps.length && m.last && m.last.t != null && !m.last.kan) lastSeat = m.last.who;
   const lastShown = A.shown > 0 ? steps[A.shown - 1] : null;
   if (lastShown && lastShown.call && lastShown.s !== 0) callout = `${m.seats[lastShown.s].name} ${MJ4_CALL[lastShown.call]}`;
-  return { pending: A.shown < steps.length, hide, riichiHide, meldHide, untake, lastSeat, callout };
+  return { pending: A.shown < steps.length, hide, riichiHide, meldHide, untake, lastSeat, callout, bubble };
 }
 /* 自動和了・ツモ切り・鳴きなし (見せ終えてから. 同じ場面で二度は送らない) */
 function mj4Auto(m) {
@@ -558,6 +565,7 @@ function renderMahjong4(cur) {
   const tag = (s, i) => h('div', { class: 'mj4-tag' + (s.dealer ? ' dealer' : '') },
     h('b', {}, `${s.wind} ${s.name}`), h('span', { class: 'muted small' }, ` ${s.points.toLocaleString()}`),
     s.riichi && !an.riichiHide[i] ? h('span', { class: 'riichi-badge' }, 'リーチ') : '');
+  const bubbleEl = (i) => (an.bubble[i] ? h('div', { class: 'mj4-bubble' }, an.bubble[i]) : '');
   const other = (pos) => {
     const i = seatIdx(pos);
     if (i < 0) return h('div', { class: 'mj4-seat ' + pos });
@@ -566,9 +574,9 @@ function renderMahjong4(cur) {
     const area = h('div', { class: 'ohand' }, Array.from({ length: s.count }, () => tileBack(true)),
       melds(i).length ? h('span', { class: 'gap' }) : '', melds(i));
     const wrap = h('div', { class: 'ohand-wrap ' + pos }, area);
-    if (pos === 'top') return h('div', { class: 'mj4-seat top' }, tag(s, i), wrap, river(i, 'top'));
+    if (pos === 'top') return h('div', { class: 'mj4-seat top' }, tag(s, i), wrap, river(i, 'top'), bubbleEl(i));
     const vr = h('div', { class: 'vriver ' + pos }, river(i, 'side'));
-    return h('div', { class: 'mj4-seat ' + pos }, tag(s, i), h('div', { class: 'mj4-vside' }, pos === 'right' ? [vr, wrap] : [wrap, vr]));
+    return h('div', { class: 'mj4-seat ' + pos }, tag(s, i), h('div', { class: 'mj4-vside' }, pos === 'right' ? [vr, wrap] : [wrap, vr]), bubbleEl(i));
   };
   const btn = (label, body, primary) => h('button', { class: 'btn' + (primary ? ' primary' : ''), disabled: S.busy, onclick: () => act(body) }, label);
   const tilesBtn = (label, tiles, body) => h('button', { class: 'btn mj4-callbtn', disabled: S.busy, onclick: () => act(body) },
@@ -603,10 +611,9 @@ function renderMahjong4(cur) {
   const center = h('div', { class: 'mj4-center' },
     h('div', {}, h('b', {}, m.round)),
     h('div', { class: 'muted small' }, `残り ${m.wall} 枚` + (m.sticks ? `・供託 ${m.sticks}` : '')),
-    h('div', { class: 'mj4-dora' }, h('span', { class: 'sc-who' }, 'ドラ表示 '), (m.dora || []).map((t) => tileEl(t, { small: true }))),
-    an.callout && an.pending ? h('div', { class: 'mj4-callout' }, an.callout) : '');
+    h('div', { class: 'mj4-dora' }, h('span', { class: 'sc-who' }, 'ドラ表示 '), (m.dora || []).map((t) => tileEl(t, { small: true }))));
   const board = h('div', { class: 'mj4-grid' }, other('top'), other('left'), center, other('right'),
-    h('div', { class: 'mj4-seat bottom' }, river(0)));
+    h('div', { class: 'mj4-seat bottom' }, river(0), bubbleEl(0)));
   const myMelds = melds(0);
   return h('div', { class: 'board mj mj4' + (m.mode === 'video' ? ' tv-frame' : '') },
     boardHead(cur, h('span', { class: 'muted small' }, `${m.length}・${m.mode === 'video' ? 'ゲーム機' : '卓'}`)),

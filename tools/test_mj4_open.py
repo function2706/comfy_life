@@ -1,9 +1,11 @@
-"""4 人麻雀: 荒牌流局で聴牌した相手の手が開かれる (画面に渡す _mj4_view の result.open).
+"""4 人麻雀: 荒牌流局で聴牌した相手の手が開かれる (画面に渡す _mj4_view の result.open) と,
+吹き出し (画面がその人の席に「ロン」「ツモ」を出す) の元になる和了の順 (steps の {s, win}).
 
 - 聴牌した相手だけ, 名前・手牌・鳴きが入る. ノーテンの相手とあなたは入らない (あなたの手は元から見えている).
 - 鳴いた相手の聴牌も, 鳴きの面子ごと開く.
 - 誰も聴牌していなければ空. 途中流局では開かない (open が無い).
 - 開き直し (game を JSON で書き戻して読み直す) でも同じものが出る.
+- 和了の順: ツモは和了った人の {win: tsumo}, ダブロンは打牌のあとに和了った人ごとの {win: ron} (上家取りの順).
 見込み: 数秒.
 
     python tools/run_test.py --limit 60 tools/test_mj4_open.py
@@ -17,7 +19,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 from core import games, mj4, table as T  # noqa: E402
-from test_table import AI, JUNK, TENPAI_9M, fixed_hand  # noqa: E402
+from test_table import AI, HAKU_9M, JUNK, TENPAI_9M, fixed_hand  # noqa: E402
 
 
 def view(m):
@@ -65,6 +67,27 @@ def main():
     m["result"]["how"] = "途中流局"
     assert "open" not in view(m)["result"]
     print("途中流局では開かない: OK")
+
+    # ツモ: あなたが 9m を引いて和了る → 最後の順が {s: 0, win: tsumo}
+    m = mj4.new_match(4, "tonpu", random.Random(2))
+    m["dealer"] = m["first"] = 0
+    fixed_hand(m, [TENPAI_9M, JUNK, JUNK, JUNK], [8] + [16] * 20)
+    mj4.run(m, AI)
+    mj4.begin_steps(m)
+    mj4.player_tsumo(m)
+    assert m["result"]["how"] == "ツモ" and m["steps"][-1] == {"s": 0, "win": "tsumo"}, m["steps"]
+    # ダブロン: あなたの 9m に席 1 と席 3 → 打牌, 席 1 のロン, 席 3 のロンの順
+    m = mj4.new_match(4, "tonpu", random.Random(1))
+    m["dealer"] = m["first"] = 0
+    fixed_hand(m, [JUNK[:12] + [33], HAKU_9M, JUNK, sorted([31, 31, 31, 1, 2, 3, 4, 5, 6, 19, 20, 21, 8])], [8] + [16] * 20)
+    mj4.run(m, AI)
+    mj4.begin_steps(m)
+    mj4.player_discard(m, 8)
+    mj4.run(m, AI)
+    st = m["steps"]
+    assert st[-3:] == [{"s": 0, "t": 8, "r": False}, {"s": 1, "win": "ron"}, {"s": 3, "win": "ron"}], st
+    assert view(m)["steps"][-2:] == st[-2:]                      # 画面にもそのまま渡る
+    print("和了の順 (ツモ・ダブロン): OK")
     print("ALL OK")
 
 

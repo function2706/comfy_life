@@ -473,6 +473,8 @@ def _win_entry(m, seat, frm, res, win):
 def _settle(m, wins):
     """和了の精算 (ダブロン・包・本場・供託). wins: [_win_entry]. 上家取り = 並びの最初."""
     n, dealer = m["n"], m["dealer"]
+    for w in wins:                                   # 画面がその人の所に「ロン」「ツモ」の吹き出しを出す
+        _step(m, s=w["winner"], win="tsumo" if w["from"] is None else "ron")
     moved = [0] * n
     for i, w in enumerate(wins):
         seat, frm, pay = w["winner"], w["from"], w["pay"]
