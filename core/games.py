@@ -1016,6 +1016,7 @@ class Games:
         m = MJ4.new_match(len(tbl["seats"]), tbl.get("length", "tonpu"))
         MJ4.start_hand(m, int(g.get("live_wall", 70)))
         game["mj4"] = m
+        MJ4.begin_steps(m)
         self._mj4_run(cid, char, st, g, game)
         return None
 
@@ -1092,6 +1093,7 @@ class Games:
         act = payload.get("act")
         game.pop("_entry", None)
         game.pop("_job", None)
+        MJ4.begin_steps(m)
         if act == "next":
             if m["phase"] != "hand_end":
                 raise ValueError("まだ局の途中です")
@@ -1136,7 +1138,8 @@ class Games:
                "length": MJ4.LENGTH[m["length"]][0], "honba": m["honba"], "sticks": m["sticks"], "dora": m["dora"],
                "wall": len(m["wall"]), "seats": seats, "last": m.get("last"), "can_tsumo": bool(m.get("can_tsumo")),
                "riichi_tiles": m.get("riichi_tiles") or [], "can_ron": m["phase"] == "p_ron", "over": game.get("over"),
-               "mode": tbl.get("mode"), "furiten": bool(m.get("skip") or m.get("skip_perm"))}
+               "mode": tbl.get("mode"), "furiten": bool(m.get("skip") or m.get("skip_perm")),
+               "steps": m.get("steps") or [], "step_id": m.get("step_id", 0)}
         if res:
             r = dict(res)
             if r.get("winner") is not None:

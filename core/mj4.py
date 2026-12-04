@@ -139,12 +139,21 @@ def _discard(m, seat, t):
     m["drawn"][seat] = None
     m["river"][seat].append(t)
     m["last"] = {"who": seat, "t": t}
+    m.setdefault("steps", []).append([seat, t, False])
+
+
+def begin_steps(m):
+    """操作 1 回ぶんの捨て牌の順 (画面が一人ずつ見せる) を始める. step_id は画面が見せ終えたかの目印."""
+    m["steps"] = []
+    m["step_id"] = m.get("step_id", 0) + 1
 
 
 def _declare_riichi(m, seat):
     m["riichi"][seat] = True
     m["points"][seat] -= RIICHI_COST
     m["sticks"] += 1
+    if m.get("steps") and m["steps"][-1][0] == seat:
+        m["steps"][-1][2] = True                  # リーチの宣言牌
     _ev(m, type="riichi", seat=seat)
 
 
