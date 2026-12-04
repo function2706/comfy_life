@@ -15,6 +15,8 @@ function renderGames() {
   const box = $('#tab-games');
   const cur = gv.current;
   if (!cur) {
+    if (S.frA && S.frA.timer) clearTimeout(S.frA.timer);
+    S.frA = null;                                    // 一覧を見た: 次に始めたゲームの最初の並び (相手が先手) から見せる
     box.replaceChildren(
       S.gameResult ? h('div', { class: 'hint-bubble' }, S.gameResult) : '',
       forfeitPanel(gv),
@@ -31,11 +33,10 @@ function renderGames() {
   }
   if (cur.kind === 'mahjong') { box.replaceChildren(boutBar(cur), renderMahjong(cur)); return; }
   if (cur.kind === 'mahjong4') { box.replaceChildren(boutBar(cur), renderMahjong4(cur)); return; }
-  if (['connect4', 'hex', 'reversi'].includes(cur.kind)) { box.replaceChildren(boutBar(cur), renderBoard(cur)); return; }
-  if (cur.kind === 'yacht') { box.replaceChildren(boutBar(cur), renderYacht(cur)); return; }
+  if (FRAME_KINDS.includes(cur.kind)) { box.replaceChildren(boutBar(cur), renderFramed(cur)); return; }
   if (cur.kind === 'numeron') { box.replaceChildren(boutBar(cur), renderNumeron(cur)); return; }
   if (cur.kind === 'speed') { box.replaceChildren(boutBar(cur), renderSpeed(cur)); spPoll(); return; }
-  if (cur.cards) { box.replaceChildren(boutBar(cur), renderCardGame(cur)); return; }
+
   const name = S.view.name;
   let score;
   if (cur.kind === 'yakyuken' && cur.strip) {
@@ -68,6 +69,62 @@ function renderGames() {
     S.gameHint ? h('div', { class: 'hint-bubble' }, '💭 ' + S.gameHint) : '',
     h('div', { class: 'prompt-q' }, q),
     btns));
+}
+
+/* ---- 相手の手を一手ずつ見せる (core/games.py の FRAME_KINDS・_snap).
+   サーバは操作 1 回の間の途中の盤面 (frames: [{v, cap, w}]) を返す. 画面はそれを「相手の手の間隔」× w ずつ順に出し,
+   出し終えてから今の盤面にする. 見せている間は操作できず, 相手の一言 (gameHint) も見せ終えてから.
+   開き直した直後 (S.frA が undefined) の並びは見せ直さない. 一覧から始めたとき (null) と, 遊んでいる間の新しい並びは見せる */
+const FRAME_KINDS = ['connect4', 'hex', 'reversi', 'yacht', 'koikoi', 'poker', 'blackjack', 'concentration', 'oldmaid', 'doubt'];
+function frameNow(cur) {
+  const fr = cur.frames || [];
+  const key = `${cur.id}|${cur.frame_id}`;
+  let R = S.frA;
+  if (!R || R.key !== key) {
+    if (R && R.timer) clearTimeout(R.timer);
+    S.frA = R = { key, i: R === undefined || mj4Speed() === 0 ? fr.length : 0, timer: null };
+  }
+  if (mj4Speed() === 0) R.i = fr.length;
+  if (R.i >= fr.length) return null;
+  if (!R.timer) {
+    R.timer = setTimeout(() => { R.timer = null; if (S.frA === R) { R.i++; renderGames(); } }, Math.round(mj4Speed() * (fr[R.i].w || 1)));
+  }
+  return fr[R.i];
+}
+function renderFramed(cur) {
+  const fr = frameNow(cur);
+  const slot = cur.kind === 'yacht' ? 'yacht' : ['connect4', 'hex', 'reversi'].includes(cur.kind) ? 'board' : 'cards';
+  const view = fr ? Object.assign({}, cur, { [slot]: fr.v }) : cur;
+  const busy0 = S.busy, hint0 = S.gameHint;
+  if (fr) { S.busy = true; S.gameHint = null; }         // 見せている間は押せない・一言はあとで
+  let el;
+  try {
+    el = cur.kind === 'yacht' ? renderYacht(view) : slot === 'board' ? renderBoard(view) : renderCardGame(view);
+  } finally { S.busy = busy0; S.gameHint = hint0; }
+  if (fr) {
+    const R = S.frA, left = (cur.frames || []).length - R.i;
+    const cap = h('div', { class: 'rp-cap' }, h('span', {}, fr.cap || '…'),
+      h('button', { class: 'btn small ghost', title: '相手の手を最後まで飛ばす', onclick: () => {
+        if (R.timer) clearTimeout(R.timer);
+        R.timer = null;
+        R.i = (cur.frames || []).length;
+        renderGames();
+      } }, left > 1 ? `飛ばす（あと ${left}）` : '飛ばす'));
+    const hd = el.querySelector('.board-head');
+    if (hd) hd.after(cap); else el.prepend(cap);
+  }
+  el.append(h('div', { class: 'mj4-opts' }, speedPick('相手の手の間隔')));
+  return el;
+}
+/* 相手の手の間隔 (4 人麻雀の捨てる間隔と同じ値. この端末に覚える) */
+function speedPick(label) {
+  const speed = mj4Speed();
+  return h('span', { class: 'mj4-speed' }, h('span', { class: 'muted small' }, label),
+    MJ4_SPEEDS.map(([v, l]) => h('button', { class: 'btn small' + (speed === v ? ' primary' : ''), onclick: () => {
+      S.mj4Speed = v;
+      try { localStorage.setItem('mj4Speed', String(v)); } catch (e) { /* 覚えられない端末 */ }
+      renderGames();
+    } }, l)));
 }
 
 /* ---- 卓のゲーム (3 人以上. S22 / S23): 東風戦 / 半荘・CPU の強さ (家のゲーム機)・場代 (店) */
@@ -289,8 +346,29 @@ function tileEl(t, o = {}) {
 }
 const tileBack = (small) => h('div', { class: 'tile back' + (small ? ' small' : '') });     // 裏は今の色のまま (絵の裏は赤が強いので)
 
+/* 2 人麻雀: 相手の打牌は, あなたの打牌から「捨てる間隔」だけあけて出す (サーバは 1 回の操作で相手の打牌まで進める).
+   出すまでは, 相手の新しい捨て牌・あなたのツモ牌・操作を出さない. 新しい局と開き直した直後はすぐ出す */
+function mj2Anim(m) {
+  const n = ((m.river || {}).a || []).length;
+  let A = S.mj2A;
+  if (!A || A.key !== m.hand_no) {
+    if (A && A.timer) clearTimeout(A.timer);
+    S.mj2A = { key: m.hand_no, seen: n, timer: null };
+    return 0;
+  }
+  if (n < A.seen || mj4Speed() === 0) A.seen = n;
+  if (n > A.seen) {
+    if (!A.timer) A.timer = setTimeout(() => { A.timer = null; if (S.mj2A === A) { A.seen = n; renderGames(); } }, mj4Speed());
+    return n - A.seen;
+  }
+  return 0;
+}
 function renderMahjong(cur) {
-  const m = cur.mj, me = S.view.name;
+  const m0 = cur.mj, me = S.view.name;
+  const hide = mj2Anim(m0);
+  const m = hide ? Object.assign({}, m0, { river: Object.assign({}, m0.river, { a: m0.river.a.slice(0, m0.river.a.length - hide) }),
+    drawn: null, can_tsumo: false, phase: 'a_turn', last: null,
+    riichi: Object.assign({}, m0.riichi, { a: m0.riichi.a && (m0.riichi_at || {}).a != null && m0.riichi_at.a < m0.river.a.length - hide }) }) : m0;
   const turn = m.phase === 'p_turn' && !S.busy;
   const riichiMode = S.mjRiichi && turn && m.riichi_tiles.length;
   const discard = (t) => {
@@ -330,7 +408,7 @@ function renderMahjong(cur) {
       m.can_tsumo ? h('button', { class: 'btn primary', disabled: S.busy, onclick: () => gameAct('/api/game/move', { act: 'tsumo' }) }, 'ツモ！') : '',
       !m.riichi.p && m.riichi_tiles.length ? h('button', { class: 'btn' + (riichiMode ? ' primary' : ''), disabled: !turn,
         onclick: () => { S.mjRiichi = !S.mjRiichi; renderGames(); } }, riichiMode ? 'リーチ：切る牌を選ぶ（取消）' : 'リーチ') : '',
-      h('span', { class: 'muted small' }, m.riichi.p ? 'リーチ中（和了れる牌が来たらツモ）' : turn ? '切る牌を選んでください' : '…'));
+      h('span', { class: 'muted small' }, hide ? `${me}の番…` : m.riichi.p ? 'リーチ中（和了れる牌が来たらツモ）' : turn ? '切る牌を選んでください' : '…'));
   }
   return h('div', { class: 'board mj' },
     boardHead(cur, h('span', { class: 'muted small' }, `第${m.hand_no}局・親：${m.dealer === 'p' ? 'あなた' : me}`)),
@@ -343,8 +421,9 @@ function renderMahjong(cur) {
     h('div', { class: 'mj-row' }, h('span', { class: 'sc-who' }, 'あなた'), m.riichi.p ? h('span', { class: 'riichi-badge' }, 'リーチ') : ''),
     h('div', { class: 'hand' }, m.hand.map((t) => handTile(t, false)), m.drawn != null ? h('span', { class: 'gap' }) : '',
       m.drawn != null ? handTile(m.drawn, true) : ''),
-    S.gameHint ? h('div', { class: 'hint-bubble', style: 'margin-top:10px' }, '💭 ' + S.gameHint) : '',
-    h('div', { style: 'margin-top:10px' }, controls));
+    S.gameHint && !hide ? h('div', { class: 'hint-bubble', style: 'margin-top:10px' }, '💭 ' + S.gameHint) : '',
+    h('div', { style: 'margin-top:10px' }, controls),
+    h('div', { class: 'mj4-opts' }, speedPick('相手の手の間隔')));
 }
 
 /* 捨て牌: 1 行 6 枚で左詰め. 3 行目は最後まで続ける. hl: 光らせる牌の番号. yoko: リーチの宣言牌の番号 (横にする) */
@@ -572,17 +651,11 @@ function mj4Result(m) {
 function mj4Opts() {
   const toggle = (on, label, title, set) => h('button', { class: 'btn small' + (on ? ' primary' : ''), title, 'aria-pressed': on ? 'true' : 'false',
     onclick: () => { set(!on); renderGames(); } }, label);
-  const speed = mj4Speed();
   return h('div', { class: 'mj4-opts' },
     toggle(!!S.mjAutoWin, '自動和了', '和了れるときは聞かずにツモ・ロンする', (v) => { S.mjAutoWin = v; }),
     toggle(!!S.mjNoCall, '鳴きなし', 'ポン・チー・カンを聞かずに見送る（ロンは聞く）', (v) => { S.mjNoCall = v; }),
     toggle(!!S.mjTsumogiri, 'ツモ切り', 'ツモった牌をそのまま切る（和了れるときは止まる）', (v) => { S.mjTsumogiri = v; S.mjRiichi = false; }),
-    h('span', { class: 'mj4-speed' }, h('span', { class: 'muted small' }, '捨てる間隔'),
-      MJ4_SPEEDS.map(([v, l]) => h('button', { class: 'btn small' + (speed === v ? ' primary' : ''), onclick: () => {
-        S.mj4Speed = v;
-        try { localStorage.setItem('mj4Speed', String(v)); } catch (e) { /* 覚えられない端末 */ }
-        renderGames();
-      } }, l))));
+    speedPick('捨てる間隔'));
 }
 
 /* ---- 盤面ゲーム */
@@ -595,8 +668,13 @@ function renderBoard(cur) {
     legend = h('div', { class: 'legend' }, h('i', { class: 'disc me' }), 'あなた　', h('i', { class: 'disc her' }), name,
       h('span', { style: 'margin-left:auto' }, '▼ の列に上から落とす'));
     const full = (c) => b.cells[(b.h - 1) * b.w + c] !== 0;
-    const fresh = S.c4Seen !== JSON.stringify(b.last);   // 新しく置かれたコマだけ落下アニメーション
-    S.c4Seen = JSON.stringify(b.last);
+    // 前に描いたときに無かったコマだけ落とす (描き直しでは落とさない. 新しい対局で数が減ったら前の盤は忘れる)
+    let prev = S.c4Prev;
+    if (prev && (prev.length !== b.cells.length || prev.filter(Boolean).length > b.cells.filter(Boolean).length)) prev = null;
+    S.c4Prev = b.cells.slice();
+    const newCells = b.cells.map((v, i) => (v && (!prev || !prev[i]) ? i : -1)).filter((i) => i >= 0)
+      .sort((x, y) => b.last.indexOf(x) - b.last.indexOf(y));
+    const fresh = !!prev;
     // 投入口: マウスを乗せた列の上に, これから落とすコマを浮かべる
     const slots = Array.from({ length: b.w }, (_, c) => h('button', {
       class: 'c4-slot', disabled: !can || full(c), title: `${c + 1}列目に落とす`, onclick: () => move({ col: c }),
@@ -606,12 +684,12 @@ function renderBoard(cur) {
       for (let c = 0; c < b.w; c++) {
         const i = r * b.w + c, v = b.cells[i];
         const order = b.last.indexOf(i);
-        const drop = fresh && order >= 0;
+        const drop = fresh && newCells.includes(i);
         cells.push(h('button', { class: 'c4-cell', disabled: !can || full(c), onclick: () => move({ col: c }),
           onmouseenter: () => slots[c].classList.add('hover'), onmouseleave: () => slots[c].classList.remove('hover') },
         v ? h('i', {
           class: `disc ${v === 1 ? 'me' : 'her'}${order >= 0 ? ' last' : ''}${(b.line || []).includes(i) ? ' win' : ''}${drop ? ' drop' : ''}`,
-          style: drop ? `--fall:${b.h - r};animation-delay:${order * 0.45}s` : null,
+          style: drop ? `--fall:${b.h - r};animation-delay:${newCells.indexOf(i) * 0.45}s` : null,
         }) : ''));
       }
     }
@@ -630,7 +708,8 @@ function renderBoard(cur) {
   }
   const res = b.over ? h('div', { class: 'hint-bubble', style: 'text-align:center' },
     { win: '🎉 あなたの勝ち！', lose: '😵 あなたの負け…', draw: '🤝 引き分け' }[b.over]) : '';
-  return h('div', { class: 'board' }, boardHead(cur), legend, res,
+  const turn = !b.over && !S.busy ? h('div', { class: 'turn-line' }, 'あなたの番') : '';
+  return h('div', { class: 'board' }, boardHead(cur), legend, res, turn,
     S.gameHint && !b.over ? h('div', { class: 'hint-bubble' }, '💭 ' + S.gameHint) : '', grid);
 }
 
@@ -660,9 +739,10 @@ function renderNumeron(cur) {
 }
 
 /* ---- スピード: 二人で同時に出す. キャラの動きはサーバの時刻で進むので, 0.3 秒ごとに様子を問い合わせる (spPoll).
-   場札をクリックすると出せる台札へ, ドラッグすると離したところの台札へ. 出すのも問い合わせも, 盤だけを描き直す (gameAct は使わない).
-   描き直すのは, 見た目が変わったときだけ (spKey). 場札を押さえている間 (クリック・ドラッグの途中) は描き直さず, 離してから
-   (以前は問い合わせのたびに盤を作り直していたので, 押してから離すまでの間に作り直されると, その手が消えていた. F10).
+   場札は押した瞬間に出す (pointerdown. 離すのを待たないので, 押している間に描き直されても手が消えない):
+   出せる台札が 1 つならそこへ, 2 つなら札を選んだ状態にして, 出す台札を押す. キーボードは 1〜4 で場札, ← → で台札.
+   (以前はドラッグで台札へ運んだが, 狙いが外れやすくまともに遊べなかった. 12/05 ユーザー「クリックで移すか、無理なら廃止」)
+   出すのも問い合わせも, 盤だけを描き直す (gameAct は使わない). 描き直すのは見た目が変わったときだけ (spKey).
    問い合わせの返事を待っている間に出した手は, 捨てずに返事のあとで送る (spQueue) */
 function spPoll() {
   if (S.spTimer) return;
@@ -681,10 +761,44 @@ function spKey(v) {
     Math.ceil(v.speed_in || 0), Math.ceil(v.start_in || 0), v.flip_ago != null && v.flip_ago < 1.6, S.gameHint || '']);
 }
 function spDraw() {
-  if (S.spHold) { S.spDirty = true; return; }          // 場札を押さえている途中: 離してから
-  S.spDirty = false;
   renderGames();
 }
+const SP_RANKS = 'A23456789TJQK';
+function spFits(c, top) {
+  if (!c || !top) return false;
+  const d = Math.abs(SP_RANKS.indexOf(c[0]) - SP_RANKS.indexOf(top[0]));
+  return d === 1 || d === 12;
+}
+/* 場札 i を押した: 出せる台札が 1 つならそこへ, 2 つなら選んだ状態に (もう一度押すと左の台札へ) */
+function spPress(i) {
+  const cur = S.view.games.current, v = cur && cur.speed;
+  if (!v || v.over || v.start_in > 0) return;
+  const c = v.mine[i];
+  if (!c) return;
+  const piles = v.center.map((t, j) => (spFits(c, t) ? j : -1)).filter((j) => j >= 0);
+  if (!piles.length) { S.spSel = null; S.spMiss = { i, t: Date.now() }; spDraw(); return; }
+  if (piles.length === 1 || (S.spSel && S.spSel.i === i && S.spSel.c === c)) {
+    S.spSel = null;
+    spSend({ act: 'play', i, j: piles[0] });
+    return;
+  }
+  S.spSel = { i, c };
+  spDraw();
+}
+function spPile(j) {
+  const cur = S.view.games.current, v = cur && cur.speed, sel = S.spSel;
+  if (!v || !sel || v.mine[sel.i] !== sel.c) { S.spSel = null; spDraw(); return; }
+  S.spSel = null;
+  if (!spFits(sel.c, v.center[j])) { S.spMiss = { i: sel.i, t: Date.now() }; spDraw(); return; }
+  spSend({ act: 'play', i: sel.i, j });
+}
+function spKeys(ev) {
+  const cur = S.view && S.view.games && S.view.games.current;
+  if (!cur || cur.kind !== 'speed' || !document.querySelector('.sp-board')) return;
+  if (ev.target && /^(INPUT|TEXTAREA|SELECT)$/.test(ev.target.tagName)) return;
+  if (/^[1-4]$/.test(ev.key)) { ev.preventDefault(); spPress(+ev.key - 1); } else if (S.spSel && (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight')) { ev.preventDefault(); spPile(ev.key === 'ArrowLeft' ? 0 : 1); } else if (ev.key === 'Escape' && S.spSel) { S.spSel = null; spDraw(); }
+}
+if (typeof document !== 'undefined' && !window.__spKeys) { window.__spKeys = true; document.addEventListener('keydown', spKeys); }
 async function spSend(body) {
   if (S.spBusy) {                                   // 返事待ち: 出す手は覚えておいて, あとで送る (問い合わせは次の回で)
     if (body.act !== 'tick') S.spQueue = body;
@@ -722,16 +836,27 @@ function renderSpeed(cur) {
   const flipped = v.flip_ago != null && v.flip_ago < 1.6;          // 山から台札へ出した直後: 台札を光らせる
   const anim = flipped && S.spFlipAnim !== v.speeds;              // 札が降りてくる動きは, 出したときの 1 回だけ (描き直すたびに頭からやり直さない)
   if (anim) S.spFlipAnim = v.speeds;
+  const live = !v.over && !(v.start_in > 0);
+  let sel = S.spSel;
+  if (sel && (v.mine[sel.i] !== sel.c || !live)) sel = S.spSel = null;      // 札が入れ替わった・終わった: 選び直し
+  const miss = S.spMiss && Date.now() - S.spMiss.t < 500 ? S.spMiss.i : -1;
   const center = h('div', { class: 'sp-center' + (v.speed_in > 0 ? ' counting' : '') },
-    v.center.map((c, j) => h('div', { class: 'sp-pile' + (flipped ? ' flipped' : '') + (anim ? ' flip' : ''), 'data-j': j }, pcardEl(c),
+    v.center.map((c, j) => h('div', { class: 'sp-pile' + (flipped ? ' flipped' : '') + (anim ? ' flip' : '') + (sel && spFits(sel.c, c) ? ' target' : ''),
+      'data-j': j, onpointerdown: sel ? (ev) => { ev.preventDefault(); spPile(j); } : null }, pcardEl(c),
       flipped ? h('div', { class: 'sp-from' }, j === 0 ? 'あなたの山から' : `${name}の山から`) : '')),
     v.speed_in > 0 ? h('div', { class: 'sp-speed-count' }, h('div', {}, 'どちらも出せません'), h('b', {}, `スピード！まで ${Math.ceil(v.speed_in)}`)) : '');
   const mine = h('div', { class: 'sp-field' }, v.mine.map((c, i) => {
     const el = card(c);
-    if (c && !v.over) { el.dataset.i = i; el.classList.add('sp-mine'); }
+    if (c && live) {
+      el.classList.add('sp-mine');
+      if (v.center.some((t) => spFits(c, t))) el.classList.add('can');
+      if (sel && sel.i === i) el.classList.add('picked');
+      if (miss === i) el.classList.add('miss');
+      el.addEventListener('pointerdown', (ev) => { ev.preventDefault(); spPress(i); });
+      el.title = `${i + 1} キーでも出せる`;
+    }
     return el;
   }));
-  if (!v.over) spDrag(mine);
   const res = v.over ? h('div', { class: 'hint-bubble', style: 'text-align:center' }, v.over === 'win' ? '🎉 あなたの勝ち！' : '😵 あなたの負け…') : '';
   return h('div', { class: 'board sp-board' },
     boardHead(Object.assign({}, cur, { board: { over: v.over } }), h('span', { class: 'muted small' }, `スピード！ ${v.speeds} 回`)),
@@ -741,48 +866,10 @@ function renderSpeed(cur) {
     v.start_in > 0 ? h('div', { class: 'sp-count' }, `せーの… ${Math.ceil(v.start_in)}`) : center,
     mine,
     h('div', { class: 'sc-who' }, `あなた（残り ${v.left.p} 枚・山 ${v.my_stock}）`,
-      v.stuck && !v.over && !(v.start_in > 0) ? h('span', { class: 'muted small' }, '　出せる札がありません（どちらも出せなくなったら「スピード！」）') : ''));
+      v.stuck && live ? h('span', { class: 'muted small' }, '　出せる札がありません（どちらも出せなくなったら「スピード！」）')
+        : sel ? h('span', { class: 'muted small' }, '　どちらの台札に出す？（光っている台札を押す・← →）')
+          : live ? h('span', { class: 'muted small' }, '　光っている札を押すと出す（1〜4 キーでも）') : ''));
 }
-function spDrag(field) {
-  let st = null;
-  field.addEventListener('pointerdown', (ev) => {
-    const el = ev.target.closest('.sp-mine');
-    if (!el) return;
-    ev.preventDefault();
-    st = { el, i: +el.dataset.i, x: ev.clientX, y: ev.clientY, drag: false };
-    S.spHold = true;                                   // 離すまで描き直さない
-    field.setPointerCapture(ev.pointerId);
-  });
-  field.addEventListener('pointermove', (ev) => {
-    if (!st) return;
-    const dx = ev.clientX - st.x, dy = ev.clientY - st.y;
-    if (!st.drag && Math.hypot(dx, dy) < 6) return;
-    st.drag = true;
-    st.el.style.transform = `translate(${dx}px, ${dy}px)`;
-    st.el.style.zIndex = 5;
-  });
-  const end = (ev) => {
-    if (!st) return;
-    const s = st;
-    st = null;
-    S.spHold = false;
-    s.el.style.transform = '';
-    let mv = null;
-    if (ev.type === 'pointerup' && !s.drag) mv = { act: 'play', i: s.i };
-    else if (ev.type === 'pointerup') {
-      s.el.style.visibility = 'hidden';
-      const pile = document.elementFromPoint(ev.clientX, ev.clientY);
-      s.el.style.visibility = '';
-      const p = pile && pile.closest('.sp-pile');
-      if (p) mv = { act: 'play', i: s.i, j: +p.dataset.j };
-    }
-    if (mv) spSend(mv);
-    else if (S.spDirty) spDraw();                      // 押さえている間に来た変化を描く
-  };
-  field.addEventListener('pointerup', end);
-  field.addEventListener('pointercancel', end);
-}
-
 /* ---- ヨット */
 const PIPS = { 1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8] };
 function dieEl(v, o = {}) {
@@ -794,25 +881,29 @@ function dieEl(v, o = {}) {
 
 function renderYacht(cur) {
   const y = cur.yacht, name = S.view.name;
+  const herTurn = y.turn === 'her';
   const key = JSON.stringify([y.dice, y.rolls_left, y.round]);
-  if (S.ytKey !== key) {   // 出目が変わったらキープを引き継ぎ, 新しいターンなら解除
+  if (herTurn) {
+    S.ytKey = null;                       // 相手の番を見せ終えたら, あなたの番は新しいターンとして始める
+  } else if (S.ytKey !== key) {   // 出目が変わったらキープを引き継ぎ, 新しいターンなら解除
     S.ytHold = y.dice ? (y.hold || [false, false, false, false, false]).slice() : [false, false, false, false, false];
     S.ytAnimUntil = S.ytKey ? Date.now() + 400 : 0;   // 振った直後だけ転がす
     S.ytKey = key;
   }
   const rolling = Date.now() < (S.ytAnimUntil || 0);
   const myTurn = !S.busy && !y.over;
-  const dice = (y.dice || [0, 0, 0, 0, 0]).map((v, i) => dieEl(v, {
+  const dice = herTurn ? (y.dice || [0, 0, 0, 0, 0]).map((v, i) => dieEl(v, { held: y.hold && y.hold[i], roll: y.rolled && !(y.hold && y.hold[i]) }))
+    : (y.dice || [0, 0, 0, 0, 0]).map((v, i) => dieEl(v, {
     held: S.ytHold[i], roll: v && rolling && !S.ytHold[i],
     disabled: !myTurn || !y.dice || y.rolls_left === 0,
     title: y.dice ? (S.ytHold[i] ? 'キープ中（クリックで解除）' : 'クリックでキープ') : '',
     onclick: () => { S.ytHold[i] = !S.ytHold[i]; renderGames(); },
   }));
-  const her = y.her ? h('div', { class: 'yt-her' },
-    h('div', { class: 'sc-who' }, `${name}の番`),
-    h('div', { class: 'yt-steps' }, y.her.steps.map((s, k) => h('div', { class: 'yt-step' },
-      h('span', { class: 'muted small' }, `${k + 1}投目`), s.dice.map((v, i) => dieEl(v, { small: true, held: k > 0 && s.hold[i] }))))),
-    h('div', {}, `→ ${y.her.name} に `, h('b', {}, `${y.her.score}点`))) : '';
+  // 直前の相手の番 (見せ終えたあと): 最後の出目と入れた役を 1 行で
+  const last = y.her && y.her.steps.length ? y.her.steps[y.her.steps.length - 1].dice : null;
+  const her = y.her && !herTurn ? h('div', { class: 'yt-her' },
+    h('span', { class: 'muted small' }, `直前の${name}：`), last ? last.map((v) => dieEl(v, { small: true })) : '',
+    h('span', {}, ` → ${y.her.name} に `, h('b', {}, `${y.her.score}点`))) : '';
   const t = y.totals;
   const row = (c) => {
     const mine = y.sheet.p[c], hers = y.sheet.a[c];
@@ -821,7 +912,8 @@ function renderYacht(cur) {
       : pv !== undefined ? h('td', {}, h('button', { class: 'yt-pick' + (pv ? ' good' : ''), disabled: !myTurn,
         onclick: () => gameAct('/api/game/move', { act: 'score', cat: c }) }, pv))
         : h('td', { class: 'muted' }, '');
-    return h('tr', {}, h('th', {}, y.names[c]), cell, h('td', { class: hers !== undefined ? 'done' : '' }, hers ?? ''));
+    const fresh = (herTurn ? y.pick === c : y.her && y.her.cat === c && !y.over);
+    return h('tr', {}, h('th', {}, y.names[c]), cell, h('td', { class: (hers !== undefined ? 'done' : '') + (fresh ? ' yt-new' : '') }, hers ?? ''));
   };
   const upper = y.cats.slice(0, 6), lower = y.cats.slice(6);
   const table = h('table', { class: 'yt-sheet' },
@@ -837,8 +929,10 @@ function renderYacht(cur) {
     boardHead(Object.assign({}, cur, { board: { over: y.over } }), h('span', { class: 'muted small' }, `${Math.min(y.round, 12)} / 12 ラウンド`)),
     res, her,
     S.gameHint && !y.over ? h('div', { class: 'hint-bubble' }, '💭 ' + S.gameHint) : '',
-    y.over ? '' : h('div', { class: 'yt-dice' }, dice),
-    y.over ? '' : h('div', { class: 'row', style: 'justify-content:center;margin:8px 0 12px' },
+    y.over ? '' : h('div', { class: 'yt-tray' + (herTurn ? ' her' : '') },
+      h('div', { class: 'sc-who' }, herTurn ? `${name}の番（${y.throw || 1}投目）` : 'あなたの番'),
+      h('div', { class: 'yt-dice' }, dice)),
+    y.over || herTurn ? '' : h('div', { class: 'row', style: 'justify-content:center;margin:8px 0 12px' },
       h('button', { class: 'btn primary', disabled: !myTurn || y.rolls_left === 0,
         onclick: () => gameAct('/api/game/move', { act: 'roll', hold: S.ytHold }) },
       y.dice ? `振り直す（あと${y.rolls_left}回）` : 'サイコロを振る'),
@@ -849,11 +943,14 @@ function renderYacht(cur) {
 /* ---- トランプ・花札 */
 const SUIT_SYM = { S: '♠', H: '♥', D: '♦', C: '♣' };
 function pcardEl(c, o = {}) {
-  if (!c || c === '??' || o.back) return h('div', { class: 'pcard back' + (o.small ? ' small' : ''), onclick: o.onclick });
+  if (!c || c === '??' || o.back) {
+    return h(o.onclick ? 'button' : 'div', { class: 'pcard back' + (o.small ? ' small' : '') + (o.sel ? ' sel' : '') + (o.peek ? ' peek' : ''),
+      onclick: o.onclick, disabled: o.disabled, title: o.title || '' });
+  }
   const joker = c === 'XJ';
   const r = c[0] === 'T' ? '10' : c[0], s = c[1];
   return h(o.onclick ? 'button' : 'div', {
-    class: `pcard${joker ? ' joker' : ''}${'HD'.includes(s) && !joker ? ' red' : ''}${o.small ? ' small' : ''}${o.sel ? ' sel' : ''}${o.hl ? ' hl' : ''}${o.dim ? ' dim' : ''}${o.peek ? ' her-shown' : ''}`,
+    class: `pcard${joker ? ' joker' : ''}${'HD'.includes(s) && !joker ? ' red' : ''}${o.small ? ' small' : ''}${o.sel ? ' sel' : ''}${o.hl ? ' hl' : ''}${o.dim ? ' dim' : ''}${o.lift ? ' lift' : ''}`,
     onclick: o.onclick, disabled: o.disabled, title: o.title || '',
   }, joker ? [h('span', { class: 'pc-r' }, '🃏'), h('span', { class: 'pc-s' }, 'JOKER')]
     : [h('span', { class: 'pc-r' }, r), h('span', { class: 'pc-s' }, SUIT_SYM[s])]);
@@ -876,7 +973,7 @@ function hfEl(id, o = {}) {
   const m = Math.floor(id / 4), [k, name, pic] = HF_CARDS[id];
   const red = name === '赤短', blue = name === '青短';
   return withImg(h(o.onclick ? 'button' : 'div', {
-    class: `hcard k-${k}${red ? ' aka' : ''}${blue ? ' ao' : ''}${o.small ? ' small' : ''}${o.hl ? ' hl' : ''}${o.dim ? ' dim' : ''}`,
+    class: `hcard k-${k}${red ? ' aka' : ''}${blue ? ' ao' : ''}${o.small ? ' small' : ''}${o.hl ? ' hl' : ''}${o.dim ? ' dim' : ''}${o.played ? ' played' : ''}`,
     onclick: o.onclick, disabled: o.disabled, title: `${HF_MONTH[m]}（${m + 1}月）${name ? 'に' + name : 'のカス'}・${HF_KIND[k]}`,
   }, h('span', { class: 'hc-m' }, HF_MONTH[m]), h('span', { class: 'hc-pic' }, pic || HF_EMOJI[m]),
   h('span', { class: 'hc-n' }, name || 'カス')), `/static/img/hanafuda/hf${String(id).padStart(2, '0')}.svg`);
@@ -911,7 +1008,8 @@ function renderCardGame(cur) {
     const r = c.result;
     body = [
       h('div', { class: 'sc-who' }, `${name}の手札${c.her_ex != null && !r ? `（${c.her_ex}枚交換）` : ''}`),
-      h('div', { class: 'cardrow' }, c.her_hand ? c.her_hand.map((x) => pcardEl(x)) : Array.from({ length: c.her_count }, () => pcardEl(null))),
+      h('div', { class: 'cardrow' }, c.her_hand ? c.her_hand.map((x) => pcardEl(x))
+        : Array.from({ length: c.her_count }, (_, i) => pcardEl(null, { sel: (c.her_pick || []).includes(i) }))),
       r ? h('div', { class: 'card-res' }, r.fold ? `${name}が降りた！（${name}: ${r.her}）` :
         `あなた: ${r.my} ／ ${name}: ${r.her} → ${r.winner === 'p' ? 'あなたの勝ち' : r.winner === 'a' ? `${name}の勝ち` : '引き分け'}${r.steps === 2 ? '（倍）' : ''}`) : '',
       h('div', { class: 'sc-who', style: 'margin-top:8px' }, `あなたの手札：${c.my_name}`),
@@ -932,7 +1030,7 @@ function renderCardGame(cur) {
   } else if (cur.kind === 'blackjack') {
     const r = c.result;
     body = [
-      h('div', { class: 'sc-who' }, `ディーラー（${name}）：${c.dealer_value}${c.phase === 'round_end' ? '' : ' + ?'}`),
+      h('div', { class: 'sc-who' }, `ディーラー（${name}）：${c.dealer_value}${c.phase === 'play' ? ' + ?' : ''}`),
       h('div', { class: 'cardrow' }, c.dealer.map((x) => pcardEl(x))),
       r ? h('div', { class: 'card-res' }, `${r.why} → ${r.winner === 'p' ? 'あなたの勝ち' : r.winner === 'a' ? 'ディーラーの勝ち' : '引き分け'}${r.steps === 2 ? '（倍）' : ''}`) : '',
       h('div', { class: 'sc-who', style: 'margin-top:8px' }, `あなた：${c.value}${c.value > 21 ? '（バースト）' : ''}`),
@@ -958,11 +1056,13 @@ function renderCardGame(cur) {
         c.koi.a ? h('span', { class: 'riichi-badge' }, `こいこい×${c.koi.a}`) : '',
         h('div', { class: 'cardrow tight' }, Array.from({ length: c.her_count }, () => hfEl(0, { back: true, small: true })))),
       capRow('a'),
-      h('div', { class: 'field' }, h('div', { class: 'sc-who' }, `場（山 ${c.deck}枚）`),
-        h('div', { class: 'cardrow wrap' }, c.field.map((id) => hfEl(id, choosing ? {
-          hl: c.targets.includes(id), dim: !c.targets.includes(id),
-          onclick: c.targets.includes(id) && !busy ? () => act({ act: 'target', target: id }) : null,
-        } : {})))),
+      h('div', { class: 'field' }, h('div', { class: 'sc-who' }, '場'),
+        h('div', { class: 'kk-fieldrow' },
+          h('div', { class: 'kk-deck', title: `山 ${c.deck}枚` }, c.deck ? hfEl(0, { back: true, small: true }) : '', h('span', { class: 'muted small' }, `山 ${c.deck}`)),
+          h('div', { class: 'cardrow wrap' }, c.field.map((id) => hfEl(id, choosing ? {
+            hl: c.targets.includes(id), dim: !c.targets.includes(id),
+            onclick: c.targets.includes(id) && !busy ? () => act({ act: 'target', target: id }) : null,
+          } : c.phase === 'show' ? { played: id === c.play, hl: (c.hl || []).includes(id) } : {}))))),
       choosing ? h('div', { class: 'row', style: 'justify-content:center' },
         h('span', { class: 'prompt-q' }, c.phase === 'p_choose_draw' ? '山から引いた札：' : '出す札：'), hfEl(c.choosing, { small: true }),
         h('span', { class: 'prompt-q' }, 'どちらを取る？（光っている札をクリック）'),
@@ -987,18 +1087,14 @@ function renderCardGame(cur) {
     ];
   } else if (cur.kind === 'concentration') {
     const can = c.phase === 'p_turn' && !busy;
-    // キャラがめくった札は, あなたが次の 1 枚をめくるまで位置ごと見せておく (覚えるための情報)
-    const herShown = {};
-    if (c.phase === 'p_turn' && !c.up.length) c.her_steps.forEach((s) => { herShown[s.a] = s.ca; herShown[s.b] = s.cb; });
+    const turnText = c.phase === 'p_turn' ? (c.up.length ? 'あなたの番：もう 1 枚めくる' : 'あなたの番：1 枚めくる') : '';
     body = [
-      c.her_steps.length && c.phase === 'p_turn' ? h('div', { class: 'card-res' }, `${name}の番：`,
-        c.her_steps.map((s) => h('span', { class: 'cc-step' }, pcardEl(s.ca, { small: true }), pcardEl(s.cb, { small: true }), s.match ? '○' : '×'))) : '',
+      turnText && !busy ? h('div', { class: 'turn-line' }, turnText) : '',
       h('div', { class: 'cc-grid', style: `grid-template-columns:repeat(${c.cols},1fr)` }, c.faces.map((f, i) => {
         const owner = c.taken[i];
         if (owner) return h('div', { class: 'cc-slot ' + (owner === 'p' ? 'mine' : 'hers') }, pcardEl(f, { small: true, dim: true }));
         if (f) return pcardEl(f, { hl: c.up.includes(i) });
-        if (herShown[i]) return pcardEl(herShown[i], { peek: true, onclick: can ? () => act({ act: 'flip', idx: i }) : null, title: `${name}がめくった札（クリックでめくる）` });
-        return pcardEl(null, { onclick: can ? () => act({ act: 'flip', idx: i }) : null });
+        return pcardEl(null, { onclick: can ? () => act({ act: 'flip', idx: i }) : null, disabled: !can });
       })),
       c.phase === 'p_miss' ? h('div', { class: 'row', style: 'justify-content:center;margin-top:8px' },
         h('span', { class: 'muted small' }, 'はずれ…'), h('button', { class: 'btn primary', disabled: busy, onclick: () => act({ act: 'ok' }) }, `ふせて${name}の番へ`)) : '',
@@ -1033,14 +1129,24 @@ function renderCardGame(cur) {
     ];
   } else if (cur.kind === 'oldmaid') {
     const can = c.phase === 'p_draw' && !busy;
+    const pile = c.pile || [];
+    const lastPair = (who) => { for (let k = pile.length - 1; k >= 0; k--) if (pile[k].who === who) return k; return -1; };
+    const fresh = new Set([lastPair('p'), lastPair('a')]);
     body = [
-      h('div', { class: 'sc-who' }, `${name}の手札（${c.her_count}枚）— ${c.peek == null ? '指をかける札を選ぶ' : 'もう一度押すと引く／他の札に変える'}`),
+      h('div', { class: 'sc-who' }, `${name}の手札（${c.her_count}枚）`,
+        can ? h('span', { class: 'muted small' }, c.peek == null ? '　引く札に指をかける' : '　もう一度押すと引く／ほかの札に変える') : ''),
       h('div', { class: 'cardrow fan room' }, c.her_hand ? c.her_hand.map((x) => pcardEl(x)) :
-        Array.from({ length: c.her_count }, (_, i) => h('div', { class: 'pcard back' + (c.peek === i ? ' peek' : ''),
-          onclick: can ? () => act({ act: c.peek === i ? 'draw' : 'peek', idx: i }) : null }))),
-      c.log.length ? h('div', { class: 'card-res' }, c.log.map((l) => h('div', {}, l))) : '',
+        Array.from({ length: c.her_count }, (_, i) => pcardEl(null, { peek: c.peek === i,
+          onclick: can ? () => act({ act: c.peek === i ? 'draw' : 'peek', idx: i }) : null,
+          title: can ? (c.peek === i ? 'この札を引く' : 'この札に指をかける（表情を見る）') : '' }))),
+      h('div', { class: 'om-pile' }, h('span', { class: 'muted small' }, `捨て札 ${pile.length} 組`),
+        pile.slice().reverse().slice(0, 8).map((x, k) => h('span', { class: 'om-pair ' + (x.who === 'p' ? 'mine' : 'hers') + (fresh.has(pile.length - 1 - k) && c.log.length ? ' fresh' : ''),
+          title: x.who === 'p' ? 'あなたが捨てた' : `${name}が捨てた` }, x.cards.map((y) => pcardEl(y, { small: true })))),
+        pile.length > 8 ? h('span', { class: 'muted small' }, '…') : ''),
+      c.log.length && c.phase !== 'show' ? h('div', { class: 'card-res' }, c.log.slice(-2).map((l) => h('div', {}, l))) : '',
       h('div', { class: 'sc-who', style: 'margin-top:8px' }, `あなたの手札（${c.hand.length}枚）`),
-      h('div', { class: 'cardrow wrap' }, c.hand.map((x) => pcardEl(x))),
+      h('div', { class: 'cardrow wrap' }, c.hand.map((x) => pcardEl(x, {
+        hl: c.phase === 'show' && (x === c.new || (c.pair || []).includes(x)), lift: c.phase === 'show' && x === c.taking }))),
       c.phase === 'round_end' ? nextBtn() : '',
     ];
   }

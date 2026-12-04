@@ -399,9 +399,12 @@ button.tile:disabled { cursor: default; }
 .ohand .gap { width: 4px; flex: none; }
 .ohand-wrap.top { display: flex; justify-content: center; }
 .ohand-wrap.top .ohand { transform: rotate(180deg); }
-.ohand-wrap.left, .ohand-wrap.right { position: relative; flex: none; width: calc(11px * 1.36 + 2px); height: 200px; }   /* 手牌 13 枚 + 副露が入る長さ (捨て牌の枠より長くてよい) */
+.ohand-wrap.left, .ohand-wrap.right { position: relative; flex: none; width: calc(var(--mrw) * 1.36 + 2px); height: 250px; --mrw: 20px; }   /* 手牌 + 副露 2〜3 組が入る長さ (捨て牌の枠より長くてよい. 副露を大きくしたので伸ばした) */
 .ohand-wrap.left .ohand, .ohand-wrap.right .ohand { --rw: 11px; position: absolute; transform-origin: 0 0; }
 .ohand-wrap.right .ohand { left: 0; top: 100%; transform: rotate(-90deg); }
+/* ほかの人の副露は表なので, 伏せた手牌より大きく (伏せた牌と同じ大きさでは小さすぎて読めなかった. 12/05 ユーザー) */
+.ohand .meld { --rw: 23px; margin-left: 3px; }
+.ohand-wrap.left .ohand .meld, .ohand-wrap.right .ohand .meld { --rw: var(--mrw); }
 .ohand-wrap.left .ohand { left: 100%; top: 0; transform: rotate(90deg); }
 .mj4-callbtn { display: inline-flex; align-items: center; gap: 4px; }
 .mj4-calltiles { --rw: 18px; display: inline-flex; gap: 1px; }
@@ -490,10 +493,11 @@ button.die:hover:not(:disabled) { transform: translateY(-2px); }
 @keyframes dieroll { 0% { transform: rotate(-25deg) scale(.8); } 60% { transform: rotate(10deg) scale(1.05); } 100% { transform: none; } }
 .die.small { width: 20px; height: 20px; padding: 3px; gap: 1px; border-radius: 4px; box-shadow: 0 1px 0 #b7aec0; border-width: 1px; }
 .die.small.held { transform: none; box-shadow: none; border-color: var(--accent); }
-.yt-her { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; margin-bottom: 10px; font-size: 13px; }
-.yt-steps { display: flex; flex-direction: column; gap: 4px; margin: 4px 0; }
-.yt-step { display: flex; align-items: center; gap: 4px; }
-.yt-step .muted { width: 36px; }
+.yt-her { display: flex; align-items: center; justify-content: center; gap: 3px; flex-wrap: wrap; font-size: 13px; margin-bottom: 6px; }
+.yt-tray { border: 1px solid var(--line); border-radius: 12px; padding: 6px 8px 10px; margin: 4px 0 8px; text-align: center; }
+.yt-tray .sc-who { margin-bottom: 6px; }
+.yt-tray.her { border-color: var(--sky); background: rgba(143,182,240,.08); }
+.yt-sheet td.yt-new { background: rgba(143,182,240,.25); font-weight: 700; }
 .yt-sheet { width: 100%; border-collapse: collapse; font-size: 13px; }
 .yt-sheet th, .yt-sheet td { padding: 4px 6px; border-bottom: 1px solid var(--line); text-align: center; }
 .yt-sheet th:first-child { text-align: left; font-weight: 500; color: var(--muted); }
@@ -529,7 +533,7 @@ button.pcard { cursor: pointer; }
 .pcard.hl { outline: 2px solid var(--accent2); }
 .pcard.peek { transform: translateY(-12px); outline: 2px solid var(--accent2); }
 .pcard.dim { opacity: .45; }
-.pcard.her-shown { outline: 2px dashed var(--sky); outline-offset: 1px; opacity: .9; }
+.pcard.lift { transform: translateY(-14px); outline: 2px solid var(--sky); }
 .pcard.small { width: 26px; height: 36px; border-radius: 4px; box-shadow: none; }
 .pcard.small .pc-r { font-size: 11px; }
 .pcard.small .pc-s { font-size: 10px; }
@@ -558,6 +562,21 @@ button.hcard:hover:not(:disabled) { transform: translateY(-4px); }
 button.hcard:disabled { cursor: default; }
 .hcard.hl { outline: 2px solid var(--accent2); outline-offset: 1px; }
 .hcard.dim { opacity: .4; }
+.hcard.played { transform: translateY(-6px); outline: 3px solid var(--sky); outline-offset: 1px; }
+.kk-fieldrow { display: flex; align-items: center; gap: 10px; }
+.kk-fieldrow .cardrow { flex: 1; }
+.kk-deck { display: flex; flex-direction: column; align-items: center; gap: 2px; flex: none; }
+/* 相手の手を見せている間の説明 (minigames.js の renderFramed) */
+.rp-cap { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 4px 0 8px; padding: 6px 10px;
+  border-radius: 10px; background: rgba(143,182,240,.16); border: 1px solid var(--sky); font-size: 14px; font-weight: 600; }
+.turn-line { text-align: center; font-size: 13px; color: var(--accent2); font-weight: 600; margin: 2px 0 4px; }
+/* ババ抜きの捨て札 */
+.om-pile { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; justify-content: center; margin: 8px 0; min-height: 40px;
+  padding: 4px; border: 1px dashed var(--line); border-radius: 10px; }
+.om-pair { display: inline-flex; gap: 1px; padding: 1px; border-radius: 5px; }
+.om-pair.mine { background: rgba(240,138,166,.15); }
+.om-pair.hers { background: rgba(143,182,240,.15); }
+.om-pair.fresh { outline: 2px solid var(--accent2); }
 .hcard.small { --cw: clamp(24px, calc((100cqw - 24px) / 16), 38px); border-width: 1px; }
 /* 狭い盤 (スマホ) では, 札を 1 段 5 枚ほどにして大きく見せる */
 @container (max-width: 440px) {
@@ -856,6 +875,12 @@ a.btn { color: inherit; }
 .sp-from { position: absolute; left: 50%; bottom: -16px; transform: translateX(-50%); white-space: nowrap; font-size: 11px; color: var(--accent2); }
 .sp-count { text-align: center; font-size: 22px; margin: 26px 0; color: var(--accent); }
 .sp-mine { cursor: pointer; }
+.sp-mine.can { outline: 2px solid var(--accent2); outline-offset: 1px; }
+.sp-mine:not(.can) { opacity: .7; }
+.sp-mine.picked { transform: translateY(-12px); outline: 3px solid var(--accent); }
+.sp-mine.miss { animation: spMiss .3s; }
+@keyframes spMiss { 0%, 100% { transform: none; } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+.sp-pile.target { border: 2px solid var(--accent); cursor: pointer; background: rgba(240,138,166,.12); }
 .pcard.sp-empty { background: transparent; border: 1px dashed var(--line); box-shadow: none; }
 .nm-pad { display: grid; grid-template-columns: repeat(6, 44px); gap: 6px; justify-content: center; margin: 8px 0; }
 .nm-pad .btn { padding: 8px 0; font-size: 16px; }

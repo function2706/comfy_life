@@ -39,6 +39,9 @@ KINDS = ("yakyuken", "acchimuite", "mahjong", "connect4", "hex", "reversi", "yac
 STRIP_KINDS = ("yakyuken", "mahjong")   # stages が必須のもの
 BOARD_KINDS = ("connect4", "hex", "reversi")
 UNIT_ROUND_KINDS = ("yakyuken", "mahjong") + ROUND_KINDS     # 1 局 = 1 勝負 (ほかは 1 ゲーム = 1 勝負. core/forfeit.py)
+# 相手の手を一手ずつ見せるゲーム: 操作 1 回の間の途中の盤面を game["_frames"] にためて返し, 画面が間隔をあけて順に見せる
+# (_snap. 以前は結果の盤面だけを返していたので, 相手の番が一瞬で終わって何が起きたか分からなかった. 12/05 ユーザー)
+FRAME_KINDS = ("connect4", "hex", "reversi", "yacht") + CARD_KINDS
 
 # できる場所 (A12 の 1 行目). ゲーム名ではなく, 要る道具 (needs) と罰の重さ (privacy) と, いる場所の属性の組み合わせで決める.
 # needs: 要る道具 (none = 道具なし). 道具は家 (あなたの家・相手の家) にしか無い (持ち歩かない) ので, 道具の要るゲームは家だけ.
@@ -385,6 +388,9 @@ class Games:
                 out["speed"] = self._speed_view(cur)
             if kind in TABLE_KINDS:
                 out["mj4"] = self._mj4_view(cur, char)
+            if kind in FRAME_KINDS:
+                out["frames"] = cur.get("_frames") or []
+                out["frame_id"] = cur.get("_frid", 0)
         return {"list": games, "current": out, "options": opts, "forfeit": fv}
 
     def can_play(self, char, gid, ctx, now=None):
@@ -486,6 +492,7 @@ class Games:
     def _init_kind(self, cid, char, st, g, game):
         """ゲームの中身を始める (1 勝負ごとに作り直すゲームは, 次の勝負でもここから)."""
         kind = g.get("kind")
+        self._frames_begin(game)
         if kind in ("yakyuken", "acchimuite"):
             self._decide_next(g, game)
         hint = None
@@ -541,6 +548,8 @@ class Games:
                 return self._next_unit(cid, char, st, g, game)
             if game.get("between"):
                 raise ValueError("この勝負は終わっています（「次の勝負へ」で続けます）")
+            if kind in FRAME_KINDS:
+                self._frames_begin(game)
             if kind == "yakyuken":
                 r = self._move_yakyuken(cid, char, st, g, game, payload.get("hand"))
                 if st.get("game"):
@@ -571,6 +580,31 @@ class Games:
                 self._game_unit(cid, char, st, g, game, r)
             self._save(cid)
             return r
+
+    # ---- 途中の盤面 (相手の手を一手ずつ見せる. FRAME_KINDS)
+    @staticmethod
+    def _frames_begin(game):
+        game["_frames"] = []
+        # 画面が「新しい並び」と分かる印 (開き直しても同じ並びは同じ印. 同じミリ秒の 2 回目の操作でも前より大きく)
+        game["_frid"] = max(int(time.time() * 1000), int(game.get("_frid") or 0) + 1)
+
+    def _kind_view(self, g, game):
+        kind = g.get("kind")
+        if kind in CARD_KINDS:
+            return self._cards_view(g, game)
+        if kind in BOARD_KINDS:
+            return self._board_view(g, game)
+        return self._yacht_view(game)
+
+    def _snap(self, g, game, cap, w=1.0, **over):
+        """いまの盤面を途中の 1 枚として残す. cap: 画面に出す説明, w: 見せる長さ (間隔の何倍), over: 見せ方だけ変える欄."""
+        fr = game.get("_frames")
+        if fr is None or g.get("kind") not in FRAME_KINDS:
+            return
+        v = json.loads(json.dumps(self._kind_view(g, game)))
+        v.update(json.loads(json.dumps(over)))
+        v["over"] = None
+        fr.append({"v": v, "cap": cap, "w": w})
 
     def _game_unit(self, cid, char, st, g, game, r):
         """1 ゲームで勝ち負けの決まるゲーム: 1 ゲーム = 1 勝負. 試合が続くなら, 決着の盤面を見せたまま「次の勝負へ」を待つ."""
@@ -1214,6 +1248,7 @@ class Games:
         game["moves"] = 0
         first = g.get("first", "me")
         if first == "her" or (first == "random" and random.random() < 0.5):
+            self._snap(g, game, "%sが先手" % char.get("name", ""))
             self._board_ai(g, st, game)
         return None
 
@@ -1298,11 +1333,14 @@ class Games:
         result = self._board_result(g, game)
         passed = False
         if result is None:
+            name = char.get("name", "")
+            self._snap(g, game, "%sの番…" % name)
             self._board_ai(g, st, game)
             result = self._board_result(g, game)
             # リバーシ: あなたが打てないあいだはキャラが続けて打つ
             while result is None and kind == "reversi" and not BG.rv_moves(b, BG.ME):
                 passed = True
+                self._snap(g, game, "あなたは打てる所がないのでパス。%sの番…" % name, w=1.5)
                 if not self._board_ai(g, st, game):
                     break
                 result = self._board_result(g, game)
@@ -1352,7 +1390,19 @@ class Games:
         skill, err = self._skill(g, st)
         steps, dice, cat = YT.ai_turn(y["sheet"]["a"], skill, err)
         sc = YT.score(cat, dice)
+        # 一投ずつ見せる: 残すサイコロを選ぶ → 振る (あなたと同じサイコロの段で)
+        name = char.get("name", "")
+        her = {"dice": None, "hold": [False] * 5, "preview": {}, "rolls_left": 0, "turn": "her"}
+        for k, stp in enumerate(steps):
+            if k:
+                kept = [v for v, hd in zip(steps[k - 1]["dice"], stp["hold"]) if hd]
+                self._snap(g, game, "%sが残すサイコロを選んだ（%s）" % (name, "・".join(map(str, kept)) if kept else "全部振り直す"),
+                           w=1.0, **dict(her, dice=steps[k - 1]["dice"], hold=stp["hold"], throw=k))
+            self._snap(g, game, "%sの番：%d 投目" % (name, k + 1), w=1.2,
+                       **dict(her, dice=stp["dice"], hold=stp["hold"] if k else [False] * 5, throw=k + 1, rolled=True))
         y["sheet"]["a"][cat] = sc
+        self._snap(g, game, "%sは「%s」に %d 点" % (name, YT.NAMES[cat], sc), w=1.4,
+                   **dict(her, dice=dice, hold=[False] * 5, pick=cat, throw=len(steps)))
         y["her"] = {"steps": steps, "cat": cat, "name": YT.NAMES[cat], "score": sc}
         if cat == "yacht" and sc:
             return self._say(char, st, g, "her_yacht", game)
@@ -1568,6 +1618,9 @@ class Games:
             for i in idx:
                 d["hands"]["p"][i] = d["deck"].pop()
             dis = CD.poker_exchange(d["hands"]["a"], err)
+            nm = char.get("name", "")
+            self._snap(g, game, "%sが %d 枚交換する…" % (nm, len(dis)) if dis else "%sは交換しない" % nm,
+                       w=1.3, phase="her_ex", her_pick=list(dis))
             for i in dis:
                 d["hands"]["a"][i] = d["deck"].pop()
             d["her_ex"] = len(dis)
@@ -1582,6 +1635,7 @@ class Games:
             mine, hers = d["hands"]["p"], d["hands"]["a"]
             if act == "raise":
                 d["raised"] = True
+                self._snap(g, game, "倍プッシュ！ %sが考えている…" % char.get("name", ""), w=1.3, phase="her_think")
                 s = CD.poker_strength(hers)
                 if s + random.uniform(-0.15, 0.15) < float(g.get("call_line", 0.4)):
                     d["result"] = {"winner": "p", "fold": True, "my": CD.poker_eval(mine)[2], "her": CD.poker_eval(hers)[2]}
@@ -1623,8 +1677,12 @@ class Games:
         p, a = d["hands"]["p"], d["hands"]["a"]
         pv = CD.bj_value(p)
         if pv <= 21 and not CD.bj_natural(p):
+            def dv():
+                return dict(phase="dealer", dealer=list(a), dealer_value=CD.bj_value(a), can_double=False)
+            self._snap(g, game, "ディーラーが伏せた札をめくる", w=1.2, **dv())
             while CD.bj_value(a) < int(g.get("dealer_stand", 17)):
                 a.append(d["deck"].pop())
+                self._snap(g, game, "ディーラーが引く（%d）" % CD.bj_value(a), w=1.1, **dv())
         av = CD.bj_value(a)
         pn, an = CD.bj_natural(p), CD.bj_natural(a)
         steps = 2 if d["doubled"] else 1
@@ -1691,6 +1749,19 @@ class Games:
                 "targets": HF.matches(choosing, d.get("field", [])) if choosing is not None else [],
                 "result": d.get("result"), "log": d.get("log", [])[-6:], "over": game.get("over")}
 
+    def _kk_show(self, g, game, d, char, who, card, target, deck=False):
+        """札を場に出したところ (取る札を光らせて) を途中の 1 枚に."""
+        got, _ = HF.capture(card, d["field"], target)
+        taken = [c for c in got if c != card]
+        name = "あなた" if who == "p" else char.get("name", "")
+        cap = "%s：%s%s → %s" % (name, "山から " if deck else "", HF.card_label(card),
+                                  ("%s を取る" % "・".join(HF.card_label(c) for c in taken)) if taken else "場に置く")
+        field = list(d["field"])
+        at = field.index(taken[0]) + 1 if taken and taken[0] in field else len(field)      # 取る札の隣に置く
+        field.insert(at, card)
+        self._snap(g, game, cap, w=0.9 if who == "p" else 1.3, field=field, hl=taken, play=card,
+                   phase="show", choosing=None, targets=[])
+
     def _kk_capture(self, d, who, card, target):
         got, d["field"] = HF.capture(card, d["field"], target)
         d["caps"][who] += got
@@ -1717,6 +1788,7 @@ class Games:
                 d["sel"], d["phase"] = card, "p_choose_hand"
                 return None
             d["hands"]["p"].remove(card)
+            self._kk_show(g, game, d, char, "p", card, payload.get("target"))
             got = self._kk_capture(d, "p", card, payload.get("target"))
             self._kk_log(d, "p", card, got, char)
             return self._kk_player_draw(cid, char, st, g, game, d)
@@ -1726,6 +1798,7 @@ class Games:
                 card = d.pop("sel")
                 d["sel"] = None
                 d["hands"]["p"].remove(card)
+                self._kk_show(g, game, d, char, "p", card, t)
                 got = self._kk_capture(d, "p", card, t)
                 self._kk_log(d, "p", card, got, char)
                 return self._kk_player_draw(cid, char, st, g, game, d)
@@ -1756,6 +1829,7 @@ class Games:
         if len(m) == 2:
             d["drawn"], d["phase"] = card, "p_choose_draw"
             return None
+        self._kk_show(g, game, d, char, "p", card, None, deck=True)
         got = self._kk_capture(d, "p", card, None)
         self._kk_log(d, "p", card, got, char)
         return self._kk_after_player(cid, char, st, g, game, d)
@@ -1775,10 +1849,13 @@ class Games:
         skill, err = self._skill(g, st)
         card, target = HF.choose_play(d["hands"]["a"], d["field"], d["caps"]["a"], d["caps"]["p"], err)
         d["hands"]["a"].remove(card)
+        self._kk_show(g, game, d, char, "a", card, target)
         got = self._kk_capture(d, "a", card, target)
         self._kk_log(d, "a", card, got, char)
         dc = d["deck"].pop(0)
-        got = self._kk_capture(d, "a", dc, HF.choose_target(dc, d["field"], d["caps"]["a"], d["caps"]["p"]))
+        tg = HF.choose_target(dc, d["field"], d["caps"]["a"], d["caps"]["p"])
+        self._kk_show(g, game, d, char, "a", dc, tg, deck=True)
+        got = self._kk_capture(d, "a", dc, tg)
         self._kk_log(d, "a", dc, got, char)
         hint = None
         pts = HF.points(d["caps"]["a"])
@@ -1853,11 +1930,13 @@ class Games:
             if str(i) in taken or i in d["up"] or not 0 <= i < len(d["cards"]):
                 raise ValueError("その札はめくれません")
             d["up"].append(i)
+            d["her_steps"] = []                 # 相手の前の番の札は, あなたがめくり始めたら見せない (伏せてある)
             self._cc_remember(g, st, d, i)
             if len(d["up"]) < 2:
                 return None
             a, b = d["up"]
             if CD.same_pair(d["cards"][a], d["cards"][b]):
+                self._snap(g, game, "揃った！", w=1.0, phase="show")
                 taken[str(a)] = taken[str(b)] = "p"
                 game["me"] += 1
                 d["up"] = []
@@ -1885,6 +1964,12 @@ class Games:
             b = CD.cc_ai_pick(d["cards"], taken, mem, first=a)
             self._cc_remember(g, st, d, b)
             ok = CD.same_pair(d["cards"][a], d["cards"][b])
+            name = char.get("name", "")
+            d["up"] = [a]
+            self._snap(g, game, "%sがめくる…" % name, w=1.0, phase="a_turn")
+            d["up"] = [a, b]
+            self._snap(g, game, "%s：揃った！" % name if ok else "%s：はずれ" % name, w=1.6, phase="a_turn")
+            d["up"] = []
             steps.append({"a": a, "b": b, "ca": d["cards"][a], "cb": d["cards"][b], "match": ok})
             if not ok:
                 break
@@ -2044,8 +2129,12 @@ class Games:
             d["log"].append("あなた: 「%s」を %d 枚" % (r, len(cards)))
             d["face"] = None
             hint = None
+            name = char.get("name", "")
+            self._snap(g, game, "%sが考えている…" % name, w=1.0, phase="a_think")
             if self._dt_her_call(char, st, g, game, d):
                 lie, hint = self._dt_resolve(char, st, g, game, d, "a")
+                self._snap(g, game, "%s「ダウト！」→ %s" % (name, "嘘だった。あなたが引き取る" if lie else "本当だった。%sが引き取る" % name),
+                           w=1.8, phase="a_think")
                 if not p:
                     self._dt_end(cid, char, st, g, game, d, "p")
                     return hint
@@ -2053,6 +2142,7 @@ class Games:
                 if not p:
                     self._dt_end(cid, char, st, g, game, d, "p")
                     return hint
+                self._snap(g, game, "%sは通した" % name, w=0.9, phase="a_think")
                 kp = d.setdefault("known_p", [])        # 通した: 覚えていた札を出したのかもしれない (本当とみて, その数だけ忘れる)
                 for c in [x for x in kp if x[0] == r][:len(cards)]:
                     kp.remove(c)
@@ -2078,14 +2168,36 @@ class Games:
         deck = CD.new_deck(jokers=1)
         p, _ = CD.remove_pairs(deck[0::2])
         a, _ = CD.remove_pairs(deck[1::2])
-        d.update(round=1, hands={"p": p, "a": a}, phase="p_draw", peek=None, log=[], result=None)
+        pile = [{"who": "p", "cards": x} for x in self._om_gone(deck[0::2], p)] + \
+            [{"who": "a", "cards": x} for x in self._om_gone(deck[1::2], a)]
+        d.update(round=1, hands={"p": p, "a": a}, phase="p_draw", peek=None, log=[], result=None, pile=pile)
         return None
+
+    @staticmethod
+    def _om_label(c):
+        if c == CD.JOKER:
+            return "ジョーカー"
+        return "%s%s" % ({"S": "♠", "H": "♥", "D": "♦", "C": "♣"}.get(c[1], c[1]), "10" if c[0] == "T" else c[0])
+
+    @staticmethod
+    def _om_gone(before, after):
+        """揃って捨てた札を 2 枚ずつ ([[c1, c2], ...])."""
+        rest, gone = list(after), []
+        for c in before:
+            if c in rest:
+                rest.remove(c)
+            else:
+                gone.append(c)
+        by = {}
+        for c in gone:
+            by.setdefault(c[0], []).append(c)
+        return [cs[k:k + 2] for cs in by.values() for k in range(0, len(cs) - 1, 2)]
 
     def _oldmaid_view(self, g, game, d):
         hands = d.get("hands", {"p": [], "a": []})
         order = "A23456789TJQKX"
         return {"phase": d.get("phase"), "hand": sorted(hands["p"], key=lambda c: order.index(c[0])),
-                "her_count": len(hands["a"]), "peek": d.get("peek"), "log": d.get("log", [])[-4:],
+                "her_count": len(hands["a"]), "peek": d.get("peek"), "log": d.get("log", [])[-4:], "pile": d.get("pile", []),
                 "her_hand": hands["a"] if game.get("over") else None, "over": game.get("over")}
 
     def _oldmaid_move(self, cid, char, st, g, game, d, act, payload):
@@ -2104,20 +2216,30 @@ class Games:
         if act != "draw":
             raise ValueError("不明な操作です: %s" % act)
         d["peek"] = None
+        name = char.get("name", "")
+        pile = d.setdefault("pile", [])
         card = a.pop(i)
         p.append(card)
+        pair = [c for c in p if c != card and c[0] == card[0] and card != CD.JOKER][:1]
+        self._snap(g, game, "あなた：%s を引いた%s" % (self._om_label(card), "。揃った！" if pair else ""), w=1.1,
+                   phase="show", new=card, pair=pair)
+        before = list(p)
         p[:], removed = CD.remove_pairs(p)
-        d["log"].append("あなた: %s を引いた%s" % ("ジョーカー" if card == CD.JOKER else card,
+        pile += [{"who": "p", "cards": x} for x in self._om_gone(before, p)]
+        d["log"].append("あなた: %s を引いた%s" % (self._om_label(card),
                                                "（ペアで捨てた）" if removed else ""))
         hint = self._say(char, st, g, "my_joker", game) if card == CD.JOKER else None
         end = self._om_check_end(cid, char, st, g, game, d)
         if end is not None or game.get("over"):
             return hint
         j = random.randrange(len(p))
+        self._snap(g, game, "%sがあなたの札を引く…" % name, w=1.3, phase="show", taking=p[j])
         card = p.pop(j)
         a.append(card)
+        before = list(a)
         a[:], removed = CD.remove_pairs(a)
-        d["log"].append("%s: あなたの %s を引いた%s" % (char.get("name", ""), "ジョーカー" if card == CD.JOKER else card,
+        pile += [{"who": "a", "cards": x} for x in self._om_gone(before, a)]
+        d["log"].append("%s: あなたの %s を引いた%s" % (char.get("name", ""), self._om_label(card),
                                                   "（ペアで捨てた）" if removed else ""))
         if card == CD.JOKER:
             hint = self._say(char, st, g, "her_joker", game)
