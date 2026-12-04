@@ -9,7 +9,7 @@
   持ち物のタブ・トークの約束の欄 (出ている欄はすべて)
 - 設定の「表示」の知らせの音の欄 (A33)
 - 家の様子の音楽・香りのプルダウン (S61)
-- 誰かと → ゲームの「罰ゲーム・勝負の形を選んで遊ぶ」の欄 (A12. 家に来てもらっている形にして)
+- 誰かと → ゲームの「罰ゲーム・勝負の形を選んで遊ぶ」の欄 (A12. 家に来てもらっている形にして. 脱ぐ段階の名前・タグの欄も. S29)
 - 誰かと → お願いの服の棚の名前で探す欄・系統のプルダウン (S37. 以前は「部品で合わせる」のプルダウン)
 - 服の棚で選んだ服が描き直しで戻らない・コーデの下書きの色の見本 / 買うものリストの服の区分のタブと色の丸 / 服の一覧の売る色 (S35・S37)・一式の靴の欄 (S54)・コスプレの装飾の欄と分け方 (S62)
 - 設定のキャラクター → 服の好みのプルダウンと色の丸 (S36)
@@ -132,7 +132,7 @@ f.onload = () => setTimeout(async () => {
     await w.refresh();
     await keepAll(() => {
       closeModal(); w.showTab('with'); w.showSub('games');
-      S.ff = { connect4: { open: true, pens: ['money', 'date', 'callname', 'ban'], form: 'first', n: 3, opt: { money: '1000', date: '', call: '', ban: 'phone' } } };
+      S.ff = { connect4: { open: true, stagesOpen: true, pens: ['money', 'date', 'callname', 'ban', 'strip'], form: 'first', n: 3, opt: { money: '1000', date: '', call: '', ban: 'phone' } } };
       (S.view.games.list || []).forEach((g) => { g.base_ok = true; });      // 相手の手が空いていない時刻でも欄を出す (欄のフォーカスだけを見る)
       w.renderGames();
     }, '#tab-games .ff-pick', 'forfeit');

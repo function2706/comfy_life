@@ -102,6 +102,17 @@ function forfeitPicker(g, gv) {
     opts.push(pick('call', o.calls.map((c) => [c, c]), '🏷️ 負けたら呼ばせる名前'));
   }
   if (!om && sel.pens.includes('ban')) opts.push(pick('ban', Object.entries(o.bans), '🚫 禁止するもの'));
+  // 脱ぐ段階 (S29): 既定の並び (設定 → なければゲームの定義) から, 足す・消す・並べ替える. 二人とも 段階の数 - 1 枚脱ぐ
+  if (!sel.stages) sel.stages = JSON.parse(JSON.stringify(g.stages0 || []));
+  const stg = !om && sel.pens.includes('strip') && sel.stages.length ? h('details', { class: 'ff-stages', open: !!sel.stagesOpen,
+    ontoggle: (e) => { sel.stagesOpen = e.target.open; } },
+    h('summary', {}, `👚 脱ぐ段階（${sel.stages.length - 1} 枚。あなたのライフも同じ数）`),
+    stageEditor(sel.stages, o.stage_slots || {}, renderGames),
+    h('div', { class: 'ff-opts' },
+      h('label', { class: 'ff-pen' }, h('input', { type: 'checkbox', checked: !!sel.saveStages, disabled: S.busy,
+        onchange: (e) => { sel.saveStages = e.target.checked; } }), '次からの既定にする'),
+      h('button', { class: 'btn ghost', disabled: S.busy, onclick: () => { sel.stages = JSON.parse(JSON.stringify(g.stages0 || [])); renderGames(); } },
+        'いまの既定に戻す'))) : '';
   const why = g.pub_why || (hasPriv && !o.private_ok ? '人前でできない罰（🔒）があるので、二人きりの家でだけ遊べます' : '');
   return h('details', { class: 'ff-pick', open: sel.open, ontoggle: (e) => { sel.open = e.target.open; } },
     h('summary', {}, '罰ゲーム・勝負の形を選んで遊ぶ'),
@@ -112,6 +123,7 @@ function forfeitPicker(g, gv) {
       h('input', { type: 'checkbox', checked: sel.pens.includes(p.id), disabled: S.busy, onchange: (e) => toggle(p.id, e.target.checked) }),
       `${p.icon}${p.label}${p.privacy === 'private' ? '🔒' : ''}`))),
     opts.length ? h('div', { class: 'ff-opts' }, opts) : '',
+    stg,
     h('div', { class: 'ff-opts' },
       h('label', { class: 'ff-opt' }, '勝負の形 ', h('select', { disabled: S.busy, onchange: (e) => { sel.form = e.target.value; renderGames(); } },
         forms.map((f) => h('option', { value: f.id, selected: f.id === sel.form }, f.label)))),
@@ -122,8 +134,33 @@ function forfeitPicker(g, gv) {
       : sel.pens.length ? '罰はお互いさま（あなたが負ければ、あなたが払う）。受けるかは相手しだい' : '罰なしで、勝負の形だけ変えて遊ぶ'),
     h('button', { class: 'btn', disabled: S.busy || !!why,
       onclick: () => gameAct('/api/game/start', { game: g.id, bout: om ? { omakase: true, form: sel.form, n: sel.n }
-        : { pens: sel.pens, form: sel.form, n: sel.n, opt: sel.opt } }) },
+        : Object.assign({ pens: sel.pens, form: sel.form, n: sel.n, opt: sel.opt },
+          sel.pens.includes('strip') && sel.stages && sel.stages.length ? { stages: sel.stages, save_stages: !!sel.saveStages } : {}) }) },
       'この組み合わせで遊ぶ'));
+}
+// 脱ぐ段階の並びを直す欄 (始める画面と, 設定 → ミニゲームの既定で共用). list をその場で書き換え, 形が変わったら rerender
+function stageEditor(list, slots, rerender) {
+  const MAX = 10;
+  const move = (i, d) => { const [x] = list.splice(i, 1); list.splice(i + d, 0, x); rerender(); };
+  return h('div', { class: 'stage-edit' },
+    list.map((s, i) => h('div', { class: 'ff-opts stage-row' },
+      h('span', { class: 'muted', style: 'min-width:2.5em' }, i ? `${i} 枚目` : 'はじめ'),
+      h('input', { type: 'text', value: s.label || '', placeholder: i ? '名前（例: 上着を脱いだ）' : 'いつもの服', disabled: S.busy,
+        style: 'width:11em', oninput: (e) => { s.label = e.target.value; } }),
+      i ? h('input', { type: 'text', value: s.pos || '', placeholder: '画像に足すタグ', disabled: S.busy, style: 'width:14em',
+        oninput: (e) => { s.pos = e.target.value; } }) : h('span', { class: 'muted' }, 'いまの服のまま'),
+      i ? h('label', { class: 'ff-pen', title: '服のタグをこの段階のタグで置き換える' },
+        h('input', { type: 'checkbox', checked: s.mode === 'replace', disabled: S.busy,
+          onchange: (e) => { s.mode = e.target.checked ? 'replace' : 'add'; } }), '置き換え') : '',
+      i ? h('details', { class: 'stage-off' }, h('summary', {}, '外す服' + ((s.off || []).length ? `（${s.off.map((k) => slots[k] || k).join('・')}）` : '')),
+        Object.entries(slots).map(([k, v]) => h('label', { class: 'ff-pen' },
+          h('input', { type: 'checkbox', checked: (s.off || []).includes(k), disabled: S.busy,
+            onchange: (e) => { s.off = e.target.checked ? [...(s.off || []), k] : (s.off || []).filter((x) => x !== k); rerender(); } }), v))) : '',
+      i > 1 ? h('button', { class: 'btn ghost', disabled: S.busy, title: '前へ', onclick: () => move(i, -1) }, '↑') : '',
+      i && list.length > 2 ? h('button', { class: 'btn ghost', disabled: S.busy, title: '消す', onclick: () => { list.splice(i, 1); rerender(); } }, '✕') : '')),
+    list.length < MAX ? h('button', { class: 'btn ghost', disabled: S.busy, onclick: () => { list.push({ label: '', mode: 'add', pos: '' }); rerender(); } },
+      '＋ 段階を足す') : '',
+    h('p', { class: 'muted' }, '段階は上から順に進みます。「外す服」は部品の組み合わせを着ているときだけ効きます（その区分の服を外して描く）。'));
 }
 function boutBar(cur) {
   const b = cur.bout;
@@ -167,7 +204,7 @@ function forfeitPanel(gv) {
   return h('div', { class: 'game-card ff-panel' }, h('h4', {}, '🎯 罰ゲーム'), rows.length ? h('ul', {}, rows) : '', use);
 }
 
-/* ---- 脱衣の進み具合 (野球拳・麻雀共通) */
+/* ---- 脱ぐ罰の進み具合 (野球拳・麻雀共通) */
 function stripScore(cur, mid) {
   return h('div', { class: 'score' },
     h('div', {}, h('div', { class: 'sc-who' }, 'あなたのライフ'),

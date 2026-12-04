@@ -6442,6 +6442,28 @@ function outfitInput(obj, key) {
 }
 
 /* ---- ミニゲーム */
+// 脱ぐ段階の既定 (S29. 全ゲーム共通 1 つ). 始める画面の初期値になる. 無ければ各ゲームの定義の stages
+function stageDefaultsCard() {
+  const yk = (S.boot.minigames || []).find((g) => g.kind === 'yakyuken' && (g.stages || []).length) || {};
+  const set = (S.boot.settings || {}).strip_stages;
+  if (!S.stageDef) S.stageDef = JSON.parse(JSON.stringify(set || yk.stages || [{ label: 'いつもの服' }, { label: '上着を脱いだ' }, { label: '下着姿' }]));
+  const box = h('div', { class: 'card' });
+  const slots = S.boot.stage_slots || {};
+  const draw = () => box.replaceChildren(
+    h('h4', {}, '👚 脱ぐ段階の既定'),
+    h('p', { class: 'muted' }, set ? '罰ゲーム「脱ぐ」を選んだときの段階の初期値です（全ゲーム共通）。始める画面で、その回だけ直せます。'
+      : 'いまは既定が無いので、各ゲームの定義の stages（無ければ野球拳の段階）を初期値にしています。保存すると、全ゲーム共通の既定になります。'),
+    stageEditor(S.stageDef, slots, draw),
+    h('div', { class: 'row', style: 'gap:6px' },
+      h('button', { class: 'btn primary', onclick: async () => {
+        try { const r = await api('/api/game/stages', { stages: S.stageDef }); S.boot.settings = r.settings; S.stageDef = null; toast('保存しました', 'ok'); showSection('minigames'); }
+        catch (e) { toast(e.message, 'err'); } } }, '既定を保存'),
+      set ? h('button', { class: 'btn ghost', onclick: async () => {
+        try { const r = await api('/api/game/stages', { stages: null }); S.boot.settings = r.settings; S.stageDef = null; toast('ゲームの定義に戻しました', 'ok'); showSection('minigames'); }
+        catch (e) { toast(e.message, 'err'); } } }, 'ゲームの定義に戻す') : ''));
+  draw();
+  return box;
+}
 SEC.minigames = () => {
   const ta = h('textarea', { rows: 30, style: 'min-height:55vh', value: JSON.stringify(S.boot.minigames || [], null, 1) });
   const res = h('div', { class: 'result', hidden: true });
@@ -6450,28 +6472,29 @@ SEC.minigames = () => {
     catch (e) { ta.classList.add('bad'); res.hidden = false; res.className = 'result err'; res.textContent = 'JSON の書式エラー: ' + e.message; }
   });
   return [
+    stageDefaultsCard(),
     saveBar('ミニゲーム', async () => {
       await api('/api/minigames', { minigames: JSON.parse(ta.value) });
       await reloadAll();
     }, h('button', { class: 'btn', onclick: () => downloadJson('minigames.json', JSON.parse(ta.value)) }, 'ファイルに保存')),
-    h('p', { class: 'lead' }, '遊べるミニゲームの定義です（JSON で直接編集）。kind は yakyuken（野球拳）/ acchimuite（あっち向いてホイ）/ mahjong（脱衣麻雀）/ connect4 / hex / reversi / yacht / koikoi / poker / blackjack / concentration / oldmaid で、同じ kind で中身の違うゲームをいくつでも作れます。'),
+    h('p', { class: 'lead' }, '遊べるミニゲームの定義です（JSON で直接編集）。kind は yakyuken（野球拳）/ acchimuite（あっち向いてホイ）/ mahjong（二人打ち麻雀）/ connect4 / hex / reversi / yacht / koikoi / poker / blackjack / concentration / oldmaid で、同じ kind で中身の違うゲームをいくつでも作れます。'),
     h('div', { class: 'keys' },
       h('div', {}, h('code', {}, 'require'), ' 遊べる条件（満たさないとボタンが押せない） / ', h('code', {}, 'when'), ' 誘いに乗る条件（満たさないと lines.refuse で断られる） / ',
         h('code', {}, 'hidden'), ' true ならゲームの一覧に出さない（ダウトは二人ではゲーム性が薄いので既定で true。消すか false にすると遊べる）'),
-      h('div', {}, h('code', {}, 'stages'), ' 野球拳の段階。mode: add = 今の服に追記 / replace = 置き換え、remove = 外見プロンプトから外すタグ。', h('code', {}, 'giveup'), ' は降参時の服装'),
+      h('div', {}, h('code', {}, 'stages'), ' 脱ぐ段階の元の値（上の既定が無いときに使う）。mode: add = 今の服に追記 / replace = 置き換え、remove = 外見プロンプトから外すタグ、off = 外す服の区分（top / bottom / legwear など）。', h('code', {}, 'giveup'), ' は降参時の服装'),
       h('div', {}, h('code', {}, 'lines'), ' 場面ごとのセリフ（反応と同じ書式: text / when / priority / pos / neg）。',
         '野球拳: refuse start hint draw round_win round_lose win lose quit interrupted、あっち向いてホイ: start hint draw rps_me rps_her point_me dodge_me point_her dodge_her win lose quit interrupted'),
       h('div', {}, h('code', {}, 'effects'), ' 場面ごとのパラメータ変化。セリフの置換: ', ['{her_hand}', '{my_hand}', '{hint_hand}', '{stage}', '{dir}', '{her_dir}'].map((k) => [h('code', {}, k), ' '])),
       h('div', {}, '条件で使える追加キー: ', ['game_stage', 'game_round', 'lives', 'my_point', 'her_point'].map((k) => [h('code', {}, k), ' '])),
-      h('div', {}, '脱衣麻雀: ', h('code', {}, 'live_wall'), ' ツモ山の枚数 / ', h('code', {}, 'han_steps'), ' [最低翻, 脱ぐ段階数] の表 / ',
+      h('div', {}, '麻雀: ', h('code', {}, 'live_wall'), ' ツモ山の枚数 / ', h('code', {}, 'han_steps'), ' [最低翻, 脱ぐ段階数] の表 / ',
         h('code', {}, 'riichi_rate'), '、セリフ: refuse start hint(tenpai) her_riichi my_riichi hand_win hand_lose(tsumo) ryuukyoku win lose quit interrupted、置換 ',
         h('code', {}, '{yaku}'), ' ', h('code', {}, '{han}')),
       h('div', {}, '盤面ゲーム: ', h('code', {}, 'first'), ' me / her / random、', h('code', {}, 'size'), ' ヘックスの盤の大きさ、',
         h('code', {}, 'comment_every'), ' 途中のひとことの間隔、セリフ: start mid(advantage: 正 = あなた有利) pass win lose draw quit interrupted'),
       h('div', {}, 'ヨット: ', h('code', {}, 'first'), '、', h('code', {}, 'comment_every'), ' ラウンド間隔、セリフ: start mid my_yacht her_yacht win lose draw quit interrupted、置換 ',
         h('code', {}, '{me}'), ' ', h('code', {}, '{her}'), ' 合計点'),
-      h('div', {}, '勝負の形（こいこい・ポーカー・ブラックジャック）: ', h('code', {}, 'stages'), ' を書くと脱衣（', h('code', {}, 'lives'),
-        '）、無ければ ', h('code', {}, 'match'), ': wins（', h('code', {}, 'target'), ' 勝先取）/ points（', h('code', {}, 'rounds'),
+      h('div', {}, '勝負の形（こいこい・ポーカー・ブラックジャック）: ', h('code', {}, 'stages'), ' を書くと「あそぶ」が罰「脱ぐ」+ 先に ', h('code', {}, 'lives'),
+        ' 勝、無ければ ', h('code', {}, 'match'), ': wins（', h('code', {}, 'target'), ' 勝先取）/ points（', h('code', {}, 'rounds'),
         ' 局の合計点）。セリフ: round_win round_lose round_draw win lose draw、こいこい: her_koi my_koi、ポーカー: her_strong her_weak her_fold、',
         '神経衰弱: my_pair her_combo、ババ抜き: peek_joker peek_safe my_joker her_joker'),
       h('div', {}, '強さ（麻雀・盤面）: ', h('code', {}, 'skill'), ' 0〜1 / ', h('code', {}, 'err'), ' 凡ミス率（眠気・不機嫌で上がる）')),

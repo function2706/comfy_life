@@ -200,6 +200,8 @@ def route(method, path, q, body):
             return a.act("_dress", cid, dress=b.get("outfit") or "")
         if path == "/api/game/start":
             return a.face_after(a.games.start(b["game"], cid, b.get("bout")))
+        if path == "/api/game/stages":         # 脱ぐ段階の既定 (設定. 空なら定義に戻す)
+            return {"stages": a.games.save_default_stages(b.get("stages")), "settings": a.settings}
         if path == "/api/forfeit/ticket":
             return a.forfeit.use_ticket(cid, b.get("req"))
         if path == "/api/game/move":

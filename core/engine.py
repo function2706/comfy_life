@@ -5518,7 +5518,7 @@ class App:
                 "routine": {"days": self.offline.cfg()["days"], "labels": offline_mod.DO_LABEL, "meal_how": offline_mod.MEAL_HOW, "meal_places": offline_mod.MEAL_PLACES}, "actions": self.actions, "world": self.world,
                 "characters": [{"id": c["id"], "name": c.get("name", "")} for c in self.chars.values()],
                 "character": self.char(), "placeholders": list(comfy.PLACEHOLDERS),
-                "has_workflow": os.path.exists(store.dpath("workflow.json")), "minigames": self.minigames,
+                "has_workflow": os.path.exists(store.dpath("workflow.json")), "minigames": self.minigames, "stage_slots": self.games.stage_slots(),
                 "events": self.events, "approaches": self.approaches,
                 "personas": [{k: p.get(k) for k in ("id", "name", "desc", "persona", "player_call", "first_person", "traits", "_custom")}
                              for p in sorted(self.personas.values(), key=lambda p: (

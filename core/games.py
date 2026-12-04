@@ -7,6 +7,7 @@ kind ごとの遊び方:
 ゲームの状態はキャラの state["game"] に持つ. 要所ごとにログ記録 (セリフ・効果・画像) を作る.
 セリフ・効果・プロンプト・段階は data/minigames.json で編集できる.
 """
+import json
 import math
 import random
 import time
@@ -22,6 +23,7 @@ from . import mahjong as MJ
 from . import numeron as NM
 from . import prefs as prefs_mod
 from . import speedcards as SC
+from . import store as store_mod
 from . import yacht as YT
 from .places import PLACES
 
@@ -158,13 +160,71 @@ class Games:
         self.app.save_state(cid)
         self.app.save_log(cid)
 
-    # ---------------------------------------------------------- 脱衣の段階
-    def stage_outfit(self, g, char, st, stage, giveup=False):
+    # ---------------------------------------------------------- 脱ぐ段階 (罰ゲーム「脱ぐ」. S29 / A36)
+    # 段階はゲームを始めるときに決め, game["stages"] に写す (進行中に既定を変えても変わらない).
+    # 始める画面の初期値 = 設定の既定 settings["strip_stages"] (全ゲーム共通 1 つ). 無ければそのゲームの定義の stages,
+    # それも無ければ野球拳の定義の stages (= 以前の見え方のまま). 以前の版で始めた途中のゲーム (game に stages が無い) は定義のまま.
+    # 段階の形: {label, mode (add / replace), pos, neg, remove, off}. off は外す服の区分 (wardrobe.SLOTS のキー):
+    # 部品の組み合わせを着ていれば, その区分の部品を外した服で描く (一式・文の服装には効かず, タグだけ).
+    # 脱ぐ枚数は二人とも 段階の数 - 1 (最初の段階はいまの服. 相手は脱ぎきって降参, あなたはライフ).
+    STAGE_MAX = 10
+
+    def stage_slots(self):
+        from .wardrobe import SLOTS, OUTER
+        return {k: v for k, v in SLOTS.items() if k != OUTER}
+
+    def norm_stages(self, stages):
+        """画面から来た段階の並びを確かめる (2〜10 段)."""
+        if not isinstance(stages, list):
+            raise ValueError("段階の形が違います")
+        if not 2 <= len(stages) <= self.STAGE_MAX:
+            raise ValueError("段階は 2〜%d 個にしてください（最初はいまの服）" % self.STAGE_MAX)
+        slots = self.stage_slots()
+        out = []
+        for i, s in enumerate(stages):
+            if not isinstance(s, dict):
+                raise ValueError("段階の形が違います")
+            t = {"label": (str(s.get("label") or "").strip()[:20]) or ("いつもの服" if i == 0 else "段階 %d" % i),
+                 "mode": "replace" if s.get("mode") == "replace" else "add"}
+            for k in ("pos", "neg", "remove"):
+                t[k] = str(s.get(k) or "").strip()[:300]
+            off = [x for x in slots if x in (s.get("off") or [])]
+            if off:
+                t["off"] = off
+            out.append(t)
+        return out
+
+    def stages0(self, g):
+        """始める画面の段階の初期値 (設定の既定 → 定義)."""
+        return self.app.settings.get("strip_stages") or self._stages(g)
+
+    def save_default_stages(self, stages):
+        """設定の既定を保存する. None (空) なら消して, ゲームの定義に戻す."""
+        with self.app.lock:
+            v = self.norm_stages(stages) if stages else None
+            self.app.settings["strip_stages"] = v
+            store_mod.save_settings(self.app.settings)
+            return v
+
+    def game_stages(self, g, game):
+        """いまのゲームの段階 (始めたときに写したもの. 以前の版の途中のゲームは定義)."""
+        return (game or {}).get("stages") or self._stages(g)
+
+    def stage_outfit(self, g, char, st, stage, giveup=False, stages=None):
         """段階に応じた服装 (段階 1..n を順に適用)."""
-        base = self.app.scene_at(char, dict(st, game=None), datetime.now())   # 着せ替え込みの今の服
+        app = self.app
+        base = app.scene_at(char, dict(st, game=None), datetime.now())   # 着せ替え込みの今の服
         pos, neg, remove = base["outfit"], base["outfit_neg"], []
-        stages = self._stages(g) or [{}]
+        stages = stages or self._stages(g) or [{}]
         steps = list(stages[1:stage + 1])
+        off = {x for s in steps for x in s.get("off") or []}
+        if off:      # 外す区分: 部品の組み合わせを着ていれば, その部品を外した服から
+            ward = app.wardrobe
+            coord = ward.as_coord(ward.worn(char, st)) or base.get("self_coord") or {}
+            if coord:
+                from .wardrobe import key_slot
+                v = ward.coord_view(char, {k: x for k, x in coord.items() if key_slot(k) not in off})
+                pos, neg = ward.resolve(char, v["pos"]), v["neg"]
         gu = g.get("giveup") if g.get("stages") else self._default_def().get("giveup")
         if giveup and gu:
             steps.append(gu)
@@ -200,13 +260,14 @@ class Games:
 
     def _strip(self, g, char, st, game, steps):
         """キャラが steps 段階脱ぐ. 脱ぎきったら降参して True."""
-        n = len(self._stages(g))
+        stages = self.game_stages(g, game)
+        n = len(stages)
         if game["stage"] + steps >= n:
             game["stage"] = n - 1
-            game["outfit"] = self.stage_outfit(g, char, st, game["stage"], giveup=True)
+            game["outfit"] = self.stage_outfit(g, char, st, game["stage"], giveup=True, stages=stages)
             return True
         game["stage"] += steps
-        game["outfit"] = self.stage_outfit(g, char, st, game["stage"])
+        game["outfit"] = self.stage_outfit(g, char, st, game["stage"], stages=stages)
         return False
 
     # ================================================================== できる場所
@@ -261,13 +322,16 @@ class Games:
                           "require": g.get("require", ""), "why": why or "", "needs": needs_of(g),
                           "privacy": privacy_of(g), "preset": FF.Forfeit.preset(g),
                           "base_ok": bool(near and cond.check(g.get("require", ""), ctx)),
-                          "pub_why": (self.place_why(g, char["id"], now, pens=[]) or "") if near else ""})
+                          "pub_why": (self.place_why(g, char["id"], now, pens=[]) or "") if near else "",
+                          "stages0": self.stages0(g)})
         cur = st.get("game")
         out = None
         ff = self.app.forfeit
         opts = ff.options(char, st, char["id"])
         sp = self.spot(char["id"], now) if near else None
         opts["private_ok"] = bool(sp and sp["indoor"] and sp["private"] and sp["tools"])
+        opts["stage_slots"] = self.stage_slots()
+        opts["stages_default"] = bool(self.app.settings.get("strip_stages"))
         fv = ff.view(char, st, now)
         if cur:
             try:
@@ -285,7 +349,7 @@ class Games:
                                for d in DIRS}
             out["bout"] = ff.bout_view(g, cur)
             if self.strips(g, cur):
-                out.update(strip=True, stage=cur.get("stage", 0), stages=len(self._stages(g)),
+                out.update(strip=True, stage=cur.get("stage", 0), stages=len(self.game_stages(g, cur)),
                            stage_label=(cur.get("outfit") or {}).get("label", ""),
                            lives=cur.get("lives", 0), lives_max=int(cur.get("lives_max") or g.get("lives", 3)))
             if kind == "acchimuite" or (kind in ROUND_KINDS and not self.strips(g, cur)):
@@ -331,6 +395,12 @@ class Games:
             if not app.bonds.together(cid):
                 raise ValueError("%sはそばにいません（会っているときに遊べます）" % char.get("name", ""))
             dt = datetime.now()
+            bout = dict(bout) if bout else None
+            want = bout.pop("stages", None) if bout else None        # 脱ぐ段階 (始める画面で決めた並び)
+            keep = bool(bout.pop("save_stages", False)) if bout else False
+            if bout is not None and not bout:
+                bout = None
+            stages = self.norm_stages(want) if want else None
             b = app.forfeit.normalize(g, char, bout)
             pw = self.place_why(g, cid, dt.timestamp(), pens=b["pens"])
             if pw:
@@ -360,7 +430,12 @@ class Games:
                 self._save(cid)
                 return {"entry": entry, "job": None, "refused": True}
             if "strip" in b["pens"]:
-                game["outfit"] = self.stage_outfit(g, char, st, 0)
+                stages = stages or self.stages0(g)
+                if keep and want:
+                    self.save_default_stages(stages)       # 「次からの既定にする」
+                game["stages"] = json.loads(json.dumps(stages))
+                game["lives"] = game["lives_max"] = len(stages) - 1     # あなたが脱ぐ枚数も相手とそろえる
+                game["outfit"] = self.stage_outfit(g, char, st, 0, stages=stages)
             st["game"] = game
             if learn:
                 prefs_mod.learn(st, "game:" + gid, 1.0)

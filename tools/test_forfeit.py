@@ -10,6 +10,8 @@
 - 券: 受ける / 断る (券は残る)・相手が持っている券を使ってくる
 - 場所: 画面で押せる (一覧の pub_why と options.private_ok) = 本当に始まる (人前でできない罰は二人きりの家だけ)
 - 通しで遊ぶ: 野球拳 + お金 + 先に 2 勝 / コネクトフォー + 2 回勝負 (盤面を見せたまま「次の勝負へ」) / あっち向いてホイ + 3 回勝負
+- 脱ぐ段階 (S29): 2・3・7 段 × 勝負の形が最後まで行く・始める画面の並びがゲームに写る (ライフも同じ数)・既定に保存・
+  途中で既定を変えても (開き直しても) その回は変わらない・既定を消すと定義・外す服 (部品の組み合わせ)
 - 開き直し: 試合の途中で作り直しても続く / 以前の版で始めた途中のゲーム (bout なし) は既定の組み合わせで続く / 試合の合間のやめるは記録を残す
 
     python tools/test_forfeit.py
@@ -151,6 +153,97 @@ def main():
             assert o[-1][2] == "win", (form, o)
         print("勝負の形: OK | 段階 %d・あなた 3" % S)
 
+        # ---------------------------------------------------------------- 脱ぐ段階 (S29 / A36): 始めるときに決める
+        Gm = app.games
+        for badst in ("x", [], [{"label": "a"}], [{"label": str(i)} for i in range(11)], [{"label": "a"}, "b"]):
+            try:
+                Gm.norm_stages(badst)
+                raise AssertionError("通ってはいけない段階: %r" % (badst,))
+            except ValueError:
+                pass
+        ns = Gm.norm_stages([{"label": "  ", "pos": " barefoot "}, {"label": "", "mode": "replace", "off": ["top", "outer", "nope", "top"]},
+                             {"label": "x" * 40, "mode": "?"}])
+        assert ns[0]["label"] == "いつもの服" and ns[1]["label"] == "段階 1" and ns[1]["mode"] == "replace" and ns[1]["off"] == ["top"], ns
+        assert len(ns[2]["label"]) == 20 and ns[2]["mode"] == "add" and "off" not in ns[2] and ns[0]["pos"] == "barefoot", ns
+        mkst = lambda k: [{"label": "段 %d" % i, "pos": "tag%d" % i} for i in range(k)]
+        # 段階の数 2・3・7 × 勝負の形: どれも最後まで行く. 二人とも 段階の数 - 1 枚
+        for k in (2, 3, 7):
+            stg = Gm.norm_stages(mkst(k))
+            for form, n in (("one", 1), ("n", 3), ("n", 9), ("first", 3), ("points", 4)):
+                for who, want in (("p", "win"), ("a", "lose")):
+                    game = {"stage": 0, "lives": k - 1, "lives_max": k - 1, "stages": stg,
+                            "bout": F.normalize(yk, char, {"pens": ["strip"], "form": form, "n": n})}
+                    e, i = None, 0
+                    while not e and i < 30:
+                        e = F.unit(cid, char, st, yk, game, who, 1)
+                        i += 1
+                    assert e == want, (k, form, n, who, e)
+                    if who == "p":
+                        assert game["stage"] == k - 1 and game["outfit"]["label"], (k, form, game)
+                    else:
+                        assert game["lives"] == 0, (k, form, game)
+                # 勝ち負けが交互でも決着する (n 回勝負は n 回で)
+                game = {"stage": 0, "lives": k - 1, "lives_max": k - 1, "stages": stg,
+                        "bout": F.normalize(yk, char, {"pens": ["strip"], "form": form, "n": n})}
+                e, i = None, 0
+                while not e and i < 60:
+                    e = F.unit(cid, char, st, yk, game, "pa"[i % 2], 1)
+                    i += 1
+                assert e in ("win", "lose", "draw"), (k, form, n, e)
+                assert 0 <= game["stage"] <= k - 1 and 0 <= game["lives"] <= k - 1, (k, form, game)
+        # 始める画面から: 並びがゲームに写り, ライフも同じ数. 「次からの既定にする」で設定に
+        assert not app.settings.get("strip_stages") and Gm.stages0(yk) == Gm._stages(yk)
+        five = mkst(5)
+        r = Gm.start("yakyuken", cid, {"pens": ["strip"], "form": "first", "n": 3, "stages": five, "save_stages": True})
+        assert not r.get("refused"), r
+        cur = app.state(cid)["game"]
+        assert len(cur["stages"]) == 5 and cur["lives_max"] == cur["lives"] == 4 and cur["outfit"]["label"] == "段 0", cur
+        assert [x["label"] for x in app.settings["strip_stages"]] == ["段 %d" % i for i in range(5)]
+        assert [x["label"] for x in store.load_settings()["strip_stages"]] == ["段 %d" % i for i in range(5)], "設定のファイルにも"
+        # 遊んでいる途中で既定を変えても, その回の並びは変わらない (開き直しても)
+        Gm.save_default_stages(mkst(3))
+        app2 = engine.App()
+        cur2 = app2.state(cid)["game"]
+        assert len(cur2["stages"]) == 5, cur2
+        v = app2.games.view(app2.chars[cid], app2.state(cid), app2.context(app2.chars[cid], app2.state(cid), __import__('datetime').datetime.now()))
+        assert v["current"]["stages"] == 5 and v["current"]["lives_max"] == 4, v["current"]
+        assert all(len(g["stages0"]) == 3 for g in v["list"]) and v["options"]["stages_default"] and v["options"]["stage_slots"].get("top")
+        e, i = None, 0
+        while not e and i < 10:
+            e = F.unit(cid, char, app.state(cid), yk, cur, "p", 1)
+            i += 1
+        assert e == "win" and i == 3 and cur["stage"] == 4, (e, i, cur["stage"])
+        app.state(cid)["game"] = None
+        # 「あそぶ」(既定の組み合わせ) も設定の既定の並びで
+        r = Gm.start("yakyuken", cid)
+        cur = app.state(cid)["game"]
+        assert len(cur["stages"]) == 3 and cur["lives_max"] == 2, cur
+        app.state(cid)["game"] = None
+        # 既定を消すと, ゲームの定義に戻る / 以前の版の途中のゲーム (stages なし) は定義のまま
+        assert Gm.save_default_stages(None) is None and Gm.stages0(yk) == Gm._stages(yk)
+        assert Gm.game_stages(yk, {"stage": 0}) == Gm._stages(yk)
+        # 外す服: 部品の組み合わせを着ていれば, その区分の部品を外した服で描く (一式・文の服装はタグだけ)
+        ward = app.wardrobe
+        co = next((p["coord"] for p in ward.presets_view(char) if p["coord"].get("top") and p["coord"].get("bottom")), None)
+        assert co, "トップスとボトムスのあるプリセット"
+        top, bot = ward.item(char, co["top"]), ward.item(char, co["bottom"])
+        st["dress"] = {"coord": dict(co)}
+        stg = Gm.norm_stages([{"label": "いつもの服"}, {"label": "上を脱いだ", "pos": "bare shoulders", "off": ["top"]},
+                              {"label": "下も", "off": ["bottom"]}])
+        o0 = Gm.stage_outfit(yk, char, st, 0, stages=stg)
+        o1 = Gm.stage_outfit(yk, char, st, 1, stages=stg)
+        o2 = Gm.stage_outfit(yk, char, st, 2, stages=stg)
+        first = lambda o: o["pos"].split(",")[0].strip()
+        assert first(top) in o0["pos"] and first(bot) in o0["pos"], (o0, top["pos"])
+        assert first(top) not in o1["pos"] and first(bot) in o1["pos"] and "bare shoulders" in o1["pos"], o1
+        assert first(bot) not in o2["pos"] and "bare shoulders" in o2["pos"] and o2["label"] == "下も", o2
+        st["dress"] = None
+        o1 = Gm.stage_outfit(yk, char, st, 1, stages=[{"label": "a"}, {"label": "b", "pos": "zz", "off": ["top"]}])
+        assert "zz" in o1["pos"], o1
+        assert F.pen_label("strip", {}) == "脱ぐ罰" and FF.PEN["strip"]["label"] == "脱ぐ"
+        assert not [g["name"] for g in app.minigames if "脱衣" in g.get("name", "")], "ゲームの名前に脱衣を出さない"
+        print("脱ぐ段階: OK | 2・3・7 段 × 5 形, 写し・既定・外す服")
+
         # ---------------------------------------------------------------- 罰 × 向き
         def fresh():
             st.pop("forfeit", None)
@@ -198,7 +291,7 @@ def main():
         # スマホ禁止の相手は, 返事が明けてから
         fresh()
         F._pay_ban(cid, char, st, c4, "her", {"ban": "phone"}, time.time(), "", "")
-        dl, _, _ = app.reply_delay(char, st, time.time(), app.scene_at(char, st, engine.datetime.now()), {})
+        dl, _, _ = app.reply_delay(char, st, time.time(), app.scene_at(char, st, __import__('datetime').datetime.now()), {})
         assert dl > DAY - 60, dl
         print("罰 × 向き: OK | %d 種 × 2" % (len(FF.PENALTIES) - 1))
 
@@ -337,8 +430,8 @@ def main():
             row = []
             for gid in ("acchimuite", "connect4", "yakyuken"):
                 g = gdef[gid]
-                gv = {x["id"]: x for x in app.games.view(char, st, app.context(char, st, engine.datetime.now()))["list"]}
-                opts = app.games.view(char, st, app.context(char, st, engine.datetime.now()))["options"]
+                gv = {x["id"]: x for x in app.games.view(char, st, app.context(char, st, __import__('datetime').datetime.now()))["list"]}
+                opts = app.games.view(char, st, app.context(char, st, __import__('datetime').datetime.now()))["options"]
                 for pens in combos:
                     priv = FF.privacy_of(pens) == "private"
                     screen_ok = not gv[gid]["pub_why"] and not (priv and not opts["private_ok"])
@@ -395,7 +488,7 @@ def main():
                 if b["pens"]:       # 決めた中身は, 自分で選んだときと同じ確かめを通る
                     nb = F.normalize(c4, app.chars[cid], {"pens": b["pens"], "form": "first", "n": 2, "opt": b["opt"]})
                     assert nb["opt"] == b["opt"], (b["opt"], nb["opt"])
-                assert app.games.view(app.chars[cid], st, app.context(app.chars[cid], st, engine.datetime.now()))[
+                assert app.games.view(app.chars[cid], st, app.context(app.chars[cid], st, __import__('datetime').datetime.now()))[
                     "current"]["bout"]["omakase"]
                 st["game"] = None
             app.games.spot = sp0
@@ -443,7 +536,7 @@ def main():
             if not gm:
                 break
             if gm.get("between"):
-                v = app.games.view(char, st, app.context(char, st, engine.datetime.now()))["current"]
+                v = app.games.view(char, st, app.context(char, st, __import__('datetime').datetime.now()))["current"]
                 assert v["bout"]["between"] and v["board"]["over"], "決着の盤面を見せたまま"
                 try:
                     app.games.move(cid, {"col": 0})
@@ -486,7 +579,7 @@ def main():
         app2 = engine.App()
         st2 = app2.state(cid)
         assert st2["game"]["bout"]["me"] == 1 and st2["game"]["bout"]["pens"] == ["strip", "photo"], "作り直しても続く"
-        v = app2.games.view(app2.chars[cid], st2, app2.context(app2.chars[cid], st2, engine.datetime.now()))["current"]
+        v = app2.games.view(app2.chars[cid], st2, app2.context(app2.chars[cid], st2, __import__('datetime').datetime.now()))["current"]
         assert v["strip"] and v["bout"]["label"] == "先に 2 勝（試合に負けた方に罰）", v["bout"]["label"]
         # 選ぶ欄: 罰がいつ来るかを添える (n 回勝負は勝ち越しても負けた回の罰が来るので, 選ぶ前に分かるように)
         fl = {f["id"]: f["label"] for f in F.options(char, st, cid)["forms"]}

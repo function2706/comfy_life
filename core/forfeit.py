@@ -1,7 +1,9 @@
 """罰ゲームと勝負の形 (残件 A12 / S14).
 
-ゲームは「種類 (data/minigames.json の定義) × 罰ゲーム × 勝負の形」で始める. 脱衣麻雀は「麻雀 + 脱衣 + 先に n 勝」.
-定義に stages があるゲーム (野球拳・脱衣麻雀・脱衣ポーカー) は, 何も選ばずに始めると「脱衣 + 先に n 勝」(n = あなたのライフ. 既定の組み合わせ).
+ゲームは「種類 (data/minigames.json の定義) × 罰ゲーム × 勝負の形」で始める. 「脱衣」という名前は画面に出さない (S29 / A36):
+ゲームは種類の名前だけ (麻雀・ポーカー), 脱ぐのは罰ゲームの一つ「脱ぐ」(id は strip のまま).
+定義に stages があるゲーム (野球拳・麻雀・ポーカー) は, 何も選ばずに始めると「脱ぐ + 先に n 勝」(n = 定義の lives. 既定の組み合わせ).
+脱ぐ段階は始めるときに決める (games の「脱ぐ段階」の節).
 
 勝負の単位 (1 勝負): 局のあるゲーム (野球拳の 1 回のじゃんけん・麻雀の 1 局・ポーカー / ブラックジャック / こいこいの 1 局) は 1 局,
 ほかのゲーム (盤面・ヨット・数当て・スピード・神経衰弱・ババ抜き・ダウト・あっち向いてホイ) は 1 ゲーム.
@@ -15,8 +17,8 @@
   points  持ち点制: 二人とも n 点から. 負けると重みの分だけ減り, 尽きた方の負け. 脱衣は減った点の割合だけ脱ぐ
   strip   脱ぎきるまで (以前の版の脱衣ゲームの途中だけ. もう選べない): 負けるたびに重みの枚数を脱ぎ, 脱ぎきった方の負け.
           「脱衣 + 先に n 勝」と同じことなので, 選ぶ欄からは外した (2026-11-21)
-脱ぐ枚数: 相手は段階 (stages) の数 - 1 (最初の「いつもの服」を除く. 脱ぎきったところで降参), あなたはライフの数.
-  以前は相手だけ降参の 1 回ぶん多く負けられたので, そろえた.
+脱ぐ枚数: 二人とも段階の数 - 1 (最初の「いつもの服」を除く. 相手は脱ぎきったところで降参, あなたはライフ. S29 から
+  あなたのライフも段階の数に合わせる. 以前の版で始めた途中のゲームは, 始めたときのライフのまま).
 どの形でも, 脱ぎきった方はその場で負け (役満など).
 
 罰ゲーム (PENALTIES): 双方向. あなたが負ければ, あなたが払う・脱ぐ・家事をする・券を渡す.
@@ -51,7 +53,7 @@ import time
 DAY = 86400.0
 
 PENALTIES = (
-    {"id": "strip", "label": "脱衣", "icon": "👚", "privacy": "private", "w": 0.9, "adult": True},
+    {"id": "strip", "label": "脱ぐ", "icon": "👚", "privacy": "private", "w": 0.9, "adult": True},
     {"id": "chores", "label": "家事・手伝い", "icon": "🧹", "privacy": "public", "w": 0.3},
     {"id": "date", "label": "デートの約束", "icon": "🎡", "privacy": "public", "w": 0.35},
     {"id": "money", "label": "お金", "icon": "💴", "privacy": "public", "w": 0.4},
@@ -203,7 +205,7 @@ class Forfeit:
             raise ValueError("その罰ゲームは選べません")
         form = req.get("form") or "one"
         if form == "strip":
-            raise ValueError("「脱ぎきるまで」は無くなりました。罰に脱衣を選んで「先に n 勝」にしてください")
+            raise ValueError("「脱ぎきるまで」は無くなりました。罰に「脱ぐ」を選んで「先に n 勝」にしてください")
         if form not in FORMS:
             raise ValueError("勝負の形が違います: %s" % form)
         n = 1
@@ -258,6 +260,8 @@ class Forfeit:
             return "デートの約束%s" % ("（%s）" % self._place_name(d) if d else "")
         if p == "ban":
             return "一日%s禁止" % BANS.get(opt.get("ban"), "スマホ")
+        if p == "strip":
+            return "脱ぐ罰"         # セリフの {pen} に入る (「負けたら脱ぐ罰ね」). 選ぶ欄の名前は「脱ぐ」
         if p == "callname" and who == "her":
             return "一日「%s」と呼ぶ" % self._call_text(opt.get("call"))
         return PEN[p]["label"]
@@ -436,7 +440,7 @@ class Forfeit:
         bare = None
         if side and "strip" in b["pens"]:
             if side == "her":
-                ns = len(g.get("stages") or games.default_stages())
+                ns = len(games.game_stages(g, game))
                 total = ns - 1                     # 脱ぐ枚数 (最初の「いつもの服」を除く). 脱ぎきったら降参
                 rem = total - game.get("stage", 0)
                 k = self._pieces(b, "her", rem, steps, total)
