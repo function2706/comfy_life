@@ -22,6 +22,7 @@ from datetime import datetime
 
 from . import bonds as bonds_mod
 from . import season as season_mod
+from . import defaults_sync
 from . import traitvar as traitvar_mod
 from . import activity as activity_mod
 from . import remote as remote_mod
@@ -347,6 +348,7 @@ class App:
         self._sync_defaults("events", self.events, "events.json")
         self._sync_defaults("approaches", self.approaches, "approaches.json")
         self._sync_defaults("params", self.params, "params.json")
+        self._sync_phases()
         for c in self.chars.values():
             if "outfit_outing" not in c or "clothes" not in c:
                 store.backup("キャラの定義に後から増えた項目を補う")      # 定義を書き換える前に (一回の起動で一度だけ)
@@ -549,6 +551,18 @@ class App:
         w["economy"] = eco
         store.save(f, w)
         self.world = store.deep_merge(store.load(os.path.join(store.DEFAULTS, "world.json"), {}), w)
+
+    def _sync_phases(self):
+        """時間帯 (world.json の phases) のうち, 過去の既定のままのものを最新の既定に (直したものは触らない. S70)."""
+        f = store.wpath("world.json")
+        w = store.load(f, None)
+        if not w or not isinstance(w.get("phases"), list):
+            return
+        done = defaults_sync.follow_list("phases", w["phases"])
+        if done:
+            store.save(f, w)
+            self.world = store.deep_merge(store.load(os.path.join(store.DEFAULTS, "world.json"), {}), w)
+            self.logq.put("%s [INFO] 既定の時間帯を反映: %s" % (datetime.now().strftime("%m-%d %H:%M:%S"), ",".join(done)))
 
     def _sync_defaults(self, kind, items, fname):
         """data/ の項目を既定に追従させる.

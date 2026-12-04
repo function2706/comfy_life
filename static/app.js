@@ -7109,6 +7109,10 @@ SEC.data = () => {
     updateBox(),
     h('div', { class: 'sect' }, '🐞 不具合を報告するとき'),
     bugReportBox(),
+    h('div', { class: 'sect' }, '📤 直した既定を書き出す'),
+    h('p', { class: 'hint' }, 'アプリで直したプロンプト・コマンド・服・ポーズ・時間帯・性格などのうち、既定と違うものだけを 1 つのファイル（JSON）にします。'
+      + '開発側の Claude Code に添付すると、選んだものを既定に取り込みます（ほかのワールド・新しいワールドにも届きます）。キャラの外見・お金などの遊んでいる途中の値・消した項目は入りません。'),
+    h('div', { class: 'row' }, h('a', { class: 'btn', href: '/api/defaults/export' }, '書き出す')),
     h('div', { class: 'sect' }, 'ワールド'),
     worldManager(),
     h('div', { class: 'sect' }, '現在値を直接変更・出来事や働きかけを起こす（テスト用）'),

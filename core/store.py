@@ -385,8 +385,10 @@ def sync_list_defaults(fname):
     have = {o.get("id") for o in items}
     if seen is None:
         seen = list(have)
+    from . import defaults_sync
+    followed = defaults_sync.follow_list(fname[:-5], items)      # 過去の既定のままの項目は最新の既定に (直したものは触らない. S70)
     new = [dict(d) for d in defaults if d.get("id") not in have and d.get("id") not in seen]
-    if new:
+    if new or followed:
         items = items + new
         save(dpath(fname), items)
     all_ids = sorted(set(seen) | {d.get("id") for d in defaults})
@@ -409,6 +411,8 @@ OLD_LLM_SYSTEM = ("あなたは「{name}」というキャラクターです。{
 
 def load_settings():
     mine = load(dpath("settings.json"), {}) or {}
+    from . import defaults_sync
+    defaults_sync.follow_prompt(mine)          # 共通プロンプトが過去の既定のままなら, 最新の既定を使う (S70. 次に保存したとき書き換わる)
     s = deep_merge(load(os.path.join(DEFAULTS, "settings.json"), {}), mine)
     # あなたの名前は player.name だけ. 以前の player_name は, player.name が無ければそこへ移す (次に保存したとき消える)
     old = s.pop("player_name", None)
@@ -525,6 +529,10 @@ def load_personas():
                         lines.setdefault(new, lines.pop(old))
                 rewrite_lines(lines)
                 p["_custom"] = d != os.path.join(DEFAULTS, "personas")
+                if p["_custom"] and p["id"] in out:
+                    # 欄・セリフのうち過去の既定のまま残っているものは, 最新の既定に (S70. 自分で書いたものは触らない)
+                    from . import defaults_sync
+                    defaults_sync.follow_persona(p, out[p["id"]])
                 if p["_custom"] and p["id"] in out:
                     # 傾向は編集前の既定を引き継ぐ. 編集したあとに既定へ足された傾向 (暑がり・寒がり … S38) も既定から補う
                     p["traits"] = dict(out[p["id"]].get("traits") or {}, **(p.get("traits") or {}))

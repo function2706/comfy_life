@@ -17,7 +17,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from core import comfy, engine, llm, memquiz, patches, store, update  # noqa: E402
+from core import comfy, defaults_sync, engine, llm, memquiz, patches, store, update  # noqa: E402
 from core import facetalk as facetalk_mod  # noqa: E402
 from core.trace import brief_args  # noqa: E402
 
@@ -617,6 +617,8 @@ class Handler(BaseHTTPRequestHandler):
         p = urllib.parse.unquote(urllib.parse.urlparse(self.path).path)
         if p == "/api/world/export":
             return self._export()
+        if p == "/api/defaults/export":          # 直した既定の書き出し (S70)
+            return self._export_defaults()
         if p == "/api/trial/image":            # 試し描きの画像 (メモリにだけある. ファイルにしない)
             got = APP.trial_image(_q(urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query), "id", ""))
             if not got:
@@ -645,6 +647,19 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "application/zip")
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Content-Disposition", "attachment; filename*=UTF-8''%s" % urllib.parse.quote(fname))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def _export_defaults(self):
+        """直した既定 (既定と違う項目だけ) を 1 つの JSON にして返す (ブラウザが保存する). 開発側で tools/pull_edits.py が読む."""
+        doc = defaults_sync.export_doc(update.version() or {})
+        data = (json.dumps(doc, ensure_ascii=False, indent=1) + "\n").encode("utf-8")
+        fname = "kurashi_edits_%s.json" % datetime.now().strftime("%Y%m%d_%H%M")
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Content-Disposition", "attachment; filename=%s" % fname)
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(data)
