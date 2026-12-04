@@ -372,8 +372,6 @@ button.tile:disabled { cursor: default; }
 .river6 .r6-row { display: flex; gap: 2px; flex-wrap: nowrap; }
 .river6 .tile.small { --tw: var(--rw); }
 /* リーチの宣言牌は横に (左へ 90° 倒す). 回しても場所は変わらないので, 横向きの大きさの枠に入れて下にそろえる */
-.river6 .yoko { position: relative; flex: none; width: calc(var(--rw) * 1.36); height: calc(var(--rw) * 1.36); }
-.river6 .yoko .tile { position: absolute; left: calc(var(--rw) * .18); top: calc(var(--rw) * .18); transform: rotate(-90deg); }
 .board.mj4 .river6 { --rw: 24px; }
 /* 上家 (左)・下家 (右) は縦に: 捨て牌の塊を ±90° 回す (下家は下から上, 上家は上から下). 回しても場所の大きさは変わらないので, 外の枠を縦横入れ替えた大きさにする */
 .board.mj4 .mj4-seat.left, .board.mj4 .mj4-seat.right { --srw: clamp(11px, calc(((100cqw - 12px) / 3.4 - 26px) / 4.3), 24px); }
@@ -384,10 +382,35 @@ button.tile:disabled { cursor: default; }
 .vriver.right .river6 { transform: translate(-50%, -50%) rotate(-90deg); }
 .vriver.left .river6 { transform: translate(-50%, -50%) rotate(90deg); }
 .board.mj4 .river6.top { transform: rotate(180deg); }   /* 対面は右下から左上へ, 牌は逆さ (対面から見て正しい向き). 1 行目が卓の真ん中寄り */
-.mj4-seat .hand.backs.vhand { flex-direction: column; align-items: center; flex: none; gap: 0; max-width: none; }
-.mj4-seat.right .hand.backs.vhand { flex-direction: column-reverse; }
-.board.mj4 .mj4-seat .hand.backs.vhand .tile.back { --tw: 11px; width: calc(var(--tw) * 1.36); height: var(--tw); margin: 0 0 -1px 0; }
 .mj4-ctl { margin-top: 10px; min-height: 34px; display: flex; flex-direction: column; justify-content: center; }
+/* 4 人麻雀: 赤ドラ (5 の絵を赤く)・副露 (鳴いた牌は横. 加槓は横の 2 枚重ね)・ほかの人の手牌と副露 (その人から見た向きに回す) */
+.tile.aka img.face { filter: sepia(1) saturate(6) hue-rotate(-35deg) brightness(.9); }
+.tile.aka:not(.has-img) { color: #c0283a; }
+.yoko { position: relative; flex: none; display: inline-block; width: calc(var(--rw) * 1.36); height: calc(var(--rw) * 1.36); }
+.yoko > .tile { position: absolute; left: calc(var(--rw) * .18); top: calc(var(--rw) * .18); transform: rotate(-90deg); }
+.yoko.yoko2 { height: calc(var(--rw) * 2 + 2px); }
+.yoko.yoko2 > .tile:first-child { top: calc(var(--rw) * 1.18 + 2px); }
+.meld { display: inline-flex; align-items: flex-end; gap: 1px; margin-left: 4px; }
+.meld .tile.small, .meld .tile.back { --tw: var(--rw); }
+.mj4-myhand { --rw: 26px; align-items: flex-end; }
+.mj4-mymelds { display: inline-flex; align-items: flex-end; margin-left: 10px; gap: 2px; }
+.ohand { --rw: 15px; display: flex; align-items: flex-end; gap: 0; flex-wrap: nowrap; white-space: nowrap; }
+.ohand > .tile.back { --tw: var(--rw); margin-right: -1px; }
+.ohand .gap { width: 4px; flex: none; }
+.ohand-wrap.top { display: flex; justify-content: center; }
+.ohand-wrap.top .ohand { transform: rotate(180deg); }
+.ohand-wrap.left, .ohand-wrap.right { position: relative; flex: none; width: calc(11px * 1.36 + 2px); height: 200px; }   /* 手牌 13 枚 + 副露が入る長さ (捨て牌の枠より長くてよい) */
+.ohand-wrap.left .ohand, .ohand-wrap.right .ohand { --rw: 11px; position: absolute; transform-origin: 0 0; }
+.ohand-wrap.right .ohand { left: 0; top: 100%; transform: rotate(-90deg); }
+.ohand-wrap.left .ohand { left: 100%; top: 0; transform: rotate(90deg); }
+.mj4-callbtn { display: inline-flex; align-items: center; gap: 4px; }
+.mj4-calltiles { --rw: 18px; display: inline-flex; gap: 1px; }
+.mj4-calltiles .tile.small { --tw: var(--rw); }
+.mj4-callout { font-weight: 700; color: var(--accent2); font-size: 15px; }
+.mj4-dora { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; justify-content: center; }
+.mj4-rules { text-align: center; margin: -4px 0 4px; }
+.mj4-win + .mj4-win { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--line); }
+.mj4-winhand { --rw: 20px; align-items: flex-end; }
 .mj4-opts { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; justify-content: center; margin-top: 10px; }
 .mj4-speed { display: inline-flex; gap: 4px; align-items: center; flex-wrap: wrap; }
 .mj-row { display: flex; align-items: center; gap: 6px; margin: 4px 0; }

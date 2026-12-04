@@ -73,7 +73,10 @@ function renderGames() {
 /* ---- 卓のゲーム (3 人以上. S22 / S23): 東風戦 / 半荘・CPU の強さ (家のゲーム機)・場代 (店) */
 function tblSel(g) {
   S.tbl = S.tbl || {};
-  if (!S.tbl[g.id]) S.tbl[g.id] = { length: (g.table.lengths[0] || {}).id || 'tonpu', cpu: 'normal' };
+  if (!S.tbl[g.id]) {
+    const last = g.table.last || {};                       // 前回始めたときの長さと決まり
+    S.tbl[g.id] = { length: last.length || (g.table.lengths[0] || {}).id || 'tonpu', cpu: 'normal', rules: Object.assign({}, last.rules || {}) };
+  }
   return S.tbl[g.id];
 }
 function tableOpts(g) {
@@ -85,6 +88,9 @@ function tableOpts(g) {
       t.lengths.map((x) => h('option', { value: x.id, selected: x.id === sel.length }, x.label)))),
     t.cpu.length ? h('label', { class: 'ff-opt' }, 'CPU の強さ ', h('select', { disabled: S.busy, onchange: (e) => { sel.cpu = e.target.value; } },
       t.cpu.map((x) => h('option', { value: x.id, selected: x.id === sel.cpu }, x.label)))) : '',
+    (t.rules || []).map((r) => h('label', { class: 'ff-opt' }, r.label + ' ', h('select', { disabled: S.busy,
+      onchange: (e) => { sel.rules[r.id] = e.target.value; } },
+      r.choices.map((c) => h('option', { value: String(c.id), selected: String(c.id) === String(sel.rules[r.id]) }, c.label))))),
     where ? h('span', { class: 'muted small' }, where + (fee ? `・場代 ${fee.toLocaleString()}円` : '')) : '');
 }
 
@@ -266,7 +272,9 @@ function withImg(el, src) {
   return el;
 }
 function tileEl(t, o = {}) {
-  const cls0 = `tile${o.small ? ' small' : ''}${o.hl ? ' hl' : ''}${o.dim ? ' dim' : ''}${o.drawn ? ' drawn' : ''}`;
+  const aka = t >= 34;                                     // 赤ドラ (34 赤五萬・35 赤五筒・36 赤五索. core/mahjong.py)
+  if (aka) t = { 34: 4, 35: 13, 36: 22 }[t];
+  const cls0 = `tile${o.small ? ' small' : ''}${o.hl ? ' hl' : ''}${o.dim ? ' dim' : ''}${o.drawn ? ' drawn' : ''}${aka ? ' aka' : ''}`;
   const attrs = (cls) => ({ class: `${cls0} ${cls}`, disabled: o.disabled, onclick: o.onclick, title: o.title || '' });
   const tag = o.onclick ? 'button' : 'div';
   if (t >= 27) return withImg(h(tag, attrs('z' + (t - 26)), h('span', { class: 't-top' }, MJ_HONOR[t - 27])), `/static/img/mahjong/${MJ_HONOR_IMG[t - 27]}.svg`);
@@ -350,9 +358,11 @@ function riverEl(tiles, hl, cls, yoko) {
     ? h('div', { class: 'r6-row' }, r.map((t, k) => one(t, j * 6 + k))) : ''));
 }
 
-/* 4 人麻雀の捨て牌を一人ずつ見せる. サーバは操作 1 回ぶんをまとめて進め, その順を steps ([席, 牌, リーチ]) で返す.
-   画面はそれを間隔をあけて 1 枚ずつ出す (自分の捨て牌はすぐ). 間隔はゲーム画面で選び, この端末に覚える */
+/* 4 人麻雀の捨て牌・鳴きを一人ずつ見せる. サーバは操作 1 回ぶんをまとめて進め, その順を steps で返す
+   (打牌 {s, t, r: リーチ} / 鳴き {s, call, frm, ti: 鳴かれた牌の番号} / 槓 {s, call: ankan・kakan, k}).
+   画面はそれを間隔をあけて 1 つずつ出す (自分のものはすぐ). 間隔はゲーム画面で選び, この端末に覚える */
 const MJ4_SPEEDS = [[0, 'なし'], [300, '速い'], [700, 'ふつう'], [1200, 'ゆっくり']];
+const MJ4_CALL = { pon: 'ポン', chi: 'チー', minkan: 'カン', ankan: 'カン', kakan: 'カン' };
 function mj4Speed() {
   if (S.mj4Speed == null) {
     let v = 700;
@@ -370,24 +380,39 @@ function mj4Anim(m) {
     A = S.mj4A = { key, shown: 0, timer: null };
   }
   A.shown = Math.min(A.shown, steps.length);      // 間隔を「なし」にして出し切ったあとに, 前のタイマーが 1 つ進めても超えない
-  while (A.shown < steps.length && (steps[A.shown][0] === 0 || mj4Speed() === 0)) A.shown++;
+  while (A.shown < steps.length && (steps[A.shown].s === 0 || mj4Speed() === 0)) A.shown++;
   if (A.shown < steps.length && !A.timer) {
     A.timer = setTimeout(() => { A.timer = null; if (S.mj4A === A) { A.shown++; renderGames(); } }, mj4Speed());
   }
-  const hide = m.seats.map(() => 0), riichiHide = m.seats.map(() => false);
+  const n = m.seats.length;
+  const hide = Array(n).fill(0), riichiHide = Array(n).fill(false), meldHide = Array(n).fill(0), untake = new Set();
   for (let k = A.shown; k < steps.length; k++) {
-    hide[steps[k][0]]++;
-    if (steps[k][2]) riichiHide[steps[k][0]] = true;
+    const st = steps[k];
+    if (st.t != null) {
+      hide[st.s]++;
+      if (st.r) riichiHide[st.s] = true;
+    } else if (st.call && st.call !== 'kakan') {
+      meldHide[st.s]++;
+      if (st.frm != null) untake.add(`${st.frm}:${st.ti}`);
+    }
   }
-  const lastSeat = A.shown > 0 ? steps[A.shown - 1][0] : steps.length ? null : m.last ? m.last.who : null;
-  return { pending: A.shown < steps.length, hide, riichiHide, lastSeat };
+  let lastSeat = null, callout = '';
+  for (let k = A.shown - 1; k >= 0; k--) {
+    if (steps[k].t != null) { lastSeat = steps[k].s; break; }
+  }
+  if (!steps.length && m.last && m.last.t != null && !m.last.kan) lastSeat = m.last.who;
+  const lastShown = A.shown > 0 ? steps[A.shown - 1] : null;
+  if (lastShown && lastShown.call && lastShown.s !== 0) callout = `${m.seats[lastShown.s].name} ${MJ4_CALL[lastShown.call]}`;
+  return { pending: A.shown < steps.length, hide, riichiHide, meldHide, untake, lastSeat, callout };
 }
-/* 自動和了・ツモ切り (見せ終えてから. 同じ場面で二度は送らない) */
+/* 自動和了・ツモ切り・鳴きなし (見せ終えてから. 同じ場面で二度は送らない) */
 function mj4Auto(m) {
   const key = `${m.step_id}|${m.phase}|${m.wall}`;
   if (S.mj4AutoKey === key) return;
+  const o = m.call_opts || {};
   let body = null;
-  if (m.phase === 'p_ron' && S.mjAutoWin) body = { act: 'ron' };
+  if (m.phase === 'p_call' && o.ron && S.mjAutoWin) body = { act: 'ron' };
+  else if (m.phase === 'p_call' && !o.ron && S.mjNoCall) body = { act: 'pass' };
   else if (m.phase === 'p_turn' && m.can_tsumo && S.mjAutoWin) body = { act: 'tsumo' };
   else if (m.phase === 'p_turn' && !m.can_tsumo && S.mjTsumogiri && m.drawn != null && !m.seats[0].riichi) body = { act: 'discard', tile: m.drawn };
   if (!body) return;
@@ -395,7 +420,25 @@ function mj4Auto(m) {
   setTimeout(() => { if (!S.busy) { S.mjRiichi = false; gameAct('/api/game/move', body); } else S.mj4AutoKey = null; }, 250);
 }
 
-/* ---- 4 人麻雀 (S23. core/mj4.py): 自分が下, ほかの 3 人は右・上・左. 家のゲーム機で遊ぶときはテレビの枠 */
+/* 副露: 鳴いた牌は横に (上家から = 左端, 対面から = 2 枚目, 下家から = 右端). 加槓は横の牌に重ねる. 暗槓は両端を伏せる */
+function meldEl(md) {
+  const tiles = [...md.tiles];
+  if (md.type === 'ankan') {
+    return h('span', { class: 'meld' }, tileBack(true), tileEl(tiles[1], { small: true }), tileEl(tiles[2], { small: true }), tileBack(true));
+  }
+  const rest = [...tiles];
+  rest.splice(rest.indexOf(md.called), 1);
+  if (md.type === 'kakan') rest.splice(rest.indexOf(md.added), 1);
+  const side = md.type === 'kakan'
+    ? h('span', { class: 'yoko yoko2' }, tileEl(md.called, { small: true }), tileEl(md.added, { small: true }))
+    : h('span', { class: 'yoko' }, tileEl(md.called, { small: true }));
+  const at = md.rel === 3 ? 0 : md.rel === 2 ? 1 : rest.length;
+  const els = rest.map((t) => tileEl(t, { small: true }));
+  els.splice(at, 0, side);
+  return h('span', { class: 'meld' }, els);
+}
+
+/* ---- 4 人麻雀 (S23・S24. core/mj4.py): 自分が下, ほかの 3 人は右・上・左. 家のゲーム機で遊ぶときはテレビの枠 */
 function renderMahjong4(cur) {
   const m = cur.mj4;
   if (!m) return h('div', { class: 'board' }, boardHead(cur));
@@ -403,22 +446,35 @@ function renderMahjong4(cur) {
   if (!an.pending && !S.busy) mj4Auto(m);
   const turn = m.phase === 'p_turn' && !S.busy && !an.pending;
   const me = m.seats[0];
+  const forbid = m.forbid || [];
   const riichiMode = S.mjRiichi && turn && m.riichi_tiles.length;
+  const act = (body) => gameAct('/api/game/move', body);
   const discard = (t) => {
     const riichi = riichiMode;
     S.mjRiichi = false;
-    gameAct('/api/game/move', { act: riichi ? 'riichi' : 'discard', tile: t });
+    act({ act: riichi ? 'riichi' : 'discard', tile: t });
   };
   const handTile = (t, drawn) => {
     const okRiichi = m.riichi_tiles.includes(t);
-    return tileEl(t, { drawn, onclick: () => discard(t), disabled: !turn || (me.riichi && !drawn) || (riichiMode && !okRiichi),
-      hl: riichiMode && okRiichi, title: drawn ? 'ツモ牌' : '' });
+    const k = MJ_AKA[t] != null ? MJ_AKA[t] : t;
+    return tileEl(t, { drawn, onclick: () => discard(t), disabled: !turn || (me.riichi && !drawn) || (riichiMode && !okRiichi) || forbid.includes(k),
+      hl: riichiMode && okRiichi, title: drawn ? 'ツモ牌' : forbid.includes(k) ? '喰い替えになるので切れません' : '' });
   };
   const seatIdx = (pos) => m.seats.findIndex((s) => s.pos === pos);
+  const melds = (i) => (m.seats[i].melds || []).slice(0, Math.max(0, (m.seats[i].melds || []).length - an.meldHide[i])).map(meldEl);
   const river = (i, cls) => {
-    const all = m.seats[i].river || [];
-    const tiles = all.slice(0, Math.max(0, all.length - an.hide[i]));
-    return riverEl(tiles, an.lastSeat === i ? tiles.length - 1 : -1, cls, m.seats[i].riichi_at);
+    const s = m.seats[i];
+    const all = (s.river || []).slice(0, Math.max(0, (s.river || []).length - an.hide[i]));
+    const taken = new Set((s.taken || []).filter((x) => !an.untake.has(`${i}:${x}`)));
+    const shown = [];
+    let yoko = -1, wantYoko = s.riichi_at != null && !an.riichiHide[i];
+    all.forEach((t, idx) => {
+      if (taken.has(idx)) return;
+      if (wantYoko && idx >= s.riichi_at && yoko < 0) yoko = shown.length;      // 宣言牌が鳴かれたら, 次の牌を横に
+      shown.push(t);
+    });
+    const hl = an.lastSeat === i && all.length && !taken.has(all.length - 1) ? shown.length - 1 : -1;
+    return riverEl(shown, hl, cls, yoko);
   };
   const tag = (s, i) => h('div', { class: 'mj4-tag' + (s.dealer ? ' dealer' : '') },
     h('b', {}, `${s.wind} ${s.name}`), h('span', { class: 'muted small' }, ` ${s.points.toLocaleString()}`),
@@ -427,67 +483,99 @@ function renderMahjong4(cur) {
     const i = seatIdx(pos);
     if (i < 0) return h('div', { class: 'mj4-seat ' + pos });
     const s = m.seats[i];
-    const backs = Array.from({ length: s.count }, () => tileBack(true));
-    if (pos === 'top') return h('div', { class: 'mj4-seat top' }, tag(s, i), h('div', { class: 'hand backs' }, backs), river(i, 'top'));
-    // 上家 (左) は上から下, 下家 (右) は下から上へ縦に. 捨て牌は 1 行目が卓の真ん中寄り. 手牌 (裏) は外側
+    // 手牌 (裏) と副露. その人から見て左から右 (下家は下から上・対面は右から左・上家は上から下になるよう回す)
+    const area = h('div', { class: 'ohand' }, Array.from({ length: s.count }, () => tileBack(true)),
+      melds(i).length ? h('span', { class: 'gap' }) : '', melds(i));
+    const wrap = h('div', { class: 'ohand-wrap ' + pos }, area);
+    if (pos === 'top') return h('div', { class: 'mj4-seat top' }, tag(s, i), wrap, river(i, 'top'));
     const vr = h('div', { class: 'vriver ' + pos }, river(i, 'side'));
-    const hand = h('div', { class: 'hand backs vhand' }, backs);
-    return h('div', { class: 'mj4-seat ' + pos }, tag(s, i), h('div', { class: 'mj4-vside' }, pos === 'right' ? [vr, hand] : [hand, vr]));
+    return h('div', { class: 'mj4-seat ' + pos }, tag(s, i), h('div', { class: 'mj4-vside' }, pos === 'right' ? [vr, wrap] : [wrap, vr]));
   };
+  const btn = (label, body, primary) => h('button', { class: 'btn' + (primary ? ' primary' : ''), disabled: S.busy, onclick: () => act(body) }, label);
+  const tilesBtn = (label, tiles, body) => h('button', { class: 'btn mj4-callbtn', disabled: S.busy, onclick: () => act(body) },
+    label, h('span', { class: 'mj4-calltiles' }, tiles.map((t) => tileEl(t, { small: true }))));
   let controls;
   if (an.pending) {
-    controls = h('div', { class: 'row', style: 'justify-content:center' }, h('span', { class: 'muted small' }, '…'));
+    controls = h('div', { class: 'row', style: 'justify-content:center' }, h('span', { class: 'muted small' }, an.callout || '…'));
   } else if (m.phase === 'hand_end' && m.result) {
-    const r = m.result;
-    const head = r.winner != null ? `${r.winner_name}の${r.how}！` + (r.from_name ? `（${r.from_name}から）` : '') : '流局';
-    controls = h('div', { class: 'mj-result' },
-      h('div', { class: 'mj-res-head' }, head, r.han ? h('span', { class: 'han' }, r.limit || `${r.han}翻`) : ''),
-      r.yaku && r.yaku.length ? h('div', { class: 'yaku' }, r.yaku.map(([n, v]) => h('span', {}, `${n} ${v >= 13 ? '' : v}`))) : '',
-      r.hand ? h('div', { class: 'hand small-hand', style: 'margin:6px 0' }, r.hand.map((t) => tileEl(t, { small: true, hl: t === r.win_tile }))) : '',
-      r.tenpai ? h('div', { class: 'muted small' }, '聴牌: ' + (m.seats.filter((s, i) => r.tenpai[i]).map((s) => s.name).join('・') || 'なし')) : '',
-      h('div', { class: 'mj4-moves' }, m.seats.map((s, i) => h('span', {}, `${s.name} ${r.moved[i] > 0 ? '+' : ''}${r.moved[i].toLocaleString()}`))),
-      m.final ? h('div', { class: 'mj4-final' }, h('b', {}, `${m.length} 終わり`),
-        m.seats.map((s, i) => ({ s, rank: m.final.ranks[i], pts: m.final.points[i] })).sort((a, b) => a.rank - b.rank)
-          .map((x) => h('div', {}, `${x.rank} 位　${x.s.name}　${x.pts.toLocaleString()}`))) : '',
-      h('div', { class: 'row', style: 'margin-top:10px;justify-content:center' },
-        m.over ? h('button', { class: 'btn primary', disabled: S.busy, onclick: () => gameAct('/api/game/move', { act: 'next' }) },
-          m.over === 'win' ? `🎉 ${S.view.name}より上でした 閉じる` : `😵 ${S.view.name}より下でした 閉じる`)
-          : h('button', { class: 'btn primary', disabled: S.busy, onclick: () => gameAct('/api/game/move', { act: 'next' }) }, '次の局へ')));
-  } else if (m.phase === 'p_ron') {
-    const who = m.seats[m.last.who].name;
-    controls = h('div', { class: 'row', style: 'justify-content:center' },
-      h('span', { class: 'prompt-q' }, `${who}の捨て牌でロンできます`),
-      h('button', { class: 'btn primary', disabled: S.busy, onclick: () => gameAct('/api/game/move', { act: 'ron' }) }, 'ロン！'),
-      h('button', { class: 'btn', disabled: S.busy, onclick: () => gameAct('/api/game/move', { act: 'skip' }) }, '見送り'));
+    controls = mj4Result(m);
+  } else if (m.phase === 'p_call') {
+    const o = m.call_opts || {};
+    const who = m.last ? m.seats[m.last.who].name : '';
+    const t = m.last ? m.last.t : null;
+    controls = h('div', { class: 'row', style: 'justify-content:center;flex-wrap:wrap;gap:6px' },
+      h('span', { class: 'prompt-q' }, o.chankan ? `${who}の槓で槍槓できます` : o.ron ? `${who}の捨て牌でロンできます` : `${who}の捨て牌を鳴けます`),
+      o.ron ? btn(o.chankan ? '槍槓！' : 'ロン！', { act: 'ron' }, true) : '',
+      (o.pon || []).map((u, k) => tilesBtn('ポン', [...u, t], { act: 'pon', idx: k })),
+      (o.chi || []).map((u, k) => tilesBtn('チー', [...u, t].sort((a, b) => mjKind(a) - mjKind(b)), { act: 'chi', idx: k })),
+      (o.kan || []).map((u, k) => tilesBtn('カン', [...u, t], { act: 'minkan', idx: k })),
+      btn('見送り', { act: 'pass' }));
   } else {
-    controls = h('div', { class: 'row', style: 'justify-content:center' },
-      m.can_tsumo ? h('button', { class: 'btn primary', disabled: S.busy, onclick: () => gameAct('/api/game/move', { act: 'tsumo' }) }, 'ツモ！') : '',
+    controls = h('div', { class: 'row', style: 'justify-content:center;flex-wrap:wrap;gap:6px' },
+      m.can_tsumo ? btn('ツモ！', { act: 'tsumo' }, true) : '',
+      turn && m.kyuushu ? btn('九種九牌（流す）', { act: 'kyuushu' }) : '',
+      turn ? (m.ankan || []).map((k) => tilesBtn('暗槓', [k, k, k, k], { act: 'ankan', kind: k })) : '',
+      turn ? (m.kakan || []).map((k) => tilesBtn('加槓', [k], { act: 'kakan', kind: k })) : '',
       !me.riichi && m.riichi_tiles.length ? h('button', { class: 'btn' + (riichiMode ? ' primary' : ''), disabled: !turn,
         onclick: () => { S.mjRiichi = !S.mjRiichi; renderGames(); } }, riichiMode ? 'リーチ：切る牌を選ぶ（取消）' : 'リーチ（1,000 点）') : '',
-      h('span', { class: 'muted small' }, (m.furiten ? 'フリテン・' : '') + (me.riichi ? 'リーチ中（和了れる牌が来たらツモ）' : turn ? '切る牌を選んでください' : '…')));
+      h('span', { class: 'muted small' }, (m.furiten ? 'フリテン・' : '') + (me.riichi ? 'リーチ中（和了れる牌が来たらツモ）'
+        : turn ? (forbid.length ? '切る牌を選んでください（喰い替えはできません）' : '切る牌を選んでください') : '…')));
   }
   const center = h('div', { class: 'mj4-center' },
     h('div', {}, h('b', {}, m.round)),
     h('div', { class: 'muted small' }, `残り ${m.wall} 枚` + (m.sticks ? `・供託 ${m.sticks}` : '')),
-    h('div', {}, h('span', { class: 'sc-who' }, 'ドラ表示 '), (m.dora || []).map((t) => tileEl(t, { small: true }))));
+    h('div', { class: 'mj4-dora' }, h('span', { class: 'sc-who' }, 'ドラ表示 '), (m.dora || []).map((t) => tileEl(t, { small: true }))),
+    an.callout && an.pending ? h('div', { class: 'mj4-callout' }, an.callout) : '');
   const board = h('div', { class: 'mj4-grid' }, other('top'), other('left'), center, other('right'),
     h('div', { class: 'mj4-seat bottom' }, river(0)));
+  const myMelds = melds(0);
   return h('div', { class: 'board mj mj4' + (m.mode === 'video' ? ' tv-frame' : '') },
     boardHead(cur, h('span', { class: 'muted small' }, `${m.length}・${m.mode === 'video' ? 'ゲーム機' : '卓'}`)),
+    m.rules ? h('div', { class: 'muted small mj4-rules' }, m.rules) : '',
     board,
     h('div', { class: 'mj-row' }, tag(me, 0)),
-    h('div', { class: 'hand' }, m.hand.map((t) => handTile(t, false)), m.drawn != null && !an.pending ? h('span', { class: 'gap' }) : '',
-      m.drawn != null && !an.pending ? handTile(m.drawn, true) : ''),
+    h('div', { class: 'hand mj4-myhand' }, m.hand.map((t) => handTile(t, false)), m.drawn != null && !an.pending ? h('span', { class: 'gap' }) : '',
+      m.drawn != null && !an.pending ? handTile(m.drawn, true) : '',
+      myMelds.length ? h('span', { class: 'mj4-mymelds' }, myMelds) : ''),
     h('div', { class: 'mj4-ctl' }, controls),
     mj4Opts());
 }
-/* 自動和了・ツモ切りの切り替えと, 捨てる間隔 (鳴きなしは鳴きを足すとき. A29 段 2) */
+const MJ_AKA = { 34: 4, 35: 13, 36: 22 };
+const mjKind = (t) => (MJ_AKA[t] != null ? MJ_AKA[t] : t);
+
+/* 局の結果: 和了 (ダブロンは並べる)・流局・途中流局. 試合の終わりは順位・素点・ウマオカ込みの成績 */
+function mj4Result(m) {
+  const r = m.result;
+  const winEl = (w) => h('div', { class: 'mj4-win' },
+    h('div', { class: 'mj-res-head' }, `${w.winner_name}の${w.how}！` + (w.from_name ? `（${w.from_name}から）` : ''),
+      h('span', { class: 'han' }, w.yakuman ? w.limit : `${w.fu}符 ${w.han}翻` + (w.limit ? `・${w.limit}` : ''))),
+    h('div', { class: 'yaku' }, (w.yaku || []).map(([n, v]) => h('span', {}, `${n} ${v >= 13 ? '' : v}`))),
+    h('div', { class: 'hand small-hand mj4-winhand' }, (w.hand || []).map((t) => tileEl(t, { small: true, hl: t === w.win_tile })),
+      (w.melds || []).length ? h('span', { class: 'gap' }) : '', (w.melds || []).map(meldEl)),
+    w.pao_name ? h('div', { class: 'muted small' }, `包: ${w.pao_name}（${w.pao_yaku}）`) : '');
+  const reason = r.how === '途中流局' ? `途中流局（${r.reason}）` : r.reason === '流し満貫'
+    ? `流局・流し満貫（${(r.nagashi || []).map((i) => m.seats[i].name).join('・')}）` : '流局';
+  return h('div', { class: 'mj-result' },
+    (r.wins || []).length ? (r.wins || []).map(winEl) : h('div', { class: 'mj-res-head' }, reason),
+    r.tenpai && !(r.wins || []).length ? h('div', { class: 'muted small' }, '聴牌: ' + (m.seats.filter((s, i) => r.tenpai[i]).map((s) => s.name).join('・') || 'なし')) : '',
+    h('div', { class: 'mj4-moves' }, m.seats.map((s, i) => h('span', {}, `${s.name} ${r.moved[i] > 0 ? '+' : ''}${r.moved[i].toLocaleString()}`))),
+    m.final ? h('div', { class: 'mj4-final' }, h('b', {}, `${m.length} 終わり`),
+      m.seats.map((s, i) => ({ s, rank: m.final.ranks[i], pts: m.final.points[i], sc: (m.final.scores || [])[i] }))
+        .sort((a, b) => a.rank - b.rank)
+        .map((x) => h('div', {}, `${x.rank} 位　${x.s.name}　${x.pts.toLocaleString()}` + (x.sc != null ? `（${x.sc > 0 ? '+' : ''}${x.sc.toFixed(1)}）` : '')))) : '',
+    h('div', { class: 'row', style: 'margin-top:10px;justify-content:center' },
+      m.over ? h('button', { class: 'btn primary', disabled: S.busy, onclick: () => gameAct('/api/game/move', { act: 'next' }) },
+        m.over === 'win' ? `🎉 ${S.view.name}より上でした 閉じる` : `😵 ${S.view.name}より下でした 閉じる`)
+        : h('button', { class: 'btn primary', disabled: S.busy, onclick: () => gameAct('/api/game/move', { act: 'next' }) }, '次の局へ')));
+}
+/* 自動和了・ツモ切り・鳴きなしの切り替えと, 捨てる間隔 */
 function mj4Opts() {
   const toggle = (on, label, title, set) => h('button', { class: 'btn small' + (on ? ' primary' : ''), title, 'aria-pressed': on ? 'true' : 'false',
     onclick: () => { set(!on); renderGames(); } }, label);
   const speed = mj4Speed();
   return h('div', { class: 'mj4-opts' },
     toggle(!!S.mjAutoWin, '自動和了', '和了れるときは聞かずにツモ・ロンする', (v) => { S.mjAutoWin = v; }),
+    toggle(!!S.mjNoCall, '鳴きなし', 'ポン・チー・カンを聞かずに見送る（ロンは聞く）', (v) => { S.mjNoCall = v; }),
     toggle(!!S.mjTsumogiri, 'ツモ切り', 'ツモった牌をそのまま切る（和了れるときは止まる）', (v) => { S.mjTsumogiri = v; S.mjRiichi = false; }),
     h('span', { class: 'mj4-speed' }, h('span', { class: 'muted small' }, '捨てる間隔'),
       MJ4_SPEEDS.map(([v, l]) => h('button', { class: 'btn small' + (speed === v ? ' primary' : ''), onclick: () => {

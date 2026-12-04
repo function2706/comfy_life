@@ -136,7 +136,7 @@ f.onload = () => setTimeout(async () => {
       (S.view.games.list || []).forEach((g) => { g.base_ok = true; });      // 相手の手が空いていない時刻でも欄を出す (欄のフォーカスだけを見る)
       w.renderGames();
     }, '#tab-games .ff-pick', 'forfeit');
-    // 4d2. 卓のゲーム (4 人麻雀. S22 / S23): 東風戦 / 半荘・CPU の強さのプルダウン (CPU は家のゲーム機のときだけ出る)
+    // 4d2. 卓のゲーム (4 人麻雀. S22 / S23 / S24): 東風戦 / 半荘・CPU の強さ・決まり (赤ドラ・喰いタン・延長・ウマ・オカ・和了りやめ・トビ) のプルダウン (CPU は家のゲーム機のときだけ出る)
     await keepAll(() => {
       closeModal(); w.showTab('with'); w.showSub('games');
       (S.view.games.list || []).forEach((g) => { g.base_ok = true; if (g.table && !g.table.cpu.length) g.table.cpu = [{ id: 'weak', label: '弱い' }, { id: 'normal', label: 'ふつう' }]; });
