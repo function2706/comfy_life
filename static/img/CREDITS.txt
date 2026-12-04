@@ -4,7 +4,8 @@
   出どころ: https://github.com/FluffyStuff/riichi-mahjong-tiles (Regular)
   作者: FluffyStuff
   ライセンス: パブリックドメイン (CC0 1.0) — static/img/mahjong/LICENSE.md
-  手を加えていない (牌の土台 Front.svg に絵を重ねて表示する)
+  牌の土台 Front.svg に絵を重ねて表示する. 赤ドラの Man5-Dora.svg・Pin5-Dora.svg・Sou5-Dora.svg は,
+  Man5・Pin5・Sou5 の黒・紺・緑を赤に置き換えて作ったもの (ほかは手を加えていない)
 
 花札 (static/img/hanafuda/)
   出どころ: Wikimedia Commons "Category:SVG Hanafuda with traditional colors (red border)"

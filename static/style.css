@@ -383,9 +383,10 @@ button.tile:disabled { cursor: default; }
 .vriver.left .river6 { transform: translate(-50%, -50%) rotate(90deg); }
 .board.mj4 .river6.top { transform: rotate(180deg); }   /* 対面は右下から左上へ, 牌は逆さ (対面から見て正しい向き). 1 行目が卓の真ん中寄り */
 .mj4-ctl { margin-top: 10px; min-height: 34px; display: flex; flex-direction: column; justify-content: center; }
-/* 4 人麻雀: 赤ドラ (5 の絵を赤く)・副露 (鳴いた牌は横. 加槓は横の 2 枚重ね)・ほかの人の手牌と副露 (その人から見た向きに回す) */
-.tile.aka img.face { filter: sepia(1) saturate(6) hue-rotate(-35deg) brightness(.9); }
-.tile.aka:not(.has-img) { color: #c0283a; }
+/* 4 人麻雀: 赤ドラ (字・筒・索を赤く塗った 5 の絵 *-Dora.svg. 絵が無いときは文字を赤く)・副露 (鳴いた牌は横. 加槓は横の 2 枚重ね)・ほかの人の手牌と副露 (その人から見た向きに回す) */
+.tile.aka:not(.has-img), .tile.aka:not(.has-img) .t-top { color: #c4162a; }
+.tile.p.aka .t-pips i.on { background: radial-gradient(circle, #fbf8ef 0 28%, #c4162a 31%); }
+.tile.s.aka .t-pips i.on { background: linear-gradient(180deg, #c4162a 0 44%, #f2eee2 44% 50%, #c4162a 50%); }
 .yoko { position: relative; flex: none; display: inline-block; width: calc(var(--rw) * 1.36); height: calc(var(--rw) * 1.36); }
 .yoko > .tile { position: absolute; left: calc(var(--rw) * .18); top: calc(var(--rw) * .18); transform: rotate(-90deg); }
 .yoko.yoko2 { height: calc(var(--rw) * 2 + 2px); }

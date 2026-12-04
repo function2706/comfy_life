@@ -336,7 +336,7 @@ function tileEl(t, o = {}) {
   const tag = o.onclick ? 'button' : 'div';
   if (t >= 27) return withImg(h(tag, attrs('z' + (t - 26)), h('span', { class: 't-top' }, MJ_HONOR[t - 27])), `/static/img/mahjong/${MJ_HONOR_IMG[t - 27]}.svg`);
   const n = t % 9 + 1, s = Math.floor(t / 9);
-  const src = `/static/img/mahjong/${MJ_IMG[s]}${n}.svg`;
+  const src = `/static/img/mahjong/${MJ_IMG[s]}${n}${aka ? '-Dora' : ''}.svg`;   // 赤ドラは字・筒・索を赤く塗った絵
   if (s === 0) return withImg(h(tag, attrs('m'), h('span', { class: 't-top' }, MJ_NUM[n - 1]), h('span', { class: 't-bot' }, '萬')), src);
   const kind = s === 1 ? 'p' : 's';
   const pos = MJ_PIPS[n], red = MJ_RED[n] || [];
