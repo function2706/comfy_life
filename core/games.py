@@ -736,7 +736,7 @@ class Games:
         res = m.get("result")
         out = {"phase": m.get("phase"), "hand": hand, "drawn": drawn, "hand_no": m.get("hand_no", 1),
                "dealer": m.get("dealer"), "dora": m.get("dora", []), "wall": len(m.get("wall", [])),
-               "river": m.get("river", {}), "riichi": m.get("riichi", {}),
+               "river": m.get("river", {}), "riichi": m.get("riichi", {}), "riichi_at": m.get("riichi_at") or {},
                "her_count": len(m.get("hands", {}).get("a", [])), "last": m.get("last"),
                "can_tsumo": bool(m.get("can_tsumo")), "riichi_tiles": m.get("riichi_tiles", []),
                "can_ron": m.get("phase") == "p_ron", "result": res, "over": game.get("over")}
@@ -771,7 +771,7 @@ class Games:
                   "wall": live[26:], "dora": [dead[4]], "ura": [dead[5]],
                   "hands": {"p": sorted(live[:13]), "a": sorted(live[13:26])},
                   "drawn": {"p": None, "a": None}, "river": {"p": [], "a": []},
-                  "riichi": {"p": False, "a": False}, "phase": "p_turn", "last": None, "result": None,
+                  "riichi": {"p": False, "a": False}, "riichi_at": {}, "phase": "p_turn", "last": None, "result": None,
                   "can_tsumo": False, "riichi_tiles": []})
         game["mj"] = m
         if m["dealer"] == "a":
@@ -835,6 +835,7 @@ class Games:
             if t not in m["riichi_tiles"]:
                 raise ValueError("その牌を切ってもテンパイになりません")
             m["riichi"]["p"] = True
+            m.setdefault("riichi_at", {})["p"] = len(m["river"]["p"])     # 宣言牌 (このあと捨て牌に足す. 画面で横に)
             line = self._line(g, "my_riichi", self._ctx(char, st, datetime.now(), game))
             entry, job = self._record(cid, char, st, g, line, {}, "", "my_riichi", "（リーチ）")
             game["_entry"], game["_job"] = entry, job
@@ -873,6 +874,7 @@ class Games:
             tenpai = MJ.shanten(MJ.to_counts(m["hands"]["a"])) == 0
             if tenpai and random.random() < float(g.get("riichi_rate", 0.75)) + (0.15 if st["params"].get("mood", 50) >= 70 else 0):
                 m["riichi"]["a"] = True
+                m.setdefault("riichi_at", {})["a"] = len(m["river"]["a"])
                 line = self._line(g, "her_riichi", self._ctx(char, st, datetime.now(), game))
                 entry, job = self._record(cid, char, st, g, line, {}, "", "her_riichi", "（リーチ）")
                 game["_entry"], game["_job"] = entry, job
@@ -1132,7 +1134,8 @@ class Games:
         seats = table_mod.view(tbl, char.get("name", ""))
         for i, s in enumerate(seats):
             s.update(points=m["points"][i], wind=MJ4.WIND_JA[(i - m["dealer"]) % n], dealer=i == m["dealer"],
-                     riichi=m["riichi"][i], river=m["river"][i], count=len(m["hands"][i]))
+                     riichi=m["riichi"][i], river=m["river"][i], count=len(m["hands"][i]),
+                     riichi_at=(m.get("riichi_at") or [None] * n)[i])
         res = m.get("result")
         out = {"phase": m["phase"], "hand": hand, "drawn": drawn, "round": MJ4.round_label(m),
                "length": MJ4.LENGTH[m["length"]][0], "honba": m["honba"], "sticks": m["sticks"], "dora": m["dora"],

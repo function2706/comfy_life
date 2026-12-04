@@ -255,9 +255,12 @@ const MJ_RED = { 1: [4], 5: [4], 7: [0, 1, 2], 9: [3, 4, 5] };          // 赤�
 // 絵が読み込めたら絵を出し (has-img), 読み込めなければ下の柄・文字の表示のまま
 const MJ_IMG = ['Man', 'Pin', 'Sou'];
 const MJ_HONOR_IMG = ['Ton', 'Nan', 'Shaa', 'Pei', 'Haku', 'Hatsu', 'Chun'];
+// 一度読み込めた絵は, 描き直しのときすぐ has-img にする (読み込みを待つ一瞬, 文字の表示に戻ってちらつくため)
+const IMG_OK = new Set();
 function withImg(el, src) {
   const img = h('img', { class: 'face', alt: '', draggable: 'false', src });
-  img.addEventListener('load', () => el.classList.add('has-img'));
+  if (IMG_OK.has(src)) el.classList.add('has-img');
+  img.addEventListener('load', () => { IMG_OK.add(src); el.classList.add('has-img'); });
   img.addEventListener('error', () => img.remove());
   el.append(img);
   return el;
@@ -293,7 +296,8 @@ function renderMahjong(cur) {
     return tileEl(t, { drawn, onclick: () => discard(t), disabled: !turn || locked || (riichiMode && !okRiichi),
       hl: riichiMode && okRiichi, title: drawn ? 'ツモ牌' : '' });
   };
-  const river = (who) => riverEl(m.river[who] || [], m.last && m.last.who === who ? (m.river[who] || []).length - 1 : -1);
+  const river = (who) => riverEl(m.river[who] || [], m.last && m.last.who === who ? (m.river[who] || []).length - 1 : -1, '',
+    (m.riichi_at || {})[who]);
   let controls;
   if (m.phase === 'hand_end') {
     const r = m.result;
@@ -335,11 +339,15 @@ function renderMahjong(cur) {
     h('div', { style: 'margin-top:10px' }, controls));
 }
 
-/* 捨て牌: 1 行 6 枚で左詰め. 3 行目は最後まで続ける. hl: 光らせる牌の番号 */
-function riverEl(tiles, hl, cls) {
+/* 捨て牌: 1 行 6 枚で左詰め. 3 行目は最後まで続ける. hl: 光らせる牌の番号. yoko: リーチの宣言牌の番号 (横にする) */
+function riverEl(tiles, hl, cls, yoko) {
+  const one = (t, k) => {
+    const el = tileEl(t, { small: true, hl: k === hl, title: k === yoko ? 'リーチ宣言牌' : '' });
+    return k === yoko ? h('span', { class: 'yoko' }, el) : el;
+  };
   const rows = [tiles.slice(0, 6), tiles.slice(6, 12), tiles.slice(12)];
   return h('div', { class: 'river6 ' + (cls || '') }, rows.map((r, j) => r.length || j === 0
-    ? h('div', { class: 'r6-row' }, r.map((t, k) => tileEl(t, { small: true, hl: j * 6 + k === hl }))) : ''));
+    ? h('div', { class: 'r6-row' }, r.map((t, k) => one(t, j * 6 + k))) : ''));
 }
 
 /* 4 人麻雀の捨て牌を一人ずつ見せる. サーバは操作 1 回ぶんをまとめて進め, その順を steps ([席, 牌, リーチ]) で返す.
@@ -409,7 +417,7 @@ function renderMahjong4(cur) {
   const river = (i, cls) => {
     const all = m.seats[i].river || [];
     const tiles = all.slice(0, Math.max(0, all.length - an.hide[i]));
-    return riverEl(tiles, an.lastSeat === i ? tiles.length - 1 : -1, cls);
+    return riverEl(tiles, an.lastSeat === i ? tiles.length - 1 : -1, cls, m.seats[i].riichi_at);
   };
   const tag = (s, i) => h('div', { class: 'mj4-tag' + (s.dealer ? ' dealer' : '') },
     h('b', {}, `${s.wind} ${s.name}`), h('span', { class: 'muted small' }, ` ${s.points.toLocaleString()}`),
@@ -469,7 +477,7 @@ function renderMahjong4(cur) {
     h('div', { class: 'mj-row' }, tag(me, 0)),
     h('div', { class: 'hand' }, m.hand.map((t) => handTile(t, false)), m.drawn != null && !an.pending ? h('span', { class: 'gap' }) : '',
       m.drawn != null && !an.pending ? handTile(m.drawn, true) : ''),
-    h('div', { style: 'margin-top:10px' }, controls),
+    h('div', { class: 'mj4-ctl' }, controls),
     mj4Opts());
 }
 /* 自動和了・ツモ切りの切り替えと, 捨てる間隔 (鳴きなしは鳴きを足すとき. A29 段 2) */

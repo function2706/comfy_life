@@ -85,7 +85,7 @@ def deal(m, live_wall=70, rnd=random):
     dead, live = wall[:14], wall[14:]
     hands = [sorted(live[13 * i:13 * (i + 1)]) for i in range(n)]
     m.update({"hand_no": m["hand_no"] + 1, "wall": live[13 * n:13 * n + live_wall], "dora": [dead[4]], "ura": [dead[5]],
-              "hands": hands, "drawn": [None] * n, "river": [[] for _ in range(n)], "riichi": [False] * n,
+              "hands": hands, "drawn": [None] * n, "river": [[] for _ in range(n)], "riichi": [False] * n, "riichi_at": [None] * n,
               "turn": m["dealer"], "phase": "draw", "last": None, "result": None, "can_tsumo": False, "riichi_tiles": [],
               "skip": False, "skip_perm": False, "ron_res": None, "events": []})
 
@@ -150,6 +150,7 @@ def begin_steps(m):
 
 def _declare_riichi(m, seat):
     m["riichi"][seat] = True
+    m.setdefault("riichi_at", [None] * m["n"])[seat] = len(m["river"][seat]) - 1     # 宣言牌 (捨て牌の何枚目か. 画面で横に)
     m["points"][seat] -= RIICHI_COST
     m["sticks"] += 1
     if m.get("steps") and m["steps"][-1][0] == seat:

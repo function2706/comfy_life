@@ -402,7 +402,7 @@ def app_side():
         app.games.start("mahjong4", cid, {"pens": ["ticket"], "form": "one", "opt": {}, "table": {"length": "tonpu", "cpu": "weak"}})
         assert st["game"]["table"]["seats"][1]["name"] == "CPU 1"
         tickets0 = dict(app.forfeit.rec(st)["tickets"])
-        ends, n, nsteps = [], 0, 0
+        ends, n, nsteps, nriichi = [], 0, 0, 0
         pv = None
         while st.get("game"):
             v = app.games.view(char, st, app.context(char, st, engine.datetime.now()))["current"]["mj4"]
@@ -414,6 +414,12 @@ def app_side():
                     if k:
                         assert seat == (v["steps"][k - 1][0] + 1) % len(v["seats"]), v["steps"]
                     assert not _rc or v["seats"][seat]["riichi"], v["steps"]
+                    if _rc:             # 宣言牌 (画面で横にする) = リーチを宣言した捨て牌
+                        assert v["seats"][seat]["riichi_at"] == len(old[seat]) - 1, (seat, v["seats"][seat], v["steps"])
+                        nriichi += 1
+                for s in v["seats"]:
+                    assert (s["riichi_at"] is not None) == bool(s["riichi"]), s
+                    assert s["riichi_at"] is None or s["riichi_at"] < len(s["river"]), s
                 assert old == [list(s["river"]) for s in v["seats"]], (old, v["steps"])
                 nsteps += len(v["steps"])
             pv = dict(v, seats=[dict(s, river=list(s["river"])) for s in v["seats"]])    # 捨て牌は進行の並びそのものなので写す
@@ -436,7 +442,7 @@ def app_side():
         got = (tk["mine"] - tickets0["mine"], tk["hers"] - tickets0["hers"])
         assert got == ((1, 0) if ends[0] == "win" else (0, 1)), (ends, got)
         assert nsteps > n, (nsteps, n)
-        print("1 試合を最後まで: OK | %s・%d 手・券 %s・捨てた順 %d 枚" % (ends[0], n, got, nsteps))
+        print("1 試合を最後まで: OK | %s・%d 手・券 %s・捨てた順 %d 枚・宣言牌 %d" % (ends[0], n, got, nsteps, nriichi))
 
         # ---- 一人で雀荘: 半荘の回数ぶんの場代
         reset()

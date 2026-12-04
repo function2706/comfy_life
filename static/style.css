@@ -368,22 +368,26 @@ button.tile:disabled { cursor: default; }
 .river { display: grid; grid-template-columns: repeat(10, auto); gap: 2px; justify-content: center; min-height: 26px; margin: 4px 0; }
 /* 捨て牌: 1 行 6 枚で左詰め (3 行目は最後まで続ける). 幅は 6 枚ぶんで固定し, 席の中で真ん中に置く */
 .river6 { --rw: clamp(18px, calc((100cqw - 24px) / 20), 30px); display: flex; flex-direction: column; gap: 2px; align-items: flex-start;
-  width: calc(6 * var(--rw) + 10px); min-height: 26px; margin: 4px auto; }
+  width: calc(6.36 * var(--rw) + 10px); height: calc(3 * 1.36 * var(--rw) + 4px); margin: 4px auto; }
 .river6 .r6-row { display: flex; gap: 2px; flex-wrap: nowrap; }
 .river6 .tile.small { --tw: var(--rw); }
+/* リーチの宣言牌は横に (左へ 90° 倒す). 回しても場所は変わらないので, 横向きの大きさの枠に入れて下にそろえる */
+.river6 .yoko { position: relative; flex: none; width: calc(var(--rw) * 1.36); height: calc(var(--rw) * 1.36); }
+.river6 .yoko .tile { position: absolute; left: calc(var(--rw) * .18); top: calc(var(--rw) * .18); transform: rotate(-90deg); }
 .board.mj4 .river6 { --rw: 24px; }
 /* 上家 (左)・下家 (右) は縦に: 捨て牌の塊を ±90° 回す (下家は下から上, 上家は上から下). 回しても場所の大きさは変わらないので, 外の枠を縦横入れ替えた大きさにする */
 .board.mj4 .mj4-seat.left, .board.mj4 .mj4-seat.right { --srw: clamp(11px, calc(((100cqw - 12px) / 3.4 - 26px) / 4.3), 24px); }
 .board.mj4 .river6.side { --rw: var(--srw); }
 .mj4-vside { display: flex; align-items: center; justify-content: center; gap: 6px; }
-.vriver { position: relative; flex: none; width: calc(3 * 1.36 * var(--srw) + 6px); height: calc(6 * var(--srw) + 10px); }
-.vriver .river6 { position: absolute; left: 50%; top: 50%; margin: 0; height: calc(3 * 1.36 * var(--srw) + 4px); }
+.vriver { position: relative; flex: none; width: calc(3 * 1.36 * var(--srw) + 6px); height: calc(6.36 * var(--srw) + 10px); }
+.vriver .river6 { position: absolute; left: 50%; top: 50%; margin: 0; }
 .vriver.right .river6 { transform: translate(-50%, -50%) rotate(-90deg); }
 .vriver.left .river6 { transform: translate(-50%, -50%) rotate(90deg); }
-.board.mj4 .river6.top { height: calc(3 * 1.36 * var(--rw) + 4px); transform: rotate(180deg); }   /* 対面は右下から左上へ, 牌は逆さ (対面から見て正しい向き). 1 行目が卓の真ん中寄り */
+.board.mj4 .river6.top { transform: rotate(180deg); }   /* 対面は右下から左上へ, 牌は逆さ (対面から見て正しい向き). 1 行目が卓の真ん中寄り */
 .mj4-seat .hand.backs.vhand { flex-direction: column; align-items: center; flex: none; gap: 0; max-width: none; }
 .mj4-seat.right .hand.backs.vhand { flex-direction: column-reverse; }
 .board.mj4 .mj4-seat .hand.backs.vhand .tile.back { --tw: 11px; width: calc(var(--tw) * 1.36); height: var(--tw); margin: 0 0 -1px 0; }
+.mj4-ctl { margin-top: 10px; min-height: 34px; display: flex; flex-direction: column; justify-content: center; }
 .mj4-opts { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; justify-content: center; margin-top: 10px; }
 .mj4-speed { display: inline-flex; gap: 4px; align-items: center; flex-wrap: wrap; }
 .mj-row { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
