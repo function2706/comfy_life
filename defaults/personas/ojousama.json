@@ -4871,6 +4871,15 @@
   "bind_fun.default": [
    "{bd}"
   ],
+  "vm_ask.default": [
+   "{vm}"
+  ],
+  "vm_joke.default": [
+   "{vm}"
+  ],
+  "vm_press.default": [
+   "{vm}"
+  ],
   "ap.msg_chat.call_fight": [
    "📱『{call}、少し聞いてくださる？ {who}とお会いしていたのだけれど、言い合いになってしまって。あんなふうに言われるとは思わなかったわ』"
   ],

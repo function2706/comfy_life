@@ -4827,6 +4827,15 @@
   "bind_fun.default": [
    "{bd}"
   ],
+  "vm_ask.default": [
+   "{vm}"
+  ],
+  "vm_joke.default": [
+   "{vm}"
+  ],
+  "vm_press.default": [
+   "{vm}"
+  ],
   "ap.msg_chat.call_fight": [
    "📱『{call}、ちょっと聞いてほしい。{who}と口論になった。どこで食い違ったのか考えてるけど、まだ答えが出ない』"
   ],

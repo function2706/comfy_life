@@ -4902,6 +4902,15 @@
   "bind_fun.default": [
    "{bd}"
   ],
+  "vm_ask.default": [
+   "{vm}"
+  ],
+  "vm_joke.default": [
+   "{vm}"
+  ],
+  "vm_press.default": [
+   "{vm}"
+  ],
   "ap.msg_chat.call_fight": [
    "📱『{call}、少しだけいい？ {who}と会ってたんだけど、言い合いみたいになっちゃって……。帰ってきてから、ずっと気が沈んでて』"
   ],

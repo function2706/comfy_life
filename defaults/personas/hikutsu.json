@@ -4830,6 +4830,15 @@
   "bind_fun.default": [
    "{bd}"
   ],
+  "vm_ask.default": [
+   "{vm}"
+  ],
+  "vm_joke.default": [
+   "{vm}"
+  ],
+  "vm_press.default": [
+   "{vm}"
+  ],
   "ap.msg_chat.call_fight": [
    "📱『{call}……少しだけ、いいですか……？ {who}さんと言い合いになってしまって……たぶん、{fp}が悪かったんだと思うんですけど……』"
   ],

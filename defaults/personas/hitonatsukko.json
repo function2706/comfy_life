@@ -4823,6 +4823,15 @@
   "bind_fun.default": [
    "{bd}"
   ],
+  "vm_ask.default": [
+   "{vm}"
+  ],
+  "vm_joke.default": [
+   "{vm}"
+  ],
+  "vm_press.default": [
+   "{vm}"
+  ],
   "ap.msg_chat.call_fight": [
    "📱『{call}、聞いてー。{who}とケンカしちゃった。仲いいと思ってたのに、言われたことが結構こたえてて』"
   ],

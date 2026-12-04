@@ -4865,6 +4865,15 @@
   "bind_fun.default": [
    "{bd}"
   ],
+  "vm_ask.default": [
+   "{vm}"
+  ],
+  "vm_joke.default": [
+   "{vm}"
+  ],
+  "vm_press.default": [
+   "{vm}"
+  ],
   "ap.msg_chat.call_fight": [
    "📱『{call}、ちょっと聞きなさいよ。{who}と言い合いになったの。……別に気にしてないけど、向こうの言い方がむかつくのよ』"
   ],

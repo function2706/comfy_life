@@ -4872,6 +4872,15 @@
   "bind_fun.default": [
    "{bd}"
   ],
+  "vm_ask.default": [
+   "{vm}"
+  ],
+  "vm_joke.default": [
+   "{vm}"
+  ],
+  "vm_press.default": [
+   "{vm}"
+  ],
   "ap.msg_chat.call_fight": [
    "📱『{call}、聞いてくれる？ {who}とちょっと言い合いになっちゃって。{fp}も言いすぎたかもだけど、まだもやもやしてるの』"
   ],

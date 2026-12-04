@@ -4880,6 +4880,15 @@
   "bind_fun.default": [
    "{bd}"
   ],
+  "vm_ask.default": [
+   "{vm}"
+  ],
+  "vm_joke.default": [
+   "{vm}"
+  ],
+  "vm_press.default": [
+   "{vm}"
+  ],
   "ap.msg_chat.call_fight": [
    "📱『{call}……あの、少しだけいいですか……？ {who}さんと、言い合いみたいになってしまって……どうしたらいいか、わからなくて……』"
   ],

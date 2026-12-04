@@ -4871,6 +4871,15 @@
   "bind_fun.default": [
    "{bd}"
   ],
+  "vm_ask.default": [
+   "{vm}"
+  ],
+  "vm_joke.default": [
+   "{vm}"
+  ],
+  "vm_press.default": [
+   "{vm}"
+  ],
   "ap.msg_chat.call_fight": [
    "📱『{call}、ちょっと聞いてよ。{who}とケンカした。向こうの言い方にカチンときてさ、{fp}もつい言い返しちゃった』"
   ],

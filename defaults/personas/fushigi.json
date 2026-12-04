@@ -4835,6 +4835,15 @@
   "bind_fun.default": [
    "{bd}"
   ],
+  "vm_ask.default": [
+   "{vm}"
+  ],
+  "vm_joke.default": [
+   "{vm}"
+  ],
+  "vm_press.default": [
+   "{vm}"
+  ],
   "ap.msg_chat.call_fight": [
    "📱『{call}、少しいい？ {who}と、言葉がすれ違っちゃったの。同じものを見てたはずなのにね。まだ胸のあたりがざらざらしてる』"
   ],
