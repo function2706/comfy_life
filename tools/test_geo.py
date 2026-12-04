@@ -210,7 +210,7 @@ def main():
         t_ap = time.time() + 3 * 3600
         x = {"id": "geo1", "cid": cid, "t": t_ap, "place": "aquarium", "do": "date", "by": "me", "status": "set"}
         x["plan"] = app.appoint._plan(char, st, x)
-        x["plan"].update(noshow=False, late=0)
+        x["plan"].update(noshow=False, late=0, early=0)      # 時間どおりに来る (早く着くくじ A41 も外す. 経路の遅れの付き方しだいで引いて落ちていた)
         app.appoint.all().append(x)
         go = x["plan"]["go"]
         assert go > 10, x["plan"]

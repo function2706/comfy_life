@@ -82,9 +82,9 @@ f.onload = () => setTimeout(async () => {
     await w.openGallery();
     await keep(d.querySelector('#gal-who'), 'gal-who');
     d.getElementById('gallery-dlg').close();
-    // 2. 予定の画面 (一人でタブの「予定を組む」で開く): 挿入する・置き換える・未指定時コマンド・自動の応答のタブごとに, 出ている欄すべて
-    for (const md of ['insert', 'replace', 'fallback', 'auto']) {
-      await keepAll(() => { closeModal(S.planDlg); w.showTab('solo'); S.planMode = md; S.planForm = { at: '09:00', do: 'out', place: 'mall' }; w.openPlan(); },
+    // 2. 予定の画面 (一人でタブの「予定を組む」で開く): 予定を入れる (すること・いる時間の始まりと終わり)・未指定時コマンド・自動の応答のタブごとに, 出ている欄すべて
+    for (const md of ['add', 'fallback', 'auto']) {
+      await keepAll(() => { closeModal(S.planDlg); w.showTab('solo'); S.planMode = md; S.planF = { from: '09:00', to: '11:00', do: 'out', place: 'mall' }; w.openPlan(); },
         'dialog.plan-dlg', 'plan-' + md);
     }
     S.planDlg.close();
@@ -119,7 +119,7 @@ f.onload = () => setTimeout(async () => {
     };
     for (const tb of ['solo', 'money', 'log', 'people', 'items']) await keepScrollAll(() => { closeModal(); w.showTab(tb); }, '#tab-' + tb, 'scroll-' + tb);
     // 予定の画面の左 (その日の流れ)・右 (組む欄)
-    await keepScrollAll(() => { closeModal(S.planDlg); w.showTab('solo'); S.planMode = 'insert'; w.openPlan(); }, 'dialog.plan-dlg', 'scroll-plan');
+    await keepScrollAll(() => { closeModal(S.planDlg); w.showTab('solo'); S.planMode = 'add'; w.openPlan(); }, 'dialog.plan-dlg', 'scroll-plan');
     if (S.planDlg) S.planDlg.close();
     await keepScrollAll(() => { closeModal(); w.openMap(); S.mapSel = 'park'; w.renderMap(); }, 'dialog[open]', 'scroll-map');
     closeModal(); low.remove();
@@ -407,7 +407,7 @@ def main():
     print("focus keep:", res)
     items = res.split()
     bad = [x for x in items if not (x.endswith(":OK") or x.endswith(":NONE"))]
-    assert items and not bad and {"map-select:OK", "map-time:OK", "map-top:OK", "resume:OK", "gal-who:OK"} <= set(items) and all(any(x.startswith("plan-" + m) and x.endswith(":OK") for x in items) for m in ("insert", "replace", "fallback", "auto"))         and any(x.startswith("chat") and x.endswith(":OK") for x in items)         and sum(1 for x in items if x.startswith("scroll-") and x.endswith(":OK")) >= 5 and {"scroll-plan0:OK", "scroll-plan1:OK"} <= set(items)         and {"quiz-apology:OK", "quiz-thanks:OK"} <= set(items) and "sound0:OK" in items         and {"owned:OK", "shop-tabs:OK", "sell-colors:OK", "outfit-shoes:OK", "outfit-deco:OK", "outfit-group:OK", "coord-swatch:OK", "shoes-in:OK", "guest-coord:OK", "narrow-shop:OK", "narrow-dress:OK"} <= set(items)         and sum(1 for x in items if x.startswith("forfeit") and x.endswith(":OK")) >= 5         and sum(1 for x in items if x.startswith("table") and x.endswith(":OK")) >= 2, res
+    assert items and not bad and {"map-select:OK", "map-time:OK", "map-top:OK", "resume:OK", "gal-who:OK"} <= set(items) and all(any(x.startswith("plan-" + m) and x.endswith(":OK") for x in items) for m in ("add", "fallback", "auto"))         and any(x.startswith("chat") and x.endswith(":OK") for x in items)         and sum(1 for x in items if x.startswith("scroll-") and x.endswith(":OK")) >= 5 and {"scroll-plan0:OK", "scroll-plan1:OK"} <= set(items)         and {"quiz-apology:OK", "quiz-thanks:OK"} <= set(items) and "sound0:OK" in items         and {"owned:OK", "shop-tabs:OK", "sell-colors:OK", "outfit-shoes:OK", "outfit-deco:OK", "outfit-group:OK", "coord-swatch:OK", "shoes-in:OK", "guest-coord:OK", "narrow-shop:OK", "narrow-dress:OK"} <= set(items)         and sum(1 for x in items if x.startswith("forfeit") and x.endswith(":OK")) >= 5         and sum(1 for x in items if x.startswith("table") and x.endswith(":OK")) >= 2, res
     print("ALL OK")
 
 

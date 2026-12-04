@@ -281,6 +281,7 @@ class Offline:
 
         dep_at = None                              # 次が出先 (時刻は着く時刻): 逆算した出る時刻
         for (s, e, b), nb in _peek(source):
+            s_at = s                               # その行動の時刻 (出先なら着く時刻. 開いているか・天気はこの時刻で見る)
             if dep_at is not None:
                 s = min(s, dep_at)                # 着く時刻に間に合うように, 前の行動を切り上げて出る
             dep_at = None
@@ -295,13 +296,16 @@ class Offline:
                 b["do"] == "meal" and b.get("how") in ("out", "buy") and max(s, t) - t < 1800) or (
                 b["do"] == "meal" and b.get("how") == "bento"))     # お弁当: 出先にいるまま, カバンのお弁当を (S77)
             if nb and not geo_mod.INSTANT:
-                # 次が着く時刻の決まったこと (挿入した予定・約束): いまの行動の場所から逆算して出る. 仕事の途中でも抜ける (残業もその前まで)
+                # 予定・行動パターン・約束の時刻は, 出先なら着く時刻: いまの行動の場所から逆算して出る. 仕事の途中でも抜ける (残業もその前まで).
+                # 家へ帰るのは, 家での行動の時刻に出先を出る. 出先のすぐあとの外食・お弁当は近くで食べる (stay) ので逆算しない.
+                # (以前は挿入した予定と約束だけ着く時刻で, ほかは出る時刻だった)
                 here = back_leg[1] if stay else (self._dest(b) or HOME_ME)
                 nxt = nb[2]
                 if is_near(nxt.get("place")):
                     nxt = dict(nxt, place=nearest(app, nxt["place"], here, nb[0]))
                 to = self._dest(nxt)
-                if to and to != here and (nxt.get("arrive") or nxt["do"] == "appoint"):
+                near_meal = here != HOME_ME and nxt["do"] == "meal" and nxt.get("how") in ("out", "buy", "bento")
+                if to and to != here and not near_meal:
                     dep_at, _ = app.planner.depart(here, nxt, nb[0])
                     e = max(min(e, dep_at), s)
                     fixed = dep_at if fixed is None else min(fixed, dep_at)
@@ -317,7 +321,7 @@ class Offline:
                 continue
             L.tick_world(s)
             do, h = b["do"], (e - s) / 3600.0
-            pre_skip = self._skip(do, b, s, stamina) if do in ("out", "jog") else None
+            pre_skip = self._skip(do, b, max(s, s_at), stamina) if do in ("out", "jog") else None     # 出る時刻ではなく着く時刻で
             dest = None if pre_skip or stay or geo_mod.INSTANT else self._dest(b)
             if held and not dest:                  # 次の外出は取りやめ: いまの出先から家へ帰ってから
                 back_leg = held
@@ -348,7 +352,7 @@ class Offline:
                                                                    "。" + go["note"] if go.get("note") else ""), "skipped": False, "plan": None})
                     s = s + go["min"] * 60
                     e = max(e, s + 600)
-                    h = (e - s) / 3600.0
+                    h = (e - max(s, min(s_at, e - 600))) / 3600.0      # 早く着いたら, その行動の時刻 (開店など) から
                     back_leg = (back, dest)
             if do == "exam":                       # 資格の試験 (受けたかどうかは quals.daily. ここでは時間がふさがるだけ)
                 recover(s, e, None)

@@ -1084,7 +1084,7 @@ a.btn { color: inherit; }
 .plan-dlg .modal-head { flex-wrap: wrap; row-gap: 4px; }
 .plan-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 0; font-size: 15px; }
 .plan-left, .plan-right { overflow: auto; padding: 14px 16px; min-height: 0; }
-.plan-left { border-right: 1px solid var(--line); }
+.plan-left { border-right: 1px solid var(--line); position: relative; }
 .plan-days, .plan-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 .plan-list { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; }
 .plan-dlg .plan-row { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 8px; }
@@ -1105,9 +1105,42 @@ a.btn { color: inherit; }
 .plan-dlg select, .plan-dlg input[type=time] { font-size: 15px; padding: 5px 8px; width: auto; max-width: 100%; }
 .plan-preview { margin-top: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel2); }
 .plan-warn { margin: 6px 0; color: #f0dfb0; }
+/* その日の流れ: 時間の帯 (1 分 = PLAN_PX px. app.js の drawPlan) */
+.tl { position: relative; margin: 8px 0 0 46px; border-left: 1px solid var(--line); }
+.tl-hr { position: absolute; left: 0; right: 0; border-top: 1px dashed rgba(255,255,255,.07); }
+.tl-hr span { position: absolute; left: -46px; width: 40px; text-align: right; top: -8px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.tl-now { position: absolute; left: -6px; right: 0; border-top: 2px solid var(--accent); z-index: 3; pointer-events: none; }
+.tl-now span { position: absolute; right: 2px; top: -16px; font-size: 11px; color: var(--accent); }
+.tl-b { position: absolute; left: 8px; right: 8px; box-sizing: border-box; border-radius: 6px; padding: 3px 9px; font-size: 13.5px; line-height: 1.35; overflow: hidden; z-index: 1; }
+.tl-b.small { padding-top: 0; padding-bottom: 0; font-size: 12.5px; white-space: nowrap; text-overflow: ellipsis; display: flex; align-items: center; }
+.tl-b.small .tl-h { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tl-b.pick { cursor: pointer; }
+.tl-b.pick:hover { filter: brightness(1.18); }
+.tl-b.sel { outline: 2px solid var(--accent); z-index: 2; }
+.tl-h b { font-variant-numeric: tabular-nums; font-weight: 700; margin-right: 2px; }
+.tl-sub { font-size: 12px; opacity: .85; }
+.tl-me, .sw.tl-me { background: #2a3a5c; border: 1px solid #5b86d6; color: #dbe6ff; }
+.tl-pat, .sw.tl-pat { background: #2b2733; border: 1px solid #3a3544; color: #b9b2c6; }
+.tl-ap, .sw.tl-ap { background: #4a3b1e; border: 1px solid #c8962f; color: #f6e2b5; }
+.tl-new, .sw.tl-new { background: #22463a; border: 2px dashed #5cc59a; color: #d4f5e6; }
+.tl-mv, .sw.tl-mv { background: repeating-linear-gradient(135deg, transparent 0 5px, rgba(255,255,255,.07) 5px 10px); border: 1px dashed #4a4456; color: var(--muted); }
+.tl-b.tl-mv { left: 34px; right: 34px; font-size: 12px; padding: 0 8px; display: flex; align-items: center; z-index: 0; }
+.tl-skip { position: absolute; right: 8px; z-index: 4; font-size: 12px; color: #f4a5a5; background: #3a2228; border: 1px solid #8a4652; border-radius: 6px; padding: 0 7px; pointer-events: none; }
+.plan-lhead { position: sticky; top: -14px; z-index: 6; background: var(--panel); margin: -14px -16px 0; padding: 14px 16px 8px; border-bottom: 1px solid var(--line); }
+.plan-lhead .plan-days { margin-bottom: 6px; }
+.tl-b.past { opacity: .45; }
+.tl-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 12.5px; color: var(--muted); }
+.tl-legend .sw { display: inline-block; width: 14px; height: 11px; border-radius: 3px; margin-left: 6px; }
+.tl-legend b { color: #d4f5e6; font-weight: 600; }
+.plan-form-title { font-weight: 700; font-size: 16px; margin: 4px 0 8px; }
+.plan-f { display: grid; grid-template-columns: 70px minmax(0, 1fr); gap: 8px; align-items: center; }
+.plan-f .plan-fields select { max-width: 100%; min-width: 0; }
+.plan-fl { color: var(--muted); font-size: 14px; }
+.plan-f .plan-fields { margin: 6px 0; }
 @media (max-width: 760px) {
   .plan-body { grid-template-columns: 1fr; overflow: auto; }
-  .plan-left { border-right: 0; border-bottom: 1px solid var(--line); overflow: visible; }
+  .plan-body { grid-template-rows: auto auto; }
+  .plan-left { border-right: 0; border-bottom: 1px solid var(--line); overflow: auto; height: 58dvh; }   /* 帯は中でスクロール. 入れる欄はその下に */
   .plan-right { overflow: visible; }
   .plan-at { flex-basis: 84px; }
 }
