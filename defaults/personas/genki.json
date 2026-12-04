@@ -5105,6 +5105,45 @@
   ],
   "msgr.why.trace.bad": [
    "📱『……そっか。言いたくないなら、いいよ』"
+  ],
+  "mg.mahjong4.start.default": [
+   "{npcs}、よろしくお願いします！ 四人で打つの、楽しみ！"
+  ],
+  "mg.mahjong4.start.cpu": [
+   "ゲーム機で麻雀！ CPUに負けないように頑張ろうね！"
+  ],
+  "mg.mahjong4.me_ron_her.default": [
+   "えっ、それ当たり？ {yaku}で{han}……。うわー、やっちゃった！"
+  ],
+  "mg.mahjong4.me_win.default": [
+   "{yaku}で{han}！ すごいすごい！"
+  ],
+  "mg.mahjong4.her_win.default": [
+   "やった、{yaku}で{han}！"
+  ],
+  "mg.mahjong4.her_ron_me.default": [
+   "ロン！ {yaku}、{han}！ ごめんね、いただき！"
+  ],
+  "mg.mahjong4.npc_win.default": [
+   "{npc}に和了られちゃった！ 次、次！"
+  ],
+  "mg.mahjong4.npc_ron_her.default": [
+   "うわ、{npc}に振り込んじゃった……{han}かぁ。でも、まだ巻き返せる！"
+  ],
+  "mg.mahjong4.npc_ron_me.default": [
+   "あちゃー、{npc}に当たっちゃったね。大丈夫、取り返そう！"
+  ],
+  "mg.mahjong4.end_win.default": [
+   "{call}が{my_rank}位で、{fp}は{her_rank}位かぁ。悔しい！ またやろうね！"
+  ],
+  "mg.mahjong4.end_lose.default": [
+   "{fp}が{her_rank}位、{call}は{my_rank}位！ {fp}の勝ち！"
+  ],
+  "jansou.default": [
+   "雀荘だ！ 入るの初めて！ なんかすごい音してるね！"
+  ],
+  "jansou.mood_ge_60": [
+   "せっかくだし打っていこうよ！ 絶対楽しいって！"
   ]
  }
 }

@@ -5090,6 +5090,45 @@
   ],
   "msgr.why.trace.bad": [
    "📱『……そう。答えないなら、それでいい』"
+  ],
+  "mg.mahjong4.start.default": [
+   "{npcs}、よろしく。……人と卓を囲むのは久しぶり。"
+  ],
+  "mg.mahjong4.start.cpu": [
+   "ゲーム機の麻雀。CPUは打ち筋が素直だから、読みやすい。"
+  ],
+  "mg.mahjong4.me_ron_her.default": [
+   "……当たり。{yaku}で{han}。見落とした。"
+  ],
+  "mg.mahjong4.me_win.default": [
+   "{yaku}、{han}。いい手。"
+  ],
+  "mg.mahjong4.her_win.default": [
+   "{yaku}、{han}。和了り。"
+  ],
+  "mg.mahjong4.her_ron_me.default": [
+   "ロン。{yaku}、{han}。その牌、待ってた。"
+  ],
+  "mg.mahjong4.npc_win.default": [
+   "{npc}の和了り。仕方ない。"
+  ],
+  "mg.mahjong4.npc_ron_her.default": [
+   "{npc}に振り込んだ。{han}。……油断した。"
+  ],
+  "mg.mahjong4.npc_ron_me.default": [
+   "{npc}に当たったね。今のは避けにくかった。"
+  ],
+  "mg.mahjong4.end_win.default": [
+   "{call}が{my_rank}位、{fp}は{her_rank}位。……負けた。少し悔しい。"
+  ],
+  "mg.mahjong4.end_lose.default": [
+   "{fp}が{her_rank}位、{call}は{my_rank}位。{fp}の勝ち。"
+  ],
+  "jansou.default": [
+   "雀荘。……思ったより静か。牌の音だけ聞こえる。"
+  ],
+  "jansou.mood_ge_60": [
+   "打っていこう。今日は、そういう気分。"
   ]
  }
 }

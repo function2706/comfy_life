@@ -668,7 +668,7 @@
    ],
    "end_win": [
     {
-     "text": "{call}の方が上でしたね。{fp}は{her_rank}位……次は負けませんから。",
+     "text": "{call}が{my_rank}位で、{fp}は{her_rank}位。{call}の方が上でしたね……次は負けませんから。",
      "pos": "pout, smile"
     }
    ],

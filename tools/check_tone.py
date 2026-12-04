@@ -44,7 +44,8 @@ OJOU_STEREO = re.compile(r"(ですわ|ますわ|でしたわ|ましたわ|です
 # 丁寧語の性格で「浮いている」とみなすタメ口 (ゆるい独り言・感嘆はタメ口に数えない)
 STRONG_CASUAL = re.compile(r"(だよ|だね|だろ|じゃん|だった[。！？…」!?]|だから[。！？…」!?]|だ[。！!？?」]|だ$)")
 # 見知らぬ人・名前を知らない顔なじみに話しかける場面: 呼び方 ({call}) を使えないので, 「あなた」も丁寧語も自然
-STRANGER_KEYS = ("enc.call.first", "enc.call.again")
+STRANGER_KEYS = ("enc.call.first", "enc.call.again",
+                 "mg.mahjong4.start.default")   # 雀荘の常連へのあいさつ (S23)
 # わざとの言い方 (役になりきる・からかい・皮肉など). 読んで決めたもの: (性格, 場面のキー)
 ALLOWED = {
     ("boyish", "tuck_in.default"),              # 「はいはい、寝ますよ」(からかい半分の丁寧語)

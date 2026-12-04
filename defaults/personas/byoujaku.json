@@ -5126,6 +5126,45 @@
   ],
   "msgr.why.trace.bad": [
    "📱『……ううん、ごめんね。聞かなかったことにして』"
+  ],
+  "mg.mahjong4.start.default": [
+   "{npcs}、よろしくお願いします。……病室の外で四人で打つの、初めてかも。"
+  ],
+  "mg.mahjong4.start.cpu": [
+   "ゲーム機の麻雀、入院中にずっとやってたんだ。CPUの癖、少しだけ知ってるよ。"
+  ],
+  "mg.mahjong4.me_ron_her.default": [
+   "あ、当たり……？ {yaku}で{han}。{call}、強いね。"
+  ],
+  "mg.mahjong4.me_win.default": [
+   "{yaku}で{han}だね。すごい、きれいな手。"
+  ],
+  "mg.mahjong4.her_win.default": [
+   "あ、和了れた……。{yaku}で{han}。うれしいな。"
+  ],
+  "mg.mahjong4.her_ron_me.default": [
+   "ロン……。{yaku}、{han}。ごめんね、もらっちゃう。"
+  ],
+  "mg.mahjong4.npc_win.default": [
+   "{npc}に和了られちゃったね。……まだ点数はあるし、大丈夫。"
+  ],
+  "mg.mahjong4.npc_ron_her.default": [
+   "{npc}に振り込んじゃった……。{han}、けっこう痛いね。"
+  ],
+  "mg.mahjong4.npc_ron_me.default": [
+   "{call}、{npc}に当たっちゃったね。次の局、一緒に頑張ろう。"
+  ],
+  "mg.mahjong4.end_win.default": [
+   "{call}が{my_rank}位、{fp}は{her_rank}位。負けちゃった。でも、最後まで座っていられたよ。"
+  ],
+  "mg.mahjong4.end_lose.default": [
+   "{fp}が{her_rank}位で、{call}は{my_rank}位。……勝てた。ちょっと、信じられない。"
+  ],
+  "jansou.default": [
+   "雀荘……。長く座ってると疲れちゃうかもしれないけど、一度来てみたかったんだ。"
+  ],
+  "jansou.mood_ge_60": [
+   "今日は調子がいいから、一局打っていきたいな。疲れたら、ちゃんと言うね。"
   ]
  }
 }

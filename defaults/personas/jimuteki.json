@@ -5101,6 +5101,45 @@
   ],
   "msgr.why.trace.bad": [
    "📱『……そう。答えないなら、この話は終わりにするわ』"
+  ],
+  "mg.mahjong4.start.default": [
+   "{npcs}、よろしく。席順は確認した。始めましょう。"
+  ],
+  "mg.mahjong4.start.cpu": [
+   "ゲーム機の麻雀ね。CPUの強さは設定どおり。始めるわ。"
+  ],
+  "mg.mahjong4.me_ron_her.default": [
+   "当たりね。{yaku}で{han}。{fp}の放銃。……人前だと少し恥ずかしいわ。"
+  ],
+  "mg.mahjong4.me_win.default": [
+   "{yaku}、{han}。{call}の和了り。いい手だったわ。"
+  ],
+  "mg.mahjong4.her_win.default": [
+   "{yaku}、{han}。{fp}の和了り。"
+  ],
+  "mg.mahjong4.her_ron_me.default": [
+   "ロン。{yaku}、{han}。{call}からいただくわ。"
+  ],
+  "mg.mahjong4.npc_win.default": [
+   "{npc}の和了り。点差を確認しておくわ。"
+  ],
+  "mg.mahjong4.npc_ron_her.default": [
+   "{npc}に放銃。{han}。……読み違えたわ。"
+  ],
+  "mg.mahjong4.npc_ron_me.default": [
+   "{call}が{npc}に放銃ね。まだ取り返せる点差よ。"
+  ],
+  "mg.mahjong4.end_win.default": [
+   "終局。{call}が{my_rank}位、{fp}が{her_rank}位。……結果は結果ね。少し悔しいけど。"
+  ],
+  "mg.mahjong4.end_lose.default": [
+   "終局。{fp}が{her_rank}位、{call}が{my_rank}位。{fp}の勝ちね。"
+  ],
+  "jansou.default": [
+   "雀荘ね。営業は夜中までだから、時間は気にしなくていいわ。"
+  ],
+  "jansou.mood_ge_60": [
+   "一局打っていきましょう。今日は手が入りそうな気がするの。"
   ]
  }
 }

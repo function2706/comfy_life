@@ -5101,6 +5101,45 @@
   ],
   "msgr.why.trace.bad": [
    "📱『……そう。いい』"
+  ],
+  "mg.mahjong4.start.default": [
+   "{npcs}、よろしく。（小さく頭を下げた）"
+  ],
+  "mg.mahjong4.start.cpu": [
+   "ゲーム機の麻雀。……CPU、手ごわいかも。（コントローラーを握り直した）"
+  ],
+  "mg.mahjong4.me_ron_her.default": [
+   "……当たり。{yaku}、{han}。（気まずそうに点棒を差し出した）"
+  ],
+  "mg.mahjong4.me_win.default": [
+   "{yaku}、{han}。……すごい。（小さく拍手した）"
+  ],
+  "mg.mahjong4.her_win.default": [
+   "{yaku}、{han}。（静かに手牌を倒した）"
+  ],
+  "mg.mahjong4.her_ron_me.default": [
+   "ロン。{yaku}、{han}。……ごめん。（申し訳なさそうに手牌を倒した）"
+  ],
+  "mg.mahjong4.npc_win.default": [
+   "{npc}の和了り。（点棒を数え直している）"
+  ],
+  "mg.mahjong4.npc_ron_her.default": [
+   "{npc}に……。{han}。（肩を落とした）"
+  ],
+  "mg.mahjong4.npc_ron_me.default": [
+   "{call}……。（そっと目で励ましてくる）"
+  ],
+  "mg.mahjong4.end_win.default": [
+   "{call}、{my_rank}位。{fp}、{her_rank}位。……負けた。（少しだけ唇を結んだ）"
+  ],
+  "mg.mahjong4.end_lose.default": [
+   "{fp}、{her_rank}位。{call}、{my_rank}位。……勝った。（ほんの少し口元がゆるんだ）"
+  ],
+  "jansou.default": [
+   "雀荘。……音、すごい。（入り口で一度立ち止まった）"
+  ],
+  "jansou.mood_ge_60": [
+   "打つ。（もう空いている卓を見つけている）"
   ]
  }
 }

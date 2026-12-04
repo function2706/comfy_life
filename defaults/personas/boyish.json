@@ -5095,6 +5095,45 @@
   ],
   "msgr.why.trace.bad": [
    "📱『……あっそ。言いたくないならいいけど』"
+  ],
+  "mg.mahjong4.start.default": [
+   "{npcs}、よろしく。……知らない人と打つのって、燃えるな。"
+  ],
+  "mg.mahjong4.start.cpu": [
+   "ゲーム機の麻雀か。CPU相手でも手加減しないよ。"
+  ],
+  "mg.mahjong4.me_ron_her.default": [
+   "うわ、それ当たり？ {yaku}で{han}……。くそ、読めてなかった。"
+  ],
+  "mg.mahjong4.me_win.default": [
+   "{yaku}で{han}か。やるじゃん。"
+  ],
+  "mg.mahjong4.her_win.default": [
+   "よし、{yaku}で{han}！ 見た？"
+  ],
+  "mg.mahjong4.her_ron_me.default": [
+   "ロン。{yaku}、{han}。悪いね、もらってく。"
+  ],
+  "mg.mahjong4.npc_win.default": [
+   "{npc}に持ってかれた。次は{fp}が和了る。"
+  ],
+  "mg.mahjong4.npc_ron_her.default": [
+   "うっ、{npc}に振り込んだ……{han}か。やっちゃったな。"
+  ],
+  "mg.mahjong4.npc_ron_me.default": [
+   "あー、{npc}に当たったか。ドンマイ、取り返そ。"
+  ],
+  "mg.mahjong4.end_win.default": [
+   "{call}が{my_rank}位で、{fp}は{her_rank}位……。くっそー、もう一回やりたい。"
+  ],
+  "mg.mahjong4.end_lose.default": [
+   "{fp}が{her_rank}位、{call}は{my_rank}位。今回は{fp}の勝ちだね。"
+  ],
+  "jansou.default": [
+   "雀荘、一回入ってみたかったんだよね。常連さんって強いのかな。"
+  ],
+  "jansou.mood_ge_60": [
+   "せっかく来たし、打ってこうよ。負けないからね。"
   ]
  }
 }
