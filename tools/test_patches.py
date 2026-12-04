@@ -128,6 +128,7 @@ def main():
             if os.path.exists(store.dpath("patches.json")):
                 os.remove(store.dpath("patches.json"))
             shutil.copy(real, os.path.join(PDIR, "patch.py"))
+            at = patches._load(real).UNTIL - 3600   # 期限 (11/30 03:00) の前として流す (流す日に左右されない)
             c = "c036592b9"
             pp = lambda w: store.dpath("worlds", w, "player.json")  # noqa: E731
             sp = lambda w: store.dpath("worlds", w, "state", c + ".json")  # noqa: E731
@@ -139,16 +140,16 @@ def main():
             store.save(pp("wl"), {"presence": {"mode": "out", "with": None}, "bonds": {c: {"stage": "visit"}}})
             store.save(sp("wl"), {"params": {}, "override": None})
             store.save(lp("wl"), [{"id": "x1", "action": "look"}, {"id": "b334456b1dd3", "action": "go_leave"}, {"id": "x2", "action": "_chat"}])
-            assert patches.run() == [], "出かけている: まだ当てない"
+            assert patches.run(now=at) == [], "出かけている: まだ当てない"
             store.save(pp("wl"), {"presence": {"mode": "none", "with": None}, "bonds": {c: {"stage": "visit"}}})
             t0 = time.time()
-            r = patches.run()
+            r = patches.run(now=at)
             assert r and r[0][0] == "20261129_undo_leave_c036592b9", r
             w1 = store.load(pp("wl"))["presence"]["with"]
             assert w1["cid"] == c and w1["mode"] == "guest" and 7800 < w1["until"] - t0 < 7920, w1
             assert store.load(sp("wl"))["override"]["activity"] == "guest"
             assert [e["id"] for e in store.load(lp("wl"))] == ["x1", "x2"]
-            assert patches.run() == [], "二度は当てない"
+            assert patches.run(now=at) == [], "二度は当てない"
             print("11/29 19:44 のパッチ: OK | 遊びに来ている形に戻す（残り 2 時間 11 分）・解散の記録を外す・出かけている間は待つ・一度だけ")
 
         # ---------------------------------------------------------------- 更新での扱い (本物の git で)

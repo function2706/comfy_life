@@ -34,6 +34,8 @@ def _where(frame, test):
 
 
 def main():
+    for s in (sys.stdout, sys.stderr):      # ログをファイルに流すと cp932 になり, 絵文字 (📱 など) を書けずに落ちていた
+        s.reconfigure(encoding="utf-8", errors="replace")
     args = sys.argv[1:]
     every, limit = 30.0, 0.0
     while args and args[0].startswith("--"):

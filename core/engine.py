@@ -692,7 +692,7 @@ class App:
 
     def you_context(self, dt=None, roll=True):
         """あなた一人の条件式の値 (誰とも関係しない予定・一人の行動の条件用): 時刻・在席・お金・体力・あなたの情報."""
-        dt = dt or datetime.now()
+        dt = dt or datetime.fromtimestamp(time.time())    # 在席 (心拍の時刻) と同じ時計で (テストが time.time だけずらしても食い違わない)
         ctx = {"phase": self.phase_at(dt).get("id", ""), "hour": dt.hour, "time": dt.hour * 60 + dt.minute,
                "weekday": dt.weekday(), "day": DAY_KEYS[dt.weekday()], "weekend": dt.weekday() >= 5,
                "month": dt.month, "season": SEASONS[dt.month], "outing": False, "overriding": False, "cuttable": False,
