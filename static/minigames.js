@@ -637,6 +637,9 @@ function mj4Result(m) {
   return h('div', { class: 'mj-result' },
     (r.wins || []).length ? (r.wins || []).map(winEl) : h('div', { class: 'mj-res-head' }, reason),
     r.tenpai && !(r.wins || []).length ? h('div', { class: 'muted small' }, '聴牌: ' + (m.seats.filter((s, i) => r.tenpai[i]).map((s) => s.name).join('・') || 'なし')) : '',
+    (r.open || []).map((o) => h('div', { class: 'mj4-win' }, h('div', { class: 'sc-who' }, `${o.name}の手牌（聴牌）`),
+      h('div', { class: 'hand small-hand mj4-winhand' }, o.hand.map((t) => tileEl(t, { small: true })),
+        o.melds.length ? h('span', { class: 'gap' }) : '', o.melds.map(meldEl)))),
     h('div', { class: 'mj4-moves' }, m.seats.map((s, i) => h('span', {}, `${s.name} ${r.moved[i] > 0 ? '+' : ''}${r.moved[i].toLocaleString()}`))),
     m.final ? h('div', { class: 'mj4-final' }, h('b', {}, `${m.length} 終わり`),
       m.seats.map((s, i) => ({ s, rank: m.final.ranks[i], pts: m.final.points[i], sc: (m.final.scores || [])[i] }))

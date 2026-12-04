@@ -1225,6 +1225,10 @@ class Games:
                                "rel": (md["from"] - w["winner"]) % n if md.get("from") is not None else 0} for md in w.get("melds") or []]
                 wins.append(w)
             r["wins"] = wins
+            if r.get("how") == "流局":                     # 荒牌流局: 聴牌した相手は手を開く (ノーテンは伏せたまま)
+                tp = r.get("tenpai") or [False] * n
+                r["open"] = [{"name": seats[i]["name"], "hand": sorted(m["hands"][i], key=MJ.sort_key), "melds": melds_of(i)}
+                             for i in range(1, n) if tp[i]]
             if r.get("winner") is not None:
                 r["winner_name"] = seats[r["winner"]]["name"]
                 r["from_name"] = seats[r["from"]]["name"] if r.get("from") is not None else ""
