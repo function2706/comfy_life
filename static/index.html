@@ -112,16 +112,23 @@
     <button class="btn ghost" id="pd-close">✕</button>
   </div>
   <div class="drawer-body">
+    <p class="hint">層ごとに直せます。✎ の付いた層は「層の書き換えを保存」で元の設定へ書き戻し、この先の絵すべてに効きます。🧪 の層は試し描きでだけ変えられます。</p>
     <div class="parts" id="pd-parts"></div>
+    <div class="row"><span class="muted small" id="pd-dirty"></span><div class="spacer"></div>
+      <button class="btn ghost" id="pd-reset" title="層の書き換えを、開いたときに戻す">元に戻す</button>
+      <button class="btn" id="pd-save" disabled>層の書き換えを保存</button></div>
+    <details id="pd-merged"><summary>合成後のプロンプト（層を直すと組み直します）</summary>
     <label class="fld"><span class="fl">Positive</span><textarea id="pd-pos" rows="4"></textarea></label>
-    <label class="fld"><span class="fl">Negative</span><textarea id="pd-neg" rows="3"></textarea></label>
+    <label class="fld"><span class="fl">Negative</span><textarea id="pd-neg" rows="3"></textarea></label></details>
     <div class="row">
       <label class="fld inline"><span class="fl">Seed</span><input id="pd-seed" type="number" placeholder="空欄でランダム"></label>
       <div class="spacer"></div>
       <button class="btn ghost" id="pd-load">今の状態から組み立て</button>
+      <button class="btn" id="pd-trial" title="ComfyUI で描いて、ここに出すだけ。画像も記録も残しません">🧪 試しに描く</button>
       <button class="btn" id="pd-regen">この記録で生成</button>
       <button class="btn primary" id="pd-new">新しい記録として生成</button>
     </div>
+    <div class="pd-trial" id="pd-trial-box" hidden><div class="muted small" id="pd-trial-st"></div><img id="pd-trial-img" alt="試し描き"></div>
   </div>
 </div>
 
@@ -170,6 +177,8 @@
   <div class="modal-head"><b>ギャラリー</b><span class="muted" id="gal-count"></span><div class="spacer"></div>
     <select id="gal-who" title="誰の画像か"><option value="">全員</option></select>
     <div class="seg" id="gal-mode"><button data-mode="time" class="on">時系列</button><button data-mode="prompt">シチュエーション別</button></div><button class="btn ghost" data-close>✕</button></div>
+  <div class="row gal-selbar" id="gal-selbar" hidden><span id="gal-selcount" class="muted small"></span><div class="spacer"></div>
+    <button class="btn ghost" id="gal-selall">すべて選ぶ</button><button class="btn ghost danger" id="gal-seldel" disabled>選んだ画像を消す</button><button class="btn ghost" id="gal-selend">やめる</button></div>
   <div class="gallery" id="gallery"></div>
   <div class="center"><button class="btn ghost" id="gal-more" hidden>もっと見る</button></div>
 </dialog>

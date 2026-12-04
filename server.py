@@ -149,6 +149,8 @@ def route(method, path, q, body):
             return a.gallery_people()
         if path == "/api/prompt":
             return a.prompt_preview(cid)
+        if path == "/api/prompt/blocks":          # 🧩 記録の層ごとのプロンプトと書き戻し先
+            return a.prompt_blocks(_q(q, "entry", ""), cid)
         if path == "/api/workflow":
             return {"workflow": store.load(store.dpath("workflow.json"))}
         if path == "/api/outfits":
@@ -451,8 +453,12 @@ def route(method, path, q, body):
             return a.task_pause(b["token"], b.get("on", True) is not False)
         if path == "/api/task/finish":
             return a.task_finish(b["token"], cid)
-        if path == "/api/image/delete":
-            return a.delete_image(b["path"])
+        if path == "/api/image/delete":         # path 1 枚 / paths まとめて (ギャラリーの選択削除)
+            return a.delete_images(b["paths"]) if "paths" in b else a.delete_image(b["path"])
+        if path == "/api/prompt/blocks/save":     # 🧩 層の書き換えを定義へ書き戻す
+            return a.save_prompt_blocks(cid, b.get("items") or [])
+        if path == "/api/prompt/trial":           # 🧩 試し描き (保存しない)
+            return a.trial(b.get("cid") or cid, b.get("pos"), b.get("neg"), b.get("seed"))
         if path == "/api/reroll":
             return a.reroll(b["entry"], cid)
         if path == "/api/visit":
@@ -611,6 +617,11 @@ class Handler(BaseHTTPRequestHandler):
         p = urllib.parse.unquote(urllib.parse.urlparse(self.path).path)
         if p == "/api/world/export":
             return self._export()
+        if p == "/api/trial/image":            # 試し描きの画像 (メモリにだけある. ファイルにしない)
+            got = APP.trial_image(_q(urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query), "id", ""))
+            if not got:
+                return self._send(404, b"not found", "text/plain")
+            return self._send(200, got[0], mimetypes.guess_type("x." + got[1])[0] or "application/octet-stream")
         if p.startswith("/api/"):
             return self._api("GET")
         if p in ("/", "/index.html", "/phone", "/phone/"):

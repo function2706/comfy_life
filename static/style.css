@@ -557,6 +557,18 @@ button.hcard:disabled { cursor: default; }
 .part { display: grid; grid-template-columns: 120px 1fr; gap: 8px; padding: 4px 8px; background: var(--panel2); border-radius: 8px; }
 .part .src { color: var(--accent2); }
 .part .neg { color: #e9a0ad; }
+.part.edit { grid-template-columns: 150px 1fr; align-items: start; }
+.part.edit .src small { display: block; color: var(--muted); font-size: 11px; margin-top: 2px; }
+.part.edit textarea { width: 100%; font-size: 12px; min-height: 2.4em; }
+.part.edit textarea.n { color: #e9a0ad; }
+.part.edit.dirty { outline: 1px solid var(--accent2); }
+.pd-trial { display: flex; flex-direction: column; gap: 6px; }
+.pd-trial img { max-width: 100%; max-height: 60vh; object-fit: contain; border-radius: 8px; align-self: center; }
+.pd-trial img:not([src]) { display: none; }
+.gal-selbar { padding: 0 14px 8px; }
+.gal-item.sel { outline: 3px solid var(--accent2); outline-offset: -3px; }
+.gal-item .chk { position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #fff; background: rgba(0,0,0,.35); display: grid; place-items: center; font-size: 13px; padding: 0; }
+.gal-item.sel .chk { background: var(--accent2); color: #222; }
 
 /* ---------- modal ---------- */
 dialog { color: var(--text); }
@@ -1094,3 +1106,4 @@ body.phone-only .chat-close { display: none; }
 .fold-head { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line, #ddd); padding: 4px 2px; margin: 6px 0 2px; font-weight: 600; color: inherit; cursor: pointer; font-size: .95em; }
 .fold-head.sub { border-bottom: 0; font-weight: 500; padding-left: 12px; margin: 2px 0; font-size: .88em; opacity: .85; }
 .meal-filter { margin: 6px 0; }
+.part.edit .src small.cond { color: var(--accent2); opacity: .85; word-break: break-all; }

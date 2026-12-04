@@ -38,7 +38,7 @@ def main():
         assert slots["yukata"] == "set" and slots["trench"] == "outer" and slots["bikini"] == "set", slots
         assert sum(1 for o in allo if o["slot"] == "outer") == 14 and sum(1 for o in allo if o["slot"] == "set") == 55
         parts = [o for o in allo if o["slot"] not in ("set", "outer")]
-        assert len(parts) == 122 and all(o["kind"] == "part" for o in parts)
+        assert len(parts) == 123 and all(o["kind"] == "part" for o in parts)
         # 既定の服の形 (S37): 区分・タグ・色・季節が正しい. 色付きの部品は {color} を持つ. id は重ならない
         raw_def = store.load(os.path.join(store.DEFAULTS, "outfits.json"))
         assert len({o["id"] for o in raw_def}) == len(raw_def), "既定の id が重なっている"

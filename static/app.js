@@ -2121,7 +2121,11 @@ function showEntry(e, animate) {
   if (e.image) setImage(e.image);
   else if (!$('#stage-img').dataset.rel) $('#stage-empty').hidden = false;
   $$('.log-item').forEach((x) => x.classList.toggle('cur', x.dataset.id === e.id));
-  if (!$('#prompt-drawer').hidden) fillPromptDrawer(e);
+  if (!$('#prompt-drawer').hidden) {
+    // 層を直している途中なら, 新しい記録が出ても差し替えない (書き換えが消えないように)
+    if (dirtyParts().length && S.pdEntry && S.pdEntry.id !== e.id) $('#pd-src').textContent = `${S.pdEntry ? fmtTime(S.pdEntry.t) + ' ' + S.pdEntry.action_name : ''}（新しい記録が出ました。直している途中なので切り替えていません）`;
+    else if (!S.pdEntry || S.pdEntry.id !== e.id) fillPromptDrawer(e);
+  }
 }
 
 /* ---------------------------------------------------------------- jobs */
@@ -2148,6 +2152,7 @@ async function pollJobsOnce() {
       continue;
     }
     S.jobs.set(jid, j);
+    if (j.kind === 'trial') trialProgress(j);
     if (j.status === 'done') {
       S.jobs.delete(jid);
       if (j.kind && j.kind !== 'entry') { /* 顔のアイコン・人のアイコン・服のサンプル: ステージの画像は変えない */ }
@@ -4921,19 +4926,122 @@ async function renderLog() {
 }
 
 /* ---------------------------------------------------------------- prompt drawer */
-function fillPromptDrawer(e) {
+// 層 (ブロック) ごとに直す. 書き戻せる層 (ref あり) は保存で元の定義へ. 合成後のプロンプトは, 記録の合成結果に
+// 層の差分 (消したタグ・足したタグ) を当てて組み直す (照れ・足元・除外などの後処理を保ったまま)
+async function fillPromptDrawer(e) {
   S.pdEntry = e;
+  const my = (S.pdSeq = (S.pdSeq || 0) + 1);
   $('#pd-src').textContent = e ? `${fmtTime(e.t)} ${e.action_name}` : '今の状態';
-  $('#pd-pos').value = e ? e.pos : '';
-  $('#pd-neg').value = e ? e.neg : '';
   $('#pd-seed').value = '';
   $('#pd-regen').disabled = !e;
-  renderParts(e ? e.parts : []);
+  let r = { pos: e ? e.pos : '', neg: e ? e.neg : '', parts: e ? e.parts : [], cid: null };
+  if (e && e.id) { try { r = await api('/api/prompt/blocks?entry=' + encodeURIComponent(e.id)); } catch (err) { toast(err.message, 'err'); } }
+  if (my === S.pdSeq) setBlocks(r);          // 開き直しが重なったら, あとのものだけ
 }
-function renderParts(parts) {
-  $('#pd-parts').replaceChildren(...(parts || []).map((p) => h('div', { class: 'part' },
-    h('span', { class: 'src' }, p.src),
-    h('span', {}, p.pos, p.neg ? h('div', { class: 'neg' }, '− ' + p.neg) : null))));
+function setBlocks(r) {
+  S.pd = { cid: r.cid || null, basePos: r.pos || '', baseNeg: r.neg || '',
+    parts: (r.parts || []).map((p) => Object.assign({}, p, { pos: p.pos || '', neg: p.neg || '', pos0: p.pos || '', neg0: p.neg || '' })) };
+  $('#pd-pos').value = S.pd.basePos; $('#pd-neg').value = S.pd.baseNeg;
+  renderParts();
+}
+const NOTE_SRC = /^(照れ|除外)/;
+function renderParts() {
+  const pd = S.pd || { parts: [] };
+  $('#pd-parts').replaceChildren(...pd.parts.map((p) => {
+    if (NOTE_SRC.test(p.src)) {          // 後処理の印 (照れの値・外したもの): 直すものではない
+      return h('div', { class: 'part' }, h('span', { class: 'src' }, p.src), h('span', { class: 'muted' }, p.neg || p.pos));
+    }
+    const row = h('div', { class: 'part edit' });
+    const ta = (k) => {
+      const t = h('textarea', { class: k === 'neg' ? 'n' : '', rows: 1, placeholder: k === 'neg' ? 'Negative' : 'Positive',
+        oninput: (ev) => { p[k] = ev.target.value; partsChanged(); } });
+      t.value = p[k] || '';
+      t.disabled = k === 'neg' && !!p.ref && p.ref.t === 'looks';
+      return t;
+    };
+    row.append(h('span', { class: 'src', title: p.note || '' }, (p.ref ? '✎ ' : '🧪 ') + p.src, p.cond ? h('small', { class: 'cond' }, (/^服装/.test(p.src) ? '内訳: ' : '条件: ') + p.cond) : null, h('small', {}, p.note || '')),
+      h('div', {}, ta('pos'), ta('neg')));
+    p.el = row;
+    return row;
+  }));
+  partsChanged(true);
+}
+function splitTagsJs(s) {               // core/engine.py の split_tags と同じ (括弧の中では分けない)
+  const out = []; let buf = '', depth = 0;
+  for (const ch of (s || '').replace(/\n/g, ',')) {
+    if ('([{'.includes(ch)) depth++;
+    else if (')]}'.includes(ch)) depth = Math.max(0, depth - 1);
+    if (ch === ',' && depth === 0) { out.push(buf); buf = ''; } else buf += ch;
+  }
+  out.push(buf);
+  return out.map((t) => t.trim()).filter(Boolean);
+}
+// 記録の合成結果 base に, 層の書き換えの差分を当てる: どの層からも消えたタグを除き, 新しく足したタグを後ろに
+function remerge(base, parts, k) {
+  const live = parts.filter((p) => !NOTE_SRC.test(p.src));
+  const tags = (key) => new Set(live.flatMap((p) => splitTagsJs(p[key]).map((t) => t.toLowerCase())));
+  const before = tags(k + '0'), after = tags(k);
+  const out = splitTagsJs(base).filter((t) => !(before.has(t.toLowerCase()) && !after.has(t.toLowerCase())));
+  const seen = new Set(out.map((t) => t.toLowerCase()));
+  for (const p of live) {
+    for (const t of splitTagsJs(p[k])) {
+      const l = t.toLowerCase();
+      if (!seen.has(l) && !before.has(l)) { seen.add(l); out.push(t); }
+    }
+  }
+  return out.join(', ');
+}
+function dirtyParts() {
+  return ((S.pd || {}).parts || []).filter((p) => !NOTE_SRC.test(p.src) && (p.pos !== p.pos0 || p.neg !== p.neg0));
+}
+function partsChanged(first) {
+  const pd = S.pd; if (!pd) return;
+  const dirty = dirtyParts();
+  pd.parts.forEach((p) => p.el && p.el.classList.toggle('dirty', dirty.includes(p)));
+  const saveable = dirty.filter((p) => p.ref);
+  $('#pd-save').disabled = !saveable.length;
+  $('#pd-dirty').textContent = dirty.length ? `直した層 ${dirty.length}（書き戻せるもの ${saveable.length}）` : '';
+  if (!first) { $('#pd-pos').value = remerge(pd.basePos, pd.parts, 'pos'); $('#pd-neg').value = remerge(pd.baseNeg, pd.parts, 'neg'); }
+}
+async function saveBlocks() {
+  const pd = S.pd; if (!pd) return;
+  const dirty = dirtyParts(), items = dirty.filter((p) => p.ref);
+  if (!items.length) return;
+  const skip = dirty.length - items.length;
+  if (!confirm('次の設定に書き戻します。この先の絵すべてに効きます。\n\n' + items.map((p) => '・' + p.note).join('\n')
+    + (skip ? `\n\n（🧪 の層 ${skip} つは書き戻しません）` : ''))) return;
+  try {
+    await api('/api/prompt/blocks/save', { items: items.map((p) => ({ ref: p.ref, was: { pos: p.pos0, neg: p.neg0 }, pos: p.pos, neg: p.neg })) });
+    items.forEach((p) => { p.pos = p.pos.trim(); p.neg = p.neg.trim(); });
+    pd.basePos = remerge(pd.basePos, items.concat(pd.parts.filter((p) => !items.includes(p)).map((p) => Object.assign({}, p, { pos: p.pos0, neg: p.neg0 }))), 'pos');
+    pd.baseNeg = remerge(pd.baseNeg, items.concat(pd.parts.filter((p) => !items.includes(p)).map((p) => Object.assign({}, p, { pos: p.pos0, neg: p.neg0 }))), 'neg');
+    items.forEach((p) => { p.pos0 = p.pos; p.neg0 = p.neg; });       // 書き戻した分を新しい元にする (🧪 の層の書き換えは残す)
+    renderParts();
+    partsChanged();
+    toast(`${items.length} つの層を書き戻しました`, 'ok');
+    await loadBoot();
+  } catch (err) { toast(err.message, 'err'); }
+}
+async function trialFromDrawer() {
+  const seed = $('#pd-seed').value;
+  try {
+    const r = await api('/api/prompt/trial', { cid: (S.pd && S.pd.cid) || null, pos: $('#pd-pos').value, neg: $('#pd-neg').value,
+      seed: seed === '' ? null : Number(seed) });
+    S.pdTrial = r.job;
+    $('#pd-trial-box').hidden = false;
+    $('#pd-trial-img').removeAttribute('src');
+    $('#pd-trial-st').textContent = '🧪 試し描き: 受付（画像も記録も残しません）';
+    trackJob(r.job);
+  } catch (err) { toast(err.message, 'err'); }
+}
+function trialProgress(j) {
+  if (j.id !== S.pdTrial) return;
+  if (j.status === 'done') {
+    $('#pd-trial-img').src = '/api/trial/image?id=' + encodeURIComponent(j.id);
+    $('#pd-trial-st').textContent = `🧪 試し描き（保存していません）seed ${j.seed}`;
+  } else if (['error', 'unknown', 'cancelled'].includes(j.status)) {
+    $('#pd-trial-st').textContent = '🧪 試し描き: ' + (j.status === 'cancelled' ? '取り消しました' : '失敗 ' + (j.error || ''));
+  } else $('#pd-trial-st').textContent = '🧪 試し描き: ' + jobText(j);
 }
 async function genFromDrawer(useEntry) {
   const seed = $('#pd-seed').value;
@@ -4954,6 +5062,10 @@ async function openGallery() {
   S.galMode = S.galMode || 'time';
   $$('#gal-mode button').forEach((x) => { x.onclick = () => { S.galMode = x.dataset.mode; S.galKey = null; drawGallery(); }; });
   $('#gal-who').onchange = () => { S.galWho = $('#gal-who').value; S.galKey = null; drawGallery(); };
+  $('#gal-selall').onclick = () => { if (!S.galSel) return; $$('#gallery .gal-item:not(.group)').forEach((el) => { S.galSel.add(el.dataset.path); el.classList.add('sel'); }); galSelCount(); };
+  $('#gal-seldel').onclick = galSelDelete;
+  $('#gal-selend').onclick = () => { galSelMode(false); drawGallery(); };
+  if (!$('#gallery-dlg').dataset.selBound) { $('#gallery-dlg').dataset.selBound = '1'; $('#gallery-dlg').addEventListener('close', () => { if (S.galSel) galSelMode(false); }); }
   $('#gallery-dlg').showModal();
   await galPeople();
   await drawGallery();
@@ -4970,20 +5082,65 @@ async function galPeople() {
 }
 
 function galItem(e, im) {
-  return h('div', { class: 'gal-item', style: `background-image:url("${imgUrl(im.path)}")`, 'data-path': im.path,
-    onclick: () => openLightbox(e, im) }, h('span', {}, `${fmtTime(im.t || e.t)} ${e.icon || ''}${e.action_name || ''}${!S.galWho && e.who_name ? '・' + e.who_name : ''}`));
+  const el = h('div', { class: 'gal-item', style: `background-image:url("${imgUrl(im.path)}")`, 'data-path': im.path,
+    onclick: () => { if (S.galSel) galToggle(el, im.path); else openLightbox(e, im); } },
+  h('span', {}, `${fmtTime(im.t || e.t)} ${e.icon || ''}${e.action_name || ''}${!S.galWho && e.who_name ? '・' + e.who_name : ''}`));
+  if (S.galSel) { el.append(h('i', { class: 'chk' }, '✓')); el.classList.toggle('sel', S.galSel.has(im.path)); }
+  return el;
+}
+
+// シチュエーション (同じプロンプト) の中で, 写真アプリのようにまとめて選んで消す
+function galSelMode(on) {
+  S.galSel = on ? new Set() : null;
+  $('#gal-selbar').hidden = !on;
+  $$('#gallery .gal-item:not(.group)').forEach((el) => {
+    el.classList.toggle('sel', false);
+    const c = el.querySelector('.chk');
+    if (on && !c) el.append(h('i', { class: 'chk' }, '✓'));
+    if (!on && c) c.replaceWith();
+  });
+  galSelCount();
+}
+function galToggle(el, path) {
+  if (S.galSel.has(path)) S.galSel.delete(path); else S.galSel.add(path);
+  el.classList.toggle('sel', S.galSel.has(path));
+  galSelCount();
+}
+function galSelCount() {
+  const n = S.galSel ? S.galSel.size : 0;
+  $('#gal-selcount').textContent = `${n} 枚を選んでいます`;
+  $('#gal-seldel').disabled = !n;
+  $('#gal-seldel').textContent = n ? `選んだ ${n} 枚を消す` : '選んだ画像を消す';
+}
+async function galSelDelete() {
+  const paths = [...(S.galSel || [])];
+  if (!paths.length) return;
+  if (!confirm(`${paths.length} 枚の画像を消しますか？（ファイルも削除され、元に戻せません）`)) return;
+  try {
+    const r = await api('/api/image/delete', { paths });
+    if (paths.includes($('#stage-img').dataset.rel)) { $('#stage-img').classList.toggle('show', false); delete $('#stage-img').dataset.rel; }
+    toast(`${r.deleted || paths.length} 枚を消しました`, 'ok');
+    galSelMode(false);
+    await galPeople();
+    await drawGallery();
+    await refresh();
+  } catch (err) { toast(err.message, 'err'); }
 }
 
 async function drawGallery() {
   const box = $('#gallery');
   box.replaceChildren();
+  const inGroup = S.galMode === 'prompt' && S.galKey;
+  if (!inGroup && S.galSel) galSelMode(false);
   $$('#gal-mode button').forEach((x) => x.classList.toggle('on', x.dataset.mode === S.galMode));
   $('#gal-more').hidden = true;
   const who = S.galWho ? '&character=' + encodeURIComponent(S.galWho) : '';
   if (S.galMode === 'prompt' && S.galKey) {
     const g = await api('/api/album?key=' + S.galKey + who);
     $('#gal-count').textContent = `${g.items.length} 枚`;
+    if (!g.items.length) { S.galKey = null; return drawGallery(); }        // 消して空になった: 一覧へ戻る
     box.append(h('div', { class: 'gal-back' }, h('button', { class: 'btn ghost', onclick: () => { S.galKey = null; drawGallery(); } }, '← シチュエーション一覧'),
+      S.galSel ? null : h('button', { class: 'btn ghost', onclick: (ev) => { ev.currentTarget.hidden = true; galSelMode(true); } }, '☑ 選んで消す'),
       g.items[0] ? h('code', { class: 'muted small' }, g.items[0].pos) : ''));
     for (const it of g.items) box.append(galItem(it.entry, it));
     return;
@@ -7131,10 +7288,20 @@ function bind() {
     } catch (e) { toast(e.message, 'err'); }
   });
   $('#pd-load').addEventListener('click', async () => {
-    const r = await api('/api/prompt' + (tid() ? '?character=' + encodeURIComponent(tid()) : ''));
-    $('#pd-pos').value = r.pos; $('#pd-neg').value = r.neg; renderParts(r.parts);
-    $('#pd-src').textContent = '今の状態から組み立て';
+    try {
+      const r = await api('/api/prompt' + (tid() ? '?character=' + encodeURIComponent(tid()) : ''));
+      setBlocks(r);
+      $('#pd-src').textContent = '今の状態から組み立て';
+    } catch (err) { toast(err.message, 'err'); }
   });
+  $('#pd-save').addEventListener('click', saveBlocks);
+  $('#pd-reset').addEventListener('click', () => {
+    if (!S.pd) return;
+    S.pd.parts.forEach((p) => { p.pos = p.pos0; p.neg = p.neg0; });
+    renderParts();
+    $('#pd-pos').value = S.pd.basePos; $('#pd-neg').value = S.pd.baseNeg;
+  });
+  $('#pd-trial').addEventListener('click', trialFromDrawer);
   $('#pd-regen').addEventListener('click', () => genFromDrawer(true));
   $('#pd-new').addEventListener('click', () => genFromDrawer(false));
   $('#btn-regen').addEventListener('click', async () => {

@@ -50,6 +50,7 @@ from . import moving as moving_mod
 from . import ring as ring_mod
 from . import replyspeed as replyspeed_mod
 from . import saveedit as saveedit_mod
+from . import promptedit as promptedit_mod
 from . import charmake as charmake_mod
 from . import askhelp as askhelp_mod
 from . import forfeit as forfeit_mod
@@ -804,10 +805,23 @@ class App:
             o, extra = self._carry_coord(char, st, o, carry, s)     # 外で脱いだ帽子・アクセサリー, 外で着けた物 (A59 段 2)
         if o and not s["fixed_outfit"]:
             s["outfit"], s["outfit_neg"], s["dress"] = o.get("pos", ""), o.get("neg", ""), o.get("name", o["id"])
+            s["dress_items"] = self._dress_items(char, o) + [
+                "%s: %s" % (wardrobe_mod.SLOTS.get(x.get("slot"), ""), x.get("name", x.get("id", ""))) for x in extra]
         s["outfit"] = self.wardrobe.resolve(char, s["outfit"])   # 文の服装の部品に, その人の色を付ける (毎回同じ色)
         if extra:
             s["outfit"] = join_tags([s["outfit"]] + [x.get("pos", "") for x in extra])
         return self._apply_outer(char, st, s, dt)
+
+    def _dress_items(self, char, o):
+        """着ている服の内訳 (🧩 の服装の層に併記): ["トップス: ニット（水色）", …]. 組み合わせでなければ, その 1 着."""
+        co = self.wardrobe.as_coord(o)
+        if not co:
+            return ["%s: %s" % (wardrobe_mod.SLOTS.get(o.get("slot"), "服"), o.get("name", o.get("id", "")))]
+        out = []
+        for k, key in co.items():
+            x = self.wardrobe_item(char, key) or self.wardrobe.get(str(key).split(":")[0]) or {}
+            out.append("%s: %s" % (wardrobe_mod.SLOTS.get(wardrobe_mod.key_slot(k), k), x.get("name", key)))
+        return out
 
     # ------------------------------------------------------------------ 持ち出した服 (A59 段 2)
     # 外にいる間 (とあなたの家のお客の間) は, 着てきた服と, その外出で手に入れた服だけ. 着脱できるのはアウター・ハット・アクセサリー.
@@ -1357,7 +1371,8 @@ class App:
                  {"src": "キャラクター", "pos": char.get("pos", ""), "neg": char.get("neg", "")},
                  {"src": "服装" + (": " + scene["dress"] if scene["dress"] else "")
                   + ("＋" + scene["outer"] if scene.get("outer") else ""),
-                  "pos": scene["outfit"], "neg": scene["outfit_neg"]}]
+                  "pos": scene["outfit"], "neg": scene["outfit_neg"],
+                  "items": list(scene.get("dress_items") or []) + (["アウター: " + scene["outer"]] if scene.get("outer") else [])}]
         looks = (self.player_profile().get("looks") or "").strip()
         if act and act.get("with_player") and looks:
             parts.append({"src": "あなた", "pos": looks, "neg": ""})
@@ -4046,7 +4061,7 @@ class App:
             seed = random.randint(0, 2 ** 32 - 1)
         e = (self.find_entry(cid, eid) if eid and kind == "entry" else None) or {}
         j = {"id": jid, "kind": kind, "status": "queued", "stage": "queued", "cid": cid, "entry": eid, "wid": store.WORLD,
-             "action": {"icon": "顔アイコン", "icon_person": "顔アイコン", "sample": "服のサンプル"}.get(kind) or e.get("action_name", ""), "pos": pos, "neg": neg, "seed": int(seed),
+             "action": {"icon": "顔アイコン", "icon_person": "顔アイコン", "sample": "服のサンプル", "trial": "試し描き"}.get(kind) or e.get("action_name", ""), "pos": pos, "neg": neg, "seed": int(seed),
              "created": time.time(), "error": None, "image": None, "prompt_id": None, "queue_pos": None,
              "cancel": False, "events": [], "bg": bool(bg)}
         self.jobs[jid] = j
@@ -4130,7 +4145,7 @@ class App:
                 store.save(f, log)
 
     def _clear_entry_job(self, j, error):
-        if j.get("kind") in ("icon", "sample", "icon_person"):
+        if j.get("kind") in ("icon", "sample", "icon_person", "trial"):
             return
         def fn(e):
             if e.get("job") != j["id"]:
@@ -4164,6 +4179,14 @@ class App:
                     c, j["pos"], j["neg"], j["seed"], custom,
                     report=lambda stage, msg, **kw: self._set_stage(j, stage, msg, **kw),
                     cancelled=lambda: j["cancel"])
+                if j.get("kind") == "trial":          # 試し描き: 残さない. 直近の数枚だけメモリに
+                    tr = self.__dict__.setdefault("trials", {})
+                    tr[jid] = (data, ext)
+                    for old in list(tr)[:-self.TRIAL_KEEP]:
+                        tr.pop(old, None)
+                    j["image"], j["status"] = "trial:" + jid, "done"
+                    self._set_stage(j, "done", "完了 試し描き（保存しない. %.1f 秒）" % (time.time() - j["started"]))
+                    continue
                 rel = "%s/%s_%s.%s" % (j["cid"], datetime.now().strftime("%Y%m%d_%H%M%S"), jid[:6], ext)
                 full = store.dpath("images", *rel.split("/"))
                 os.makedirs(os.path.dirname(full), exist_ok=True)
@@ -5448,7 +5471,32 @@ class App:
             char = self.chars[cid]
             self.tick(char["id"])
             pos, neg, parts = self.build_prompt(char, self.state(char["id"]), datetime.now())
-            return {"pos": pos, "neg": neg, "parts": parts}
+            return {"pos": pos, "neg": neg, "parts": promptedit_mod.blocks(self, parts, cid, None), "cid": cid}
+
+    def prompt_blocks(self, entry_id, cid=None):
+        """🧩 記録の層ごとのプロンプトと, それぞれの書き戻し先 (core/promptedit.py)."""
+        with self.lock:
+            cid, e = self.log_entry(entry_id, cid)
+            if not e:
+                raise KeyError("記録が見つかりません")
+            return {"entry": e["id"], "cid": cid, "pos": e.get("pos", ""), "neg": e.get("neg", ""),
+                    "parts": promptedit_mod.blocks(self, e.get("parts") or [], cid, e.get("action"))}
+
+    def save_prompt_blocks(self, cid, items):
+        return promptedit_mod.save(self, cid, items)
+
+    TRIAL_KEEP = 6
+
+    def trial(self, cid=None, pos="", neg="", seed=None):
+        """試し描き: ComfyUI で描くが, 画像はファイルにも索引にも記録にも残さない (メモリに直近の数枚だけ. 再起動で消える)."""
+        if not (pos or "").strip():
+            raise ValueError("Positive が空です")
+        with self.lock:
+            cid = cid if cid in self.chars else (self.target(cid) or "_trial")
+            return {"job": self.enqueue(cid, None, pos, neg or "", seed, kind="trial")}
+
+    def trial_image(self, jid):
+        return (getattr(self, "trials", None) or {}).get(jid)
 
     def boot_view(self):
         return {"settings": self.settings, "params": self.params, "worlds": self.worlds_view(), "relations": self.relations,
@@ -6010,15 +6058,26 @@ class App:
         return {"people": out}
 
     def delete_image(self, path):
-        """気に入らない画像を消す: ファイル・索引・全キャラのログから取り除く."""
+        return self.delete_images([path])
+
+    def delete_images(self, paths):
+        """気に入らない画像を消す (まとめて): ファイル・索引・全キャラのログから取り除く. 一枚でも消せないものがあれば何も消さない."""
         with self.lock:
-            full = store.dpath("images", *[p for p in path.split("/") if p and p != ".."])
-            if not full.startswith(store.dpath("images")) or not path.lower().endswith((".png", ".jpg", ".jpeg", ".webp")):
-                raise ValueError("消せない画像です")
-            if os.path.exists(full):
-                os.remove(full)
+            paths = list(dict.fromkeys(p for p in paths or [] if p))
+            if not paths:
+                raise ValueError("消す画像が選ばれていません")
+            fulls = []
+            for path in paths:
+                full = store.dpath("images", *[p for p in path.split("/") if p and p != ".."])
+                if not full.startswith(store.dpath("images")) or not path.lower().endswith((".png", ".jpg", ".jpeg", ".webp")):
+                    raise ValueError("消せない画像です: %s" % path)
+                fulls.append(full)
+            for full in fulls:
+                if os.path.exists(full):
+                    os.remove(full)
+            gone = set(paths)
             for k in list(self.img_index):
-                self.img_index[k] = [im for im in self.img_index[k] if im["path"] != path]
+                self.img_index[k] = [im for im in self.img_index[k] if im["path"] not in gone]
                 if not self.img_index[k]:
                     del self.img_index[k]
             store.save(store.dpath("images", "index.json"), self.img_index)
@@ -6029,15 +6088,15 @@ class App:
                 log = self.log(cid) if here else store.load(f, [])
                 changed = False
                 for e in log:
-                    if any(im["path"] == path for im in e.get("images") or []):
-                        e["images"] = [im for im in e["images"] if im["path"] != path]
+                    if any(im["path"] in gone for im in e.get("images") or []):
+                        e["images"] = [im for im in e["images"] if im["path"] not in gone]
                         changed = True
-                    if e.get("image") == path:
+                    if e.get("image") in gone:
                         e["image"] = e["images"][-1]["path"] if e.get("images") else None
                         changed = True
                 if changed:
                     self.save_log(cid) if here else store.save(f, log)
-            return {"ok": True}
+            return {"ok": True, "deleted": len(paths)}
 
     def log_page(self, who=None, offset=0, limit=60, images_only=False):
         """あなたの時系列のページ (who で人を絞る. "me" は一人の時間だけ)."""
