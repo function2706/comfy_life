@@ -432,6 +432,8 @@ class VisitMark:
             v = HOME_P.get(k, 0.0)
             base = v.get(p.get("tone"), 0.0) if isinstance(v, dict) else v
         hide = self.hide(char, st, p)
+        if hide:                            # 隠したい相手は, あなたに気持ちがあるほど呼ばない (ゾッコンならほぼ 0)
+            base *= self.lean(char, st, now)
         if self.app.bonds.living() == char["id"]:
             base *= HOME_LIVE * (HOME_LIVE_HIDE if hide else 1.0)
         vw = self.view(st, now)
@@ -474,8 +476,17 @@ class VisitMark:
         tt = max(x["t0"], min(t, x["t1"] - 60))
         x["hs"] = self.app.scene_at(char, st, _dt.datetime.fromtimestamp(tt)).get("source") == "circle"
 
-    def prefer_p(self, char, st, p):
-        """鉢合わせたとき, 来ている人のほうを優先する見込み (あなたを優先する補正はかけない)."""
+    def lean(self, char, st, now=None):
+        """隠したい相手に気持ちが向きうる度合い (0〜1). あなたに気持ちがある (付き合っている / 片思い寄り) ときだけ
+        circle._lean_out で絞る. 気持ちがないなら誰を家に呼ぶかは本人の自由なので 1 (誘いに応じるかは circle._invite が決める)."""
+        c = self.app.circle
+        if not (c.aware(char, st) or c.crush(char, st)):
+            return 1.0
+        return max(0.0, min(1.0, c._lean_out(char, st, now or time.time())))
+
+    def prefer_p(self, char, st, p, now=None):
+        """鉢合わせたとき, 来ている人のほうを優先する見込み (あなたを優先する補正はかけない).
+        友達・家族は先約として下限 3% を残す. 隠したい相手は下限なしで, lean (あなたに気持ちがあるときだけ絞る) を掛ける."""
         if not p:
             return 0.03
         if p.get("kind") == "peer":
@@ -487,7 +498,10 @@ class VisitMark:
         aff = float(par.get("affection", 50))
         love = self.app.love.r(char, st) if getattr(self.app, "love", None) else aff
         s = (aff + float(love)) / 200.0
-        pr = 0.08 + 0.55 * q - 0.45 * s + (0.15 if self.hide(char, st, p) else 0.0)
+        if self.hide(char, st, p):
+            pr = (0.23 + 0.55 * q - 0.45 * s) * self.lean(char, st, now)
+            return max(0.0, min(0.75, pr))
+        pr = 0.08 + 0.55 * q - 0.45 * s
         return max(0.03, min(0.75, pr))
 
     def _seen_label(self, p):
@@ -503,7 +517,7 @@ class VisitMark:
         cid = char["id"]
         p = app.circle.person(char, st, x["pid"]) or {}
         x["met"] = t
-        pr = self.prefer_p(char, st, p)
+        pr = self.prefer_p(char, st, p, t)
         kind = ("out" if shared else "away") if random.random() < pr else "send"
         y, b = app.pairs.twin(char, x) if x.get("pair") and getattr(app, "pairs", None) else (None, None)
         if kind == "send":                  # 帰ってもらう: 予定はそこで終わる

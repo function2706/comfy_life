@@ -105,6 +105,7 @@ def main():
         # ---- 3. 場面: 予定の最中は外で, 会う人で効き目が違う. 風邪なら家で寝ている
         st["circle"]["plans"] = [dict(q) for q in allp if q["t1"] > t0 + (DAYS - 3) * 86400] or [dict(allp[-1])]
         p = st["circle"]["plans"][0]
+        p.pop("home", None)                 # 家で会う予定 (A85) は外に出ないので, ここでは外で会う予定として見る
         mid = datetime.fromtimestamp((p["t0"] + p["t1"]) / 2)
         sc = app.scene_at(char, st, mid)
         assert sc["activity"] == "circle" and sc["away"] and sc["outing"] and sc["location"], sc

@@ -78,8 +78,22 @@ def main():
         assert hp(ex) == 0.04 and hp(fr) == 0.25, "受け取りは隠したい相手にだけ"
         sa.pop("vm_view")
         B.set_stage(A, "live")
-        assert hp(fr) == 0.175 and hp(ex) == 0.035, (hp(fr), hp(ex))
+        assert hp(fr) == 0.175 and hp(ex) == round(0.035 * V.lean(ha, sa, now), 4), (hp(fr), hp(ex))
         B.set_stage(A, "visit")
+        # 偏り: あなたに気持ちがあるときだけ, 隠したい相手を呼ぶ・優先する見込みを lean で絞る. 友達・家族は気持ちに関係しない
+        lv0, nd0 = app.love.lover, C._neglect
+        for love_on, neg, aff in ((True, 0, 95), (True, 3, 60), (False, 0, 50)):
+            app.love.lover = lambda cid, _l=love_on: _l
+            C._neglect = lambda ch, st_, n, _n=neg: _n
+            app.set_params({"affection": aff}, A)
+            ln = V.lean(ha, sa, now)
+            if love_on and neg == 0:
+                assert ln < 0.03 and hp(ex) <= 0.003 and V.prefer_p(ha, sa, ex, now) <= 0.01, (ln, hp(ex))
+            if love_on and neg == 3:
+                assert 0.2 < ln < 1 and 0.02 < hp(ex) < 0.1 and V.prefer_p(ha, sa, ex, now) > 0.05, ln
+            assert hp(fr) == 0.25 and V.prefer_p(ha, sa, fr, now) >= 0.03, "友達は気持ちで変えない"
+        app.love.lover, C._neglect = lv0, nd0
+        app.set_params({"affection": 70}, A)
         n = sum(bool(V.mark_home(ha, sa, fr, {"kind": "hang"}, now).get("home")) for _ in range(3000)) / 3000.0
         assert abs(n - 0.25) < 0.035, n
         print("見込み: OK (友達 warm くじ %.3f)" % n)
@@ -200,7 +214,7 @@ def main():
         assert x["home"] is False and not x["hs"], "あなたが家にいれば外で会う"
         pref = V.prefer_p
         for force, want in ((0.0, "send"), (1.0, "out")):
-            V.prefer_p = lambda c, s, p, f=force: f
+            V.prefer_p = lambda c, s, p, t=None, f=force: f
             r["plans"] = []
             x = {"t0": now - 1800, "t1": now + 3 * 3600, "pid": fr["pid"], "place": "cafe", "kind": "hang", "home": True, "hs": True}
             r["plans"].append(x)
@@ -223,7 +237,7 @@ def main():
         sx = app.state(X)
         rx = C.rec(app.char(X), sx, now)
         for force, want in ((0.0, "send"), (1.0, "out")):
-            V.prefer_p = lambda c, s, p, f=force: f
+            V.prefer_p = lambda c, s, p, t=None, f=force: f
             key = "pair|%d|%s" % (now, want)
             x = {"t0": now - 1800, "t1": now + 3 * 3600, "pid": "c:" + X, "place": "cafe", "kind": "hang", "home": True, "hs": True,
                  "pair": key}
@@ -244,7 +258,7 @@ def main():
         B.set_stage(A, "visit")
         app.moving.knows = lambda cid, st=None: True
         for force, want in ((1.0, "away"), (0.0, "send")):
-            V.prefer_p = lambda c, s, p, f=force: f
+            V.prefer_p = lambda c, s, p, t=None, f=force: f
             B.end(go_home=False)
             app.presence.declare("none", now)
             app.presence.touch(now)
