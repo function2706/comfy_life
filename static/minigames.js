@@ -369,6 +369,7 @@ function mj4Anim(m) {
     if (A && A.timer) clearTimeout(A.timer);
     A = S.mj4A = { key, shown: 0, timer: null };
   }
+  A.shown = Math.min(A.shown, steps.length);      // 間隔を「なし」にして出し切ったあとに, 前のタイマーが 1 つ進めても超えない
   while (A.shown < steps.length && (steps[A.shown][0] === 0 || mj4Speed() === 0)) A.shown++;
   if (A.shown < steps.length && !A.timer) {
     A.timer = setTimeout(() => { A.timer = null; if (S.mj4A === A) { A.shown++; renderGames(); } }, mj4Speed());
