@@ -22,13 +22,15 @@ function renderGames() {
         h('h4', {}, g.icon, g.name),
         h('p', {}, g.desc),
         g.why ? h('p', { class: 'muted' }, g.why) : '',
+        g.table && g.base_ok ? tableOpts(g) : '',
         h('button', { class: 'btn primary', disabled: !g.ok || S.busy, title: g.ok ? '' : (g.why || '条件: ' + g.require),
-          onclick: () => gameAct('/api/game/start', { game: g.id }) }, g.ok ? 'あそぶ' : '今は遊べません'),
+          onclick: () => gameAct('/api/game/start', g.table ? { game: g.id, bout: { table: tblSel(g) } } : { game: g.id }) }, g.ok ? 'あそぶ' : '今は遊べません'),
         forfeitPicker(g, gv))),
       gv.list.length ? '' : h('p', { class: 'muted' }, 'ミニゲームがありません（設定 → ミニゲーム）'));
     return;
   }
   if (cur.kind === 'mahjong') { box.replaceChildren(boutBar(cur), renderMahjong(cur)); return; }
+  if (cur.kind === 'mahjong4') { box.replaceChildren(boutBar(cur), renderMahjong4(cur)); return; }
   if (['connect4', 'hex', 'reversi'].includes(cur.kind)) { box.replaceChildren(boutBar(cur), renderBoard(cur)); return; }
   if (cur.kind === 'yacht') { box.replaceChildren(boutBar(cur), renderYacht(cur)); return; }
   if (cur.kind === 'numeron') { box.replaceChildren(boutBar(cur), renderNumeron(cur)); return; }
@@ -68,6 +70,24 @@ function renderGames() {
     btns));
 }
 
+/* ---- 卓のゲーム (3 人以上. S22 / S23): 東風戦 / 半荘・CPU の強さ (家のゲーム機)・場代 (店) */
+function tblSel(g) {
+  S.tbl = S.tbl || {};
+  if (!S.tbl[g.id]) S.tbl[g.id] = { length: (g.table.lengths[0] || {}).id || 'tonpu', cpu: 'normal' };
+  return S.tbl[g.id];
+}
+function tableOpts(g) {
+  const t = g.table, sel = tblSel(g);
+  const fee = t.fee && t.fee[sel.length];
+  const where = t.mode === 'video' ? '家のゲーム機で（空いた席は CPU）' : t.mode === 'real' ? `${t.place}の卓で（空いた席は常連）` : '';
+  return h('div', { class: 'ff-opts tbl-opts' },
+    h('label', { class: 'ff-opt' }, '長さ ', h('select', { disabled: S.busy, onchange: (e) => { sel.length = e.target.value; renderGames(); } },
+      t.lengths.map((x) => h('option', { value: x.id, selected: x.id === sel.length }, x.label)))),
+    t.cpu.length ? h('label', { class: 'ff-opt' }, 'CPU の強さ ', h('select', { disabled: S.busy, onchange: (e) => { sel.cpu = e.target.value; } },
+      t.cpu.map((x) => h('option', { value: x.id, selected: x.id === sel.cpu }, x.label)))) : '',
+    where ? h('span', { class: 'muted small' }, where + (fee ? `・場代 ${fee.toLocaleString()}円` : '')) : '');
+}
+
 /* ---- 罰ゲームと勝負の形 (core/forfeit.py): 始めるときに選ぶ・いまの勝負・約束になった罰と券 */
 function ffSel(g) {
   S.ff = S.ff || {};
@@ -83,10 +103,11 @@ function forfeitPicker(g, gv) {
   if (!o || !g.base_ok) return '';
   const sel = ffSel(g);
   const privOf = (id) => (o.pens.find((p) => p.id === id) || {}).privacy === 'private';
-  sel.pens = sel.pens.filter((id) => o.pens.some((p) => p.id === id));
+  const pens = g.table ? o.pens.filter((p) => p.privacy !== 'private') : o.pens;     // 卓のゲームは人前で遊ぶ: 人前でできる罰だけ
+  sel.pens = sel.pens.filter((id) => pens.some((p) => p.id === id));
   const om = !!sel.omakase;            // 罰は相手が決める (forfeit.pick): 罰と中身は選ばず, 形だけ
   const hasPriv = !om && sel.pens.some(privOf);
-  const forms = o.forms;
+  const forms = g.table ? o.forms.filter((f) => f.id === 'one') : o.forms;        // 卓のゲームは 1 試合の一発勝負だけ
   if (!forms.some((f) => f.id === sel.form)) sel.form = 'one';
   const rng = (o.forms.find((f) => f.id === sel.form) || {}).range || [0, 0];
   if (rng[1]) sel.n = Math.min(rng[1], Math.max(rng[0], Number(sel.n) || 3));
@@ -119,7 +140,7 @@ function forfeitPicker(g, gv) {
     h('label', { class: 'ff-pen' },
       h('input', { type: 'checkbox', checked: om, disabled: S.busy, onchange: (e) => { sel.omakase = e.target.checked; renderGames(); } }),
       `🎲罰ゲームは${S.view.name || '相手'}におまかせ`),
-    om ? '' : h('div', { class: 'ff-pens' }, o.pens.map((p) => h('label', { class: 'ff-pen' },
+    om ? '' : h('div', { class: 'ff-pens' }, pens.map((p) => h('label', { class: 'ff-pen' },
       h('input', { type: 'checkbox', checked: sel.pens.includes(p.id), disabled: S.busy, onchange: (e) => toggle(p.id, e.target.checked) }),
       `${p.icon}${p.label}${p.privacy === 'private' ? '🔒' : ''}`))),
     opts.length ? h('div', { class: 'ff-opts' }, opts) : '',
@@ -131,11 +152,13 @@ function forfeitPicker(g, gv) {
         style: 'width:4em', onchange: (e) => { sel.n = Number(e.target.value); } })) : ''),
     why ? h('p', { class: 'muted' }, why) : '',
     h('p', { class: 'muted' }, om ? `何の罰にするかは${S.view.name || '相手'}が決める（決めた罰はお互いさま。乗り気でなければ罰なし）`
-      : sel.pens.length ? '罰はお互いさま（あなたが負ければ、あなたが払う）。受けるかは相手しだい' : '罰なしで、勝負の形だけ変えて遊ぶ'),
+      : sel.pens.length ? (g.table ? `あなたと${S.view.name || '相手'}のどちらが上の順位で終わるかで決まる（罰はお互いさま）。受けるかは相手しだい`
+        : '罰はお互いさま（あなたが負ければ、あなたが払う）。受けるかは相手しだい') : '罰なしで、勝負の形だけ変えて遊ぶ'),
     h('button', { class: 'btn', disabled: S.busy || !!why,
-      onclick: () => gameAct('/api/game/start', { game: g.id, bout: om ? { omakase: true, form: sel.form, n: sel.n }
+      onclick: () => gameAct('/api/game/start', { game: g.id, bout: Object.assign(om ? { omakase: true, form: sel.form, n: sel.n }
         : Object.assign({ pens: sel.pens, form: sel.form, n: sel.n, opt: sel.opt },
-          sel.pens.includes('strip') && sel.stages && sel.stages.length ? { stages: sel.stages, save_stages: !!sel.saveStages } : {}) }) },
+          sel.pens.includes('strip') && sel.stages && sel.stages.length ? { stages: sel.stages, save_stages: !!sel.saveStages } : {}),
+        g.table ? { table: tblSel(g) } : {}) }) },
       'この組み合わせで遊ぶ'));
 }
 // 脱ぐ段階の並びを直す欄 (始める画面と, 設定 → ミニゲームの既定で共用). list をその場で書き換え, 形が変わったら rerender
@@ -215,7 +238,7 @@ function stripScore(cur, mid) {
 }
 
 function boardHead(cur, extra) {
-  const over = (cur.mj && cur.mj.over) || (cur.board && cur.board.over);
+  const over = (cur.mj && cur.mj.over) || (cur.mj4 && cur.mj4.over) || (cur.board && cur.board.over);
   return h('div', { class: 'board-head' }, h('b', {}, cur.name), extra || '', h('div', { class: 'spacer' }),
     h('button', { class: 'btn ghost', disabled: S.busy, onclick: () => gameAct('/api/game/quit', {}) }, over ? '閉じる' : 'やめる'));
 }
@@ -310,6 +333,81 @@ function renderMahjong(cur) {
     h('div', { class: 'hand' }, m.hand.map((t) => handTile(t, false)), m.drawn != null ? h('span', { class: 'gap' }) : '',
       m.drawn != null ? handTile(m.drawn, true) : ''),
     S.gameHint ? h('div', { class: 'hint-bubble', style: 'margin-top:10px' }, '💭 ' + S.gameHint) : '',
+    h('div', { style: 'margin-top:10px' }, controls));
+}
+
+/* ---- 4 人麻雀 (S23. core/mj4.py): 自分が下, ほかの 3 人は右・上・左. 家のゲーム機で遊ぶときはテレビの枠 */
+function renderMahjong4(cur) {
+  const m = cur.mj4;
+  if (!m) return h('div', { class: 'board' }, boardHead(cur));
+  const turn = m.phase === 'p_turn' && !S.busy;
+  const me = m.seats[0];
+  const riichiMode = S.mjRiichi && turn && m.riichi_tiles.length;
+  const discard = (t) => {
+    const riichi = riichiMode;
+    S.mjRiichi = false;
+    gameAct('/api/game/move', { act: riichi ? 'riichi' : 'discard', tile: t });
+  };
+  const handTile = (t, drawn) => {
+    const okRiichi = m.riichi_tiles.includes(t);
+    return tileEl(t, { drawn, onclick: () => discard(t), disabled: !turn || (me.riichi && !drawn) || (riichiMode && !okRiichi),
+      hl: riichiMode && okRiichi, title: drawn ? 'ツモ牌' : '' });
+  };
+  const seatIdx = (pos) => m.seats.findIndex((s) => s.pos === pos);
+  const river = (i, cls) => h('div', { class: 'river ' + (cls || '') }, (m.seats[i].river || []).map((t, k) =>
+    tileEl(t, { small: true, hl: m.last && m.last.who === i && k === m.seats[i].river.length - 1 })));
+  const tag = (s) => h('div', { class: 'mj4-tag' + (s.dealer ? ' dealer' : '') },
+    h('b', {}, `${s.wind} ${s.name}`), h('span', { class: 'muted small' }, ` ${s.points.toLocaleString()}`),
+    s.riichi ? h('span', { class: 'riichi-badge' }, 'リーチ') : '');
+  const other = (pos) => {
+    const i = seatIdx(pos);
+    if (i < 0) return h('div', { class: 'mj4-seat ' + pos });
+    const s = m.seats[i];
+    return h('div', { class: 'mj4-seat ' + pos }, tag(s),
+      h('div', { class: 'hand backs' }, Array.from({ length: s.count }, () => tileBack(true))), river(i, 'side'));
+  };
+  let controls;
+  if (m.phase === 'hand_end' && m.result) {
+    const r = m.result;
+    const head = r.winner != null ? `${r.winner_name}の${r.how}！` + (r.from_name ? `（${r.from_name}から）` : '') : '流局';
+    controls = h('div', { class: 'mj-result' },
+      h('div', { class: 'mj-res-head' }, head, r.han ? h('span', { class: 'han' }, r.limit || `${r.han}翻`) : ''),
+      r.yaku && r.yaku.length ? h('div', { class: 'yaku' }, r.yaku.map(([n, v]) => h('span', {}, `${n} ${v >= 13 ? '' : v}`))) : '',
+      r.hand ? h('div', { class: 'hand small-hand', style: 'margin:6px 0' }, r.hand.map((t) => tileEl(t, { small: true, hl: t === r.win_tile }))) : '',
+      r.tenpai ? h('div', { class: 'muted small' }, '聴牌: ' + (m.seats.filter((s, i) => r.tenpai[i]).map((s) => s.name).join('・') || 'なし')) : '',
+      h('div', { class: 'mj4-moves' }, m.seats.map((s, i) => h('span', {}, `${s.name} ${r.moved[i] > 0 ? '+' : ''}${r.moved[i].toLocaleString()}`))),
+      m.final ? h('div', { class: 'mj4-final' }, h('b', {}, `${m.length} 終わり`),
+        m.seats.map((s, i) => ({ s, rank: m.final.ranks[i], pts: m.final.points[i] })).sort((a, b) => a.rank - b.rank)
+          .map((x) => h('div', {}, `${x.rank} 位　${x.s.name}　${x.pts.toLocaleString()}`))) : '',
+      h('div', { class: 'row', style: 'margin-top:10px;justify-content:center' },
+        m.over ? h('button', { class: 'btn primary', disabled: S.busy, onclick: () => gameAct('/api/game/move', { act: 'next' }) },
+          m.over === 'win' ? `🎉 ${S.view.name}より上でした 閉じる` : `😵 ${S.view.name}より下でした 閉じる`)
+          : h('button', { class: 'btn primary', disabled: S.busy, onclick: () => gameAct('/api/game/move', { act: 'next' }) }, '次の局へ')));
+  } else if (m.phase === 'p_ron') {
+    const who = m.seats[m.last.who].name;
+    controls = h('div', { class: 'row', style: 'justify-content:center' },
+      h('span', { class: 'prompt-q' }, `${who}の捨て牌でロンできます`),
+      h('button', { class: 'btn primary', disabled: S.busy, onclick: () => gameAct('/api/game/move', { act: 'ron' }) }, 'ロン！'),
+      h('button', { class: 'btn', disabled: S.busy, onclick: () => gameAct('/api/game/move', { act: 'skip' }) }, '見送り'));
+  } else {
+    controls = h('div', { class: 'row', style: 'justify-content:center' },
+      m.can_tsumo ? h('button', { class: 'btn primary', disabled: S.busy, onclick: () => gameAct('/api/game/move', { act: 'tsumo' }) }, 'ツモ！') : '',
+      !me.riichi && m.riichi_tiles.length ? h('button', { class: 'btn' + (riichiMode ? ' primary' : ''), disabled: !turn,
+        onclick: () => { S.mjRiichi = !S.mjRiichi; renderGames(); } }, riichiMode ? 'リーチ：切る牌を選ぶ（取消）' : 'リーチ（1,000 点）') : '',
+      h('span', { class: 'muted small' }, (m.furiten ? 'フリテン・' : '') + (me.riichi ? 'リーチ中（和了れる牌が来たらツモ）' : turn ? '切る牌を選んでください' : '…')));
+  }
+  const center = h('div', { class: 'mj4-center' },
+    h('div', {}, h('b', {}, m.round)),
+    h('div', { class: 'muted small' }, `残り ${m.wall} 枚` + (m.sticks ? `・供託 ${m.sticks}` : '')),
+    h('div', {}, h('span', { class: 'sc-who' }, 'ドラ表示 '), (m.dora || []).map((t) => tileEl(t, { small: true }))));
+  const board = h('div', { class: 'mj4-grid' }, other('top'), other('left'), center, other('right'),
+    h('div', { class: 'mj4-seat bottom' }, river(0)));
+  return h('div', { class: 'board mj mj4' + (m.mode === 'video' ? ' tv-frame' : '') },
+    boardHead(cur, h('span', { class: 'muted small' }, `${m.length}・${m.mode === 'video' ? 'ゲーム機' : '卓'}`)),
+    board,
+    h('div', { class: 'mj-row' }, tag(me)),
+    h('div', { class: 'hand' }, m.hand.map((t) => handTile(t, false)), m.drawn != null ? h('span', { class: 'gap' }) : '',
+      m.drawn != null ? handTile(m.drawn, true) : ''),
     h('div', { style: 'margin-top:10px' }, controls));
 }
 

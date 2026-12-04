@@ -21,6 +21,7 @@ from testclock import fix_noon  # noqa: E402
 fix_noon(engine)
 
 FREE = {"acchimuite", "numeron"}                       # どこでも
+TABLE = {"mahjong4"}                                   # 卓のゲーム: ゲーム機のある家か雀荘だけ (ここではゲーム機を持たない. 卓は tools/test_table.py)
 STRIP = {"yakyuken", "mahjong", "poker"}               # 二人きりの家だけ
 
 
@@ -61,7 +62,9 @@ def main():
             st["override"] = {"outing": True, "place": place, "location": place, "until": now + 3600, "arr": now - 60,
                               "leave": now + 3000, "from_action": place}
 
-        def expect(gid, spot):
+        def expect(gid, spot, who=cid):
+            if gid in TABLE:
+                return spot == "her_home" and "games" in (app.items.likes(app.chars[who])[0] or [])
             if spot in ("home", "her_home"):
                 return True
             if spot == "home_crowd":
@@ -77,7 +80,7 @@ def main():
             gv = {x["id"]: x for x in app.games.view(char, sw, app.context(char, sw, engine.datetime.now()))["list"]}
             row = []
             for gid in ids:
-                want = expect(gid, spot)
+                want = expect(gid, spot, who)
                 assert gv[gid]["ok"] == want, (label, gid, gv[gid])
                 assert bool(gv[gid]["why"]) == (not want), (label, gid, gv[gid])
                 sw["game"] = None

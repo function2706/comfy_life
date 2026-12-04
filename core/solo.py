@@ -968,6 +968,17 @@ class Solo:
             r = app.body.clinic(now)
             out["money"] = r["money"]
             text = "%s%s" % (_dur(h), r["text"])
+        elif kind == "see" and places_mod.TABLES.get(places_mod.kind_of(place)):     # 卓のある店 (雀荘): 常連の卓に入れてもらって打つ
+            L.tire(h)                                     # 座っている
+            ps = L.player_state()
+            n = max(1, int(h))                            # 半荘 1 回でおよそ 1 時間
+            fee = min(int(ps["money"]), n * int(places_mod.TABLES[places_mod.kind_of(place)]["fee"].get("hanchan", 0)))
+            if fee > 0:
+                ps["money"] -= fee
+                L.ledger(now, -fee, "fun", "%sの場代" % where)
+                L.save_player()
+            out["money"] = -fee
+            text = "%s一人で%sに寄り、常連の卓に入れてもらって半荘を %d 回打った（場代 %s円）" % (_dur(h), where, n, format(fee, ","))
         elif kind == "see":
             L.tire(2 * h * places_mod.effort(place))      # 遊園地は歩き回って並ぶ
             ps = L.player_state()

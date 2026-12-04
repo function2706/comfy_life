@@ -4428,7 +4428,7 @@ class App:
                 "taxi": "sitting in the back seat of a taxi, car interior"}
 
     # ------------------------------------------------------------------ 一緒に次の場所へ
-    MOVE_ORDER = ("eat_out", "cafe", "aquarium", "amusement", "beach", "hiking", "shopping", "walk", "date", "picnic", "stargazing")
+    MOVE_ORDER = ("eat_out", "cafe", "aquarium", "amusement", "jansou", "beach", "hiking", "shopping", "walk", "date", "picnic", "stargazing")
     MOVE_NO = {"tired": "今日はもう疲れちゃった……。そろそろ帰らない？", "late": "もう遅いし、今日はここまでにしない？",
                "no": "今日はここでもう少しゆっくりしたいな",
                "keep": "せっかくもう向かってるんだし、このまま行こうよ",
@@ -5993,6 +5993,11 @@ class App:
                     self._check_conds(lines, "「%s」の %s" % (g.get("name", g["id"]), ev))
                 if g["kind"] in games.STRIP_KINDS and not g.get("stages"):
                     raise ValueError("「%s」の stages が空です" % g.get("name", g["id"]))
+                if g["kind"] in games.TABLE_KINDS:          # 4 人麻雀: 席は 4・長さは東風戦 / 半荘
+                    if int(g.get("seats") or 4) != 4:
+                        raise ValueError("「%s」の seats は 4 だけです" % g.get("name", g["id"]))
+                    if (g.get("length") or "tonpu") not in games.MJ4.LENGTH:
+                        raise ValueError("「%s」の length は tonpu / hanchan のどちらかです" % g.get("name", g["id"]))
             self.minigames = items
             store.save(store.wpath("minigames.json"), items)
             for st in self.states.values():   # 消えたゲームの進行中状態は破棄

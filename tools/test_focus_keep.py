@@ -136,6 +136,12 @@ f.onload = () => setTimeout(async () => {
       (S.view.games.list || []).forEach((g) => { g.base_ok = true; });      // 相手の手が空いていない時刻でも欄を出す (欄のフォーカスだけを見る)
       w.renderGames();
     }, '#tab-games .ff-pick', 'forfeit');
+    // 4d2. 卓のゲーム (4 人麻雀. S22 / S23): 東風戦 / 半荘・CPU の強さのプルダウン (CPU は家のゲーム機のときだけ出る)
+    await keepAll(() => {
+      closeModal(); w.showTab('with'); w.showSub('games');
+      (S.view.games.list || []).forEach((g) => { g.base_ok = true; if (g.table && !g.table.cpu.length) g.table.cpu = [{ id: 'weak', label: '弱い' }, { id: 'normal', label: 'ふつう' }]; });
+      w.renderGames();
+    }, '#tab-games .tbl-opts', 'table');
     // 4e0. 招いた相手は着替えを持ってこない (着替えの欄・組み合わせの欄が出ない. A59 段 2): 服の棚で服を選んでも,
     // 「コーデに入れる」は出さず, 理由を出す (以前は押せたが, 入れた先の欄が見えなかった)
     closeModal(); w.showTab('with'); w.showSub('dress'); S.cz = {}; S.coordDraft = {}; w.renderDress();
@@ -401,7 +407,7 @@ def main():
     print("focus keep:", res)
     items = res.split()
     bad = [x for x in items if not (x.endswith(":OK") or x.endswith(":NONE"))]
-    assert items and not bad and {"map-select:OK", "map-time:OK", "map-top:OK", "resume:OK", "gal-who:OK"} <= set(items) and all(any(x.startswith("plan-" + m) and x.endswith(":OK") for x in items) for m in ("insert", "replace", "fallback", "auto"))         and any(x.startswith("chat") and x.endswith(":OK") for x in items)         and sum(1 for x in items if x.startswith("scroll-") and x.endswith(":OK")) >= 5 and {"scroll-plan0:OK", "scroll-plan1:OK"} <= set(items)         and {"quiz-apology:OK", "quiz-thanks:OK"} <= set(items) and "sound0:OK" in items         and {"owned:OK", "shop-tabs:OK", "sell-colors:OK", "outfit-shoes:OK", "outfit-deco:OK", "outfit-group:OK", "coord-swatch:OK", "shoes-in:OK", "guest-coord:OK", "narrow-shop:OK", "narrow-dress:OK"} <= set(items)         and sum(1 for x in items if x.startswith("forfeit") and x.endswith(":OK")) >= 5, res
+    assert items and not bad and {"map-select:OK", "map-time:OK", "map-top:OK", "resume:OK", "gal-who:OK"} <= set(items) and all(any(x.startswith("plan-" + m) and x.endswith(":OK") for x in items) for m in ("insert", "replace", "fallback", "auto"))         and any(x.startswith("chat") and x.endswith(":OK") for x in items)         and sum(1 for x in items if x.startswith("scroll-") and x.endswith(":OK")) >= 5 and {"scroll-plan0:OK", "scroll-plan1:OK"} <= set(items)         and {"quiz-apology:OK", "quiz-thanks:OK"} <= set(items) and "sound0:OK" in items         and {"owned:OK", "shop-tabs:OK", "sell-colors:OK", "outfit-shoes:OK", "outfit-deco:OK", "outfit-group:OK", "coord-swatch:OK", "shoes-in:OK", "guest-coord:OK", "narrow-shop:OK", "narrow-dress:OK"} <= set(items)         and sum(1 for x in items if x.startswith("forfeit") and x.endswith(":OK")) >= 5         and sum(1 for x in items if x.startswith("table") and x.endswith(":OK")) >= 2, res
     print("ALL OK")
 
 

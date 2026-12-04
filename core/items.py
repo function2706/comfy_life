@@ -82,6 +82,7 @@ _C = [
     ("microwave", "電子レンジ", "♨️", "appliance", 10000, ["electronics", "mall"], [], False),
     ("toaster", "オーブントースター", "🍞", "appliance", 4000, ["electronics", "mall"], [], False),
     ("fridge", "冷蔵庫", "🧊", "appliance", 38000, ["electronics"], [], False),
+    ("console", "ゲーム機", "🕹️", "appliance", 30000, ["electronics", "mall"], [], False),   # 家で 3 人以上のゲーム (空いた席は CPU. S22)
     ("car", "中古車", "🚗", "vehicle", 800000, ["car_dealer"], [], False),
     ("flowers", "花束", "💐", "goods", 2500, ["shopping_street", "station"], ["flowers"], True),
     ("plush", "ぬいぐるみ", "🧸", "goods", 3000, ["mall", "amusement"], ["cute"], True),

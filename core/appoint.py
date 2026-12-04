@@ -52,7 +52,7 @@ NEAR = 3 * 3600          # 約束のこれだけ前からは, 相手の家へ出
 COUNTER_MAX = 3          # 誘いへの「別の日時なら」のやりとりの回数の上限 (あなたと相手の案を合わせて)
 # 好きなもの (items の好みの印) → 行きたくなる行き先 (気持ち傾くだけ)
 LIKE_PLACES = {"books": ("bookstore",), "sweets": ("cafe", "mall"), "tea": ("cafe",), "flowers": ("park", "hill"),
-               "games": ("electronics", "amusement"), "food": ("teishoku", "ramen", "restaurant", "shopping_street"),
+               "games": ("electronics", "amusement", "jansou"), "food": ("teishoku", "ramen", "restaurant", "shopping_street"),
                "cute": ("aquarium", "mall"), "fashion": ("mall", "boutique", "used_clothes"), "accessories": ("mall", "boutique"), "practical": ("supermarket", "mall")}
 LIKE_PLACES = {k: tuple(places_mod.with_branches(v)) for k, v in LIKE_PLACES.items()}     # 2 店目以降も (A10)
 OPEN = ("asked", "offered", "set", "waiting")

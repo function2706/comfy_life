@@ -370,6 +370,20 @@ button.tile:disabled { cursor: default; }
 .mj-row .hand { flex: 1; justify-content: flex-start; }
 .mj-center { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 6px 0; padding: 4px; border-top: 1px dashed var(--line); border-bottom: 1px dashed var(--line); }
 .riichi-badge { background: var(--accent); color: #2a1018; font-size: 10.5px; font-weight: 700; padding: 1px 7px; border-radius: 99px; }
+/* 4 人麻雀 (S23): 上・左・右の席と真ん中 (局・残り・ドラ), 下はあなたの河. 家のゲーム機ではテレビの枠 */
+.mj4-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr); grid-template-areas: ". top ." "left center right" ". bottom ."; gap: 6px; align-items: start; }
+.mj4-seat.top { grid-area: top; } .mj4-seat.left { grid-area: left; } .mj4-seat.right { grid-area: right; } .mj4-seat.bottom { grid-area: bottom; }
+.mj4-center { grid-area: center; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 6px; border: 1px dashed var(--line); border-radius: 10px; min-height: 90px; }
+.mj4-seat { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; }
+.mj4-seat .hand.backs { flex-wrap: nowrap; overflow: hidden; max-width: 100%; }
+.mj4-seat .river.side { grid-template-columns: repeat(6, auto); }
+.mj4-tag { font-size: 12.5px; display: flex; gap: 4px; align-items: center; flex-wrap: wrap; justify-content: center; }
+.mj4-tag.dealer b { color: var(--accent2); }
+.mj4-moves { display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: center; font-size: 12.5px; margin-top: 4px; }
+.mj4-final { margin-top: 8px; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.board.mj4 .river .tile.small { --tw: 24px; }
+.board.mj4 .mj4-seat .hand.backs .tile { --tw: 15px; }
+.board.tv-frame { border: 10px solid #1b1b20; border-radius: 18px; box-shadow: 0 0 0 2px #3a3a44, inset 0 0 24px rgba(0, 0, 0, .35); }
 .mj-result { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px; text-align: center; }
 .mj-res-head { font-size: 16px; font-weight: 700; color: var(--accent2); display: flex; gap: 8px; justify-content: center; align-items: center; }
 .mj-res-head .han { background: var(--accent); color: #2a1018; font-size: 12px; padding: 1px 8px; border-radius: 99px; }

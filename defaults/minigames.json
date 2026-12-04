@@ -557,6 +557,130 @@
   }
  },
  {
+  "id": "mahjong4",
+  "kind": "mahjong4",
+  "name": "4 人麻雀",
+  "icon": "🀄",
+  "desc": "あなた・{name}・空いた席の 2 人で打つ 4 人麻雀（鳴きなし・リーチ/ツモ/ロン）。雀荘では常連と、家ではゲーム機で CPU と打つ。東風戦か半荘。罰ゲームは人前でできるものだけで、あなたと{name}のどちらが上の順位で終わるかで決まる。",
+  "require": "free=true",
+  "seats": 4,
+  "length": "tonpu",
+  "lines_from": "mahjong",
+  "live_wall": 70,
+  "skill": 0.7,
+  "err": 0.05,
+  "riichi_rate": 0.75,
+  "pos": "mahjong, mahjong tile, mahjong table, sitting, looking at viewer, upper body",
+  "neg": "",
+  "effects": {
+   "start": {
+    "heart": 3,
+    "boredom": -15
+   },
+   "her_riichi": {
+    "mood": 2
+   },
+   "my_riichi": {
+    "heart": 2
+   },
+   "me_ron_her": {
+    "mood": -2
+   },
+   "me_win": {
+    "heart": 2
+   },
+   "her_win": {
+    "mood": 4
+   },
+   "her_ron_me": {
+    "mood": 4
+   },
+   "npc_win": {},
+   "npc_ron_her": {
+    "mood": -4
+   },
+   "npc_ron_me": {},
+   "ryuukyoku": {},
+   "end_win": {
+    "affection": 1
+   },
+   "end_lose": {
+    "mood": 5,
+    "affection": 1
+   },
+   "quit": {}
+  },
+  "lines": {
+   "start": [
+    {
+     "text": "{npcs}、よろしくお願いします。……ちょっと緊張しますね。",
+     "pos": "sitting at mahjong table, polite bow, smile"
+    },
+    {
+     "key": "cpu",
+     "text": "ゲーム機で麻雀って久しぶりです。CPU、どれくらい強いんでしょうね。",
+     "when": "cpu=true",
+     "priority": 1,
+     "pos": "holding game controller, sitting on sofa, smile"
+    }
+   ],
+   "me_ron_her": [
+    {
+     "text": "あっ、それ当たりでしたか……。{yaku}で{han}……みんなの前で振り込んじゃいました。",
+     "pos": "embarrassed, wry smile, looking at mahjong tiles"
+    }
+   ],
+   "me_win": [
+    {
+     "text": "{yaku}で{han}ですか。上手ですね。",
+     "pos": "impressed, clapping, smile"
+    }
+   ],
+   "her_win": [
+    {
+     "text": "やった、{yaku}で{han}です。",
+     "pos": "cheering, smile, revealing tiles"
+    }
+   ],
+   "her_ron_me": [
+    {
+     "text": "ロンです。{yaku}、{han}……ごめんなさい、いただきますね。",
+     "pos": "apologetic smile, revealing tiles"
+    }
+   ],
+   "npc_win": [
+    {
+     "text": "{npc}に和了られちゃいましたね。",
+     "pos": "sigh, wry smile"
+    }
+   ],
+   "npc_ron_her": [
+    {
+     "text": "うっ……{npc}に振り込んじゃいました。{han}は痛いです……",
+     "pos": "dejected, holding head, wry smile"
+    }
+   ],
+   "npc_ron_me": [
+    {
+     "text": "あ……{npc}に当たっちゃいましたね。次、取り返しましょう。",
+     "pos": "sympathetic smile"
+    }
+   ],
+   "end_win": [
+    {
+     "text": "{call}の方が上でしたね。{fp}は{her_rank}位……次は負けませんから。",
+     "pos": "pout, smile"
+    }
+   ],
+   "end_lose": [
+    {
+     "text": "{fp}が{her_rank}位で、{call}は{my_rank}位。今回は{fp}の勝ちですね。",
+     "pos": "victory pose, smile"
+    }
+   ]
+  }
+ },
+ {
   "id": "connect4",
   "kind": "connect4",
   "name": "コネクトフォー",

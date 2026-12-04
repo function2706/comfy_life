@@ -41,6 +41,7 @@ class Lab:
         self.app.save_settings({"auto_generate": False, "llm": {"enabled": False}})
         self.cid = self.app.settings["active_character"]
         self.app.bonds.set_stage(self.cid, "live")
+        self.app.life.player_state()["items"]["console"] = 1     # 4 人麻雀は家のゲーム機で (空いた席は CPU)
 
     def _ready(self):
         """相手をいつでも遊べる状態に (元気・眠くない・機嫌が良い・家にいる). 遊ぶたびに同じ条件で."""
@@ -51,6 +52,7 @@ class Lab:
                         "stress": 10, "health": 95, "satiety": 70, "hydration": 70}, self.cid)
         st["cooldowns"] = {}
         app.presence.rec()["mode"] = "none"
+        app.life.player_state()["items"]["console"] = 1     # 4 人麻雀は家のゲーム機で (空いた席は CPU)
 
     def view(self):
         app = self.app
@@ -58,6 +60,9 @@ class Lab:
             from datetime import datetime
             char, st = app.char(self.cid), app.state(self.cid)
             gv = app.games.view(char, st, app.context(char, st, datetime.now()))
+            for s in ((gv.get("current") or {}).get("mj4") or {}).get("seats") or []:
+                if s["who"] == "char":
+                    s["name"] = OPPONENT        # 4 人麻雀の席の名前も「相手」に
             for g in gv["list"]:
                 g["ok"] = True                  # 条件は無視する
                 g["desc"] = (g.get("desc") or "").replace(char.get("name", ""), OPPONENT)

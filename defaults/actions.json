@@ -4135,6 +4135,50 @@
   "with_player": true
  },
  {
+  "id": "jansou",
+  "name": "雀荘",
+  "icon": "🀄",
+  "category": "移動",
+  "when": "free=true, phase=noon|evening|night",
+  "cooldown": 480,
+  "effects": {
+   "boredom": -15,
+   "stress": -5,
+   "mood": 3
+  },
+  "pos": "mahjong parlor, mahjong table, indoors",
+  "neg": "",
+  "override": {
+   "activity": "jansou",
+   "label": "雀荘で打っている",
+   "location": "雀荘",
+   "place": "jansou",
+   "minutes": 180,
+   "outing": true,
+   "outfit": "@outing",
+   "pos": "mahjong parlor, indoors, several automatic mahjong tables, fluorescent light",
+   "neg": "",
+   "effects": {}
+  },
+  "reactions": [
+   {
+    "text": "雀荘って、入るの少しドキドキしますね。卓が空いていれば、ほかの人と一緒に打てるみたいです。",
+    "when": "",
+    "pos": "looking around, mahjong parlor, curious",
+    "neg": ""
+   },
+   {
+    "text": "せっかくだし、一局打っていきましょうか。",
+    "when": "mood>=60",
+    "pos": "smile, sitting at mahjong table",
+    "neg": ""
+   }
+  ],
+  "reason_good": "{call}と雀荘に行った",
+  "home_only": true,
+  "with_player": true
+ },
+ {
   "id": "cafe",
   "name": "カフェに行く",
   "icon": "🍰",

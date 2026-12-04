@@ -20,10 +20,12 @@ from . import cards as CD
 from . import forfeit as FF
 from . import hanafuda as HF
 from . import mahjong as MJ
+from . import mj4 as MJ4
 from . import numeron as NM
 from . import prefs as prefs_mod
 from . import speedcards as SC
 from . import store as store_mod
+from . import table as table_mod
 from . import yacht as YT
 from .places import PLACES
 
@@ -32,7 +34,8 @@ HANDS = ("rock", "scissors", "paper")
 DIRS = ("up", "down", "left", "right")
 CARD_KINDS = ("koikoi", "poker", "blackjack", "concentration", "oldmaid", "doubt")
 ROUND_KINDS = ("koikoi", "poker", "blackjack")   # 何局かやって決着する (脱衣 or 勝ち数/合計点)
-KINDS = ("yakyuken", "acchimuite", "mahjong", "connect4", "hex", "reversi", "yacht", "numeron", "speed") + CARD_KINDS
+TABLE_KINDS = ("mahjong4",)      # 3 人以上の卓のゲーム (S22 / S23. 席は core/table.py)
+KINDS = ("yakyuken", "acchimuite", "mahjong", "connect4", "hex", "reversi", "yacht", "numeron", "speed") + CARD_KINDS + TABLE_KINDS
 STRIP_KINDS = ("yakyuken", "mahjong")   # stages が必須のもの
 BOARD_KINDS = ("connect4", "hex", "reversi")
 UNIT_ROUND_KINDS = ("yakyuken", "mahjong") + ROUND_KINDS     # 1 局 = 1 勝負 (ほかは 1 ゲーム = 1 勝負. core/forfeit.py)
@@ -40,8 +43,9 @@ UNIT_ROUND_KINDS = ("yakyuken", "mahjong") + ROUND_KINDS     # 1 局 = 1 勝負 
 # できる場所 (A12 の 1 行目). ゲーム名ではなく, 要る道具 (needs) と罰の重さ (privacy) と, いる場所の属性の組み合わせで決める.
 # needs: 要る道具 (none = 道具なし). 道具は家 (あなたの家・相手の家) にしか無い (持ち歩かない) ので, 道具の要るゲームは家だけ.
 # privacy: public (人前で可) / private (二人きりの室内のみ. 脱衣). 定義に needs / privacy を書けば, それが優先する
-NEEDS = {"tiles": "麻雀牌", "board": "盤とコマ", "dice": "サイコロ", "hanafuda": "花札", "cards": "トランプ"}
-KIND_NEEDS = {"mahjong": "tiles", "connect4": "board", "hex": "board", "reversi": "board", "yacht": "dice",
+# 卓のゲーム (TABLE_KINDS) は別の決まり: 卓のある店 (places.TABLES) なら店の道具で, 家ならゲーム機 (console) で遊ぶ (table_where)
+NEEDS = {"tiles": "麻雀牌", "board": "盤とコマ", "dice": "サイコロ", "hanafuda": "花札", "cards": "トランプ", "console": "ゲーム機"}
+KIND_NEEDS = {"mahjong": "tiles", "mahjong4": "tiles", "connect4": "board", "hex": "board", "reversi": "board", "yacht": "dice",
               "koikoi": "hanafuda", "poker": "cards", "blackjack": "cards", "concentration": "cards", "oldmaid": "cards",
               "doubt": "cards", "speed": "cards"}     # 野球拳・あっち向いてホイ・数当て (口とスマホのメモで足りる) は道具なし
 PRIVACY = ("public", "private")
@@ -95,7 +99,17 @@ class Games:
         ctx.update(extra)
         return ctx
 
+    def _lines_def(self, g, event):
+        """event のセリフを持つ定義. 無ければ lines_from の定義 (4 人麻雀のリーチ・流局・やめるは麻雀のセリフを使う)."""
+        if (g.get("lines") or {}).get(event) or not g.get("lines_from"):
+            return g
+        try:
+            return self.get(g["lines_from"])
+        except KeyError:
+            return g
+
     def _line(self, g, event, ctx):
+        g = self._lines_def(g, event)
         lines = (g.get("lines") or {}).get(event) or []
         if not lines:
             return {"text": ""}
@@ -148,7 +162,7 @@ class Games:
 
     def _say(self, char, st, g, event, game, **extra):
         """記録を残さない一言 (吹き出し用)."""
-        lines = (g.get("lines") or {}).get(event)
+        lines = (self._lines_def(g, event).get("lines") or {}).get(event)
         if not lines:
             return None
         dt = datetime.now()
@@ -297,6 +311,8 @@ class Games:
         sp = self.spot(cid, now)
         if sp is None:
             return None
+        if g.get("kind") in TABLE_KINDS:
+            return self.table_where(g, cid, now, sp)[2]
         need = needs_of(g)
         if need != "none" and not sp["tools"]:
             return "%sが無いので、ここでは遊べません（家で遊べます）" % NEEDS[need]
@@ -323,7 +339,7 @@ class Games:
                           "privacy": privacy_of(g), "preset": FF.Forfeit.preset(g),
                           "base_ok": bool(near and cond.check(g.get("require", ""), ctx)),
                           "pub_why": (self.place_why(g, char["id"], now, pens=[]) or "") if near else "",
-                          "stages0": self.stages0(g)})
+                          "stages0": self.stages0(g), "table": self._table_opts(g, char["id"], now) if near else None})
         cur = st.get("game")
         out = None
         ff = self.app.forfeit
@@ -367,6 +383,8 @@ class Games:
                 out["nm"] = self._nm_view(cur)
             if kind == "speed":
                 out["speed"] = self._speed_view(cur)
+            if kind in TABLE_KINDS:
+                out["mj4"] = self._mj4_view(cur, char)
         return {"list": games, "current": out, "options": opts, "forfeit": fv}
 
     def can_play(self, char, gid, ctx, now=None):
@@ -398,6 +416,9 @@ class Games:
             bout = dict(bout) if bout else None
             want = bout.pop("stages", None) if bout else None        # 脱ぐ段階 (始める画面で決めた並び)
             keep = bool(bout.pop("save_stages", False)) if bout else False
+            topt = bout.pop("table", None) if bout else None      # 卓のゲーム: 東風戦 / 半荘・CPU の強さ
+            if kind in TABLE_KINDS and st.get("game") and not st["game"].get("over"):
+                raise ValueError("ゲームの途中です（先に終えてから）")
             if bout is not None and not bout:
                 bout = None
             stages = self.norm_stages(want) if want else None
@@ -405,13 +426,19 @@ class Games:
             pw = self.place_why(g, cid, dt.timestamp(), pens=b["pens"])
             if pw:
                 raise ValueError("「%s」は%s" % (g.get("name"), pw))
+            tw = self._table_check(g, cid, b, topt, dt.timestamp()) if kind in TABLE_KINDS else None
             ctx = app.context(char, st, dt)
             if not cond.check(g.get("require", ""), ctx):
                 raise ValueError("今は「%s」で遊べません（%s）" % (g.get("name"), g.get("require")))
             preset = b == app.forfeit.preset(g)
             game = {"id": gid, "round": 0, "phase": "rps", "started": time.time(), "stage": 0,
                     "lives": int(g.get("lives", 3)), "lives_max": int(g.get("lives", 3)), "me": 0, "her": 0, "bout": b}
-            gctx = self._ctx(char, st, dt, game)
+            tx = {}
+            if tw:
+                game["table"] = table_mod.new(cid, int(g.get("seats", 4)), tw["mode"], tw["place"], tw["cpu"])
+                game["table"]["length"] = tw["length"]
+                tx = self._table_extra(game, char)
+            gctx = self._ctx(char, st, dt, game, **tx)
             # 定義の when (脱衣ゲームの好感度など) は, 既定の組み合わせで始めるときだけ. 選んだ組み合わせは forfeit.judge が決める
             if not cond.check(g.get("when", "") if preset else "", ctx):
                 line = self._line(g, "refuse", gctx) if (g.get("lines") or {}).get("refuse") else \
@@ -421,7 +448,7 @@ class Games:
                 return {"entry": entry, "job": job, "refused": True}
             if b.get("omakase"):    # 罰は相手が決める: 自分で選ぶので断らない (乗り気でなければ罰なし)
                 sp = self.spot(cid, dt.timestamp()) or {}
-                ok, say = True, app.forfeit.pick(char, st, g, b, bool(sp.get("indoor") and sp.get("private") and sp.get("tools")),
+                ok, say = True, app.forfeit.pick(char, st, g, b, bool(sp.get("indoor") and sp.get("private") and sp.get("tools")) and kind not in TABLE_KINDS,
                                                  dt.timestamp())
             else:
                 ok, say = app.forfeit.judge(char, st, b, preset, dt.timestamp())
@@ -437,12 +464,18 @@ class Games:
                 game["lives"] = game["lives_max"] = len(stages) - 1     # あなたが脱ぐ枚数も相手とそろえる
                 game["outfit"] = self.stage_outfit(g, char, st, 0, stages=stages)
             st["game"] = game
+            if tw and tw["fee"]:            # 卓のある店の場代 (あなたの分. 相手は自分の分を払う)
+                L = app.life
+                ps = L.player_state()
+                ps["money"] -= tw["fee"]
+                L.ledger(dt.timestamp(), -tw["fee"], "fun", "%sの場代（%s）" % (app.places.label(tw["place"]), MJ4.LENGTH[tw["length"]][0]))
+                L.save_player()
             if learn:
                 prefs_mod.learn(st, "game:" + gid, 1.0)
             line = self._line(g, "start", gctx)
             if say and not preset:
                 line = dict(line, text=say + "\n" + self._text(char, line), _pkey=None)
-            entry, job = self._record(cid, char, st, g, line, {}, "", "start", "")
+            entry, job = self._record(cid, char, st, g, line, {k: v for k, v in tx.items() if isinstance(v, str)}, "", "start", "")
             hint = self._init_kind(cid, char, st, g, game)
             self._save(cid)
             return {"entry": entry, "job": job, "hint": hint}
@@ -470,6 +503,9 @@ class Games:
             game["sp"]["ai_next"] = game["sp"]["start_at"] + SC.delay(SC.quickness(st["params"]))
         elif kind in CARD_KINDS:
             hint = self._cards_start(cid, char, st, g, game)
+        elif kind in TABLE_KINDS:
+            game["phase"] = "mj4"
+            hint = self._mj4_start(cid, char, st, g, game)
         else:
             hint = self._hint_text(char, st, g, game)
         return hint
@@ -524,9 +560,11 @@ class Games:
                     return r
             elif kind in CARD_KINDS:
                 r = self._move_cards(cid, char, st, g, game, payload)
+            elif kind in TABLE_KINDS:
+                r = self._move_mj4(cid, char, st, g, game, payload)
             else:
                 raise ValueError("未対応のゲームです: %s" % kind)
-            if kind not in UNIT_ROUND_KINDS and r.get("ended") in ("win", "lose", "draw"):
+            if kind not in UNIT_ROUND_KINDS + TABLE_KINDS and r.get("ended") in ("win", "lose", "draw"):
                 self._game_unit(cid, char, st, g, game, r)
             self._save(cid)
             return r
@@ -893,6 +931,221 @@ class Games:
         ended = game.get("over") if (st.get("game") is game and m.get("phase") == "hand_end") else None
         return {"entry": game.pop("_entry", None), "job": game.pop("_job", None), "hint": hint,
                 "ended": ended}
+
+    # ================================================================== 卓のゲーム (3 人以上. S22 / S23)
+    # 卓 (席の並び・空いた席の埋め方) は core/table.py, 4 人麻雀の進行は core/mj4.py.
+    # 遊べる所: 卓のある店 (places.TABLES. 実物で, 空いた席は常連) と家 (ゲーム機で, 空いた席は CPU. あなたの家はゲーム機を持っていれば,
+    # 相手の家は相手の好みに games があれば). 罰は人前でできるもの (public) だけ, 勝負の形は一発 (1 試合) だけ:
+    # 試合が終わったら, あなたと相手のどちらが上の順位かで forfeit.unit を 1 回呼ぶ (罰はあなたと相手のあいだだけ. 常連・CPU は払わない).
+    def table_where(self, g, cid, now=None, sp=None):
+        """卓のゲームを, いまの場所でどう遊ぶか → (mode, place, 遊べない理由). そばにいなければ (None, None, None)."""
+        now = now or time.time()
+        sp = sp or self.spot(cid, now)
+        if sp is None:
+            return None, None, None
+        if sp["spot"] == "home":
+            if self.app.items.home_count("console") > 0:
+                return "video", None, None
+            return None, None, "ゲーム機が無いので遊べません（家電量販店・モールで買えます。空いた席は CPU）"
+        if sp["spot"] == "her_home":
+            char = self.app.char(cid)
+            if "games" in (self.app.items.likes(char)[0] or []):
+                return "video", None, None
+            return None, None, "%sの家にはゲーム機が無いので遊べません" % char.get("name", "")
+        if sp["spot"] == "shop":
+            pl = self.app.geo.where(now)
+            t = table_mod.place_table(pl)
+            if t and needs_of(g) in t["needs"]:
+                return "real", pl, None
+        return None, None, "卓が無いので、ここでは遊べません（雀荘か、ゲーム機のある家で）"
+
+    def _table_opts(self, g, cid, now):
+        """始める画面の卓の欄 (卓のゲームだけ): 遊び方・東風戦 / 半荘・CPU の強さ・場代."""
+        if g.get("kind") not in TABLE_KINDS:
+            return None
+        mode, pl, why = self.table_where(g, cid, now)
+        t = table_mod.place_table(pl) if mode == "real" else None
+        return {"seats": int(g.get("seats", 4)), "mode": mode, "mode_label": table_mod.MODE_LABEL.get(mode, ""),
+                "place": self.app.places.label(pl) if pl else "", "fee": (t or {}).get("fee") or {},
+                "lengths": [{"id": k, "label": v[0]} for k, v in MJ4.LENGTH.items()],
+                "cpu": [{"id": k, "label": v["label"]} for k, v in table_mod.CPU.items()] if mode == "video" else []}
+
+    def _table_check(self, g, cid, b, topt, now):
+        """始める前の確かめ: 罰 (人前でできるものだけ)・勝負の形 (一発だけ)・東風戦 / 半荘・CPU の強さ・場代."""
+        if any(FF.PEN[p]["privacy"] != "public" for p in b["pens"]):
+            raise ValueError("「%s」は人前で遊ぶので、人前でできない罰（🔒）は選べません" % g.get("name"))
+        if b["form"] != "one":
+            raise ValueError("「%s」は 1 試合（%s）で決まる一発勝負だけです" % (g.get("name"), "・".join(v[0] for v in MJ4.LENGTH.values())))
+        topt = topt or {}
+        length = topt.get("length") or g.get("length", "tonpu")
+        if length not in MJ4.LENGTH:
+            raise ValueError("東風戦か半荘を選んでください")
+        cpu = topt.get("cpu") or "normal"
+        if cpu not in table_mod.CPU:
+            raise ValueError("CPU の強さが違います")
+        mode, pl, why = self.table_where(g, cid, now)
+        if why or not mode:
+            raise ValueError("「%s」は%s" % (g.get("name"), why or "ここでは遊べません"))
+        fee = int(((table_mod.place_table(pl) or {}).get("fee") or {}).get(length, 0)) if mode == "real" else 0
+        if fee and self.app.life.player_state()["money"] < fee:
+            raise ValueError("場代（%s円）が足りません" % format(fee, ","))
+        return {"mode": mode, "place": pl, "length": length, "cpu": cpu, "fee": fee}
+
+    def _table_extra(self, game, char):
+        """セリフの差し込み: {npcs} 空いた席の人 (「常連の三浦さんと常連の小野さん」/「CPU」). 条件 cpu (ゲーム機で遊ぶ)."""
+        tbl = game["table"]
+        names = [s["name"] for s in tbl["seats"] if s["who"] == "npc"]
+        video = tbl["mode"] == "video"
+        return {"npcs": "CPU" if video else "と".join(names), "cpu": video}
+
+    def _mj4_ai(self, g, char, st, game):
+        tbl = game["table"]
+
+        def ai(seat):
+            s = tbl["seats"][seat]
+            if s["who"] == "char":          # 相手キャラ: 強さ・誤りは 2 人のときと同じ. 慎重な性格ほど降りる
+                _skill, err = self._skill(g, st)
+                caution = float(self.app.traits(char).get("caution", 0))
+                rr = float(g.get("riichi_rate", 0.75)) + (0.15 if st["params"].get("mood", 50) >= 70 else 0)
+                return {"err": err, "attack": min(1.0, max(0.0, 0.5 - caution / 20.0)), "riichi": min(0.95, rr)}
+            return {"err": float(s.get("err", 0.08)), "attack": float(s.get("attack", 0.5)), "riichi": float(s.get("riichi", 0.7))}
+        return ai
+
+    def _mj4_start(self, cid, char, st, g, game):
+        tbl = game["table"]
+        m = MJ4.new_match(len(tbl["seats"]), tbl.get("length", "tonpu"))
+        MJ4.start_hand(m, int(g.get("live_wall", 70)))
+        game["mj4"] = m
+        self._mj4_run(cid, char, st, g, game)
+        return None
+
+    def _mj4_run(self, cid, char, st, g, game):
+        MJ4.run(game["mj4"], self._mj4_ai(g, char, st, game))
+        self._mj4_events(cid, char, st, g, game)
+
+    def _mj4_event_of(self, res, me, her):
+        """和了の場面 (セリフ・効き目のキー). 誰が和了り, 誰が振り込んだか."""
+        w, f = res["winner"], res["from"]
+        if w == me:
+            return "me_ron_her" if f == her else "me_win"
+        if w == her:
+            return "her_ron_me" if f == me else "her_win"
+        return "npc_ron_her" if f == her else "npc_ron_me" if f == me else "npc_win"
+
+    def _mj4_events(self, cid, char, st, g, game):
+        """進行で起きたこと (リーチ・和了・流局) を記録にする. 試合が終われば決着も."""
+        m, tbl = game["mj4"], game["table"]
+        evs, m["events"] = m.get("events") or [], []
+        me, her = 0, table_mod.seat_of(tbl, "char")
+        name = char.get("name", "")
+        tx = self._table_extra(game, char)
+        for e in evs:
+            dt = datetime.now()
+            if e["type"] == "riichi" and e["seat"] in (me, her):
+                ev = "her_riichi" if e["seat"] == her else "my_riichi"
+                line = self._line(g, ev, self._ctx(char, st, dt, game, **tx))
+                game["_entry"], game["_job"] = self._record(cid, char, st, g, line, {}, "", ev, "（リーチ）")
+            elif e["type"] == "ryuukyoku":
+                line = self._line(g, "ryuukyoku", self._ctx(char, st, dt, game, **tx))
+                game["_entry"], game["_job"] = self._record(cid, char, st, g, line, {}, "", "ryuukyoku",
+                                                            "（%s 流局）" % m["result"]["label"])
+            elif e["type"] == "win":
+                res = m["result"]
+                ev = self._mj4_event_of(res, me, her)
+                npc = res["winner"] if tbl["seats"][res["winner"]]["who"] == "npc" else \
+                    res["from"] if res["from"] is not None and tbl["seats"][res["from"]]["who"] == "npc" else None
+                extra = {"yaku": "・".join(n for n, _ in res["yaku"]),
+                         "han": res["limit"] or "%d翻" % res["han"], "pts": format(res["moved"][res["winner"]], ","),
+                         "npc": table_mod.name_of(tbl, npc, name) if npc is not None else ""}
+                ctx = self._ctx(char, st, dt, game, han=res["han"], yakuman=res["yakuman"], tsumo=res["from"] is None,
+                                **dict(tx, npc=extra["npc"]))
+                line = self._line(g, ev, ctx)
+                label = "（%s %sの%s）" % (res["label"], table_mod.name_of(tbl, res["winner"], name), res["how"])
+                game["_entry"], game["_job"] = self._record(cid, char, st, g, line, extra, "", ev, label)
+        if m["phase"] == "hand_end" and m.get("over") and not game.get("over"):
+            self._mj4_finish(cid, char, st, g, game)
+
+    def _mj4_finish(self, cid, char, st, g, game):
+        """試合の終わり: 残った供託はトップに. あなたと相手のどちらが上の順位かで勝負の決着 (罰はここで)."""
+        m, tbl = game["mj4"], game["table"]
+        rk = MJ4.ranks(m)
+        top = rk.index(1)
+        m["points"][top] += MJ4.RIICHI_COST * m["sticks"]
+        m["sticks"] = 0
+        me, her = 0, table_mod.seat_of(tbl, "char")
+        name = char.get("name", "")
+        m["final"] = {"ranks": rk, "points": list(m["points"])}
+        winner = "p" if rk[me] < rk[her] else "a"
+        ended = self.app.forfeit.unit(cid, char, st, g, game, winner, 1, whole=True) or ("win" if winner == "p" else "lose")
+        game["over"] = ended
+        ev = "end_win" if ended == "win" else "end_lose"
+        tx = self._table_extra(game, char)
+        extra = {"my_rank": rk[me], "her_rank": rk[her], "top": table_mod.name_of(tbl, top, name),
+                 "my_points": format(m["points"][me], ","), "her_points": format(m["points"][her], ",")}
+        ctx = self._ctx(char, st, datetime.now(), game, my_rank=rk[me], her_rank=rk[her], **tx)
+        line = self._line(g, ev, ctx)
+        game["_entry"], game["_job"] = self._record(cid, char, st, g, line, extra, "", ev,
+                                                    "（%s 終わり・あなた %d 位・%s %d 位）" % (MJ4.LENGTH[m["length"]][0], rk[me], name, rk[her]))
+
+    def _move_mj4(self, cid, char, st, g, game, payload):
+        m = game["mj4"]
+        act = payload.get("act")
+        game.pop("_entry", None)
+        game.pop("_job", None)
+        if act == "next":
+            if m["phase"] != "hand_end":
+                raise ValueError("まだ局の途中です")
+            if game.get("over"):
+                st["game"] = None
+                return {"entry": None, "job": None, "ended": "closed"}
+            MJ4.start_hand(m, int(g.get("live_wall", 70)))
+        elif act == "tsumo":
+            MJ4.player_tsumo(m)
+        elif act == "ron":
+            MJ4.player_ron(m)
+        elif act == "skip":
+            MJ4.player_skip(m)
+        elif act in ("discard", "riichi"):
+            try:
+                t = int(payload.get("tile"))
+            except (TypeError, ValueError):
+                raise ValueError("切る牌を選んでください")
+            MJ4.player_discard(m, t, riichi=(act == "riichi"))
+        else:
+            raise ValueError("不明な操作です: %s" % act)
+        self._mj4_run(cid, char, st, g, game)
+        ended = game.get("over") if (st.get("game") is game and m["phase"] == "hand_end" and m.get("over")) else None
+        return {"entry": game.pop("_entry", None), "job": game.pop("_job", None), "hint": None, "ended": ended}
+
+    def _mj4_view(self, game, char):
+        m, tbl = game.get("mj4") or {}, game.get("table") or {}
+        if not m.get("hands"):
+            return None
+        n = m["n"]
+        hand = list(m["hands"][0])
+        drawn = m["drawn"][0]
+        if drawn is not None and drawn in hand:
+            hand.remove(drawn)
+        hand.sort()
+        seats = table_mod.view(tbl, char.get("name", ""))
+        for i, s in enumerate(seats):
+            s.update(points=m["points"][i], wind=MJ4.WIND_JA[(i - m["dealer"]) % n], dealer=i == m["dealer"],
+                     riichi=m["riichi"][i], river=m["river"][i], count=len(m["hands"][i]))
+        res = m.get("result")
+        out = {"phase": m["phase"], "hand": hand, "drawn": drawn, "round": MJ4.round_label(m),
+               "length": MJ4.LENGTH[m["length"]][0], "honba": m["honba"], "sticks": m["sticks"], "dora": m["dora"],
+               "wall": len(m["wall"]), "seats": seats, "last": m.get("last"), "can_tsumo": bool(m.get("can_tsumo")),
+               "riichi_tiles": m.get("riichi_tiles") or [], "can_ron": m["phase"] == "p_ron", "over": game.get("over"),
+               "mode": tbl.get("mode"), "furiten": bool(m.get("skip") or m.get("skip_perm"))}
+        if res:
+            r = dict(res)
+            if r.get("winner") is not None:
+                r["winner_name"] = seats[r["winner"]]["name"]
+                r["from_name"] = seats[r["from"]]["name"] if r.get("from") is not None else ""
+            out["result"] = r
+        if m.get("final"):
+            out["final"] = m["final"]
+        return out
 
     # ================================================================== 盤面ゲーム
     def _board_start(self, char, st, g, game):

@@ -298,6 +298,9 @@
   "invite_home": [
    "e53aaed6c467a282f4990e169af5dc15"
   ],
+  "jansou": [
+   "2073c6ba76f6fab80c5a82305ffa2ac4"
+  ],
   "kiss": [
    "a0aec2e41964f349270c4ca7b2d1f4a6"
   ],
@@ -844,9 +847,12 @@
    "0f3fcfc128816ff466f517e319d3068d"
   ],
   "mahjong": [
+   "d4ab8f1c55958e731d702310d2732d8a",
    "51f90ce72ab8750a65e1455059c9a341",
-   "bb2806f02f3653f4f4937e69f926c59b",
-   "d4ab8f1c55958e731d702310d2732d8a"
+   "bb2806f02f3653f4f4937e69f926c59b"
+  ],
+  "mahjong4": [
+   "edadcfce6323bde4f6aa1cca134e6d90"
   ],
   "numeron": [
    "c5e43ee913a3a9575c87cb292d7fcaa7"
@@ -855,9 +861,9 @@
    "e96188781d6243aa6dadc0310bcd4e65"
   ],
   "poker": [
+   "0b582ccf322851fbca2ce65164b5651a",
    "6bca315fa58a35eccd69314fade0e54e",
-   "0da166b4ff9dfd490094235728d1ed41",
-   "0b582ccf322851fbca2ce65164b5651a"
+   "0da166b4ff9dfd490094235728d1ed41"
   ],
   "reversi": [
    "4ef6593c72641fa3772685ea50f04464",

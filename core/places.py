@@ -29,6 +29,7 @@ _CROWD = {
     "hill": {"dawn": 0.1, "morning": 0.3, "noon": 0.3, "evening": 0.4, "night": 0.5, "midnight": 0.1},
     "meal": {"dawn": 0.05, "morning": 0.4, "noon": 1.5, "evening": 1.3, "night": 0.7, "midnight": 0.1},
     "clinic": {"dawn": 0.0, "morning": 1.0, "noon": 0.6, "evening": 0.8, "night": 0.0, "midnight": 0.0},
+    "jansou": {"dawn": 0.0, "morning": 0.1, "noon": 0.5, "evening": 1.0, "night": 1.2, "midnight": 0.4},
 }
 
 
@@ -75,6 +76,18 @@ PLACES = {
     "car_dealer": _p("中古車屋", "🚙", "shop", False, "shop", ["shop"]),
     "driving_school": _p("自動車教習所", "🚗", "learn", False, "office", ["learn"]),
     "office": _p("職場", "💼", "work", False, "office", ["work"]),
+    "jansou": _p("雀荘", "🀄", "fun", False, "jansou", ["see"]),
+}
+# 卓のある店 (S22 / A28): 店にある道具 (games.NEEDS のキー) と, 空いた席に座る常連の顔ぶれ (games の卓. core/table.py).
+# 常連は名前・強さ (0〜1)・打ち方の癖 (attack: 押す / 降りる, riichi: リーチの早さ) だけ. その卓のあいだだけの席で, セーブには残さない.
+# fee: 一人あたりの場代 (1 試合ごと. 東風戦 / 半荘). 点数はお金に換えない (賭けはしない. 賭けの扱いは A52・S48 で決める)
+TABLES = {
+    "jansou": {"needs": ["tiles"], "fee": {"tonpu": 400, "hanchan": 700},
+               "regulars": [{"name": "常連の三浦さん", "skill": 0.8, "attack": 0.7, "riichi": 0.8},
+                            {"name": "常連の小野さん", "skill": 0.6, "attack": 0.3, "riichi": 0.5},
+                            {"name": "常連の宮下さん", "skill": 0.7, "attack": 0.5, "riichi": 0.9},
+                            {"name": "常連の石田さん", "skill": 0.5, "attack": 0.8, "riichi": 0.6},
+                            {"name": "店員の吉井さん", "skill": 0.75, "attack": 0.4, "riichi": 0.6}]},
 }
 # 営業時間: open / close ("HH:MM". close は当日中), closed_days (定休日. 0=月 ... 6=日), months (行ける月. 無ければ通年)
 HOURS = {
@@ -108,6 +121,7 @@ HOURS = {
     "clinic": {"open": "09:00", "close": "18:00", "closed_days": [6]},
     "car_dealer": {"open": "10:00", "close": "19:00", "closed_days": [2]},
     "driving_school": {"open": "09:00", "close": "20:00", "closed_days": [0]},
+    "jansou": {"open": "11:00", "close": "24:00"},
 }
 DAY_JA = "月火水木金土日"
 

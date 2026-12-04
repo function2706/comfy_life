@@ -80,6 +80,7 @@ def main():
         except ValueError:
             pass
         st["cooldowns"] = {}
+        st["disagree_last"] = time.time()     # 行き先の言い返し (core/quarrel.py) はここでは起こさない (くじで出かけずに終わる)
         app.act("walk", cid, opts={"place": "riverside"})        # 夜の河川敷は行ける (人がほとんどいないだけ)
         assert B.mode(cid) == "home" and st["override"]["place"] == "riverside"
         app.act("go_home", cid)
