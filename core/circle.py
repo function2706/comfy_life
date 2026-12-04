@@ -155,7 +155,7 @@ TROUBLE_FX = {"pester": {"stress": 4, "mood": -2},          # + 5 × persist の
               "ex": {"loneliness": 6, "mood": -2}}
 CONFIDE_P = {"pester": 0.55, "ex_strained": 0.45, "ex": 0.2}
 CONFIDE_SPAN = 24 * 3600
-CONFIDE = ("grumble", "pester", "ex", "fight")   # 相談・愚痴の「話そう」の理由 (電話にしない. 聞けばストレスが下がる)
+CONFIDE = ("grumble", "pester", "ex", "fight", "trace")   # 相談・愚痴の「話そう」の理由 (電話にしない. 聞けばストレスが下がる)
 
 # 段 4: 恋愛
 INVITE_P = {"suitor": 0.45, "ex_warm": 0.35, "ex_plain": 0.1}     # 連絡が誘いになる
@@ -928,7 +928,9 @@ class Circle:
         r = st.get("circle") or {}
         tk = r.get("talk")
         if not tk:
-            return None
+            vm = getattr(self.app, "visitmark", None)
+            q = vm.held(char, st, now) if vm else None      # あなたの家で見た, ほかの人の跡 (黙っていた. core/visitmark.py)
+            return ("trace", q) if q else None
         r.pop("talk")
         if now - tk["t"] > CONFIDE_SPAN:
             return None

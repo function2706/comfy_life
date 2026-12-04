@@ -235,6 +235,9 @@ class Bonds:
     def start(self, cid, mode, now=None):
         now = now or time.time()
         prev = self.wrec().get("with") or {}
+        vm = getattr(self.app, "visitmark", None)
+        if vm and prev.get("mode") == "guest" and not (prev.get("cid") == cid and mode == "guest"):
+            vm.close(prev.get("cid"), now, stay=prev.get("stay"))      # 招いていた人と別れずに, ほかの形になった (来客の跡. A68)
         if prev.get("mode") == "guest" and prev.get("left_t") and prev.get("cid") != cid and prev.get("cid") in self.app.chars:
             self.app.home.wait_gone(prev["cid"], self.app.state(prev["cid"]), now)     # 留守番の相手を待たせて, 出先で別の人と会った
             prev = {}
@@ -257,6 +260,8 @@ class Bonds:
             self._drop_base(prev, now)
         self.wrec()["with"] = w
         self.save()
+        if mode == "guest" and vm:
+            vm.open(cid, now)                       # あなたの家に来た: 来客の記録 (跡. 同居相手がいれば鉢合わせ. A68)
         if mode == "visit" and hasattr(self.app, "athome") and not back:
             self.app.athome.entered(cid, now)       # 家に上げてもらった: 慣れ (core/visit.py. 出かけた先から戻ったのは数えない)
         if mode == "visit" and hasattr(self.app, "moving") and cid in self.app.chars:
@@ -271,6 +276,8 @@ class Bonds:
             self.app.askhelp.on_leave()             # 頼んだ手伝いの最中なら, そこで切り上げ
         if w.get("mode") == "guest":
             self.app.home.guest_left()          # 来客のあとは少し散らかる
+            if hasattr(self.app, "visitmark"):
+                self.app.visitmark.close(w.get("cid"), time.time(), stay=w.get("stay"))     # 跡が残る (A68)
             if w.get("cid") in self.app.chars:  # 帰った: 「あなたの家に遊びに来ている」を終える
                 st = self.app.state(w["cid"])
                 ov = st.get("override") or {}
@@ -872,6 +879,8 @@ class Bonds:
         """時間経過: ご無沙汰で冷める. あなたとの関係に自覚のあるキャラが, あなたとほかの人との仲に (あなたの行動から) 気づくかどうか."""
         cid = char["id"]
         self.cool_down(char, st, t, h)
+        if hasattr(self.app, "visitmark"):
+            self.app.visitmark.tick(char, st, t)       # 同居相手: 来客との鉢合わせ・出ている間の跡 (A68)
         if len(self.app.chars) < 2 or not self.aware(cid):
             return
         c = self.cfg()
@@ -908,14 +917,15 @@ class Bonds:
                 out.append(cid)
         return out
 
-    def notice(self, char, st, other, t, again=False, k=1.0, say=False):
+    def notice(self, char, st, other, t, again=False, k=1.0, say=False, visit=None):
         """char が, あなたと other の親しさに気づく. k: 気づき方の重さ (電話越しに知った など, 軽め).
         重さは恋敵の重さ (rival_w) と受け止めの掛け目 (know_k) と, 伝えてあったか・隠していたか・嘘か (rivalview.judge. A75).
-        say: 察したこと・嘘が分かったことを口に出しうる (時間で気づいた・出先で見かけた)."""
+        say: 察したこと・嘘が分かったことを口に出しうる (時間で気づいた・出先で見かけた).
+        visit: (来た時刻, 中身) 来客の跡・鉢合わせ (core/visitmark.py) から. 伝えてあったかを, その来訪で照らす."""
         cid = char["id"]
         j = self.jealousy(char)
         rv = getattr(self.app, "rivalview", None)
-        hk, hsay = rv.judge(char, st, other, t) if rv else (1.0, None)     # 見立てを先に直す (重さは直した見立てで)
+        hk, hsay = rv.judge(char, st, other, t, visit=visit) if rv else (1.0, None)     # 見立てを先に直す (重さは直した見立てで)
         k *= hk
         w = self.rival_w(cid, other, t) or self.FRIEND_W
         kk = self.know_k(cid, other, st)

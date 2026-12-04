@@ -30,6 +30,7 @@ def jealousy_matrix(app, hina, mio):
     day = B.with_day(now)
     aware0, stage0 = app.circle.aware, B.stage
     sa_keep = {k: sa.get(k) for k in ("jealous", "with_log", "rview")}
+    aff_keep = sa["params"].get("affection", 50)
     view = lambda v: sa.update(rview={X: {"v": v, "t": now, "src": "seen"}})      # noqa: E731  A の見立て (A75 で重さは見立てから)
     MET = {"none": {}, "few": {day: {"meet": 60, "awake": 600, "awake_with": 60}},
            "many": {day: {"visit": 900, "awake": 600, "awake_with": 480}}}
@@ -44,6 +45,7 @@ def jealousy_matrix(app, hina, mio):
                         app.set_params({"affection": 80 if xk != "shallow" else 30}, X)
                         sx["with_log"] = dict(MET[met])
                         sa["with_log"] = {day: {"meet": 120, "awake": 600, "awake_with": 120}}
+                        sa["params"]["affection"] = 50     # 自覚なしの組は「好意あり (好感度 55 以上. A82)」にも入らないように (それまでの流れで揺れる)
                         view("romance" if xk == "romance" else "friend")
                         w = B.rival_w(A, X, now)
                         r = B.seen_rate(A, X, now) if w > 0 else 0.0
@@ -130,6 +132,7 @@ def jealousy_matrix(app, hina, mio):
         B.__dict__.pop("stage", None)
         for k, v in sa_keep.items():
             sa[k] = v
+        sa["params"]["affection"] = aff_keep
         app.world.setdefault("bonds", {})["jealousy_per_day"] = 0.6
 
 

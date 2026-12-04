@@ -225,12 +225,16 @@ class RivalView:
             self._set(st, other, "friend", "told", now)
 
     # ------------------------------------------------------------------ 気づいたとき
-    def judge(self, char, st, other, now):
+    def judge(self, char, st, other, now, visit=None):
         """bonds.notice から: 重さの掛け目と, 口に出しうること (lie / said_friend / saw_romance / None).
-        見立てを, 見たことから直す."""
+        見立てを, 見たことから直す. visit: (来た時刻, 中身) 来客の跡・鉢合わせ (core/visitmark.py) なら, その来訪だけで照らす."""
         app = self.app
         cid = char["id"]
         days = self.met_days(other, now)
+        if visit:
+            day = app.bonds.with_day(visit[0])
+            lv = max(int((dict(days).get(day) or {}).get("lv", 0)), LV[visit[1]])
+            days = [(day, {"t": visit[0], "lv": lv})]
         k, say = 1.0, None
         hidden_romance = False
         last = None

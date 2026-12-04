@@ -162,7 +162,9 @@ class AskHelp:
                           "pos": "indoors, visiting, casual clothes", "neg": ""}
         app.presence.touch(now)
         app.solo.note("home", "%sが%sを手伝いに来てくれた" % (char.get("name", ""), x.get("label", "")), now)
-        return app.note_entry(char, st, now, "_help_arrive", "手伝いに来てくれた", "🤝", self.line(char, "help.arrive", {"what": x.get("label", "")}))
+        text = self.line(char, "help.arrive", {"what": x.get("label", "")})
+        vm = app.visitmark.look(char, st, now) if hasattr(app, "visitmark") else None     # ほかの人が来た跡に気づく (A68)
+        return app.note_entry(char, st, now, "_help_arrive", "手伝いに来てくれた", "🤝", text + ("\n" + vm if vm else ""))
 
     def auto(self, x, now):
         """閉じていた間の約束: 来てもらって, ひと通り手伝ってもらった (お金の話はその場で答えられないので, 貸しの形に)."""

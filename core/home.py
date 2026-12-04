@@ -242,6 +242,8 @@ class Home:
                 got *= 0.2
                 notes.append("ゴミの日じゃないので、まとめておいただけ")
             r[k] = max(0.0, float(r[k]) - got)
+        if hasattr(self.app, "visitmark"):
+            self.app.visitmark.wipe(power, now)        # 片付けると, ほかの人が来た跡も薄れる (A68)
         self.save()
         return before, self.score(), notes
 

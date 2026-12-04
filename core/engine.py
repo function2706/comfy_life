@@ -34,6 +34,7 @@ from . import care as care_mod
 from . import clean as clean_mod
 from . import shoesin as shoesin_mod
 from . import rivalview as rivalview_mod
+from . import visitmark as visitmark_mod
 from . import bind as bind_mod
 from . import love as love_mod
 from . import peers as peers_mod
@@ -252,6 +253,7 @@ class App:
         self.peers = peers_mod.Peers(self)          # キャラどうしの仲を知る手立て: 話す・聞く・三人でいるとき (A76)
         self.pairs = pairs_mod.Pairs(self)          # キャラどうしが会う・仲が動く (あなたを介さずに. A78)
         self.rivalview = rivalview_mod.RivalView(self)  # 相手の中の「あなたと X の間柄」の見立て・お伺い (嫉妬 段 2. A75)
+        self.visitmark = visitmark_mod.VisitMark(self)  # あなたの家に来た人の跡・同居相手との鉢合わせ (A68)
         self.bind = bind_mod.Bind(self)              # 相手の交友へのあなたの縛り: 前もって言う・行かないでほしい (嫉妬 段 3. A77)
         self.love = love_mod.Love(self)              # あなたとの恋愛: 付き合っている印・告白・一緒に住もう・別れ (A82)
         self.encounters = encounters_mod.Encounters(self)
@@ -2310,6 +2312,11 @@ class App:
             at_home = self.bonds.mode(cid) in ("home", "guest")
             if at_home and a.get("home_dirty") and (not r.get("override") or r.get("taken")):
                 self.home.add(**a["home_dirty"])          # 料理をすれば洗い物が出る (焦がしても)
+            if self.bonds.mode(cid) == "guest" and (not r.get("override") or r.get("taken")):
+                if a.get("home_dirty"):
+                    self.visitmark.act(cid, "cook")       # 招いている間に料理・お風呂: 跡が濃くなる (A68)
+                elif aid == "bath":
+                    self.visitmark.act(cid, "bath")
             if r.get("override") and r.get("bond"):         # 断り・保留の反応に印がある (告白の保留・断り. core/love.py)
                 self.bonds.apply(r, cid, now)
             if not r.get("override") and not home_go:       # 一緒に家へ向かうところ: 上がるのは着いてから (_outing_arrived)
@@ -2317,6 +2324,9 @@ class App:
                 heff = {}
                 if a.get("bond") == "guest_start":         # 家に招いた: 来た相手が家の様子に反応する (性格しだい)
                     home_note, heff = self.home.on_guest(char, st, now)
+                    vm = self.visitmark.look(char, st, now)     # ほかの人が来た跡に気づく (A68)
+                    if vm:
+                        home_note = home_note + "\n" + vm if home_note else vm
                     st["override"] = self._guest_override(aid, now)
                 elif a.get("bond") == "visit_start":       # 相手の家に来た: 暮らしぶりが見える
                     home_note = places_mod.home_glimpse(self, char, st)
@@ -4642,6 +4652,9 @@ class App:
                 text += "\n" + places_mod.home_glimpse(self, char, st)
             else:
                 note, heff = self.home.on_guest(char, st, t)
+                vm = self.visitmark.look(char, st, t)            # ほかの人が来た跡に気づく (A68)
+                if vm:
+                    note = note + "\n" + vm if note else vm
                 st["override"] = self._guest_override(x["aid"], t)
                 if heff:
                     for k, v in self.apply_effects(st, self.trait_effects(char, heff), t).items():

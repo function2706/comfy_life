@@ -17,7 +17,8 @@ WHY_LABEL = {"bored": "退屈", "tired": "疲れている", "happy": "いいこ�
              "unsure": "あなたの気持ちが気になる (探り)", "changed": "あなたの返し方がいつもと違った (何かあった？)",
              "grumble": "苦手な人と会ったあとの愚痴 ({who} に 上司の佐藤さん など)",
              "pester": "しつこく言い寄られている相談 (core/circle.py 段 3)", "ex": "元恋人から連絡が来た相談 (core/circle.py 段 3)",
-             "fight": "ほかのキャラと喧嘩したあとの愚痴 ({who} にそのキャラの名前. core/pairs.py)"}
+             "fight": "ほかのキャラと喧嘩したあとの愚痴 ({who} にそのキャラの名前. core/pairs.py)",
+             "trace": "あなたの家でほかの人が来た跡を見て, 黙っていたことを聞く ({who} に見つけた物「洗面所に歯ブラシがもう一本あって」など. core/visitmark.py)"}
 WHY_TEXT = {      # 誘いの文 (性格プリセットの ap.msg_chat.call_<理由> があればそちら)
     "bored": "📱『{call}、暇すぎて……。いま何してます？』",
     "tired": "📱『今日ちょっと疲れちゃって。……少しだけ話せます？』",
@@ -34,8 +35,10 @@ WHY_TEXT = {      # 誘いの文 (性格プリセットの ap.msg_chat.call_<理
     "ex": "📱『{call}、少しいいですか。前に付き合ってた人から、急に連絡が来て……なんだか落ち着かなくて』",
     # 喧嘩の愚痴 (core/pairs.py): ほかのキャラと会って喧嘩したあと. これも presence.fire が決める. {who} にそのキャラの名前
     "fight": "📱『{call}、ちょっと聞いてもらえます？ {who}と言い合いになっちゃって……まだもやもやしてて』",
+    # 来客の跡 (core/visitmark.py): あなたの家で見た跡を, その場では言わずにいた. これも presence.fire が決める. {who} に見つけた物
+    "trace": "📱『{call}、聞いてもいいですか。この前、{who}……誰か来てたんですか？』",
 }
-CONFIDE = ("grumble", "pester", "ex", "fight")      # 愚痴・相談: 電話にしない・近況を添えない・聞けばストレスが下がる (GRUMBLE_EASE)
+CONFIDE = ("grumble", "pester", "ex", "fight", "trace")      # 愚痴・相談: 電話にしない・近況を添えない・聞けばストレスが下がる (GRUMBLE_EASE)
 WHY_OPTIONS = {
     "bored": [("cheerful", "「いいよ、話そう」と返す"), ("expand", "「何して暇つぶしてたの？」と聞き返す"),
               ("tease", "「暇人だなぁ」とからかう"), ("curt", "「ちょっと忙しい」とだけ返す")],
@@ -57,6 +60,8 @@ WHY_OPTIONS = {
            ("cheerful", "「昔のことだし、気にしなくていいんじゃない」と流す"), ("curt", "「ふーん」とだけ返す")],
     "fight": [("worry", "「大丈夫？ 何があったの？」と聞く"), ("expand", "「うん、聞くよ」と返す"),
               ("cheerful", "「まあ、そのうち仲直りできるって」と流す"), ("curt", "「そっか」とだけ返す")],
+    "trace": [("expand", "誰が来ていたか、正直に話す"), ("worry", "「気にさせたならごめん」と返す"),
+              ("cheerful", "「ちょっと人が来てただけだよ」と軽く返す"), ("curt", "「別に」とだけ返す")],
 }
 WHY_FIT = {"bored": {"cheerful": 6, "expand": 6, "tease": 4, "curt": -12},
            "tired": {"worry": 10, "cheerful": 2, "tease": -20, "curt": -6},
@@ -67,7 +72,8 @@ WHY_FIT = {"bored": {"cheerful": 6, "expand": 6, "tease": 4, "curt": -12},
            "grumble": {"worry": 10, "expand": 8, "cheerful": -4, "curt": -16, "tease": -16},
            "pester": {"worry": 10, "expand": 6, "cheerful": -10, "curt": -16, "tease": -18},
            "ex": {"expand": 8, "worry": 8, "cheerful": -4, "curt": -16, "tease": -18},
-           "fight": {"worry": 10, "expand": 8, "cheerful": -4, "curt": -16, "tease": -18}}
+           "fight": {"worry": 10, "expand": 8, "cheerful": -4, "curt": -16, "tease": -18},
+           "trace": {"expand": 10, "worry": 6, "cheerful": -2, "curt": -18, "tease": -18}}
 GRUMBLE_EASE = {"good": 8, "neutral": 3}     # 愚痴を聞いてもらえた: 相手のストレスが下がる (流されたら下がらない)
 # よくなかったときの返し: 理由をにじませる (次から読めるように. 性格プリセットの msgr.why.<理由>.bad があればそちら)
 WHY_BAD = {"bored": "📱『……そんなに忙しいなら、いいです』",
@@ -79,7 +85,8 @@ WHY_BAD = {"bored": "📱『……そんなに忙しいなら、いいです』"
            "grumble": "📱『……そうですよね。愚痴なんて聞きたくないですよね。もういいです』",
            "pester": "📱『……そうですよね。こんな話されても困りますよね。もういいです』",
            "ex": "📱『……話すことじゃなかったですね。忘れてください』",
-           "fight": "📱『……そうですよね。人の喧嘩の話なんて、聞いてもしょうがないですよね』"}
+           "fight": "📱『……そうですよね。人の喧嘩の話なんて、聞いてもしょうがないですよね』",
+           "trace": "📱『……そうですか。言いたくないなら、いいです』"}
 
 
 def pick_why(char, st):

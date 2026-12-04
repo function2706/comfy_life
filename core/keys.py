@@ -107,6 +107,9 @@ def all_keys(actions, minigames, approaches=()):
     from .rivalview import LINES as RV_LINES, SCENE_LABEL as RV_SCENES     # 嫉妬 段 2: お伺いの受け止め・察した・嘘 (A75)
     for k, t in RV_LINES.items():
         out[k] = {"scene": "ほかの人と会う / %s" % RV_SCENES[k.split(".", 1)[1]], "when": "", "text": t}
+    from .visitmark import LINES as VM_LINES, SCENE_LABEL as VM_SCENES     # 来客の跡に気づく・同居相手との鉢合わせ (A68)
+    for k, t in VM_LINES.items():
+        out[k] = {"scene": "ほかの人と会う / %s" % VM_SCENES[k.split(".", 1)[1]], "when": "", "text": t}
     from .bind import LINES as BD_LINES, SCENE_LABEL as BD_SCENES     # 嫉妬 段 3: 予定を前もって言う・行かないでほしいへの返し (A77)
     for k, t in BD_LINES.items():
         out[k] = {"scene": "ほかの人と会う / %s" % BD_SCENES[k.split(".", 1)[1]], "when": "", "text": t}
