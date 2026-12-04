@@ -419,7 +419,7 @@ function renderMahjong4(cur) {
     if (i < 0) return h('div', { class: 'mj4-seat ' + pos });
     const s = m.seats[i];
     const backs = Array.from({ length: s.count }, () => tileBack(true));
-    if (pos === 'top') return h('div', { class: 'mj4-seat top' }, tag(s, i), h('div', { class: 'hand backs' }, backs), river(i));
+    if (pos === 'top') return h('div', { class: 'mj4-seat top' }, tag(s, i), h('div', { class: 'hand backs' }, backs), river(i, 'top'));
     // 上家 (左) は上から下, 下家 (右) は下から上へ縦に. 捨て牌は 1 行目が卓の真ん中寄り. 手牌 (裏) は外側
     const vr = h('div', { class: 'vriver ' + pos }, river(i, 'side'));
     const hand = h('div', { class: 'hand backs vhand' }, backs);

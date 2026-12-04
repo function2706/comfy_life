@@ -380,6 +380,7 @@ button.tile:disabled { cursor: default; }
 .vriver .river6 { position: absolute; left: 50%; top: 50%; margin: 0; height: calc(3 * 1.36 * var(--srw) + 4px); }
 .vriver.right .river6 { transform: translate(-50%, -50%) rotate(-90deg); }
 .vriver.left .river6 { transform: translate(-50%, -50%) rotate(90deg); }
+.board.mj4 .river6.top { height: calc(3 * 1.36 * var(--rw) + 4px); transform: rotate(180deg); }   /* 対面は右下から左上へ, 牌は逆さ (対面から見て正しい向き). 1 行目が卓の真ん中寄り */
 .mj4-seat .hand.backs.vhand { flex-direction: column; align-items: center; flex: none; gap: 0; max-width: none; }
 .mj4-seat.right .hand.backs.vhand { flex-direction: column-reverse; }
 .board.mj4 .mj4-seat .hand.backs.vhand .tile.back { --tw: 11px; width: calc(var(--tw) * 1.36); height: var(--tw); margin: 0 0 -1px 0; }
