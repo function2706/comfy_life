@@ -1267,6 +1267,8 @@ body.phone-only .chat-close { display: none; }
   border: 1px solid var(--line); border-radius: calc(var(--u) * .3); background: rgba(0, 0, 0, .18); }
 .mjt-round { font-weight: 700; font-size: max(12px, calc(var(--u) * .5)); }
 .mjt-info { font-size: max(11px, calc(var(--u) * .36)); color: var(--muted, #aaa); }
+.mjt-sticks { display: flex; gap: calc(var(--u) * .3); font-size: max(11px, calc(var(--u) * .4)); font-weight: 700; }
+.mjt-kyo { color: #f4c56a; }
 .mjt-dora { --rw: calc(var(--u) * .8); display: flex; gap: 1px; }
 .mjt-side { position: absolute; left: calc(var(--u) * 10.2); top: calc(var(--u) * 10.2); width: 0; height: 0; transform-origin: 0 0; }
 .mjt-river { position: absolute; left: calc(var(--u) * -3.4); top: calc(var(--u) * 3.7); }

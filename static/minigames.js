@@ -487,11 +487,19 @@ function mj4Anim(m) {
       if (st.frm != null) untake.add(`${st.frm}:${st.ti}`);
     }
   }
+  // 伏せた手の枚数 (サーバは操作を進め終えた枚数を返す) を, 見せた所まで戻す. 鳴き・槓 1 つで休んでいる時の手は 3 枚減る.
+  // 見せた最後の手が鳴き・槓で, その人の打牌がまだ見えていなければ, 切る前の 1 枚も足す. 12/05 ユーザー「番が来るより早く手牌が短くなる」
+  const handAdd = meldHide.map((x) => 3 * x);
+  for (let i = 0; i < n; i++) {
+    let last = null;
+    for (let k = 0; k < A.shown; k++) if (steps[k].s === i) last = steps[k];
+    if (last && last.call && steps.slice(A.shown).some((st) => st.s === i && st.t != null)) handAdd[i]++;
+  }
   // 吹き出し: 見せた鳴き・リーチ・和了をその人の席に. 川を覆わないよう, 出てから少しのあいだだけ (リーチ 1.6 秒・鳴き 1.2 秒.
   // リーチ中は川の手前のリーチ棒で分かる. 12/05 ユーザー「リーチ出続けて川見えない」). 和了は結果の欄に書く
   const now = Date.now();
   A.at = A.at || {};
-  const bubble = Array(n).fill('');
+  const bubble = Array(n).fill(''), bubbleAge = Array(n).fill(0);
   let until = 0;
   for (let k = 0; k < A.shown; k++) {
     const st = steps[k];
@@ -499,7 +507,7 @@ function mj4Anim(m) {
     const life = st.r ? 1600 : 1200;
     const txt = st.t != null ? (st.r ? 'リーチ' : '') : (st.call || st.win) ? MJ4_CALL[st.call || st.win] : '';
     if (st.t != null) bubble[st.s] = '';
-    if (txt && now - A.at[k] < life) { bubble[st.s] = txt; until = Math.max(until, A.at[k] + life); }
+    if (txt && now - A.at[k] < life) { bubble[st.s] = txt; bubbleAge[st.s] = now - A.at[k]; until = Math.max(until, A.at[k] + life); }
   }
   if (until && !A.bubbleTimer) A.bubbleTimer = setTimeout(() => { A.bubbleTimer = null; if (S.mj4A === A) renderGames(); }, until - now + 30);
   let lastSeat = null, callout = '';
@@ -510,7 +518,9 @@ function mj4Anim(m) {
   const lastShown = A.shown > 0 ? steps[A.shown - 1] : null;
   if (lastShown && lastShown.call && lastShown.s !== 0) callout = `${m.seats[lastShown.s].name} ${MJ4_CALL[lastShown.call]}`;
   else if (lastShown && lastShown.r && lastShown.s !== 0) callout = `${m.seats[lastShown.s].name} リーチ`;
-  return { pending: A.shown < steps.length, hide, riichiHide, meldHide, untake, lastSeat, callout, bubble };
+  // 点・供託・本場・局・残り・ドラは, まだ見せていない最初の手の直前の値 (サーバは精算まで済ませた値を返す)
+  const before = A.shown < steps.length ? steps[A.shown].before || null : null;
+  return { pending: A.shown < steps.length, hide, riichiHide, meldHide, untake, lastSeat, callout, bubble, bubbleAge, handAdd, before };
 }
 /* 自動和了・ツモ切り・鳴きなし (見せ終えてから. 同じ場面で二度は送らない) */
 function mj4Auto(m) {
@@ -557,6 +567,8 @@ function renderMahjong4(cur) {
   if (!an.pending && !S.busy) mj4Auto(m);
   const pend = S.mj4Pend && S.mj4Pend.key === m.step_id ? S.mj4Pend : null;     // 押した牌: 返事を待たずに川へ
   const turn = m.phase === 'p_turn' && !S.busy && !an.pending && !pend;
+  const bf = an.before;
+  const pts = m.seats.map((s, i) => (bf ? bf.points[i] : s.points));
   const me = m.seats[0];
   const forbid = m.forbid || [];
   const riichiMode = S.mjRiichi && turn && m.riichi_tiles.length;
@@ -610,7 +622,7 @@ function renderMahjong4(cur) {
     const op = opened[i];
     const ms = melds(i);
     const body = op ? [op.tiles.map((t) => tileEl(t, { small: true })), op.win != null ? [h('span', { class: 'gap' }), tileEl(op.win, { small: true, hl: true })] : '']
-      : Array.from({ length: s.count }, () => tileBack(true));
+      : Array.from({ length: s.count + an.handAdd[i] }, () => tileBack(true));
     return h('div', { class: 'mjt-hand' + (op ? ' open' : '') }, body, ms.length ? h('span', { class: 'gap' }) : '', ms);
   };
   const ROT = { bottom: 0, right: -90, top: 180, left: 90 };
@@ -620,14 +632,17 @@ function renderMahjong4(cur) {
     i === 0 ? '' : oppHand(i)));
   const label = (s, i) => h('div', { class: `mjt-lab ${s.pos}` + (s.dealer ? ' dealer' : '') + (m.phase === 'p_turn' && i === 0 ? ' turn' : '') },
     h('div', {}, h('b', { class: 'mjt-wind' }, s.wind), ' ', h('b', {}, s.name)),
-    h('div', { class: 'mjt-pts' }, s.points.toLocaleString(),
-      i === 0 ? '' : h('span', { class: 'mjt-diff ' + (s.points > me.points ? 'up' : s.points < me.points ? 'down' : '') },
-        `（${s.points === me.points ? '±0' : (s.points > me.points ? '+' : '−') + Math.abs(s.points - me.points).toLocaleString()}）`)));     // リーチは川の手前のリーチ棒と吹き出しで
-  const bubbles = res ? [] : m.seats.map((s, i) => (an.bubble[i] ? h('div', { class: 'mjt-bubble ' + s.pos + (an.bubble[i] === 'リーチ' ? ' riichi' : '') }, an.bubble[i]) : ''));     // 結果を出している間は欄に書いてある
+    h('div', { class: 'mjt-pts' }, pts[i].toLocaleString(),
+      i === 0 ? '' : h('span', { class: 'mjt-diff ' + (pts[i] > pts[0] ? 'up' : pts[i] < pts[0] ? 'down' : '') },
+        `（${pts[i] === pts[0] ? '±0' : (pts[i] > pts[0] ? '+' : '−') + Math.abs(pts[i] - pts[0]).toLocaleString()}）`)));     // リーチは川の手前のリーチ棒と吹き出しで
+  const bubbles = res ? [] : m.seats.map((s, i) => (an.bubble[i] ? h('div', { class: 'mjt-bubble ' + s.pos + (an.bubble[i] === 'リーチ' ? ' riichi' : ''),
+      style: `animation-delay: -${an.bubbleAge[i]}ms` }, an.bubble[i]) : ''));     // 結果を出している間は欄に書いてある
   const center = h('div', { class: 'mjt-center' },
-    h('div', { class: 'mjt-round' }, m.round),
-    h('div', { class: 'mjt-info' }, `残り ${m.wall}` + (m.sticks ? `・供託 ${m.sticks}` : '')),
-    h('div', { class: 'mjt-dora' }, (m.dora || []).map((t) => tileEl(t, { small: true }))));
+    h('div', { class: 'mjt-round' }, String(bf ? bf.round : m.round).replace(/・\d+本場$/, '')),
+    h('div', { class: 'mjt-sticks' }, `${(bf ? bf.honba : m.honba) || 0}本場`,
+      h('span', { class: 'mjt-kyo', title: '供託（リーチ棒）' }, `供託 ${(bf ? bf.sticks : m.sticks) || 0}`)),
+    h('div', { class: 'mjt-info' }, `残り ${bf ? bf.wall : m.wall}`),
+    h('div', { class: 'mjt-dora' }, (m.dora || []).slice(0, bf ? bf.dora : undefined).map((t) => tileEl(t, { small: true }))));
   // 局の結果は卓の真ん中に重ねる (開いた手は外側の席に見えたまま. 盤の下に足すと「次の局へ」が画面の外に出た)
   const table = h('div', { class: 'mjt' }, center, sides, m.seats.map(label), bubbles, res ? h('div', { class: 'mjt-result' }, mj4Result(m)) : '');
 

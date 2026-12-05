@@ -345,6 +345,10 @@ def _ev(m, **e):
 
 
 def _step(m, **e):
+    # この手の直前の点・供託・本場・局・残り・ドラの数 (画面は, まだ見せていない手の前の値を出す. 和了・リーチ棒の精算が先に見えないように.
+    # 12/05 ユーザー「点数も和了が発生するより前に更新されてる」)
+    e["before"] = {"points": list(m["points"]), "sticks": m["sticks"], "honba": m["honba"], "round": round_label(m),
+                   "wall": len(m["wall"]), "dora": len(m["dora"])}
     m.setdefault("steps", []).append(e)
 
 

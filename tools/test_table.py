@@ -734,7 +734,7 @@ def app_side():
         app.games.start("mahjong4", cid, {"pens": ["ticket"], "form": "one", "opt": {}, "table": {"length": "tonpu", "cpu": "weak"}})
         assert st["game"]["table"]["seats"][1]["name"] == "CPU 1"
         tickets0 = dict(app.forfeit.rec(st)["tickets"])
-        ends, n, nsteps, nriichi = [], 0, 0, 0
+        ends, n, nsteps, nriichi, nwin = [], 0, 0, 0, 0
         pv = None
         while st.get("game"):
             v = app.games.view(char, st, app.context(char, st, engine.datetime.now()))["current"]["mj4"]
@@ -760,7 +760,19 @@ def app_side():
                     assert s["riichi_at"] is None or s["riichi_at"] < len(s["river"]), s
                 assert old == [list(s["river"]) for s in v["seats"]], (old, v["steps"])
                 nsteps += len(v["steps"])
-            pv = dict(v, seats=[dict(s, river=list(s["river"])) for s in v["seats"]])    # 捨て牌は進行の並びそのものなので写す
+                # 手ごとの直前の値 (before): 最初の手の前 = 前の画面の点・供託. 和了の手の前 + 精算 = いまの点
+                # (画面は見せていない手の前の値を出す. 和了・リーチ棒の精算が先に見えないように. 12/05)
+                if v["steps"]:
+                    b0 = v["steps"][0]["before"]
+                    assert b0["points"] == [s["points"] for s in pv["seats"]] and b0["sticks"] == pv["sticks"], (b0, pv["sticks"])
+                for st_ in v["steps"]:
+                    assert set(st_["before"]) == {"points", "sticks", "honba", "round", "wall", "dora"}, st_
+                ws = [st_ for st_ in v["steps"] if "win" in st_]
+                if ws and v["phase"] == "hand_end" and not v.get("over"):
+                    mv = v["result"]["moved"]
+                    assert [p + d for p, d in zip(ws[0]["before"]["points"], mv)] == [s["points"] for s in v["seats"]], (ws[0], mv)
+                    nwin += 1
+            pv =dict(v, seats=[dict(s, river=list(s["river"])) for s in v["seats"]])    # 捨て牌は進行の並びそのものなので写す
             if v["phase"] == "hand_end":
                 r = app.games.move(cid, {"act": "next"})
             elif v["phase"] == "p_call":
@@ -780,6 +792,7 @@ def app_side():
         got = (tk["mine"] - tickets0["mine"], tk["hers"] - tickets0["hers"])
         assert got == ((1, 0) if ends[0] == "win" else (0, 1)), (ends, got)
         assert nsteps > n, (nsteps, n)
+        print("手ごとの直前の点・供託 (和了 %d 回で精算と突き合わせ): OK" % nwin)
         recs = engine.store.load(engine.store.wpath("game_stats.json"), [])
         assert recs[-1]["gid"] == "mahjong4" and recs[-1]["result"] == ends[0] and recs[-1]["rank"] in (1, 2, 3, 4), recs[-1]
         assert sum(1 for r in recs if r["result"] in ("win", "lose")) == 1, recs           # 決着は 1 試合 1 回だけ (閉じるで二重にならない)

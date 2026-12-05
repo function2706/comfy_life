@@ -75,7 +75,7 @@ def main():
     mj4.run(m, AI)
     mj4.begin_steps(m)
     mj4.player_tsumo(m)
-    assert m["result"]["how"] == "ツモ" and m["steps"][-1] == {"s": 0, "win": "tsumo"}, m["steps"]
+    assert m["result"]["how"] == "ツモ" and bare(m["steps"])[-1] == {"s": 0, "win": "tsumo"}, m["steps"]
     # ダブロン: あなたの 9m に席 1 と席 3 → 打牌, 席 1 のロン, 席 3 のロンの順
     m = mj4.new_match(4, "tonpu", random.Random(1))
     m["dealer"] = m["first"] = 0
@@ -84,11 +84,16 @@ def main():
     mj4.begin_steps(m)
     mj4.player_discard(m, 8)
     mj4.run(m, AI)
-    st = m["steps"]
+    st = bare(m["steps"])
     assert st[-3:] == [{"s": 0, "t": 8, "r": False}, {"s": 1, "win": "ron"}, {"s": 3, "win": "ron"}], st
-    assert view(m)["steps"][-2:] == st[-2:]                      # 画面にもそのまま渡る
+    assert view(m)["steps"][-2:] == m["steps"][-2:]                      # 画面にもそのまま渡る
     print("和了の順 (ツモ・ダブロン): OK")
     print("ALL OK")
+
+
+def bare(steps):
+    """手の記録から, 直前の値 (before. 画面が見せていない手の前の点などを出すため) を除いたもの."""
+    return [{k: v for k, v in e.items() if k != "before"} for e in steps]
 
 
 if __name__ == "__main__":
