@@ -2124,7 +2124,7 @@ function showEntry(e, animate) {
   if (!$('#prompt-drawer').hidden) {
     // 層を直している途中なら, 新しい記録が出ても差し替えない (書き換えが消えないように)
     if (dirtyParts().length && S.pdEntry && S.pdEntry.id !== e.id) $('#pd-src').textContent = `${S.pdEntry ? fmtTime(S.pdEntry.t) + ' ' + S.pdEntry.action_name : ''}（新しい記録が出ました。直している途中なので切り替えていません）`;
-    else if (!S.pdEntry || S.pdEntry.id !== e.id) fillPromptDrawer(e);
+    else if (!S.pdPin && (!S.pdEntry || S.pdEntry.id !== e.id)) fillPromptDrawer(e);      // ギャラリーから開いたものは差し替えない
   }
 }
 
@@ -4928,14 +4928,20 @@ async function renderLog() {
 /* ---------------------------------------------------------------- prompt drawer */
 // 層 (ブロック) ごとに直す. 書き戻せる層 (ref あり) は保存で元の定義へ. 合成後のプロンプトは, 記録の合成結果に
 // 層の差分 (消したタグ・足したタグ) を当てて組み直す (照れ・足元・除外などの後処理を保ったまま)
-async function fillPromptDrawer(e) {
+// opt.pin: ギャラリーから開いた (新しい記録が出ても差し替えない). opt.im: その画像 (seed とプロンプトを元にする)
+async function fillPromptDrawer(e, opt) {
+  opt = opt || {};
   S.pdEntry = e;
+  S.pdPin = !!opt.pin;
+  const im = opt.im;
   const my = (S.pdSeq = (S.pdSeq || 0) + 1);
-  $('#pd-src').textContent = e ? `${fmtTime(e.t)} ${e.action_name}` : '今の状態';
-  $('#pd-seed').value = '';
+  $('#pd-src').textContent = e ? `${fmtTime(im && im.t || e.t)} ${e.action_name}${opt.pin ? '（ギャラリーから）' : ''}` : '今の状態';
+  $('#pd-seed').value = im && im.seed != null ? im.seed : '';
   $('#pd-regen').disabled = !e;
   let r = { pos: e ? e.pos : '', neg: e ? e.neg : '', parts: e ? e.parts : [], cid: null };
   if (e && e.id) { try { r = await api('/api/prompt/blocks?entry=' + encodeURIComponent(e.id)); } catch (err) { toast(err.message, 'err'); } }
+  // 同じ記録でも描き直しで画像ごとにプロンプトが違うことがある: 合成後はその画像のものを元にする (層の差分はそこへ当てる)
+  if (im && im.pos) r = Object.assign({}, r, { pos: im.pos, neg: im.neg || '' });
   if (my === S.pdSeq) setBlocks(r);          // 開き直しが重なったら, あとのものだけ
 }
 function setBlocks(r) {
@@ -5171,6 +5177,7 @@ async function drawGallery() {
 function openLightbox(e, im, opt) {
   const fromChat = !!(opt && opt.chat);         // トークの自撮りから: 舞台に出すとスマホの画面に隠れるので, 出さない
   $('#lb-stage').hidden = fromChat;
+  $('#lb-prompt-edit').hidden = fromChat || !e.id;     // トークの自撮りは, スマホの画面に隠れるので出さない
   $('#lb-delete').hidden = false;
   $('#lb-img').src = imgUrl(im.path);
   $('#lb-open').href = imgUrl(im.path);
@@ -5183,6 +5190,13 @@ Negative: ${im.neg}`;
     showEntry(Object.assign({}, e, { image: im.path }), false);
     setImage(im.path);
     $('#lightbox').close(); $('#gallery-dlg').close();
+  };
+  // 🧩 と同じ層ごとの編集を, この画像の記録で開く (ダイアログの上には出せないので, ギャラリーは閉じる)
+  $('#lb-prompt-edit').onclick = () => {
+    $('#lightbox').close(); $('#gallery-dlg').close();
+    $('#jobs-panel').hidden = true;
+    $('#prompt-drawer').hidden = false;
+    fillPromptDrawer(e, { pin: true, im });
   };
   $('#lb-delete').onclick = async () => {
     if (!confirm('この画像を消しますか？（ファイルも削除され、元に戻せません）')) return;
@@ -5206,7 +5220,7 @@ function openSampleLightbox(o) {
   $('#lb-text').textContent = `${o.icon || '👕'} ${o.name}（サンプル）`;
   $('#lb-meta').textContent = `${((S.boot.outfits || {}).kinds || {})[o.kind] || ''}・大胆さ ${o.bold || 0}`;
   $('#lb-prompt').textContent = `服装: ${o.pos}${o.neg ? '\n\nNegative: ' + o.neg : ''}`;
-  $('#lb-stage').hidden = $('#lb-delete').hidden = true;
+  $('#lb-stage').hidden = $('#lb-delete').hidden = $('#lb-prompt-edit').hidden = true;
   $('#lightbox').showModal();
 }
 
@@ -7329,8 +7343,9 @@ function bind() {
     const d = $('#prompt-drawer');
     d.hidden = !d.hidden;
     if (!d.hidden) fillPromptDrawer(S.current);
+    else S.pdPin = false;
   });
-  $('#pd-close').addEventListener('click', () => { $('#prompt-drawer').hidden = true; });
+  $('#pd-close').addEventListener('click', () => { $('#prompt-drawer').hidden = true; S.pdPin = false; });
   $('#jp-close').addEventListener('click', () => { $('#jobs-panel').hidden = true; });
   $('#jp-cancel-all').addEventListener('click', async () => {
     const r = await api('/api/job/cancel', { all: true });
