@@ -996,6 +996,10 @@ a.btn { color: inherit; }
 @keyframes ring-shake { 0%, 100% { transform: translateX(0); } 5%, 15% { transform: translateX(-3px); } 10%, 20% { transform: translateX(3px); } }
 @media (prefers-reduced-motion: reduce) { .ring-card { animation: none; } }
 .call-ask { gap: 6px; align-items: center; margin-bottom: 6px; }
+/* 通話中の欄を, 外出の地図などの窓の上に出す (窓に欄が無いとき) */
+.call-float { position: fixed; inset: auto auto 12px 50%; transform: translateX(-50%); z-index: 59; margin: 0; border: 0; padding: 0;
+  width: min(560px, calc(100vw - 32px)); max-height: 55vh; overflow: auto; background: transparent; border-radius: 10px; box-shadow: 0 4px 18px rgba(0,0,0,0.35); }
+.call-float .call-panel { margin: 0; }
 /* トップバー: ボタンが増えたので, 少し広い画面からラベルを省き, 札は縮める (ロゴが折り返さないように) */
 .brand { white-space: nowrap; flex: none; }
 .topbar .chip.home, .topbar .chip.weather { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex-shrink: 1; }

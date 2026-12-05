@@ -2658,6 +2658,7 @@ function avatar(face, name, cls) {
 }
 async function drawChat(auto) {
   const dlg = S.chatDlg;
+  if (!dlg) return;                 // スマホの窓をまだ開いていない (家の画面・外出の窓の通話の欄から電話を切った)
   // 裏での描き直し (届いた返信の確認など) は, プルダウンを選んでいる間は待つ (描き直すと開いたプルダウンが閉じる)
   const busyField = () => {
     if (!(auto && dlg && dlg.contains(document.activeElement) && editingForm())) return false;      // プルダウン・時刻・文字の欄 (tools/test_focus_keep.py)
@@ -3092,6 +3093,7 @@ function callBar() {
 }
 function redrawCall() {
   document.querySelectorAll('.call-panel').forEach((el) => { const n = callBar(); if (n) el.replaceWith(n); else el.remove(); });
+  drawCallFloat();
 }
 function callEnded(e) {
   if (!e || NOTIFY.seen.has('callend:' + e.id)) return;
@@ -3321,7 +3323,7 @@ async function faceSync(force) {
   if (force || key !== FACE.key || !c !== !document.querySelector('.face-panel')) { FACE.key = key; redrawFace(); }   // 変わったときだけ描き直す
 }
 // 着信 (A23 段 2. core/ring.py): 鳴っている間は画面の上に出し, 着信音をくり返す. 出る / 出ない. 鳴り終われば不在着信
-const RING = { id: null, left: null, at: 0 };
+const RING = { id: null, left: null, at: 0, box: null };
 // 開いているモーダル (showModal) の順. モーダルの外は押せない (見えていても) ので, 着信の札はいちばん上のモーダルの中に置く (F22)
 const MODALS = [];
 {
@@ -3332,8 +3334,40 @@ const MODALS = [];
     if (i >= 0) MODALS.splice(i, 1);
     MODALS.push(this);
     if (RING.id) drawRing();                     // 鳴っている途中に開いた窓: その中へ移す
-    this.addEventListener('close', () => { if (RING.id) drawRing(); }, { once: true });   // 閉じた: 下の窓 (か画面) へ戻す
+    drawCallFloat();                             // 通話中に開いた窓: 通話の欄を前に出す
+    this.addEventListener('close', () => { if (RING.id) drawRing(); drawCallFloat(); }, { once: true });   // 閉じた: 下の窓 (か画面) へ戻す
   };
+}
+// 通話中の欄を, 開いている窓 (外出の地図・雀荘・持ち物など) の上にも出す. 家の画面とスマホの窓にしか欄が無く,
+// 外出中に出た電話は返し方を選べないまま黙って切れていた (12/05). いちばん上の窓に通話の欄が無いときだけ出す
+const CALLF = { box: null };
+function drawCallFloat() {
+  let box = CALLF.box;
+  const c = (S.view || {}).on_call;
+  const host = c && !PHONE && topModal();
+  const own = host && [...host.querySelectorAll('.call-panel')].some((el) => !(box && box.contains(el)));   // トークの窓: 自分の欄がある
+  const pop = (on) => { try {
+    if (box.popover !== 'manual') box.popover = 'manual';
+    if (box.matches(':popover-open')) box.hidePopover();
+    if (on) box.showPopover();
+  } catch (e) { /* ポップオーバーが無い */ } };
+  if (!host || own) {
+    if (box && !box.hidden) { box.hidden = true; box.replaceChildren(); pop(false); }
+    return;
+  }
+  if (!box) { box = CALLF.box = document.createElement('div'); box.id = 'call-float'; box.className = 'call-float'; box.hidden = true; }
+  const moved = box.parentNode !== host;
+  if (moved) { host.append(box); stickTo(box, host, drawCallFloat); }
+  if (!box.querySelector('.call-panel')) { const n = callBar(); if (n) box.replaceChildren(n); }
+  if (moved || box.hidden) { box.hidden = false; pop(true); }
+}
+// 窓の上に出した箱 (着信・通話中): 窓が中身をまるごと作り直すと (replaceChildren) 一緒に外れるので, すぐ付け直す
+function stickTo(box, host, again) {
+  if (box.stick) box.stick.disconnect();
+  box.stick = null;
+  if (host === document.body) return;
+  box.stick = new MutationObserver(() => { if (box.parentNode !== host && host.open) again(); });
+  box.stick.observe(host, { childList: true });
 }
 function topModal() {
   for (let i = MODALS.length - 1; i >= 0; i--) {
@@ -3344,12 +3378,12 @@ function topModal() {
   return null;
 }
 function drawRing() {
-  let box = document.getElementById('ring-box');
-  if (!box) { box = document.createElement('div'); box.id = 'ring-box'; box.className = 'ring-box'; box.hidden = true; document.body.append(box); }
+  let box = RING.box;
+  if (!box) { box = RING.box = document.createElement('div'); box.id = 'ring-box'; box.className = 'ring-box'; box.hidden = true; document.body.append(box); }
   const r = (S.view || {}).ring;
   const host = (r && !PHONE && topModal()) || document.body;
   const moved = box.parentNode !== host;
-  if (moved) host.append(box);
+  if (moved) { host.append(box); stickTo(box, host, drawRing); }
   const pop = (on) => {            // トークなどの窓 (モーダル) より上に出す: ポップオーバー (使えないブラウザでは, ふつうの固定表示)
     try {
       if (box.popover !== 'manual') box.popover = 'manual';
@@ -3390,7 +3424,7 @@ async function answerRing(how) {
       back: '📞 あとでかけ直すと伝えて、もとの電話に戻った', no: '📞 出なかった' }[how];
     toast(msg, how === 'no' ? 'err' : 'ok');
   } catch (e) { toast(e.message, 'err'); }
-  finally { S.busy = false; drawRing(); await refresh(); if (S.chatDlg && S.chatDlg.open) drawChat(true); }
+  finally { S.busy = false; drawRing(); drawCallFloat(); await refresh(); if (S.chatDlg && S.chatDlg.open) drawChat(true); }
 }
 async function answerAsk(cid, yes) {
   if (S.busy) return;
@@ -3415,6 +3449,7 @@ setInterval(async () => {
     if (!r.call) {
       if (S.view.on_call) {
         S.view.on_call = null;
+        drawCallFloat();
         callEnded(r.ended);
         await refresh();
         if (S.chatDlg && S.chatDlg.open) drawChat(true);
@@ -3422,6 +3457,7 @@ setInterval(async () => {
       return;
     }
     S.view.on_call = r.call;
+    drawCallFloat();
     const nb = r.call.beat, ob = old.beat;
     if ((nb && nb.id) !== (ob && ob.id) || (r.call.log || []).length !== (old.log || []).length || r.call.mins !== old.mins) {
       redrawCall();
@@ -3447,7 +3483,7 @@ async function hangUp() {
   if (S.busy) return;
   S.busy = true;
   try { callEnded(await api('/api/phone/hangup', {})); if (S.view) S.view.on_call = null; } catch (e) { toast(e.message, 'err'); }
-  finally { S.busy = false; await drawChat(); refresh(); }
+  finally { S.busy = false; drawCallFloat(); await drawChat(); refresh(); }
 }
 function chatSendBox(th) {
   const onCall = callBar();

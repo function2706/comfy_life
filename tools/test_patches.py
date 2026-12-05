@@ -151,6 +151,32 @@ def main():
             assert [e["id"] for e in store.load(lp("wl"))] == ["x1", "x2"]
             assert patches.run(now=at) == [], "二度は当てない"
             print("11/29 19:44 のパッチ: OK | 遊びに来ている形に戻す（残り 2 時間 11 分）・解散の記録を外す・出かけている間は待つ・一度だけ")
+        if os.path.exists(real) and "20261205_undo_call_silent_hina" in open(real, encoding="utf-8").read():
+            # 12/05 23:01: 外出中に通話の欄が窓の下に隠れ, 黙って切れたぬえとの電話の罰 (機嫌・好感度・見立て) を戻す. その電話の記録があるワールドだけ
+            for f in os.listdir(PDIR):
+                os.remove(os.path.join(PDIR, f))
+            if os.path.exists(store.dpath("patches.json")):
+                os.remove(store.dpath("patches.json"))
+            shutil.copy(real, os.path.join(PDIR, "patch.py"))
+            for w in (os.listdir(store.dpath("worlds")) if os.path.isdir(store.dpath("worlds")) else []):
+                shutil.rmtree(store.dpath("worlds", w))
+            ct = 1796479292.5596292
+            cp = lambda w: store.dpath("worlds", w, "chats", "hina.json")  # noqa: E731
+            sp = lambda w: store.dpath("worlds", w, "state", "hina.json")  # noqa: E731
+            for w, t in (("ws1", ct), ("ws2", ct + 60)):
+                os.makedirs(os.path.dirname(cp(w)), exist_ok=True)
+                os.makedirs(os.path.dirname(sp(w)), exist_ok=True)
+                store.save(cp(w), {"items": [{"t": t, "who": "sys", "kind": "call", "text": "📞 電話で話した（1分ほど。落ち着いて話してくれた。途中で返事をしなくなり、ぬえから切れた）"}]})
+                store.save(sp(w), {"params": {"mood": 53.4, "affection": 99.95},
+                                   "regard": {"v": 99.71, "sure": 0.883, "day": {"d": "20261205", "+": 0.0, "-": 0.29}}})
+            r = patches.run()
+            assert r and r[0][0] == "20261205_undo_call_silent_hina", r
+            s1 = store.load(sp("ws1"))
+            assert abs(s1["params"]["mood"] - 55.7) < 1e-6 and s1["params"]["affection"] == 100.0, s1
+            assert s1["regard"]["v"] == 100.0 and s1["regard"]["sure"] == 0.9 and s1["regard"]["day"]["-"] == 0.0, s1
+            assert store.load(sp("ws2"))["params"]["mood"] == 53.4, "その電話の記録が無いワールドは触らない"
+            assert patches.run() == [], "二度は当てない"
+            print("12/05 23:01 のパッチ: OK | 機嫌 +2.3・好感度 +0.11（100 で止める）・見立て +0.29 を戻す・その電話のあるワールドだけ・一度だけ")
 
         # ---------------------------------------------------------------- 更新での扱い (本物の git で)
         # 以前は git の出力全体を strip していて, status の 1 行目 " D patches/…" の行頭の空白が消え,
