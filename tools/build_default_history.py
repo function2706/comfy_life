@@ -30,6 +30,7 @@ LISTS = {"actions": "actions.json", "minigames": "minigames.json", "events": "ev
 SOURCES = {k: [("defaults/" + f, _by_id)] for k, f in LISTS.items()}
 SOURCES["phases"] = [("defaults/world.json", lambda w: _by_id((w or {}).get("phases")))]
 SOURCES["prompt"] = [("defaults/settings.json", lambda s: [("prompt", (s or {}).get("prompt") or {})])]
+SOURCES["act_prompts"] = [("defaults/settings.json", lambda s: list(((s or {}).get("act_prompts") or {}).items()))]   # 組み込みの行動 (行動の id ごと)
 
 
 def main():

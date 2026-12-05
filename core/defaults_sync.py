@@ -9,7 +9,8 @@
   開発側で tools/pull_edits.py が選んだものを defaults/ に書く. 手順は docs/WORKFLOW.md の「既定に取り込み」.
 
 対象: ワールドのコマンド・ミニゲーム・出来事・近づき方・パラメータ・時間帯 (world.json の phases),
-服・ポーズの一覧, 共通プロンプト (settings.json の prompt), 性格 (data/personas. キーごと・セリフは場面ごと).
+服・ポーズの一覧, 共通プロンプト (settings.json の prompt), 組み込みの行動のプロンプト (settings.json の act_prompts.
+行動の id ごと. 🧩 で直したもの), 性格 (data/personas. キーごと・セリフは場面ごと).
 対象外: キャラの定義 (外見など. キャラ固有), 設定のほかの欄 (ComfyUI の場所・LLM の鍵など PC ごとのもの),
 world.json のほかの欄 (お金・株の値段など遊んでいる途中の値が混ざる). 消した項目は書き戻さない.
 """
@@ -26,10 +27,10 @@ from . import store
 WORLD_LISTS = {"actions": "actions.json", "minigames": "minigames.json", "events": "events.json",
                "approaches": "approaches.json", "params": "params.json"}
 GLOBAL_LISTS = {"outfits": "outfits.json", "poses": "poses.json"}
-KINDS = list(WORLD_LISTS) + list(GLOBAL_LISTS) + ["phases", "prompt", "personas"]
+KINDS = list(WORLD_LISTS) + list(GLOBAL_LISTS) + ["phases", "prompt", "act_prompts", "personas"]
 LABEL = {"actions": "コマンド", "minigames": "ミニゲーム", "events": "出来事", "approaches": "近づき方",
          "params": "パラメータ", "outfits": "服", "poses": "ポーズ", "phases": "時間帯", "prompt": "共通プロンプト",
-         "personas": "性格"}
+         "act_prompts": "組み込みの行動のプロンプト", "personas": "性格"}
 ABOUT = ("kurashi の「直した既定」の書き出し (設定 → データ). 開発側の Claude Code のセッションに添付して取り込む: "
          "手順は docs/WORKFLOW.md の「既定に取り込み」(tools/pull_edits.py). items は既定と違う項目だけ "
          "(過去の既定のまま残っているものは除いてある). base は書き出したときの既定 (無ければ新しく足した項目).")
@@ -138,6 +139,8 @@ def default_entries(kind):
         return {it["id"]: it for it in (store.load(os.path.join(D, "world.json"), {}) or {}).get("phases") or []}
     if kind == "prompt":
         return {"prompt": (store.load(os.path.join(D, "settings.json"), {}) or {}).get("prompt") or {}}
+    if kind == "act_prompts":
+        return dict((store.load(os.path.join(D, "settings.json"), {}) or {}).get("act_prompts") or {})
     if kind == "personas":
         out = {}
         for f in sorted(glob.glob(os.path.join(D, "personas", "*.json"))):
@@ -250,6 +253,14 @@ def collect():
         if h != store.obj_hash(base) and not in_history("prompt", "prompt", pr):
             items.append({"kind": "prompt", "id": "prompt", "status": "edited", "fields": _changed_fields(pr, base),
                           "value": pr, "base": base})
+    if isinstance(mine.get("act_prompts"), dict):         # 行動の id ごと (データの値が既定の値を丸ごと置き換える)
+        cur = default_entries("act_prompts")
+        for aid, lst in mine["act_prompts"].items():
+            base = cur.get(aid)
+            if store.obj_hash(lst) == store.obj_hash(base if base is not None else []) or in_history("act_prompts", aid, lst):
+                continue                                    # 既定と同じ / 直していない (空) / 過去の既定のまま
+            items.append({"kind": "act_prompts", "id": aid, "status": "edited" if base is not None else "added",
+                          "fields": [], "value": lst, "base": base})
     items += _diff_personas()
     # 複数のワールドで同じ直し → 1 つに (ワールドの名前を並べる)
     merged, seen = [], {}

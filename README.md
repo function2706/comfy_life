@@ -567,7 +567,7 @@ python tools/minigame_lab.py --port 8792 --no-browser
 - 過去の既定のまま（未編集）のものは、最新の既定に置き換えます。手を加えたものは、そのまま残します。
 - 新しく増えた既定のコマンドやゲームは追加します。一度消したものは戻しません。
 - 既定の `actions.json` / `minigames.json` / `events.json` / `approaches.json` / `params.json` / `outfits.json` / `poses.json`、`world.json` の時間帯（`phases`）、`settings.json` の共通プロンプト（`prompt`）を変えたときは、コミット前に `python tools/build_default_history.py` を実行して、過去の版の指紋（`defaults/default_history.json`）を更新してください（性格は記録に入れず、その場で git から取ります）。
-- アプリで直した既定値をリポジトリに戻す（S70）: 実機の 設定 → データ「📤 直した既定を書き出す」（`GET /api/defaults/export`。`core/defaults_sync.export_doc`）で既定と違う項目だけを JSON に → 開発側で `python tools/pull_edits.py <JSON>`（一覧）/ `--show N`（見比べ）/ `--apply 1,3`（`defaults/` に書く）。手順は `docs/WORKFLOW.md` 11 章。テストは `tools/test_pull_edits.py`。
+- アプリで直した既定値をリポジトリに戻す（S70）: 実機の 設定 → データ「📤 直した既定を書き出す」（`GET /api/defaults/export`。`core/defaults_sync.export_doc`）で既定と違う項目だけを JSON に（一覧・時間帯・共通プロンプト・🧩 で直した組み込みの行動のプロンプト `act_prompts`（行動の id ごと）・性格）→ 開発側で `python tools/pull_edits.py <JSON>`（一覧）/ `--show N`（見比べ）/ `--apply 1,3`（`defaults/` に書く）。手順は `docs/WORKFLOW.md` 11 章。テストは `tools/test_pull_edits.py`。
 
 ### 性格プリセット（セリフ集）
 

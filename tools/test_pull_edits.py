@@ -1,6 +1,6 @@
 """直した既定の書き出しと取り込み・既定への追従 (S70. 一時データ・一時の既定. 1 分ほど).
 
-種類 (コマンド・出来事・服・ポーズ・時間帯・共通プロンプト・性格) × 状態 (未編集 / 過去の既定のまま / 直した / 足した / 消した):
+種類 (コマンド・出来事・服・ポーズ・時間帯・共通プロンプト・組み込みの行動のプロンプト・性格) × 状態 (未編集 / 過去の既定のまま / 直した / 足した / 消した):
 1. 書き出し (defaults_sync.collect): 直した・足した項目だけが出る. 過去の既定のまま・未編集・消した項目は出ない. 直した欄が分かる.
 2. 起動し直すと, 過去の既定のままの項目は最新の既定になり (追従), 直した項目は変わらない. 何度起動しても同じ.
 3. 取り込み (pull_edits.apply): 選んだ項目が既定のファイルに入る. ファイルのほかの所の文字は変わらない. 足した項目は並びの近くに入る.
@@ -105,6 +105,10 @@ def main():
 
         st = load(store.dpath("settings.json"))
         st["prompt"] = dict(st.get("prompt") or {}, prefix_pos="masterpiece, EDITED PREFIX")
+        AP = {"_chat": [{"from": {"pos": "selfie, smile", "neg": ""}, "pos": "selfie, peace sign", "neg": "bad hands"}],
+              "_say": [{"from": {"pos": "talking, looking at viewer", "neg": ""}, "pos": "talking, EDITED", "neg": ""}],
+              "_face": []}                            # 直して元に戻したもの (空) は書き出さない
+        st["act_prompts"] = AP
         save(store.dpath("settings.json"), st)
 
         per = load(os.path.join(defs, "personas", "amaenbo.json"))
@@ -127,7 +131,7 @@ def main():
         got = {(e["kind"], e["id"]): e for e in ds.collect()}
         want = {("actions", a_edit["id"]), ("actions", "zz_new_act"), ("events", evs[0]["id"]), ("outfits", o_edit["id"]),
                 ("outfits", "zz_new_outfit"), ("poses", poses[0]["id"]), ("phases", wj["phases"][1]["id"]),
-                ("prompt", "prompt"), ("personas", "amaenbo:lines.%s" % lk[1])}
+                ("prompt", "prompt"), ("act_prompts", "_chat"), ("act_prompts", "_say"), ("personas", "amaenbo:lines.%s" % lk[1])}
         check(set(got) == want, "1. 直した・足したものだけが出る (過去の既定のまま・消した・未編集は出ない) %s"
               % sorted(set(got) ^ want))
         check(got.get(("actions", a_edit["id"]), {}).get("fields") == ["pos"], "1. 直した欄が分かる (コマンドの pos)")
@@ -180,6 +184,9 @@ def main():
         do = {o["id"]: o for o in load(os.path.join(defs, "outfits.json"))}
         check(do[o_edit["id"]]["bold"] == outs[1]["bold"] and "zz_new_outfit" in do, "3. 服の大胆さ・足した服が既定に入る")
         check(load(os.path.join(defs, "settings.json"))["prompt"]["prefix_pos"] == "masterpiece, EDITED PREFIX", "3. 共通プロンプトが既定に入る")
+        dap = load(os.path.join(defs, "settings.json")).get("act_prompts") or {}
+        check(dap.get("_chat") == AP["_chat"] and dap.get("_say") == AP["_say"] and "_face" not in dap,
+              "3. 組み込みの行動のプロンプトが既定に入る (無い欄を足す・ある欄に足す. 空のものは入れない)")
         check(load(os.path.join(defs, "personas", "amaenbo.json"))["lines"][lk[1]] == ["直したセリフ"]
               and load(os.path.join(defs, "personas", "amaenbo.json"))["lines"][lk[0]] == cur_lines[lk[0]], "3. 直したセリフだけが既定に入る")
         check(load(os.path.join(defs, "world.json"))["phases"][1]["pos"].endswith("EDITP"), "3. 時間帯が既定に入る")
@@ -191,6 +198,9 @@ def main():
         check(ds.collect() == [], "3. 取り込んだあと, 書き出しは空 (直したワールドは既定と同じになった)")
         app = engine.App()
         check(next(a for a in app.actions if a["id"] == a_edit["id"])["pos"].endswith("EDITED"), "3. 起動し直しても直した値のまま")
+        from core import promptedit
+        check(promptedit.builtin_override(app, {"id": "_chat", "pos": "selfie, smile", "neg": ""}) == {"pos": "selfie, peace sign", "neg": "bad hands"},
+              "3. 取り込んだ組み込みの行動のプロンプトが, 起動し直しても効く")
         w2 = app.create_world("新しいワールド")
         w2id = w2.get("id") if isinstance(w2, dict) else store.WORLD
         a2 = {a["id"]: a for a in load(store.dpath("worlds", store.WORLD, "actions.json"))}
