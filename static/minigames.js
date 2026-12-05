@@ -434,9 +434,10 @@ function renderMahjong(cur) {
 }
 
 /* 捨て牌: 1 行 6 枚で左詰め. 3 行目は最後まで続ける. hl: 光らせる牌の番号. yoko: リーチの宣言牌の番号 (横にする) */
-function riverEl(tiles, hl, cls, yoko) {
+function riverEl(tiles, hl, cls, yoko, giri) {
   const one = (t, k) => {
-    const el = tileEl(t, { small: true, hl: k === hl, title: k === yoko ? 'リーチ宣言牌' : '' });
+    const g = giri && giri.has(k);                  // ツモ切り (4 人麻雀): 暗く. 手出しは明るいまま
+    const el = tileEl(t, { small: true, hl: k === hl, dim: g, title: (k === yoko ? 'リーチ宣言牌' : '') + (g ? (k === yoko ? '・' : '') + 'ツモ切り' : '') });
     return k === yoko ? h('span', { class: 'yoko' }, el) : el;
   };
   const rows = [tiles.slice(0, 6), tiles.slice(6, 12), tiles.slice(12)];
@@ -463,12 +464,16 @@ function mj4Anim(m) {
   let A = S.mj4A;
   if (!A || A.key !== key) {
     if (A && A.timer) clearTimeout(A.timer);
-    A = S.mj4A = { key, shown: 0, timer: null };
+    A = S.mj4A = { key, shown: 0, timer: null, born: Date.now(), first: true };
   }
   A.shown = Math.min(A.shown, steps.length);      // 間隔を「なし」にして出し切ったあとに, 前のタイマーが 1 つ進めても超えない
   while (A.shown < steps.length && (steps[A.shown].s === 0 || mj4Speed() === 0)) A.shown++;
   if (A.shown < steps.length && !A.timer) {
-    A.timer = setTimeout(() => { A.timer = null; if (S.mj4A === A) { A.shown++; renderGames(); } }, mj4Speed());
+    const prev = A.shown > 0 ? steps[A.shown - 1] : null;
+    let d = mj4Speed() * (prev && prev.r ? 2.2 : 1);              // リーチの宣言のあとは, 気づけるように間を長く
+    if (A.first && S.mj4ClickAt && A.born - S.mj4ClickAt < 3000) d = Math.max(60, d - (A.born - S.mj4ClickAt));   // 返事を待った分は差し引く
+    A.first = false;
+    A.timer = setTimeout(() => { A.timer = null; if (S.mj4A === A) { A.shown++; renderGames(); } }, d);
   }
   const n = m.seats.length;
   const hide = Array(n).fill(0), riichiHide = Array(n).fill(false), meldHide = Array(n).fill(0), untake = new Set();
@@ -486,7 +491,7 @@ function mj4Anim(m) {
   const bubble = Array(n).fill('');
   for (let k = 0; k < A.shown; k++) {
     const st = steps[k];
-    if (st.t != null) bubble[st.s] = '';
+    if (st.t != null) bubble[st.s] = st.r ? 'リーチ' : '';       // リーチは宣言牌と一緒に (その人の次の打牌まで)
     else if (st.call || st.win) bubble[st.s] = MJ4_CALL[st.call || st.win];
   }
   let lastSeat = null, callout = '';
@@ -496,6 +501,7 @@ function mj4Anim(m) {
   if (!steps.length && m.last && m.last.t != null && !m.last.kan) lastSeat = m.last.who;
   const lastShown = A.shown > 0 ? steps[A.shown - 1] : null;
   if (lastShown && lastShown.call && lastShown.s !== 0) callout = `${m.seats[lastShown.s].name} ${MJ4_CALL[lastShown.call]}`;
+  else if (lastShown && lastShown.r && lastShown.s !== 0) callout = `${m.seats[lastShown.s].name} リーチ`;
   return { pending: A.shown < steps.length, hide, riichiHide, meldHide, untake, lastSeat, callout, bubble };
 }
 /* 自動和了・ツモ切り・鳴きなし (見せ終えてから. 同じ場面で二度は送らない) */
@@ -546,11 +552,11 @@ function renderMahjong4(cur) {
   const me = m.seats[0];
   const forbid = m.forbid || [];
   const riichiMode = S.mjRiichi && turn && m.riichi_tiles.length;
-  const act = (body) => gameAct('/api/game/move', body);
+  const act = (body) => { S.mj4ClickAt = Date.now(); return gameAct('/api/game/move', body); };
   const discard = (t) => {
     const riichi = riichiMode;
     S.mjRiichi = false;
-    S.mj4Pend = { key: m.step_id, t };
+    S.mj4Pend = { key: m.step_id, t, giri: t === m.drawn };
     renderGames();
     act({ act: riichi ? 'riichi' : 'discard', tile: t });
   };
@@ -576,16 +582,19 @@ function renderMahjong4(cur) {
     const all = (s.river || []).slice(0, Math.max(0, (s.river || []).length - an.hide[i]));
     if (i === 0 && pend) all.push(pend.t);
     const taken = new Set((s.taken || []).filter((x) => !an.untake.has(`${i}:${x}`)));
-    const shown = [];
+    const giri0 = new Set(s.tsumogiri || []);
+    if (i === 0 && pend && pend.giri) giri0.add(all.length - 1);
+    const shown = [], giri = new Set();
     let yoko = -1;
     const wantYoko = s.riichi_at != null && !an.riichiHide[i];
     all.forEach((t, idx) => {
       if (taken.has(idx)) return;
       if (wantYoko && idx >= s.riichi_at && yoko < 0) yoko = shown.length;      // 宣言牌が鳴かれたら, 次の牌を横に
+      if (giri0.has(idx)) giri.add(shown.length);
       shown.push(t);
     });
     const hl = (i === 0 && pend) ? shown.length - 1 : an.lastSeat === i && all.length && !taken.has(all.length - 1) ? shown.length - 1 : -1;
-    return riverEl(shown, hl, '', yoko);
+    return riverEl(shown, hl, '', yoko, giri);
   };
   // ほかの人の手: 伏せた牌 (和了・聴牌なら開く) と副露. 自分の席の向きで左から右へ (副露は右端)
   const oppHand = (i) => {
@@ -598,12 +607,15 @@ function renderMahjong4(cur) {
   };
   const ROT = { bottom: 0, right: -90, top: 180, left: 90 };
   const sides = m.seats.map((s, i) => h('div', { class: 'mjt-side', style: `transform: rotate(${ROT[s.pos]}deg)` },
+    s.riichi && !an.riichiHide[i] ? h('div', { class: 'mjt-stick', title: 'リーチ棒' }) : '',
     h('div', { class: 'mjt-river' }, river(i)),
     i === 0 ? '' : oppHand(i)));
   const label = (s, i) => h('div', { class: `mjt-lab ${s.pos}` + (s.dealer ? ' dealer' : '') + (m.phase === 'p_turn' && i === 0 ? ' turn' : '') },
     h('div', {}, h('b', { class: 'mjt-wind' }, s.wind), ' ', h('b', {}, s.name)),
-    h('div', { class: 'mjt-pts' }, s.points.toLocaleString(), s.riichi && !an.riichiHide[i] ? h('span', { class: 'riichi-badge' }, 'リーチ') : ''));
-  const bubbles = res ? [] : m.seats.map((s, i) => (an.bubble[i] ? h('div', { class: 'mjt-bubble ' + s.pos }, an.bubble[i]) : ''));     // 結果を出している間は欄に書いてある
+    h('div', { class: 'mjt-pts' }, s.points.toLocaleString(),
+      i === 0 ? '' : h('span', { class: 'mjt-diff ' + (s.points > me.points ? 'up' : s.points < me.points ? 'down' : '') },
+        `（${s.points === me.points ? '±0' : (s.points > me.points ? '+' : '−') + Math.abs(s.points - me.points).toLocaleString()}）`)));     // リーチは川の手前のリーチ棒と吹き出しで
+  const bubbles = res ? [] : m.seats.map((s, i) => (an.bubble[i] ? h('div', { class: 'mjt-bubble ' + s.pos + (an.bubble[i] === 'リーチ' ? ' riichi' : '') }, an.bubble[i]) : ''));     // 結果を出している間は欄に書いてある
   const center = h('div', { class: 'mjt-center' },
     h('div', { class: 'mjt-round' }, m.round),
     h('div', { class: 'mjt-info' }, `残り ${m.wall}` + (m.sticks ? `・供託 ${m.sticks}` : '')),
@@ -659,7 +671,19 @@ function renderMahjong4(cur) {
     mine = [hand.map((t) => handTile(t, false)), drawn != null ? [h('span', { class: 'gap' }), handTile(drawn, true)] : ''];
   }
   const myMelds = melds(0);
-  return h('div', { class: 'board mj mj4' + (m.mode === 'video' ? ' tv-frame' : '') },
+  const onRight = (ev) => {
+    ev.preventDefault();
+    if (S.busy || an.pending || pend) return;
+    if (m.phase === 'p_call') {
+      if ((m.call_opts || {}).ron) { toast('ロンできます（見送るときは「見送り」で）', 'err'); return; }
+      act({ act: 'pass' });
+    } else if (turn && m.drawn != null && !riichiMode) {
+      if (m.can_tsumo) { toast('ツモ和了できます（切るときは牌を押して）', 'err'); return; }
+      if (forbid.includes(mjKind(m.drawn))) return;
+      discard(m.drawn);
+    }
+  };
+  return h('div', { class: 'board mj mj4' + (m.mode === 'video' ? ' tv-frame' : ''), oncontextmenu: onRight },
     boardHead(cur, h('span', { class: 'muted small' }, `${m.length}・${m.mode === 'video' ? 'ゲーム機' : '卓'}` + (m.rules ? `・${m.rules}` : ''))),
     table,
     h('div', { class: 'hand mj4-myhand' }, mine, myMelds.length ? h('span', { class: 'mj4-mymelds' }, myMelds) : ''),
@@ -713,7 +737,8 @@ function mj4Opts() {
     toggle(!!S.mjAutoWin, '自動和了', '和了れるときは聞かずにツモ・ロンする', (v) => { S.mjAutoWin = v; }),
     toggle(!!S.mjNoCall, '鳴きなし', 'ポン・チー・カンを聞かずに見送る（ロンは聞く）', (v) => { S.mjNoCall = v; }),
     toggle(!!S.mjTsumogiri, 'ツモ切り', 'ツモった牌をそのまま切る（和了れるときは止まる）', (v) => { S.mjTsumogiri = v; S.mjRiichi = false; }),
-    speedPick('捨てる間隔'));
+    speedPick('捨てる間隔'),
+    h('span', { class: 'muted small' }, '右クリック: ツモ切り・鳴きの見送り'));
 }
 
 /* ---- 盤面ゲーム */

@@ -1257,7 +1257,8 @@ class Games:
         for i, s in enumerate(seats):
             s.update(points=m["points"][i], wind=MJ4.WIND_JA[(i - m["dealer"]) % n], dealer=i == m["dealer"],
                      riichi=m["riichi"][i], river=m["river"][i], count=len(m["hands"][i]),
-                     riichi_at=(m.get("riichi_at") or [None] * n)[i], melds=melds_of(i), taken=(m.get("taken") or [[]] * n)[i])
+                     riichi_at=(m.get("riichi_at") or [None] * n)[i], melds=melds_of(i), taken=(m.get("taken") or [[]] * n)[i],
+                     tsumogiri=(m.get("tsumogiri") or [[]] * n)[i])
         res = m.get("result")
         opts = m.get("call_opts") if m["phase"] == "p_call" else None
         out = {"phase": m["phase"], "hand": hand, "drawn": drawn, "round": MJ4.round_label(m),

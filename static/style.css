@@ -1286,7 +1286,7 @@ body.phone-only .chat-close { display: none; }
 .board.mj4 .mj4-mymelds { --rw: calc(var(--u) * 1.1); margin-left: calc(var(--u) * .4); }
 .board.mj4 .mj4-mymelds .tile.small, .board.mj4 .mj4-mymelds .tile.back { --tw: var(--rw); }
 /* 名前・風・点・リーチは卓の四隅に (回さない). 対面 = 左上・下家 = 右上・上家 = 左下・あなた = 右下 */
-.mjt-lab { position: absolute; max-width: calc(var(--u) * 4.8); font-size: max(11px, calc(var(--u) * .42)); line-height: 1.35; padding: 2px 6px;
+.mjt-lab { position: absolute; white-space: nowrap; font-size: max(11px, calc(var(--u) * .42)); line-height: 1.35; padding: 2px 6px;
   border-radius: 6px; background: rgba(0, 0, 0, .22); }
 .mjt-lab.top { left: calc(var(--u) * .2); top: calc(var(--u) * .2); }
 .mjt-lab.right { right: calc(var(--u) * .2); top: calc(var(--u) * .2); text-align: right; }
@@ -1308,3 +1308,14 @@ body.phone-only .chat-close { display: none; }
   width: calc(var(--u) * 11.5); max-height: calc(var(--u) * 12.6); overflow-y: auto; box-sizing: border-box; padding: 8px 10px;
   background: rgba(28, 22, 36, .94); border: 1px solid var(--accent2); border-radius: 10px; box-shadow: 0 4px 18px rgba(0, 0, 0, .5); }
 .mjt-result .mj-result { margin: 0; }
+/* ツモ切りは暗く (手出しは明るいまま). リーチ棒は川の手前 (真ん中の欄の辺) に. 点差は名前の欄に */
+.board.mj4 .mjt .river6 .tile.dim { filter: brightness(.62) saturate(.7); }
+.mjt-stick { position: absolute; left: calc(var(--u) * -1.3); top: calc(var(--u) * 3.44); width: calc(var(--u) * 2.6); height: max(5px, calc(var(--u) * .2));
+  border-radius: 99px; background: #f4f1e8; box-shadow: 0 0 0 1px #b9ae93; }
+.mjt-stick::after { content: ''; position: absolute; left: 50%; top: 50%; width: max(4px, calc(var(--u) * .16)); height: max(4px, calc(var(--u) * .16));
+  transform: translate(-50%, -50%); border-radius: 50%; background: #c0303f; }
+.mjt-diff { margin-left: 4px; font-size: .92em; }
+.mjt-diff.up { color: #f08a8a; } .mjt-diff.down { color: #8ac7f0; }
+.mjt-bubble.riichi { color: #fff; background: #c0303f; border-color: #ffd5d5; font-size: 24px; padding: 6px 22px; letter-spacing: 4px;
+  animation: mjt-riichi .5s ease-out; }
+@keyframes mjt-riichi { from { transform: translate(-50%, -50%) scale(1.8); opacity: 0; } to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }

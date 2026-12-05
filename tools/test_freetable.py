@@ -7,7 +7,7 @@
    持ち合わせが足りない・閉店間際は始まらず, ゲーム代も払わない. 二重に始めない. 打っている間は帰る・移動・一人の行動ができない.
    開き直し (App を作り直す) で続きから. 1 試合を最後まで打ち, お金の動き = ゲーム代 + 勝ち負け + トップ賞 (家計簿とも合う)・
    成績の記録が 1 つ・賭けの記録 (レートありだけ). やめる / 店を離れる (presence.back) はラス扱いで 1 回だけ精算.
-   一人の外出の結果の文 (打った回数・打たなかった). 成績の数 (和了率など) が記録と合う.
+   一人の外出の結果の文 (打った回数・打たなかった). 成績の数 (和了率など) が記録と合う. ツモ切りの印 (川の範囲の番号).
 3. 口出し: 嫌う傾きの強い相手は, 行き過ぎた賭けに気づくと機嫌が下がり (口に出すことも), 弱い相手は気にしない.
 見込み: 1〜2 分 (東風戦を 2 試合・App を 3 回作る).
 
@@ -219,6 +219,8 @@ def app_side():
         print("開き直し: OK")
 
         # ---- 最後まで
+        giri_seen = set()
+
         def play():
             n, ended = 0, []
             while True:
@@ -226,6 +228,10 @@ def app_side():
                 if not gv:
                     return n, ended
                 v = gv["mj4"]
+                for st_ in v["seats"]:                  # ツモ切りの印は, その人の川の範囲の番号だけ (重ならない)
+                    tg = st_.get("tsumogiri") or []
+                    assert len(set(tg)) == len(tg) and all(0 <= k < len(st_["river"]) for k in tg), (st_["river"], tg)
+                    giri_seen.update(i for i, _ in enumerate(tg))
                 if v["phase"] == "hand_end":
                     r = app.freetable.move({"act": "next"})
                 elif v["phase"] == "p_call":
@@ -243,6 +249,7 @@ def app_side():
         money1 = ps["money"]
         n, ended = play()
         assert ended == ["closed"], ended
+        assert giri_seen, "ツモ切りの印が一度も付かない"
         recs = app.freetable.data()["games"]
         assert len(recs) == 1, recs
         rec = recs[0]

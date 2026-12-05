@@ -138,7 +138,7 @@ def deal(m, live_wall=70, rnd=random):
     m.update({"hand_no": m["hand_no"] + 1, "wall": live[13 * n:13 * n + live_wall], "rinshan": dead[0:4],
               "dora_pool": [dead[4], dead[6], dead[8], dead[10], dead[12]], "ura_pool": [dead[5], dead[7], dead[9], dead[11], dead[13]],
               "dora": [dead[4]], "ura": [dead[5]], "kans": [], "dora_pending": 0, "rinshan_draw": False,
-              "hands": hands, "drawn": [None] * n, "melds": [[] for _ in range(n)], "river": [[] for _ in range(n)],
+              "hands": hands, "drawn": [None] * n, "melds": [[] for _ in range(n)], "river": [[] for _ in range(n)], "tsumogiri": [[] for _ in range(n)],
               "taken": [[] for _ in range(n)], "riichi": [False] * n, "riichi_at": [None] * n, "ippatsu": [False] * n,
               "double": [False] * n, "fresh": [True] * n, "calls_made": False, "riichi_pay": None, "pao": {},
               "turn": m["dealer"], "phase": "draw", "last": None, "result": None, "can_tsumo": False, "riichi_tiles": [],
@@ -364,10 +364,13 @@ def _reveal_dora(m):
 def _discard(m, seat, t, riichi=False):
     if m["riichi"][seat]:
         m["ippatsu"][seat] = False                 # 一発は宣言の次の自分の打牌まで
+    giri = m["drawn"][seat] is not None and t == m["drawn"][seat]      # ツモ切り (手出しと見分ける. 画面は暗く出す)
     m["hands"][seat].remove(t)
     m["hands"][seat].sort(key=MJ.sort_key)
     m["drawn"][seat] = None
     m["river"][seat].append(t)
+    if giri:
+        m.setdefault("tsumogiri", [[] for _ in range(m["n"])])[seat].append(len(m["river"][seat]) - 1)
     m["last"] = {"who": seat, "t": t}
     m["forbid"] = []
     m["rinshan_draw"] = False
