@@ -201,6 +201,8 @@ class Presence:
             out["solo"] = {"kind": sl["kind"], "skill": sl.get("skill"), "label": doing, "icon": k.get("icon", "")}
             if stop:
                 out["solo"]["stop"] = stop
+            if sl["kind"] == "cook" and sl.get("keep"):
+                out["solo"]["keep"] = True            # 作るだけ (A87): 待ちの文を「作り置きにします」に
             if sl.get("door"):
                 out["door"] = sl["door"]                      # 相手の家を訪ねて, 留守・出てこない・断られた (玄関先. 残件 F17)
             if sl.get("shop_done"):

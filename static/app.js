@@ -669,7 +669,8 @@ function renderSoloTab() {
   const soloNow = pres.mode === 'busy' && (!v.task_active || pres.solo) ? h('div', { class: 'solo-now' },
     h('span', {}, pres.solo ? `${pres.solo.icon} ${pres.solo.label}…` : '🖥 作業中…'),
     h('span', { class: 'muted small' }, pres.solo && pres.solo.kind === 'cook'
-      ? (pres.solo.stop === '料理をやめる' ? '出来上がったら食べます（途中でやめると、作りかけは食べられません）' : '食べ終えたら戻ります')
+      ? (pres.solo.keep ? '出来上がったら、食べずに全部を作り置きにします（途中でやめると、作りかけは残りません）'
+        : pres.solo.stop === '料理をやめる' ? '出来上がったら食べます（途中でやめると、作りかけは食べられません）' : '食べ終えたら戻ります')
       : '終えると、過ごした時間で結果が出ます'),
     h('button', { class: 'btn primary small', disabled: S.busy, onclick: comeBack }, pres.solo ? pres.solo.stop || `${pres.solo.label.replace(/中$/, '')}を終える` : '作業を終える')) : null;
   const taskNow = v.task_active ? h('div', { class: 'solo-now' },
@@ -1099,7 +1100,7 @@ function openMeal() {
           h('span', { class: 'muted small' }, '食べ方：'),
           chip(!F.keep, '作って食べる', () => { F.keep = false; }), chip(!!F.keep, '作るだけ（食べない）', () => { F.keep = true; })),
         shown.length ? shown.map(dishRow) : h('p', { class: 'muted small' }, F.can ? 'いまの食材で作れる献立はありません。' : '該当する献立はありません。'),
-        h('p', { class: 'hint' }, '献立ごとに要る食材を 1 回分ずつ使います（「〜のどれか」は持っているものから）。✗ は足りない食材で、「足りない物をリストへ」で買うものリストに入れられます。作り始めると料理中になり、出来上がったら食べます（「目安」はレシピの時間、「〇分ほど」はあなたの見込み。実際には前後し、腕前が低い・初めてのうちは手間取ってのびやすく、慣れるほどぶれが小さくなります）。始めてすぐにやめれば食材はしまえますが、途中でやめると作りかけは食べられません。献立によっては、ガスコンロ・炊飯器・オーブントースターが要ります（家電量販店で買えます。✗ で出ます）。')) : '',
+        h('p', { class: 'hint' }, '献立ごとに要る食材を 1 回分ずつ使います（「〜のどれか」は持っているものから）。✗ は足りない食材で、「足りない物をリストへ」で買うものリストに入れられます。作り始めると料理中になり、出来上がったら食べます（「作るだけ」なら食べずに全部を作り置きにします。「目安」はレシピの時間、「〇分ほど」はあなたの見込み。実際には前後し、腕前が低い・初めてのうちは手間取ってのびやすく、慣れるほどぶれが小さくなります）。始めてすぐにやめれば食材はしまえますが、途中でやめると作りかけは食べられません。献立によっては、ガスコンロ・炊飯器・オーブントースターが要ります（家電量販店で買えます。✗ で出ます）。')) : '',
       M.home && (M.stock || []).length ? h('div', { class: 'pgroup' }, h('h4', {}, '作り置き'),
         M.stock.map((x) => row(`${x.name}${x.n ? ` ×${x.n}` : ''}${x.bag ? `（カバンにお弁当 ×${x.bag}）` : ''}`, x.word,
           h('span', { class: 'row', style: 'gap:4px;flex-wrap:wrap' },

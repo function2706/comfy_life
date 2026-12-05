@@ -92,6 +92,7 @@ def main():
         assert next(x for x in B.dishes() if x["id"] == "tkg")["mins"] == []
         t0 = time.time()
         start("curry", t0, n=3)
+        assert "keep" not in P.view(t0 + 60)["solo"], "作って食べるなら, 待ちの文は今まで通り"
         sl = S.cooking()
         assert "3回分" in sl["label"] and len(sl["more"]) == 2 and not I.count("potato"), (sl, I.ps()["items"])
         n_meals = len(b["meals"])
@@ -133,6 +134,7 @@ def main():
             sl = S.cooking()
             assert sl["keep"] and sl["eat"] == 0 and "作り置き" in sl["label"] and not I.count("potato"), sl
             assert ("%d回分" % n in sl["label"]) == (n > 1), sl["label"]
+            assert P.view(t0 + 60)["solo"].get("keep") is True, "画面の待ちの文を「作り置きにします」に"
             assert S.cook_tick(t0 + sl["need"] * 60 - 30) is None, "出来上がる前は何も起きない"
             r = S.cook_tick(t0 + sl["need"] * 60 + 5)
             assert r and r.get("ended") and not S.cooking(), ("食べる時間は無い", r)
