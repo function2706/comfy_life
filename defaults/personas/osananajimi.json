@@ -5481,6 +5481,33 @@
   "money.gamble": [
    "また賭け麻雀？ 熱くなると止まらないの、昔から知ってるんだからね",
    "負けを取り返すまでやめないつもりでしょ。それ、いちばん危ないやつだよ"
+  ],
+  "chat.react_un_good": [
+   "📱『そっか。ちゃんと答えてくれてありがと』"
+  ],
+  "chat.react_un_neutral": [
+   "📱『ん、そっか』"
+  ],
+  "chat.react_un_bad": [
+   "📱『……ほんとに？ いま適当に返したでしょ』"
+  ],
+  "chat.react_uun_good": [
+   "📱『そっか。正直に言ってくれてありがと』"
+  ],
+  "chat.react_uun_neutral": [
+   "📱『そうなんだ』"
+  ],
+  "chat.react_uun_bad": [
+   "📱『……そっか。そっけないね』"
+  ],
+  "fight.late_sorry": [
+   "ごめん、遅れた。待ったでしょ"
+  ],
+  "fight.late_forgiven": [
+   "……ありがと。次は気をつける"
+  ],
+  "fight.late_not_forgiven": [
+   "……だよね。待たせたの{fp}だし。ごめん"
   ]
  }
 }

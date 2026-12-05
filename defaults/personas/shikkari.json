@@ -5125,6 +5125,33 @@
   "money.gamble": [
    "……また賭け麻雀か？ 遊ぶなとは言わないが、回数が多すぎる",
    "負けた額、ちゃんと分かってるのか？ そういうのは、見ないふりをすると増えるぞ"
+  ],
+  "chat.react_un_good": [
+   "📱『そうか。答えてくれてありがとう』"
+  ],
+  "chat.react_un_neutral": [
+   "📱『そうか』"
+  ],
+  "chat.react_un_bad": [
+   "📱『……本当か？ 適当に返していないか』"
+  ],
+  "chat.react_uun_good": [
+   "📱『そうか。正直に言ってくれて助かる』"
+  ],
+  "chat.react_uun_neutral": [
+   "📱『そうか』"
+  ],
+  "chat.react_uun_bad": [
+   "📱『……そうか。素っ気ないな』"
+  ],
+  "fight.late_sorry": [
+   "遅れてすまない。待たせてしまった"
+  ],
+  "fight.late_forgiven": [
+   "……ありがとう。次は気をつける"
+  ],
+  "fight.late_not_forgiven": [
+   "……そうだよね。待たせたのは{fp}だ。すまない"
   ]
  }
 }

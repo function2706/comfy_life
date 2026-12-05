@@ -5187,6 +5187,33 @@
   "money.gamble": [
    "また賭けてきたのか。遊び方は任せるが、負けを追いかけるのは感心しない",
    "続けて行っているだろう。一度、間を空けたほうがいい"
+  ],
+  "chat.react_un_good": [
+   "📱『そうか。答えてくれてありがとう』"
+  ],
+  "chat.react_un_neutral": [
+   "📱『そうか』"
+  ],
+  "chat.react_un_bad": [
+   "📱『……本当か？ 適当に返していないか』"
+  ],
+  "chat.react_uun_good": [
+   "📱『そうか。正直に言ってくれて助かる』"
+  ],
+  "chat.react_uun_neutral": [
+   "📱『そうか』"
+  ],
+  "chat.react_uun_bad": [
+   "📱『……そうか。ずいぶん短いな』"
+  ],
+  "fight.late_sorry": [
+   "遅れてすまない。待たせた"
+  ],
+  "fight.late_forgiven": [
+   "……ありがとう。次は待たせない"
+  ],
+  "fight.late_not_forgiven": [
+   "……そうだな。待たせたのは{fp}だ。すまない"
   ]
  }
 }

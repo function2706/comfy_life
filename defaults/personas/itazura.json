@@ -5635,6 +5635,33 @@
   "money.gamble": [
    "また雀荘？ からかいたいところだけど、負けが込んでるのは笑えないよ",
    "賭けるのはほどほどにしなよ。本気で言ってるからね"
+  ],
+  "chat.react_un_good": [
+   "📱『ふーん、そっか。ちゃんと答えてくれたね』"
+  ],
+  "chat.react_un_neutral": [
+   "📱『ふーん』"
+  ],
+  "chat.react_un_bad": [
+   "📱『……ほんとに？ いま適当に返したでしょ』"
+  ],
+  "chat.react_uun_good": [
+   "📱『そっか。正直なとこ、いいと思う』"
+  ],
+  "chat.react_uun_neutral": [
+   "📱『ふーん、そうなんだ』"
+  ],
+  "chat.react_uun_bad": [
+   "📱『……そっか。ずいぶん短いね』"
+  ],
+  "fight.late_sorry": [
+   "ごめん、遅れた。……これは本当にごめん"
+  ],
+  "fight.late_forgiven": [
+   "……やさしいね。ありがと"
+  ],
+  "fight.late_not_forgiven": [
+   "……そっか。そうだよね。ごめん"
   ]
  }
 }

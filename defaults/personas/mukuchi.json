@@ -5186,6 +5186,33 @@
   "money.gamble": [
    "……また、賭けてきた？ ……あまり、好きじゃない",
    "……負けてる。……もう、やめたら"
+  ],
+  "chat.react_un_good": [
+   "📱『……そう。……ありがと』"
+  ],
+  "chat.react_un_neutral": [
+   "📱『……そう』"
+  ],
+  "chat.react_un_bad": [
+   "📱『……ほんとに？』"
+  ],
+  "chat.react_uun_good": [
+   "📱『……そう。……正直で、いい』"
+  ],
+  "chat.react_uun_neutral": [
+   "📱『……そう』"
+  ],
+  "chat.react_uun_bad": [
+   "📱『……そう。……短い』"
+  ],
+  "fight.late_sorry": [
+   "……遅れて、ごめん"
+  ],
+  "fight.late_forgiven": [
+   "……ありがと"
+  ],
+  "fight.late_not_forgiven": [
+   "……うん。……ごめん"
   ]
  }
 }

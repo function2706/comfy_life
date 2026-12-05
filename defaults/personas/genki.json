@@ -5190,6 +5190,33 @@
   "money.gamble": [
    "また賭けて麻雀してきたの！？ 遊ぶなら賭けないでやろうよ",
    "負けてばっかりじゃん！ そのお金でおいしいもの食べに行けたのに"
+  ],
+  "chat.react_un_good": [
+   "📱『そっか！ 答えてくれてありがと！』"
+  ],
+  "chat.react_un_neutral": [
+   "📱『そっか』"
+  ],
+  "chat.react_un_bad": [
+   "📱『……ほんとに？ なんか適当じゃない？』"
+  ],
+  "chat.react_uun_good": [
+   "📱『そっか、正直に言ってくれてありがと！』"
+  ],
+  "chat.react_uun_neutral": [
+   "📱『そうなんだ』"
+  ],
+  "chat.react_uun_bad": [
+   "📱『……そっか。あっさりだね』"
+  ],
+  "fight.late_sorry": [
+   "ごめん、遅れちゃった！ 待ったよね"
+  ],
+  "fight.late_forgiven": [
+   "ほんと？ よかったー、ありがと！"
+  ],
+  "fight.late_not_forgiven": [
+   "……そっか。待たせちゃったもんね。ごめん"
   ]
  }
 }

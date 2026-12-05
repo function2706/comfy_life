@@ -5186,6 +5186,33 @@
   "money.gamble": [
    "今週、賭けて打った回数と収支を出して。数字で見れば、続けるべきかすぐ分かるはず",
    "娯楽費の範囲を超えているわ。上限を決めて、それを守って"
+  ],
+  "chat.react_un_good": [
+   "📱『そう。答えてくれてありがとう』"
+  ],
+  "chat.react_un_neutral": [
+   "📱『そう』"
+  ],
+  "chat.react_un_bad": [
+   "📱『……本当に？ 確かめずに返したように見えるけど』"
+  ],
+  "chat.react_uun_good": [
+   "📱『そう。はっきりしていて助かるわ』"
+  ],
+  "chat.react_uun_neutral": [
+   "📱『そうなのね』"
+  ],
+  "chat.react_uun_bad": [
+   "📱『……そう。それだけなのね』"
+  ],
+  "fight.late_sorry": [
+   "遅れてごめんなさい。見込みが甘かったわ"
+  ],
+  "fight.late_forgiven": [
+   "……ありがとう。次は余裕を持って出るわ"
+  ],
+  "fight.late_not_forgiven": [
+   "……そうね。遅れたのは{fp}だもの"
   ]
  }
 }

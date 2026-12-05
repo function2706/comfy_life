@@ -5478,6 +5478,33 @@
   "money.gamble": [
    "また賭け麻雀？ 遊びならいいけど、お金がかかってるなら話は別よ",
    "負けた分、ちゃんと数えてる？ 一度紙に書き出してみなさい"
+  ],
+  "chat.react_un_good": [
+   "📱『そう。ちゃんと答えてくれてありがと』"
+  ],
+  "chat.react_un_neutral": [
+   "📱『そう』"
+  ],
+  "chat.react_un_bad": [
+   "📱『……ほんとに？ 適当に返してない？』"
+  ],
+  "chat.react_uun_good": [
+   "📱『そう。正直でよろしい』"
+  ],
+  "chat.react_uun_neutral": [
+   "📱『そうなのね』"
+  ],
+  "chat.react_uun_bad": [
+   "📱『……そう。ずいぶんあっさりね』"
+  ],
+  "fight.late_sorry": [
+   "ごめんなさい、遅くなったわ。待たせたわね"
+  ],
+  "fight.late_forgiven": [
+   "……ありがと。次は早めに出るわ"
+  ],
+  "fight.late_not_forgiven": [
+   "……そうよね。言い訳はしないわ"
   ]
  }
 }

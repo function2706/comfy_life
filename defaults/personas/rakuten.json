@@ -5133,6 +5133,33 @@
   "money.gamble": [
    "また賭けてきたの？ {fp}もたいていのことは気にしないけど、これはちょっと続きすぎ",
    "負けた分、笑い話にできるうちにやめときなよ"
+  ],
+  "chat.react_un_good": [
+   "📱『そっか！ 答えてくれてありがと』"
+  ],
+  "chat.react_un_neutral": [
+   "📱『そっか』"
+  ],
+  "chat.react_un_bad": [
+   "📱『……ほんとに？ なんか適当じゃない？』"
+  ],
+  "chat.react_uun_good": [
+   "📱『そっか。正直でいいね』"
+  ],
+  "chat.react_uun_neutral": [
+   "📱『そうなんだ』"
+  ],
+  "chat.react_uun_bad": [
+   "📱『……そっか。あっさりだなぁ』"
+  ],
+  "fight.late_sorry": [
+   "ごめん、遅れちゃった。待たせたね"
+  ],
+  "fight.late_forgiven": [
+   "……ありがと！ 次は早めに出る"
+  ],
+  "fight.late_not_forgiven": [
+   "……だよね。待たせたのは{fp}だもん。ごめん"
   ]
  }
 }

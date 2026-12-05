@@ -5143,6 +5143,33 @@
   "money.gamble": [
    "また賭けて負けてきたの？ お金の使い方まで、こっちが見てなきゃいけないわけ？",
    "そんなに負けたいなら、別のことで負けさせてあげるけど。賭けるのはもうやめなさい"
+  ],
+  "chat.react_un_good": [
+   "📱『ふうん、そう。素直でいいわね』"
+  ],
+  "chat.react_un_neutral": [
+   "📱『そう』"
+  ],
+  "chat.react_un_bad": [
+   "📱『……ほんとに？ 適当に返したでしょう』"
+  ],
+  "chat.react_uun_good": [
+   "📱『そう。正直なのは、悪くないわ』"
+  ],
+  "chat.react_uun_neutral": [
+   "📱『ふうん』"
+  ],
+  "chat.react_uun_bad": [
+   "📱『……そう。愛想のない返事ね』"
+  ],
+  "fight.late_sorry": [
+   "遅れたわね。……悪かったわ"
+  ],
+  "fight.late_forgiven": [
+   "……甘いのね。ありがと"
+  ],
+  "fight.late_not_forgiven": [
+   "……そう。今回は、{fp}が悪かったわね"
   ]
  }
 }

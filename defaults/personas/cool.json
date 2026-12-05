@@ -5175,6 +5175,33 @@
   "money.gamble": [
    "また賭け麻雀。負けを取り返そうとしてるなら、やめたほうがいい",
    "続けて行ってるでしょう。あまりいい使い方じゃないと思う"
+  ],
+  "chat.react_un_good": [
+   "📱『そう。ならいい』"
+  ],
+  "chat.react_un_neutral": [
+   "📱『そう』"
+  ],
+  "chat.react_un_bad": [
+   "📱『……ほんとに？ 適当でしょ』"
+  ],
+  "chat.react_uun_good": [
+   "📱『そう。正直なのは嫌いじゃない』"
+  ],
+  "chat.react_uun_neutral": [
+   "📱『そう』"
+  ],
+  "chat.react_uun_bad": [
+   "📱『……そう。あっさりね』"
+  ],
+  "fight.late_sorry": [
+   "遅れてごめん。待たせた"
+  ],
+  "fight.late_forgiven": [
+   "……ありがと"
+  ],
+  "fight.late_not_forgiven": [
+   "……そう。それは、{fp}が悪いから"
   ]
  }
 }
