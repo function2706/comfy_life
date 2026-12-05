@@ -7,6 +7,8 @@
 - 行動パターン: 自炊の枠は作り置きを先に (食材を使わない)・お弁当の枠は出先ならカバンから, 無ければ食べない
 - 相手に出す: 時間はかからない. 2 つ以上なら二人で食べ, 1 つなら相手のぶんだけ. 受け止めは作ったご飯と同じ形
 - 同居相手: 留守の食事どきに作り置きを食べることがある (食事どきごとに一度だけ). 一緒になったら言うか黙っているか
+- 作るだけ (A87): 食べずに n 回分すべてを作り置き. お腹・栄養・食事の記録は動かず, 作り慣れ・スキル・洗い物は今と同じ.
+  向かない献立はできない. すぐやめれば食材は戻り, 終わり近くなら全部を作り置き. 途中で閉じて開き直しても出来上がる
 - 閉じて開き直す: 作り置きは残る. 出来上がりを二度見ても増えない
 - 台所の家電: 献立ごとに要る (炊飯器・オーブントースター・ガスコンロ)・無ければ作れず買う品に出る・相手の家では確かめない.
   新しいセーブも以前のセーブも揃っている (一度だけ配る. 故障は tools/test_spoil.py). 一台だけ買う. 冷蔵庫が無いと作り置きは
@@ -47,10 +49,10 @@ def main():
             for slot in next(d for d in body_mod.DISHES if d[0] == did)[2]:
                 I.add(slot[0] if isinstance(slot, tuple) else slot, n)
 
-        def start(did, now, n=1):
+        def start(did, now, n=1, eat=True):
             for _ in range(20):
                 st.pop("ask_out", None)
-                r = B.cook(did, now, n=n)
+                r = B.cook(did, now, n=n, eat=eat)
                 if r.get("started"):
                     return r
                 assert r.get("refused"), r
@@ -117,6 +119,60 @@ def main():
         res = S.finish(P.back(t0 + sl["need"] * 60 * 0.9))
         assert res["ate"] and "作り置き" in res["text"] and b["stock"][0]["n"] == 1, res
         print("やめる: OK")
+
+        # ---- 1b. 作るだけ (A87): 食べずに n 回分すべてを作り置きに. お腹・栄養・食事の記録は動かない
+        reset()
+        fill("tkg", 1)
+        raises(lambda: B.cook("tkg", t0, n=1, eat=False), "向きません")
+        for n in (1, 3):
+            reset()
+            fill("curry", n)
+            sat, nut, n_meals = b["satiety"], dict(b["nutri"]), len(b["meals"])
+            made, sk, dish0 = b["cooked"].get("curry", 0), L.skill("cook"), app.home.rec()["dishes"]
+            start("curry", t0, n=n, eat=False)
+            sl = S.cooking()
+            assert sl["keep"] and sl["eat"] == 0 and "作り置き" in sl["label"] and not I.count("potato"), sl
+            assert ("%d回分" % n in sl["label"]) == (n > 1), sl["label"]
+            assert S.cook_tick(t0 + sl["need"] * 60 - 30) is None, "出来上がる前は何も起きない"
+            r = S.cook_tick(t0 + sl["need"] * 60 + 5)
+            assert r and r.get("ended") and not S.cooking(), ("食べる時間は無い", r)
+            assert "%d回分を作り置きにした" % n in r["text"] and "カレーライスを作った" not in r["text"], r["text"]
+            assert len(b["stock"]) == 1 and b["stock"][0]["n"] == n and b["stock"][0]["did"] == "curry", b["stock"]
+            assert b["stock"][0]["used"] and b["stock"][0]["t"] == sl["t"] + sl["need"] * 60, b["stock"]
+            assert b["satiety"] == sat and b["nutri"] == nut and len(b["meals"]) == n_meals, "食べていない"
+            assert b["cooked"]["curry"] == made + 1 and L.skill("cook") > sk and app.home.rec()["dishes"] > dish0, "作るのは今と同じ"
+            log = S.mylog()[-1]
+            assert log["kind"] == "cook" and "作り置き" in log["text"], log
+            S.cook_tick(t0 + sl["need"] * 60 + 600)
+            assert b["stock"][0]["n"] == n, "出来上がりを二度見ても増えない"
+        # 始めてすぐやめれば, 全部の食材が戻る / 終わり近くでやめれば, 食べずに全部を作り置き
+        reset()
+        fill("curry", 2)
+        start("curry", t0, n=2, eat=False)
+        P.rec()["since"] = t0
+        res = S.finish(P.back(t0 + 120))
+        assert "しまった" in res["text"] and I.count("carrot") == 2 and not b["stock"], (res, I.ps()["items"])
+        n_meals = len(b["meals"])
+        start("curry", t0, n=2, eat=False)
+        sl = S.cooking()
+        res = S.finish(P.back(t0 + sl["need"] * 60 * 0.9))
+        assert not res["ate"] and "2回分を作り置きにした" in res["text"] and "早めに" in res["text"], res
+        assert b["stock"][0]["n"] == 2 and len(b["meals"]) == n_meals, b["stock"]
+        # 画面の口 (/api/meal の eat: false) から. 途中で閉じて開き直しても, 出来上がりで作り置きに
+        reset()
+        fill("curry", 2)
+        for _ in range(20):
+            st.pop("ask_out", None)
+            r = B.eat("cook", "curry", t0, n=2, eat=False)
+            if r.get("started"):
+                break
+        sl = S.cooking()
+        assert sl and sl["keep"], sl
+        app2 = engine.App()
+        r = app2.solo.cook_tick(t0 + sl["need"] * 60 + 5)
+        b2 = app2.body.rec()
+        assert r and r.get("ended") and len(b2["stock"]) == 1 and b2["stock"][0]["n"] == 2 and len(b2["meals"]) == len(b["meals"]), (r, b2["stock"])
+        print("作るだけ: OK |", r["text"])
 
         # ---- 2. あとで食べる
         reset()

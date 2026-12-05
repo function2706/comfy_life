@@ -253,7 +253,7 @@ def route(method, path, q, body):
                 return a.body.medicine()
         if path == "/api/meal":
             with a.lock:
-                return {"meal": a.body.eat(b["how"], b["id"], n=b.get("n") or 1)}
+                return {"meal": a.body.eat(b["how"], b["id"], n=b.get("n") or 1, eat=b.get("eat", True) is not False)}
         if path == "/api/stock":                  # 作り置き (S77): op = bag (お弁当にしてカバンへ) / unbag (カバンから出す) / drop (捨てる)
             with a.lock:
                 op = b.get("op")

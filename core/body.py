@@ -745,9 +745,10 @@ class Body:
         self.app.solo.note("health", "お腹を壊した（%s）" % HEALTH_WORD[int(hl["level"])], t)
         return r
 
-    def cook(self, did, now=None, n=1):
+    def cook(self, did, now=None, n=1, eat=True):
         """自炊を始める (S74: 献立ごとの時間がかかる. 出来上がったら食べる = solo.cook_tick). 持ち物の食材を使う. 家でだけ.
-        休んでいる途中なら, 休むは先に終える. n: まとめて作る回数 (S77. 1 回分を食べ, 残りは作り置き)."""
+        休んでいる途中なら, 休むは先に終える. n: まとめて作る回数 (S77. 1 回分を食べ, 残りは作り置き).
+        eat=False: 作るだけ (A87. 食べずに n 回分すべてを作り置きに. 作り置きに向かない献立はできない)."""
         app = self.app
         now = now or time.time()
         d = next((x for x in DISHES if x[0] == did), None)
@@ -761,12 +762,12 @@ class Body:
         n = int(n or 1)
         if n < 1 or n > STOCK_MAX:
             raise ValueError("まとめて作れるのは%d回分までです" % STOCK_MAX)
-        if n > 1 and did in NO_STOCK:
+        if (n > 1 or not eat) and did in NO_STOCK:
             raise ValueError("%sは作り置きに向きません" % d[1])
         can = self.can_make(did, n=n)
         if not can["ok"]:
             raise ValueError("%sは作れません（%s）" % (d[1], can["why"]))
-        return app.solo.cook_start(did, now=now, n=n)
+        return app.solo.cook_start(did, now=now, n=n, eat=bool(eat))
 
     def at_home(self, now=None):
         app = self.app
@@ -844,9 +845,9 @@ class Body:
         app.solo.note("meal", r["text"], now, id="e%d" % int(now * 1000), icon="🍱", name="食べる")
         return r
 
-    def eat(self, how, mid, now=None, n=1):
+    def eat(self, how, mid, now=None, n=1, eat=True):
         if how == "cook":
-            return self.cook(mid, now, n=n)
+            return self.cook(mid, now, n=n, eat=eat)
         if how == "item":
             return self.eat_item(mid, now)
         if how == "stock":                    # 作り置き・カバンのお弁当 (S77)
@@ -1122,13 +1123,14 @@ class Body:
             easy = soon or easy
         return max(easy, key=lambda d: (sum((100 - n[k]) * w for k, w in d["nut"].items()), d["familiar"], -d["gap"]))
 
-    def cook_at(self, did, t, used=None, q_mult=1.0, note="", dirty=True, lots=None, fresh_only=False):
+    def cook_at(self, did, t, used=None, q_mult=1.0, note="", dirty=True, lots=None, fresh_only=False, eat=True):
         """自炊して食べる (行動パターンからも. 家にいる扱い. 在席の確かめはしない).
         出来ばえは腕前 (_skill_for: スキル・作り慣れ・初めて) と難しさの差: 届かないほど崩れやすく, 栄養とお腹の入り方が落ちる.
         失敗しても食べられる. 作った回数を数える (作り慣れ).
         used: 料理を始めたときに取り出した食材 (S74. 無ければ, ここで取り出す). q_mult: 早めに切り上げた (出来ばえが少し落ちる).
         dirty: 洗い物を増やす (相手に作ったときは, 「ご飯を作る」の home_dirty で. S55).
-        返す値に出来ばえ (q) と失敗 (fail) も入れる (相手の味の手ごたえに使う)."""
+        返す値に出来ばえ (q) と失敗 (fail) も入れる (相手の味の手ごたえに使う).
+        eat=False: 作るだけ (A87. 作り置きにする). 食べないので, お腹・栄養・食事の記録・傷みで壊すお腹は動かさない."""
         d = next(x for x in DISHES if x[0] == did)
         b = self.rec()
         first = not self._cooked(did)
@@ -1140,9 +1142,7 @@ class Body:
         prof = _nut_of(used)
         q, fail = quality(eff, d[3])
         q *= q_mult
-        qe, part, spoil_notes, sick = self.spoil(lots, q)      # 傷んだ食材を使った (S83)
         bad = bool(self.app.items.lot_bad(lots or [])[1])
-        nutri = {k: 13.0 * w * qe * (0.8 if fail else 1.0) * part for k, w in prof.items()}
         self.app.life.train("cook", 0.6 * (1.3 if first or short > 0 else 1.0))      # 慣れないもの・背伸びしたものほど身につく
         if dirty:
             self.app.home.add(dishes=8)
@@ -1154,6 +1154,10 @@ class Body:
             notes.append("うまくいかず、味がいまいちだった" if short > 15 else "少し焦がしてしまった")
         if b["cooked"][did] == FAMILIAR and d[3] > BASIC:
             notes.append("%sは作り慣れてきた" % d[1])
+        if not eat:
+            return {"text": "。".join(["%sを作った" % d[1]] + notes), "q": round(q * (0.6 if bad else 1.0), 3), "fail": fail or bad, "bad": bad}
+        qe, part, spoil_notes, sick = self.spoil(lots, q)      # 傷んだ食材を使った (S83)
+        nutri = {k: 13.0 * w * qe * (0.8 if fail else 1.0) * part for k, w in prof.items()}
         notes += spoil_notes
         r = self._eat(t, "cook", d[1], nutri, fill(prof, fail) * min(1.0, q_mult + 0.05) * part, note="。".join(notes))
         self._sick(t, sick, r)
