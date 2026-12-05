@@ -1406,8 +1406,13 @@ class App:
         if act:
             # 断った (反応の override. taken = 受け取りはした, を除く): 受け取る・飲む・食べる・お金を持つ … の行動の絵は描かない. 反応の絵だけ
             refused = bool(reaction and reaction.get("override") and not reaction.get("taken"))
-            parts.append({"src": "行動: " + act.get("name", "") + ("（断られたので描かない）" if refused else ""),
-                          "pos": "" if refused else act.get("pos", ""), "neg": act.get("neg", "")})
+            ap, an = act.get("pos", ""), act.get("neg", "")
+            ov = promptedit_mod.builtin_override(self, act)       # 組み込みの行動 (返信の自撮りなど) の文を 🧩 で直したもの
+            part = {"src": "行動: " + act.get("name", "") + ("（断られたので描かない）" if refused else ""),
+                    "pos": "" if refused else (ov or {}).get("pos", ap), "neg": (ov or {}).get("neg", an)}
+            if promptedit_mod.is_builtin(self, act):
+                part["base"] = {"pos": ap or "", "neg": an or ""}  # 書き戻すときの鍵 (コードの元の文)
+            parts.append(part)
         if reaction and (reaction.get("pos") or reaction.get("neg")):
             parts.append({"src": "反応", "pos": reaction.get("pos", ""), "neg": reaction.get("neg", "")})
         feet = self._feet_part(scene, join_tags(p["pos"] for p in parts))

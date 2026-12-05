@@ -2628,7 +2628,7 @@ function topicPicker(cid, phone) {
 function openChat(cid, cal) {
   if (!S.chatDlg) {
     S.chatDlg = h('dialog', { class: 'modal chat-dlg' });
-    S.chatDlg.addEventListener('close', () => { S.chatCid = null; if (PHONE) setTimeout(() => openChat(), 0); });   // スマホ用の入り口では閉じない
+    S.chatDlg.addEventListener('close', () => { S.chatCid = null; pdToBody(); if (PHONE) setTimeout(() => openChat(), 0); });   // スマホ用の入り口では閉じない
     if (PHONE) S.chatDlg.addEventListener('cancel', (ev) => ev.preventDefault());
     document.body.append(S.chatDlg);
   }
@@ -2783,7 +2783,9 @@ async function drawChat(auto) {
     void lastMine;
   }
   dlg.classList.toggle('thread-open', !!th || !!(S.calOn && S.cal));
+  const pdEl = S.pdInChat && $('#prompt-drawer');       // 🧩 をスマホの上に出している間は, 描き直しても残す (外す前に掴む)
   dlg.replaceChildren(h('div', { class: 'chat-wrap' }, listEl, threadEl));
+  if (pdEl) dlg.append(pdEl);
   // 開いたとき・新しく届いた/送ったときは一番下へ (読み返している途中で何も増えていなければ, その位置のまま)
   const lastT = th && th.items.length ? th.items[th.items.length - 1].t : 0;
   const fresh = th && (S.chatSeen || {})[th.id] !== lastT;
@@ -4965,6 +4967,12 @@ async function renderLog() {
 // 層 (ブロック) ごとに直す. 書き戻せる層 (ref あり) は保存で元の定義へ. 合成後のプロンプトは, 記録の合成結果に
 // 層の差分 (消したタグ・足したタグ) を当てて組み直す (照れ・足元・除外などの後処理を保ったまま)
 // opt.pin: ギャラリーから開いた (新しい記録が出ても差し替えない). opt.im: その画像 (seed とプロンプトを元にする)
+function pdToBody() {
+  if (!S.pdInChat) return;
+  S.pdInChat = false;
+  document.body.append($('#prompt-drawer'));
+  if (PHONE) $('#prompt-drawer').hidden = true;       // スマホ用の入り口には家の画面が無い
+}
 async function fillPromptDrawer(e, opt) {
   opt = opt || {};
   S.pdEntry = e;
@@ -5056,16 +5064,18 @@ function partsChanged(first) {
   pd.parts.forEach((p) => p.el && p.el.classList.toggle('dirty', dirty.includes(p)));
   const saveable = dirty.filter((p) => p.ref);
   $('#pd-save').disabled = !saveable.length;
-  $('#pd-dirty').textContent = dirty.length ? `直した層 ${dirty.length}（書き戻せるもの ${saveable.length}）` : '';
+  $('#pd-save').classList.toggle('primary', !!saveable.length);
+  $('#pd-dirty').textContent = !dirty.length ? ''
+    : `直した層 ${dirty.length}（保存できるもの ${saveable.length}）` + (saveable.length < dirty.length ? '　🧪 の層は保存できず、描く 1 枚にだけ効きます' : '');
   if (!first) { $('#pd-pos').value = remerge(pd.basePos, pd.parts, 'pos'); $('#pd-neg').value = remerge(pd.baseNeg, pd.parts, 'neg'); }
 }
-async function saveBlocks() {
-  const pd = S.pd; if (!pd) return;
+async function saveBlocks(quiet) {
+  const pd = S.pd; if (!pd) return false;
   const dirty = dirtyParts(), items = dirty.filter((p) => p.ref);
-  if (!items.length) return;
+  if (!items.length) return false;
   const skip = dirty.length - items.length;
-  if (!confirm('次の設定に書き戻します。この先の絵すべてに効きます。\n\n' + items.map((p) => '・' + partNote(p)).join('\n')
-    + (skip ? `\n\n（🧪 の層 ${skip} つは書き戻しません）` : ''))) return;
+  if (quiet !== true && !confirm('次の設定に書き戻します。この先の絵すべてに効きます。\n\n' + items.map((p) => '・' + partNote(p)).join('\n')
+    + (skip ? `\n\n（🧪 の層 ${skip} つは書き戻しません）` : ''))) return false;
   try {
     await api('/api/prompt/blocks/save', { items: items.map((p) => ({ ref: p.ref, was: { pos: p.pos0, neg: p.neg0 }, pos: p.pos, neg: p.neg })) });
     items.forEach((p) => { p.pos = p.pos.trim(); p.neg = p.neg.trim(); });
@@ -5076,7 +5086,8 @@ async function saveBlocks() {
     partsChanged();
     toast(`${items.length} つの層を書き戻しました`, 'ok');
     await loadBoot();
-  } catch (err) { toast(err.message, 'err'); }
+    return true;
+  } catch (err) { toast(err.message, 'err'); return false; }
 }
 async function trialFromDrawer() {
   const seed = $('#pd-seed').value;
@@ -5101,6 +5112,10 @@ function trialProgress(j) {
 }
 async function genFromDrawer(useEntry) {
   const seed = $('#pd-seed').value;
+  // 保存できる層を直したまま描くと, この 1 枚にしか効かず次の絵で元に戻る: 先に保存するかを聞く
+  const keep = dirtyParts().filter((p) => p.ref);
+  if (keep.length && confirm('直した層を保存してから描きますか？\n\nOK: 保存して描く（この先の絵にも効きます）\nキャンセル: 保存せず、この 1 枚だけ\n\n'
+    + keep.map((p) => '・' + partNote(p)).join('\n')) && !(await saveBlocks(true))) return;
   try {
     const r = await api('/api/generate', {
       entry: useEntry && S.pdEntry ? S.pdEntry.id : null,
@@ -5227,7 +5242,7 @@ async function drawGallery() {
 function openLightbox(e, im, opt) {
   const fromChat = !!(opt && opt.chat);         // トークの自撮りから: 舞台に出すとスマホの画面に隠れるので, 出さない
   $('#lb-stage').hidden = fromChat;
-  $('#lb-prompt-edit').hidden = fromChat || !e.id;     // トークの自撮りは, スマホの画面に隠れるので出さない
+  $('#lb-prompt-edit').hidden = !e.id;     // どの画像にも出す (トークの自撮りは, スマホを閉じてから開く)
   $('#lb-delete').hidden = false;
   $('#lb-img').src = imgUrl(im.path);
   $('#lb-open').href = imgUrl(im.path);
@@ -5244,6 +5259,8 @@ Negative: ${im.neg}`;
   // 🧩 と同じ層ごとの編集を, この画像の記録で開く (ダイアログの上には出せないので, ギャラリーは閉じる)
   $('#lb-prompt-edit').onclick = () => {
     $('#lightbox').close(); $('#gallery-dlg').close();
+    // スマホの画面 (モーダル) の上には body のドロワーは出ないので, スマホの中へ移す (閉じるとき body に戻す)
+    if (S.chatDlg && S.chatDlg.open) { S.pdInChat = true; S.chatDlg.append($('#prompt-drawer')); }
     $('#jobs-panel').hidden = true;
     $('#prompt-drawer').hidden = false;
     S.pdSpoil = false;
@@ -7396,7 +7413,7 @@ function bind() {
     if (!d.hidden) { S.pdSpoil = false; fillPromptDrawer(S.current); }
     else S.pdPin = false;
   });
-  $('#pd-close').addEventListener('click', () => { $('#prompt-drawer').hidden = true; S.pdPin = false; });
+  $('#pd-close').addEventListener('click', () => { $('#prompt-drawer').hidden = true; S.pdPin = false; pdToBody(); });
   $('#jp-close').addEventListener('click', () => { $('#jobs-panel').hidden = true; });
   $('#jp-cancel-all').addEventListener('click', async () => {
     const r = await api('/api/job/cancel', { all: true });

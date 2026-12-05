@@ -119,6 +119,46 @@ def main():
         assert all(p["ref"] for p in p3 if p["src"].split(":")[0] in ("共通", "キャラクター", "行動", "反応")), p3
         print("書き戻し (共通・外見と履歴・状態タグ・行動・反応), 古い層では何も書かない: OK")
 
+        # 2b. 組み込みの行動 (コマンドの一覧に無く, コードが文を決める. 例: 返信の自撮り). 直すと, この先の同じ絵に効く
+        sel = {"id": "_chat", "name": "返信", "icon": "📱", "pos": "selfie, holding smartphone, looking at viewer, upper body, smile", "neg": ""}
+        other = dict(sel, pos="")                 # 同じ id で文の違うもの (自撮りでない返信) は別に扱う
+
+        def entry_of(act):
+            ps, ng, pt = app.build_prompt(app.chars[cid], app.state(cid), dt, act)
+            ent = app._new_entry(cid, time.time(), act, "て", {}, app.scene_at(app.chars[cid], app.state(cid), dt), dt, ps, ng, pt)
+            app.save_log(cid)
+            return ent, next(p for p in app.prompt_blocks(ent["id"])["parts"] if p["src"].startswith("行動"))
+
+        e_b, pb = entry_of(sel)
+        assert (pb["ref"] or {}).get("t") == "builtin" and pb["ref"]["from"]["pos"] == sel["pos"], pb
+        app.save_prompt_blocks(cid, [{"ref": pb["ref"], "was": {"pos": pb["pos"], "neg": pb["neg"]},
+                                      "pos": "selfie, holding smartphone, peace sign", "neg": "bad hands"}])
+        assert engine.App().settings["act_prompts"]["_chat"][0]["pos"] == "selfie, holding smartphone, peace sign"   # 設定に残る
+        e_c, pc = entry_of(sel)
+        assert pc["pos"] == "selfie, holding smartphone, peace sign" and pc["neg"] == "bad hands", pc
+        assert "peace sign" in e_c["pos"] and "bad hands" in e_c["neg"] and " smile" not in e_c["pos"], e_c["pos"]
+        assert (pc["ref"] or {}).get("t") == "builtin", pc           # 直したあとの記録からも, また直せる
+        ps_o, ng_o, _ = app.build_prompt(app.chars[cid], app.state(cid), dt, other)
+        assert "peace sign" not in ps_o and "bad hands" not in ng_o, ps_o   # 同じ id の別の文には効かない
+        # 直す前の記録は「変わっています」. 古い画面 (直す前の文) からの保存は断る
+        assert next(p for p in app.prompt_blocks(e_b["id"])["parts"] if p["src"].startswith("行動"))["ref"] is None
+        try:
+            app.save_prompt_blocks(cid, [{"ref": pb["ref"], "was": {"pos": pb["pos"], "neg": pb["neg"]}, "pos": "x", "neg": ""}])
+            raise AssertionError("古い画面から組み込みの行動を上書きできてしまった")
+        except ValueError:
+            pass
+        # base の無い以前の記録: 直した文と一致すれば, その元の文で引ける
+        old = dict(pc)
+        old.pop("base", None)
+        ref, _ = promptedit.resolve(app, old, cid, "_chat")
+        assert ref and ref["from"]["pos"] == sel["pos"], ref
+        # 元の文に戻すと, 直したものは外れる
+        app.save_prompt_blocks(cid, [{"ref": pc["ref"], "was": {"pos": pc["pos"], "neg": pc["neg"]}, "pos": sel["pos"], "neg": ""}])
+        assert engine.App().settings["act_prompts"]["_chat"] == []
+        _, pd2 = entry_of(sel)
+        assert pd2["pos"] == sel["pos"] and (pd2["ref"] or {}).get("t") == "builtin", pd2
+        print("組み込みの行動 (返信の自撮り): 書き戻し・読み直して効く・同じ id の別の文は別・古い画面は断る・元に戻すと外れる: OK")
+
         # 3. まとめて削除
         idir = store.dpath("images", cid)
         os.makedirs(idir, exist_ok=True)

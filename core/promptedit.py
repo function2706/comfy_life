@@ -5,6 +5,10 @@
 キャラの外見・時間帯・状態タグ・行動・反応・あなたの見た目) が変わり, この先の絵すべてに効く.
 服装・場面・部屋・足元などは複数の定義から組み立てているので書き戻さない (試し描きでだけ変えられる).
 記録に ref は持たせない: 開くたびに突き合わせるので, 以前の記録にも効き, 定義があとで変わっていれば書き戻さない.
+
+組み込みの行動 (返信の自撮り・話している・電話のあと・写メ・ゲームの段階など, コマンドの一覧に無くコードが文を決めるもの) は,
+設定の act_prompts に「行動の id と元の文 → 直した文」を持ち, 合成のときに置き換える (builtin_override). 元の文ごとに持つので,
+同じ id で文が場面ごとに違うもの (話している表情など) も別々に直せ, 元の文がコードやデータの側で変わったら当たらなくなる.
 """
 import copy
 
@@ -20,6 +24,42 @@ FIXED_NOTE = {
     "除外": "外したもの（ミニゲームの段階など）の印です",
 }
 CHANGED = "設定が、この記録のときから変わっています（試しだけ）"
+
+
+def is_builtin(app, act):
+    """コマンドの一覧 (行動の設定) に無い行動: 文はコードが決めている."""
+    aid = (act or {}).get("id")
+    return bool(aid) and not any(x.get("id") == aid for x in app.actions)
+
+
+def _ovs(app, aid):
+    return ((app.settings.get("act_prompts") or {}).get(aid)) or []
+
+
+def _find_ov(app, aid, base):
+    return next((o for o in _ovs(app, aid) if _same(o.get("from") or {}, base)), None)
+
+
+def builtin_override(app, act):
+    """組み込みの行動の, 直した文 {pos, neg}. 直していなければ None."""
+    if not is_builtin(app, act):
+        return None
+    o = _find_ov(app, act["id"], {"pos": act.get("pos", "") or "", "neg": act.get("neg", "") or ""})
+    return {"pos": o.get("pos", ""), "neg": o.get("neg", "")} if o else None
+
+
+def _builtin_ref(app, part, aid, name):
+    """組み込みの行動の層の書き戻し先. 記録の base (元の文) を鍵にする. base の無い以前の記録は,
+    直した文と一致すればその元の文, しなければ記録の文そのものを元の文とみなす."""
+    base = part.get("base")
+    if base is None:
+        o = next((o for o in _ovs(app, aid) if _same(o, part)), None)
+        base = dict(o["from"]) if o else {"pos": part.get("pos") or "", "neg": part.get("neg") or ""}
+    o = _find_ov(app, aid, base)
+    cur = o if o else base
+    if not _same(cur, part):
+        return None, CHANGED
+    return {"t": "builtin", "id": aid, "from": {"pos": base.get("pos") or "", "neg": base.get("neg") or ""}},         "組み込みの行動「%s」（全ワールド共通。この先の同じ絵すべてに効きます）" % name
 
 
 def _same(d, p, neg=True):
@@ -62,7 +102,11 @@ def resolve(app, part, cid, aid):
         a = next((x for x in app.actions if x.get("id") == aid), None)
         if a and a.get("name", "") == rest and _same(a, part):
             return {"t": "act", "id": aid}, "行動「%s」（このワールド）" % rest
-        return None, CHANGED if a else "コマンドの一覧にない行動です（試しだけ）"
+        if a:
+            return None, CHANGED
+        if aid:
+            return _builtin_ref(app, part, aid, rest)
+        return None, "どの行動の層か分かりません（試しだけ）"
     if head == "反応":
         a = next((x for x in app.actions if x.get("id") == aid), None)
         found = [{"t": "react", "id": aid, "i": i} for i, r in enumerate((a or {}).get("reactions") or []) if _same(r, part)]
@@ -122,7 +166,7 @@ def save(app, cid, items):
     with app.lock:
         acts, params, world = copy.deepcopy(app.actions), copy.deepcopy(app.params), copy.deepcopy(app.world)
         sets, char = {}, None
-        touched = set()
+        touched, builtin = set(), {}
         for it in items:
             ref, was = it.get("ref") or {}, it.get("was") or {}
             pos, neg = (it.get("pos") or "").strip(), (it.get("neg") or "").strip()
@@ -164,9 +208,21 @@ def save(app, cid, items):
                 _check(d, was)
                 d["pos"], d["neg"] = pos, neg
                 touched.add("actions")
+            elif t == "builtin":
+                aid, base = ref.get("id"), ref.get("from") or {}
+                if not aid:
+                    raise ValueError("書き戻せない層です")
+                ovs = builtin.setdefault(aid, copy.deepcopy(_ovs(app, aid)))
+                o = next((o for o in ovs if _same(o.get("from") or {}, base)), None)
+                _check(o if o else base, was)
+                ovs[:] = [x for x in ovs if x is not o]
+                if not _same({"pos": pos, "neg": neg}, base):    # 元の文と同じに戻したら, 直したものを外す
+                    ovs.append({"from": {"pos": base.get("pos") or "", "neg": base.get("neg") or ""}, "pos": pos, "neg": neg})
             else:
                 raise ValueError("書き戻せない層です")
         # ここまでで全部確かめた. 書くのはここから (途中で断って一部だけ書かれることがないように)
+        if builtin:
+            sets["act_prompts"] = builtin          # 行動ごとのリストを丸ごと差し替える (deep_merge はリストを置き換える)
         if sets:
             app.save_settings(sets)
         if char:
