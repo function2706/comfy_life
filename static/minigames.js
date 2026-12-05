@@ -487,13 +487,21 @@ function mj4Anim(m) {
       if (st.frm != null) untake.add(`${st.frm}:${st.ti}`);
     }
   }
-  // 吹き出し: 見せた鳴き・和了をその人の席に. 鳴きはその人の次の打牌が見えたら消える. 和了は結果を見ている間ずっと
+  // 吹き出し: 見せた鳴き・リーチ・和了をその人の席に. 川を覆わないよう, 出てから少しのあいだだけ (リーチ 1.6 秒・鳴き 1.2 秒.
+  // リーチ中は川の手前のリーチ棒で分かる. 12/05 ユーザー「リーチ出続けて川見えない」). 和了は結果の欄に書く
+  const now = Date.now();
+  A.at = A.at || {};
   const bubble = Array(n).fill('');
+  let until = 0;
   for (let k = 0; k < A.shown; k++) {
     const st = steps[k];
-    if (st.t != null) bubble[st.s] = st.r ? 'リーチ' : '';       // リーチは宣言牌と一緒に (その人の次の打牌まで)
-    else if (st.call || st.win) bubble[st.s] = MJ4_CALL[st.call || st.win];
+    if (A.at[k] == null) A.at[k] = now;                           // その手を見せた時刻
+    const life = st.r ? 1600 : 1200;
+    const txt = st.t != null ? (st.r ? 'リーチ' : '') : (st.call || st.win) ? MJ4_CALL[st.call || st.win] : '';
+    if (st.t != null) bubble[st.s] = '';
+    if (txt && now - A.at[k] < life) { bubble[st.s] = txt; until = Math.max(until, A.at[k] + life); }
   }
+  if (until && !A.bubbleTimer) A.bubbleTimer = setTimeout(() => { A.bubbleTimer = null; if (S.mj4A === A) renderGames(); }, until - now + 30);
   let lastSeat = null, callout = '';
   for (let k = A.shown - 1; k >= 0; k--) {
     if (steps[k].t != null) { lastSeat = steps[k].s; break; }
