@@ -5182,22 +5182,22 @@
    "また賭けて麻雀してきたの？ {fp}といる時間より、そっちのほうが大事なの？",
    "負けたお金で、一緒にどこか行けたのにな。……もうやめてほしいよ"
   ],
-  "chat.react_un_good": [
+  "chat.react_yes_ans_good": [
    "📱『そっかぁ。ちゃんと返してくれて、うれしい』"
   ],
-  "chat.react_un_neutral": [
+  "chat.react_yes_ans_neutral": [
    "📱『そっか』"
   ],
-  "chat.react_un_bad": [
+  "chat.react_yes_ans_bad": [
    "📱『……ほんとに？ なんか、適当じゃない？』"
   ],
-  "chat.react_uun_good": [
+  "chat.react_no_ans_good": [
    "📱『そっかぁ。正直に言ってくれて、ありがと』"
   ],
-  "chat.react_uun_neutral": [
+  "chat.react_no_ans_neutral": [
    "📱『そうなんだ』"
   ],
-  "chat.react_uun_bad": [
+  "chat.react_no_ans_bad": [
    "📱『……そっか。それだけ？』"
   ],
   "fight.late_sorry": [

@@ -39,9 +39,9 @@ VOICE = {"thank": "thanks", "apologize": "apology", "tease": "tease", "ask_mood"
          "tell_bday": "tell_bday", "congrats": "congrats"}
 # ボタンの文言・印・中身を選ぶ欄 (お礼・謝るは何の / 話題・相談はどれを)
 VOICE_LABEL = {"thank": ("お礼を言う", "🙏", "thanks"), "apologize": ("謝る", "🙇", "apology"), "tease": ("からかう", "😜", None),
-               "ask_mood": ("何かあった？", "❓", None), "talk_topic": ("話題を振る", "💬", "topic"), "consult_me": ("相談する", "🤔", "consult"),
-               "comfort": ("大丈夫？", "🩹", None), "ask_single": ("付き合ってる人いるの？", "💭", None),
-               "ask_bday": ("誕生日を聞く", "🎂", None), "tell_bday": ("誕生日を伝える", "🎁", None), "congrats": ("おめでとう", "🎉", None)}
+               "ask_mood": ("様子を聞く", "❓", None), "talk_topic": ("話題を振る", "💬", "topic"), "consult_me": ("相談する", "🤔", "consult"),
+               "comfort": ("悩みがないか聞く", "🩹", None), "ask_single": ("恋人がいるか聞く", "💭", None),
+               "ask_bday": ("誕生日を聞く", "🎂", None), "tell_bday": ("誕生日を伝える", "🎁", None), "congrats": ("お祝いを言う", "🎉", None)}
 VOICE_PICK = {"thanks": "reason", "apology": "reason", "consult": "consult", "topic": "topic"}      # 選んだ中身を渡す鍵 (msgpick)
 KABURI = 4.0                     # 相手が話し出す, この秒数のうちに振ると「かぶった」
 

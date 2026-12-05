@@ -5134,22 +5134,22 @@
    "また賭けてきたの？ {fp}もたいていのことは気にしないけど、これはちょっと続きすぎ",
    "負けた分、笑い話にできるうちにやめときなよ"
   ],
-  "chat.react_un_good": [
+  "chat.react_yes_ans_good": [
    "📱『そっか！ 答えてくれてありがと』"
   ],
-  "chat.react_un_neutral": [
+  "chat.react_yes_ans_neutral": [
    "📱『そっか』"
   ],
-  "chat.react_un_bad": [
+  "chat.react_yes_ans_bad": [
    "📱『……ほんとに？ なんか適当じゃない？』"
   ],
-  "chat.react_uun_good": [
+  "chat.react_no_ans_good": [
    "📱『そっか。正直でいいね』"
   ],
-  "chat.react_uun_neutral": [
+  "chat.react_no_ans_neutral": [
    "📱『そうなんだ』"
   ],
-  "chat.react_uun_bad": [
+  "chat.react_no_ans_bad": [
    "📱『……そっか。あっさりだなぁ』"
   ],
   "fight.late_sorry": [

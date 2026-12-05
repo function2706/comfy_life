@@ -661,7 +661,7 @@ class Presence:
         asks = react.ap_asks(self.app, char["id"], ap) if why else False      # 文面が問いかけ: 「答える」が合う (core/react.py)
         opts = [o["id"] for o in msgreply.options(a["id"], why)]
         kind = choice if choice in opts or choice in react.AP_KINDS else opts[0]       # 「返す」の種類 (1.6.0) / 以前の 4 択
-        if kind in react.YN and not react.ap_yn(self.app, char["id"], ap):         # 「うん」「ううん」は, はい・いいえの問いかけにだけ
+        if kind in react.YN and not react.ap_yn(self.app, char["id"], ap):         # 肯定・否定は, はい・いいえの問いかけにだけ (働きかけに言い分は無い)
             raise ValueError("いまのメッセージには、その返し方はできません")
         st["approach"] = None
         self.touch(now)
@@ -768,12 +768,12 @@ class Presence:
             self.app.life.add_reason(st, "player", "good", out["reason_good"].replace("{call}", call), now, told=True,
                                      delta=deltas.get("mood", 0), action="_ap_" + a["id"])
         if res == "bad":
-            self.app.life.add_reason(st, "player", "bad", (react.BAD_TELL.get(kind) or msgreply.BAD_TELL[cat]).replace("{call}", call), now, told=True,
+            self.app.life.add_reason(st, "player", "bad", (react.YN_TELL.get(kind) or react.BAD_TELL.get(kind) or msgreply.BAD_TELL[cat]).replace("{call}", call), now, told=True,
                                      delta=deltas.get("mood", 0), action="_ap_" + a["id"])
         key = "msgr.%s.%s" % (a["id"] if a["id"] in msgreply.AP_REPLY else cat, res)
         if kind in ("re_answer",) + react.YN and a["id"] not in msgreply.AP_REPLY:
-            # 聞かれたことに答えた: 「聞いてくれるんですか？」(msgr.expand) でなく, 答えへの返し (メッセージの「答える」「うん」と同じセリフ)
-            key = "chat.react_%s_%s" % (kind[3:], res)
+            # 聞かれたことに答えた: 「聞いてくれるんですか？」(msgr.expand) でなく, 答えへの返し (メッセージの「答える」「肯定する」と同じセリフ)
+            key = "chat.react_%s_%s" % (react.YN_KEY.get(kind) or kind[3:], res)
             text = self.app.persona_text(char, key) or react.LINES[key]
         else:
             text = self.app.persona_text(char, key) or msgreply.LINES[key]

@@ -5145,22 +5145,22 @@
    "また点棒をお金に替えてきたの……？ {fp}は、そういう遊び方は好きじゃないな",
    "勝っても負けても、なんだか疲れた顔してる。楽しいなら、そうは見えないよ"
   ],
-  "chat.react_un_good": [
+  "chat.react_yes_ans_good": [
    "📱『そうなんだ。答えが返ってくるの、うれしいね』"
   ],
-  "chat.react_un_neutral": [
+  "chat.react_yes_ans_neutral": [
    "📱『そっか』"
   ],
-  "chat.react_un_bad": [
+  "chat.react_yes_ans_bad": [
    "📱『……ほんとに？ 言葉が、どこか遠いよ』"
   ],
-  "chat.react_uun_good": [
+  "chat.react_no_ans_good": [
    "📱『そうなんだ。正直に言ってくれて、ありがとう』"
   ],
-  "chat.react_uun_neutral": [
+  "chat.react_no_ans_neutral": [
    "📱『そうなんだね』"
   ],
-  "chat.react_uun_bad": [
+  "chat.react_no_ans_bad": [
    "📱『……そっか。短い返事だね』"
   ],
   "fight.late_sorry": [

@@ -3126,7 +3126,7 @@ class App:
         cd = float(a.get("cooldown", 0)) * 60
         if cd:
             st["cooldowns"][a["id"]] = [x for x in st["cooldowns"].get(a["id"], []) if now - x < cd] + [now]
-        text = "（📱 %sに%s）" % (char.get("name", ""), "「%s」と送った" % chat_mod.KINDS[kind][0] if kind else "メッセージを送った")
+        text = "（📱 %sに%s）" % (char.get("name", ""), chat_mod.KINDS[kind][2].strip("（）") if kind else "メッセージを送った")
         pos, neg, parts = self.build_prompt(char, st, dt, a)
         e = self._new_entry(cid, now, a, text, {}, scene, dt, pos, neg, parts)
         e["sent"] = True

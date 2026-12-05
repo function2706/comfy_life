@@ -5175,22 +5175,22 @@
    "また賭けてきたの？ ……別にあんたのお金だけど、見てていい気はしないのよ",
    "負けが込んでるの、顔に出てるわよ。いい加減にしたら"
   ],
-  "chat.react_un_good": [
+  "chat.react_yes_ans_good": [
    "📱『……そう。ちゃんと答えてくれたのね』"
   ],
-  "chat.react_un_neutral": [
+  "chat.react_yes_ans_neutral": [
    "📱『……そう』"
   ],
-  "chat.react_un_bad": [
+  "chat.react_yes_ans_bad": [
    "📱『……ほんとに？ 適当に返したでしょ』"
   ],
-  "chat.react_uun_good": [
+  "chat.react_no_ans_good": [
    "📱『……そう。正直に言ったのは、えらいわね』"
   ],
-  "chat.react_uun_neutral": [
+  "chat.react_no_ans_neutral": [
    "📱『……そう』"
   ],
-  "chat.react_uun_bad": [
+  "chat.react_no_ans_bad": [
    "📱『……そう。それだけ？』"
   ],
   "fight.late_sorry": [

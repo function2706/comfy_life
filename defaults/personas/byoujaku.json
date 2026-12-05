@@ -5212,22 +5212,22 @@
    "また雀荘で賭けてきたの……？ 夜遅くまで座りっぱなしで、体も心配だよ",
    "お金のこともだけど、{call}が変わっていっちゃいそうで、ちょっと怖いの"
   ],
-  "chat.react_un_good": [
+  "chat.react_yes_ans_good": [
    "📱『そうなんだね。答えてくれて、うれしいな』"
   ],
-  "chat.react_un_neutral": [
+  "chat.react_yes_ans_neutral": [
    "📱『そっか』"
   ],
-  "chat.react_un_bad": [
+  "chat.react_yes_ans_bad": [
    "📱『……ほんとに？ ちょっと、適当に聞こえたよ』"
   ],
-  "chat.react_uun_good": [
+  "chat.react_no_ans_good": [
    "📱『そうなんだね。正直に言ってくれて、ありがとう』"
   ],
-  "chat.react_uun_neutral": [
+  "chat.react_no_ans_neutral": [
    "📱『そうなんだ』"
   ],
-  "chat.react_uun_bad": [
+  "chat.react_no_ans_bad": [
    "📱『……そっか。ちょっとだけ、そっけないね』"
   ],
   "fight.late_sorry": [

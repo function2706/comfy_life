@@ -5174,22 +5174,22 @@
    "また賭け事に興じていたの？ 感心しないわね。そういうお金の使い方は",
    "負けを重ねて平気な顔をしているのは、見ていて気分のいいものではないわ"
   ],
-  "chat.react_un_good": [
+  "chat.react_yes_ans_good": [
    "📱『そう。答えてくれて、ありがとう』"
   ],
-  "chat.react_un_neutral": [
+  "chat.react_yes_ans_neutral": [
    "📱『そう』"
   ],
-  "chat.react_un_bad": [
+  "chat.react_yes_ans_bad": [
    "📱『……本当に？ 上の空で返していないかしら』"
   ],
-  "chat.react_uun_good": [
+  "chat.react_no_ans_good": [
    "📱『そう。正直に言ってくれるのは、いいことよ』"
   ],
-  "chat.react_uun_neutral": [
+  "chat.react_no_ans_neutral": [
    "📱『そうなのね』"
   ],
-  "chat.react_uun_bad": [
+  "chat.react_no_ans_bad": [
    "📱『……そう。ずいぶん素っ気ないのね』"
   ],
   "fight.late_sorry": [

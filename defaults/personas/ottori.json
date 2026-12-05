@@ -5260,22 +5260,22 @@
    "また賭けて打ってきたのぉ？ お金がかかると、楽しいだけじゃなくなっちゃうわぁ",
    "負けた分のこと、ちょっと考えてみてほしいなぁ。{fp}、心配なのよぉ"
   ],
-  "chat.react_un_good": [
+  "chat.react_yes_ans_good": [
    "📱『そうなのねぇ。答えてくれて、うれしいわぁ』"
   ],
-  "chat.react_un_neutral": [
+  "chat.react_yes_ans_neutral": [
    "📱『そうなのねぇ』"
   ],
-  "chat.react_un_bad": [
+  "chat.react_yes_ans_bad": [
    "📱『……ほんとに？ なんだか、適当に聞こえたわぁ』"
   ],
-  "chat.react_uun_good": [
+  "chat.react_no_ans_good": [
    "📱『そうなのねぇ。正直に言ってくれて、ありがとう』"
   ],
-  "chat.react_uun_neutral": [
+  "chat.react_no_ans_neutral": [
    "📱『そうなのねぇ』"
   ],
-  "chat.react_uun_bad": [
+  "chat.react_no_ans_bad": [
    "📱『……そう。ずいぶんあっさりねぇ』"
   ],
   "fight.late_sorry": [

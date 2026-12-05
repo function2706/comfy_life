@@ -5137,22 +5137,22 @@
    "賭け麻雀、続けて行ってるよね。場代を引いたら、長く打つほど期待値はマイナスだよ",
    "勝った日のことだけ覚えてるでしょ。記録を見れば、たぶん負け越してる"
   ],
-  "chat.react_un_good": [
+  "chat.react_yes_ans_good": [
    "📱『なるほど。答えてくれてありがとう』"
   ],
-  "chat.react_un_neutral": [
+  "chat.react_yes_ans_neutral": [
    "📱『そっか』"
   ],
-  "chat.react_un_bad": [
+  "chat.react_yes_ans_bad": [
    "📱『……ほんとに？ ちゃんと読んでから返した？』"
   ],
-  "chat.react_uun_good": [
+  "chat.react_no_ans_good": [
    "📱『なるほど。正直なデータは助かる』"
   ],
-  "chat.react_uun_neutral": [
+  "chat.react_no_ans_neutral": [
    "📱『そっか』"
   ],
-  "chat.react_uun_bad": [
+  "chat.react_no_ans_bad": [
    "📱『……そっか。情報が少ないね』"
   ],
   "fight.late_sorry": [

@@ -23,21 +23,20 @@ from . import stance as stance_mod
 
 # (id, 文言, 印, トークに残す要約, 働きかけへの返事としての区分 msgreply.KINDS)
 REACTS = [
-    ("re_glad", "よかったね", "😊", "（「よかったね」と返した）", "cheerful"),
-    ("re_hard", "大変だったね", "🫂", "（「大変だったね」とねぎらった）", "worry"),
-    ("re_more", "もっと聞かせて", "👂", "（「もっと聞かせて」と返した）", "expand"),
-    ("re_agree", "わかる", "🤝", "（「わかる」と返した）", "cheerful"),
-    ("re_really", "ほんとに？", "😮", "（「ほんとに？」と返した）", "expand"),
-    ("re_lol", "笑", "😆", "（「笑」と返した）", "cheerful"),
-    ("re_sokka", "そっか", "💭", "（「そっか」と返した）", "curt"),
-    ("re_ok", "了解", "👌", "（「了解」と返した）", "curt"),
-    ("re_answer", "答える", "💬", "（聞かれたことに答えた）", "expand"),
-    ("re_nevermind", "気にしないで", "🙆", "（「気にしないで」と返した）", "cheerful"),      # 謝られたときだけ
-    ("re_late", "遅いよ", "😤", "（「遅いよ」と返した）", "tease"),                      # 返事が遅れて謝られたときだけ
-    ("re_yes", "そうだね", "👍", "（「そうだね」と返した）", "cheerful"),                # 相手の言い分 (好き・苦手・意見・相談への答え) があるときだけ (core/stance.py)
-    ("re_no", "それはちょっと", "🤔", "（「それはちょっと」と返した）", "curt"),          # 同上
-    ("re_un", "うん", "🙆", "（「うん」と返した）", "cheerful"),                        # はい・いいえで答える問いかけ (「観た？」) のときだけ
-    ("re_uun", "ううん", "🙅", "（「ううん」と返した）", "expand"),                     # 同上
+    ("re_glad", "一緒に喜ぶ", "😊", "（「よかったね」と返した）", "cheerful"),
+    ("re_hard", "いたわる", "🫂", "（「大変だったね」といたわった）", "worry"),
+    ("re_more", "続きを促す", "👂", "（「もっと聞かせて」と返した）", "expand"),
+    ("re_agree", "共感する", "🤝", "（「わかる」と返した）", "cheerful"),
+    ("re_really", "驚く", "😮", "（「ほんとに？」と返した）", "expand"),
+    ("re_lol", "笑う", "😆", "（「笑」と返した）", "cheerful"),
+    ("re_sokka", "軽く受け流す", "💭", "（「そっか」と返した）", "curt"),
+    ("re_ok", "承知する", "👌", "（「了解」と返した）", "curt"),
+    ("re_answer", "質問に答える", "💬", "（聞かれたことに答えた）", "expand"),
+    ("re_nevermind", "許す", "🙆", "（「気にしないで」と返した）", "cheerful"),      # 謝られたときだけ
+    ("re_late", "遅いとからかう", "😤", "（「遅いよ」と返した）", "tease"),                      # 返事が遅れて謝られたときだけ
+    # 肯定・否定: 相手の言い分 (好き・苦手・意見・相談への答え. core/stance.py) か, はい・いいえで答える問いかけ (「観た？」) があるときだけ
+    ("re_yes", "肯定する", "👍", "（肯定した）", "cheerful"),
+    ("re_no", "否定する", "🤔", "（否定した）", "curt"),
 ]
 IDS = tuple(r[0] for r in REACTS)
 CAT = {r[0]: r[4] for r in REACTS}
@@ -51,8 +50,10 @@ TONE_LABEL = {"happy": "うれしい話", "down": "疲れた・沈んだ話", "u
               "notice": "予定・用件の連絡", "greet": "あいさつ", "close": "切り上げ", "plain": "ふつうの話",
               "sorry": "謝られた", "sorry_late": "返事が遅れて謝られた"}
 SORRY = ("sorry", "sorry_late")
-YN = ("re_un", "re_uun")                                  # はい・いいえで答える (問いかけが yn のときだけ並ぶ)
-YN_FIT = {"re_un": 10, "re_uun": 6}                       # 聞かれたことへのまっとうな答え (否定のほうが少しだけ話が続きにくい)
+YN = ("re_yes", "re_no")                                  # 言い分が無く, はい・いいえの問いかけ (yn) への答えとしての肯定・否定
+YN_FIT = {"re_yes": 10, "re_no": 6}                       # 聞かれたことへのまっとうな答え (否定のほうが少しだけ話が続きにくい)
+YN_KEY = {"re_yes": "yes_ans", "re_no": "no_ans"}          # 答えとしての肯定・否定への相手の返し (chat.react_yes_ans_* / no_ans_*)
+YN_TELL = {"re_yes": "{call}の答えが、適当に聞こえた", "re_no": "{call}に、そっけなく否定だけされた"}
 _WH = re.compile("(?:何|なに|どこ|誰|だれ|どう|どれ)(?!か|も|ぞ)|なんで|なんの|どっち|どちら|どんな|どの|いつ(?!か|も)|いくら|いくつ")      # 「何か」「誰か」「どうか」「いつも」は問いの語ではない
 # 返信の場面の鍵 → 向き (無ければ plain. 問いかけで終わる文面は question)
 _TONES = {
@@ -92,7 +93,7 @@ AWAIT = ("question", "where", "news", "lonely", "bored", "down", "happy", "sorry
 # 返し方そのものの重み (msgreply.KIND_BASE と同じ目盛り: 10 以上で よく効く / -8 未満で よくない)
 BASE = {"re_glad": 6, "re_hard": 4, "re_more": 6, "re_agree": 5, "re_really": 2, "re_lol": 1, "re_sokka": -5, "re_ok": -3, "re_answer": 3,
         "tease": 0, "you_ok": 3, "re_nevermind": 4, "re_late": -2,
-        "re_yes": 2, "re_no": 0, "re_un": 0, "re_uun": 0}            # 肯定・否定の合い方は, 向きではなく言い分で (stance.fit)
+        "re_yes": 2, "re_no": 0}            # 肯定・否定の合い方は, 向きではなく言い分で (stance.fit)
 # 謝られたとき: 「気にしないで」がいちばん. 「了解」は可, 「そっか」は少し冷たい, 喜ぶ・笑う・掘り下げるのは外れ.
 # 「遅いよ」は, からかいと同じく仲しだい (judge)
 _FIT_SORRY = {"re_nevermind": 12, "re_ok": 2, "re_agree": -2, "re_sokka": -8, "re_glad": -12, "re_lol": -8, "re_more": -6,
@@ -130,8 +131,7 @@ BAD_TELL = {"re_glad": "{call}に、話を軽く流された", "re_hard": "{call
             "re_agree": "{call}に、分かったふうに言われた", "re_really": "{call}に、疑われた", "re_lol": "{call}に、笑われた",
             "re_sokka": "{call}の返事が素っ気なかった", "re_ok": "{call}の返事が事務的だった", "re_answer": "{call}の答えがずれていた",
             "re_nevermind": "{call}に、謝ったのを軽く流された", "re_late": "{call}に、遅いって責められた",
-            "re_yes": stance_mod.TELL["re_yes"], "re_no": stance_mod.TELL["re_no"],
-            "re_un": "{call}の「うん」が、適当に聞こえた", "re_uun": "{call}に、そっけなく「ううん」とだけ返された"}
+            "re_yes": stance_mod.TELL["re_yes"], "re_no": stance_mod.TELL["re_no"]}
 # 共通の返し (性格プリセットに無ければ). 鍵は chat.react_<返し方>_<結果>
 LINES = {
     "chat.react_glad_good": "📱『ありがとうございます。{call}にそう言ってもらえると、もっとうれしくなります』",
@@ -173,16 +173,18 @@ LINES = {
     "chat.react_no_good": "📱『えっ、そうですか？ ……でも、そうはっきり言ってもらえるの、嫌いじゃないです』",
     "chat.react_no_neutral": "📱『そうですか？ まあ、人それぞれですよね』",
     "chat.react_no_bad": "📱『……そこまで言わなくても』",
-    "chat.react_un_good": "📱『そうなんですね。ちゃんと答えてくれて、うれしいです』",
-    "chat.react_un_neutral": "📱『そうですか』",
-    "chat.react_un_bad": "📱『……ほんとに？ なんだか、適当に返してません？』",
-    "chat.react_uun_good": "📱『そうなんですね。正直に言ってくれて、ありがとうございます』",
-    "chat.react_uun_neutral": "📱『そうですか。わかりました』",
-    "chat.react_uun_bad": "📱『……そうですか。ずいぶんあっさりですね』",
+    "chat.react_yes_ans_good": "📱『そうなんですね。ちゃんと答えてくれて、うれしいです』",
+    "chat.react_yes_ans_neutral": "📱『そうですか』",
+    "chat.react_yes_ans_bad": "📱『……ほんとに？ なんだか、適当に返してません？』",
+    "chat.react_no_ans_good": "📱『そうなんですね。正直に言ってくれて、ありがとうございます』",
+    "chat.react_no_ans_neutral": "📱『そうですか。わかりました』",
+    "chat.react_no_ans_bad": "📱『……そうですか。ずいぶんあっさりですね』",
 }
 _RES_LABEL = {"good": "よく効いた", "neutral": "ふつう", "bad": "よくなかった"}
 SCENE_LABEL = {"react_%s_%s" % (r[0][3:], o): "相手のメッセージへの返し「%s」に %s" % (r[1], _RES_LABEL[o])
                for r in REACTS for o in ("good", "neutral", "bad")}
+SCENE_LABEL.update({"react_%s_%s" % (YN_KEY[k], o): "はい・いいえの問いかけに「%s」と答えて %s" % (dict((r[0], r[1]) for r in REACTS)[k], _RES_LABEL[o])
+                    for k in YN for o in ("good", "neutral", "bad")})
 
 # 返さないことの重さ (ignore_tick)
 IGNORE_RATE, IGNORE_CAP = 0.5, 5.0          # 働きかけを既読のまま: 起きている 1 時間あたり / 上限 (機嫌. 性格・依存・急ぎで変わる)
@@ -316,7 +318,7 @@ def kinds_for(tone, asks=False, stance=None, yn=False):
     asks: 話の向きは別 (退屈・寂しい など) だが, 文面が問いかけで終わる (「暇で。いま何してます？」). 「答える」も並べる.
     yn: はい・いいえで答える問いかけ (「観た？」). 「うん」「ううん」も並べる."""
     return [k for k in IDS if (k != "re_answer" or asks or tone in ("question", "where")) and (k != "re_nevermind" or tone in SORRY)
-            and (k != "re_late" or tone == "sorry_late") and (k not in stance_mod.KINDS or stance) and (k not in YN or yn)]
+            and (k != "re_late" or tone == "sorry_late") and (k not in stance_mod.KINDS or stance or yn)]
 
 
 # 問いかけで終わる「話そう」に「答える」(いま何をしているか・どうしているかを話す) で返したときの合い方 (FIT の代わり).
@@ -371,10 +373,10 @@ def judge(app, char, st, tone, kind, late_h=0.0, rng=random, noise=12, ease=1.0,
     fit = FIT.get(tone, FIT["plain"]).get(kind, 0)
     if asks and kind == "re_answer" and tone not in ("question", "where"):
         fit = ASK_FIT.get(tone, ASK_FIT_ELSE)
-    if kind in YN:                           # 「うん」「ううん」は, はい・いいえの問いかけにだけ並ぶ: 向きによらず, まっとうな答え
-        fit = YN_FIT[kind]
     lv = nori.level(st, time.time())         # 会話のノリ: 乗っているほど軽い返し・冗談が通じ, 素っ気ない返しは冷や水になる
-    if kind in stance_mod.KINDS:
+    if kind in stance_mod.KINDS and not stance:     # 言い分が無い: はい・いいえの問いへの答え. 向き・性格の好みによらず, まっとうな答え
+        fit, taste = YN_FIT[kind], {}
+    elif kind in stance_mod.KINDS:
         fit = stance_mod.fit(app, char, st, stance, kind, lv=lv)
         if kind == stance_mod.NO:            # 否定の好みは, 性格の率直さ (stance.candor) で見る
             taste = {}
@@ -442,16 +444,17 @@ def land(app, char, st, kind, meta, now, silent=False):
     app.trace.add("react", "返しの受け取り方: %s → %s" % (kind, res), char["id"], now, tone=tone, score=round(score, 1),
                   late_h=round(late_h, 2), silent=silent, ease=round(ez, 2))
     eff = dict(EFFECT[res])
-    for k, v in stance_mod.note(app, char, st, kind, res, now).items():
+    ans = kind in YN and not to.get("stance")      # 言い分の無い, はい・いいえの問いへの答え (続けて肯定した数には数えない)
+    for k, v in ({} if ans else stance_mod.note(app, char, st, kind, res, now)).items():
         eff[k] = eff.get(k, 0) + v
     if res == "bad":
         call = app.pronouns(char)[2]
-        app.life.add_reason(st, "player", "bad", BAD_TELL[kind].replace("{call}", call), now, told=not silent, delta=-3.0,
-                            action="_react")
+        app.life.add_reason(st, "player", "bad", (YN_TELL if ans else BAD_TELL)[kind].replace("{call}", call), now, told=not silent,
+                            delta=-3.0, action="_react")
     _refund(app, char, st, to.get("t"), res, now)
     if tone == "news" or (not silent and res == "good" and kind in ("re_more", "re_really")):
         app.manners.favor(st, "told", now)
-    return "react_%s_%s" % (kind[3:], res), eff, {}
+    return "react_%s_%s" % (YN_KEY[kind] if ans else kind[3:], res), eff, {}
 
 
 def land_silent(app, char, st, pend, now):

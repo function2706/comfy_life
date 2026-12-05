@@ -5181,22 +5181,22 @@
    "また賭けてきたんだ。{fp}はそういうの、あんまり好きじゃない",
    "勝ったときの話しかしないけど、負けたほうが多いんじゃないの"
   ],
-  "chat.react_un_good": [
+  "chat.react_yes_ans_good": [
    "📱『そっか。ちゃんと答えてくれてありがと』"
   ],
-  "chat.react_un_neutral": [
+  "chat.react_yes_ans_neutral": [
    "📱『そっか』"
   ],
-  "chat.react_un_bad": [
+  "chat.react_yes_ans_bad": [
    "📱『……ほんとに？ 適当に返してない？』"
   ],
-  "chat.react_uun_good": [
+  "chat.react_no_ans_good": [
    "📱『そっか。正直に言ってくれてありがと』"
   ],
-  "chat.react_uun_neutral": [
+  "chat.react_no_ans_neutral": [
    "📱『そうなんだ』"
   ],
-  "chat.react_uun_bad": [
+  "chat.react_no_ans_bad": [
    "📱『……そっか。そっけないなぁ』"
   ],
   "fight.late_sorry": [

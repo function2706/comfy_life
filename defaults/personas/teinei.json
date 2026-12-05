@@ -5458,22 +5458,22 @@
    "……また、賭けて打ってきたんですか？ {fp}、そういうのは少し苦手です",
    "お金のこともですけど、帰りが遅くなるのも心配なんです"
   ],
-  "chat.react_un_good": [
+  "chat.react_yes_ans_good": [
    "📱『そうなんですね。ちゃんと答えてくれて、うれしいです』"
   ],
-  "chat.react_un_neutral": [
+  "chat.react_yes_ans_neutral": [
    "📱『そうですか』"
   ],
-  "chat.react_un_bad": [
+  "chat.react_yes_ans_bad": [
    "📱『……ほんとに？ なんだか、適当に返してません？』"
   ],
-  "chat.react_uun_good": [
+  "chat.react_no_ans_good": [
    "📱『そうなんですね。正直に言ってくれて、ありがとうございます』"
   ],
-  "chat.react_uun_neutral": [
+  "chat.react_no_ans_neutral": [
    "📱『そうですか。わかりました』"
   ],
-  "chat.react_uun_bad": [
+  "chat.react_no_ans_bad": [
    "📱『……そうですか。ずいぶんあっさりですね』"
   ],
   "fight.late_sorry": [

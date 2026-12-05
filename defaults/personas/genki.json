@@ -5191,22 +5191,22 @@
    "また賭けて麻雀してきたの！？ 遊ぶなら賭けないでやろうよ",
    "負けてばっかりじゃん！ そのお金でおいしいもの食べに行けたのに"
   ],
-  "chat.react_un_good": [
+  "chat.react_yes_ans_good": [
    "📱『そっか！ 答えてくれてありがと！』"
   ],
-  "chat.react_un_neutral": [
+  "chat.react_yes_ans_neutral": [
    "📱『そっか』"
   ],
-  "chat.react_un_bad": [
+  "chat.react_yes_ans_bad": [
    "📱『……ほんとに？ なんか適当じゃない？』"
   ],
-  "chat.react_uun_good": [
+  "chat.react_no_ans_good": [
    "📱『そっか、正直に言ってくれてありがと！』"
   ],
-  "chat.react_uun_neutral": [
+  "chat.react_no_ans_neutral": [
    "📱『そうなんだ』"
   ],
-  "chat.react_uun_bad": [
+  "chat.react_no_ans_bad": [
    "📱『……そっか。あっさりだね』"
   ],
   "fight.late_sorry": [

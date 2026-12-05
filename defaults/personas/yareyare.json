@@ -5130,22 +5130,22 @@
    "……また賭け麻雀ですか。好きにすればいいとは思いますけど、さすがに行きすぎです",
    "負けを取り返しに行く人の顔してますよ。今日はやめときましょう"
   ],
-  "chat.react_un_good": [
+  "chat.react_yes_ans_good": [
    "📱『そうなんですね。答えてくれてどうも』"
   ],
-  "chat.react_un_neutral": [
+  "chat.react_yes_ans_neutral": [
    "📱『そうですか』"
   ],
-  "chat.react_un_bad": [
+  "chat.react_yes_ans_bad": [
    "📱『……ほんとですか？ 適当に返してません？』"
   ],
-  "chat.react_uun_good": [
+  "chat.react_no_ans_good": [
    "📱『そうですか。正直なのは助かります』"
   ],
-  "chat.react_uun_neutral": [
+  "chat.react_no_ans_neutral": [
    "📱『そうですか』"
   ],
-  "chat.react_uun_bad": [
+  "chat.react_no_ans_bad": [
    "📱『……そうですか。ずいぶん短いですね』"
   ],
   "fight.late_sorry": [

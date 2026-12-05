@@ -5123,22 +5123,22 @@
    "……また賭けて麻雀してきたんですか。{fp}、そういうのはあまり好きじゃないです",
    "負けた分を取り返そうとしてるなら、それは一番よくない続け方だと思います"
   ],
-  "chat.react_un_good": [
+  "chat.react_yes_ans_good": [
    "📱『そうなんですね。答えてくれて、ありがとうございます』"
   ],
-  "chat.react_un_neutral": [
+  "chat.react_yes_ans_neutral": [
    "📱『そうですか』"
   ],
-  "chat.react_un_bad": [
+  "chat.react_yes_ans_bad": [
    "📱『……本当ですか？ ちゃんと読んでくれました？』"
   ],
-  "chat.react_uun_good": [
+  "chat.react_no_ans_good": [
    "📱『そうなんですね。正直に言ってもらえて、助かります』"
   ],
-  "chat.react_uun_neutral": [
+  "chat.react_no_ans_neutral": [
    "📱『そうですか、わかりました』"
   ],
-  "chat.react_uun_bad": [
+  "chat.react_no_ans_bad": [
    "📱『……そうですか。ちょっと、あっさりですね』"
   ],
   "fight.late_sorry": [

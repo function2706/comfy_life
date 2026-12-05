@@ -5140,22 +5140,22 @@
    "あ、あの……また、賭けて打ってきたんですか……？ {fp}、ああいうのはちょっと苦手で……",
    "負けた分のこと、考えると……{fp}のほうが、落ち着かなくなっちゃって……"
   ],
-  "chat.react_un_good": [
+  "chat.react_yes_ans_good": [
    "📱『そ、そうなんですね……。答えてもらえて、うれしいです』"
   ],
-  "chat.react_un_neutral": [
+  "chat.react_yes_ans_neutral": [
    "📱『……そうですか』"
   ],
-  "chat.react_un_bad": [
+  "chat.react_yes_ans_bad": [
    "📱『……ほ、ほんとですか？ {fp}に合わせてくれてるだけじゃ……』"
   ],
-  "chat.react_uun_good": [
+  "chat.react_no_ans_good": [
    "📱『そうなんですね……。正直に言ってもらえて、よかったです』"
   ],
-  "chat.react_uun_neutral": [
+  "chat.react_no_ans_neutral": [
    "📱『……そうですか』"
   ],
-  "chat.react_uun_bad": [
+  "chat.react_no_ans_bad": [
    "📱『……そ、そうですか。そう、ですよね……』"
   ],
   "fight.late_sorry": [

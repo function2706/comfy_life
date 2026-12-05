@@ -5133,22 +5133,22 @@
    "また賭け麻雀？ 一緒に遊ぶならともかく、一人で行って負けてくるのは嫌だな",
    "最近、雀荘ばっかりじゃない？ ちょっと寂しいんだけど"
   ],
-  "chat.react_un_good": [
+  "chat.react_yes_ans_good": [
    "📱『そっかー。ちゃんと答えてくれてありがと』"
   ],
-  "chat.react_un_neutral": [
+  "chat.react_yes_ans_neutral": [
    "📱『そっか』"
   ],
-  "chat.react_un_bad": [
+  "chat.react_yes_ans_bad": [
    "📱『……ほんとに？ なんか適当っぽくない？』"
   ],
-  "chat.react_uun_good": [
+  "chat.react_no_ans_good": [
    "📱『そっか。正直に言ってくれてうれしいよ』"
   ],
-  "chat.react_uun_neutral": [
+  "chat.react_no_ans_neutral": [
    "📱『そうなんだー』"
   ],
-  "chat.react_uun_bad": [
+  "chat.react_no_ans_bad": [
    "📱『……そっか。そっけないなぁ』"
   ],
   "fight.late_sorry": [

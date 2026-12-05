@@ -5181,22 +5181,22 @@
    "賭けて麻雀をなさっているのね……。{fp}、そういうのは好きになれないわ",
    "お金を賭けなくても、遊びは楽しめるはずよ。どうしてわざわざ賭けるの？"
   ],
-  "chat.react_un_good": [
+  "chat.react_yes_ans_good": [
    "📱『そうなのね。答えてくださって、うれしいわ』"
   ],
-  "chat.react_un_neutral": [
+  "chat.react_yes_ans_neutral": [
    "📱『そうなのね』"
   ],
-  "chat.react_un_bad": [
+  "chat.react_yes_ans_bad": [
    "📱『……本当に？ なんだか、適当に聞こえたわ』"
   ],
-  "chat.react_uun_good": [
+  "chat.react_no_ans_good": [
    "📱『そうなのね。正直に言ってくださって、ありがとう』"
   ],
-  "chat.react_uun_neutral": [
+  "chat.react_no_ans_neutral": [
    "📱『そうなのね』"
   ],
-  "chat.react_uun_bad": [
+  "chat.react_no_ans_bad": [
    "📱『……そう。ずいぶんあっさりなのね』"
   ],
   "fight.late_sorry": [
