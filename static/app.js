@@ -312,8 +312,10 @@ async function refresh() {
   if (S.inactive) return;           // 別の画面で使われている: 状態も在席も送らない
   try {
     const q = S.view && S.view.target ? '&character=' + encodeURIComponent(S.view.target) : '';
+    const t0 = Date.now();
     const v = await api(PHONE ? '/api/state?phone=1' : '/api/state?beat=1&idle=' + idleSec() + q);
     if (v.inactive) return;
+    if (S.freeAt && S.freeAt > t0 && S.view && S.view.free) v.free = S.view.free;    // 取り直しの間に打った: 卓は打ったあとのほうが新しい
     S.view = v;
     if (PHONE) {                      // スマホ用の入り口: 家の画面は描かない. 届いたものを知らせて, トークを描き直すだけ
       for (const m of v.appoint_events || []) toast(`📅 ${m}`, 'ok');
@@ -1981,6 +1983,17 @@ async function gameAct(path, body) {
     const fc = (S.view.free || {}).current;
     if (path === '/api/game/quit' && fc && !(fc.mj4 || {}).over && !confirm('途中で抜けると、ラス（4 位）扱いで精算します。抜けますか？')) return;
     path = path.replace('/api/game/', '/api/free/');
+    if (path === '/api/free/move') {          // 打つ・鳴く: 返事の卓をすぐ描く. 全体の取り直しは待たない (決着したときだけ)
+      S.busy = true;
+      renderGames();
+      let r = null;
+      try { r = await api(path, body); } catch (e) { toast(e.message, 'err'); }
+      S.busy = false;
+      if (r && r.free) { S.view.free = r.free; S.freeAt = Date.now(); }
+      if (!r || r.ended || !(S.view.free || {}).current) { await refresh(); return; }
+      renderGames();
+      return;
+    }
   }
   S.busy = true;
   renderGames();

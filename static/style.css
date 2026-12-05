@@ -1207,6 +1207,9 @@ body.phone-only .chat-close { display: none; }
 /* 広くなった盤に合わせて, 牌・札・さいころを大きく (大きさは盤の幅から. 上の限りを広げる) */
 .layout.gaming .tile { --tw: clamp(26px, calc((100cqw - 24px) / 14.4), 64px); }
 .layout.gaming .tile.small { --tw: clamp(18px, calc((100cqw - 24px) / 20), 40px); }
+/* ほかの人の伏せた手牌と, 横の席の副露は席の枠の大きさ (--rw) のまま. 上の .tile.small に負けると 40px になり, 横の席の列が縦にはみ出して
+   自分の川と手牌に重なった (12/05 ユーザー「手牌に川が隠れてる」) */
+.layout.gaming .ohand > .tile.back, .layout.gaming .ohand-wrap.left .meld .tile, .layout.gaming .ohand-wrap.right .meld .tile { --tw: var(--rw); }
 .layout.gaming .hcard { --cw: clamp(38px, calc((100cqw - 24px) / 8.6), 88px); }
 .layout.gaming .hcard.small { --cw: clamp(24px, calc((100cqw - 24px) / 16), 50px); }
 .layout.gaming .pcard:not(.small) { --pw: clamp(44px, calc((100cqw - 24px) / 11), 70px); }

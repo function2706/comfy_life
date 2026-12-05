@@ -210,8 +210,11 @@ def route(method, path, q, body):
             return a.games.quit(cid)
         if path == "/api/free/start":         # 雀荘のフリー卓 (一人で. core/freetable.py)
             return a.freetable.start(b)
-        if path == "/api/free/move":
-            return a.freetable.move(b)
+        if path == "/api/free/move":          # 返事に卓の様子 (free) を載せる: 画面は全体の取り直し (重い) を待たずに描く
+            r = a.freetable.move(b)
+            with a.lock:
+                r["free"] = a.freetable.view()
+            return r
         if path == "/api/free/quit":
             return a.freetable.quit()
         if path == "/api/free/stats":
