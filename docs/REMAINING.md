@@ -74,8 +74,21 @@
 | S89 家電・家具を買う 段 1（仕組みと、コマンドがもうある品） | A83 | 重 | 要（品の一覧・無いときの扱い・遡及の配り方） | 前提なし（S83 の故障の仕組み `items.APPL_LIFE` は済）。段 2・3 はこのあと | `core/items.py`（`CATALOG`・`APPL_LIFE`・`OMEN_WORD`・`ps` の遡及 `appl_v` 3）・`core/home.py`（`ac_add`・洗濯物・掃除）・`core/season.py`（`AC_MODES`）・`defaults/actions.json`（`tv`・`movie`・`game`・`clean`）・`core/engine.py`（`available`）・`static/app.js` |
 | S90 家電・家具を買う 段 2（寝る・座る・机） | A83 | 中〜重 | 要（ベッドと布団・来客用・椅子の数と同居） | S89 のあと | `core/life.py`（`tick_world` の寝ている間の戻り）・`core/offline.py`（`stamina_recover_sleep`）・お泊り・添い寝・同居（`core/bonds.py`・`core/moving.py`）・`core/items.py` |
 | S91 家電・家具を買う 段 3（スマホ・PC） | A83 | 重 | 要（壊れたときに連絡・仕事・内職をどこまで止めるか） | S89 のあと | `core/phonetalk.py`・メッセージ / 電話・`core/earn.py`（内職）・研鑽・`core/items.py` |
+| S98 プロンプトの直書きをなくす | A88 | 中〜重 | 済（項目に書いた） | ほかの群と干渉しうる（`core/` の 21 ファイルの文を触る）。単独で進める | `defaults/prompts.json`（新規）・`core/promptedit.py`・`core/engine.py`・`core/lifetype.py`・`core/encounters.py`・`core/forfeit.py`・`core/posing.py`・`core/facetalk.py` ほか・設定画面 |
 
 ## 修正
+
+### A88 プロンプトの直書きをなくす（すべて定義ファイルへ）— 中〜重
+
+12/05 ユーザー「そもそもプロンプトなんかは直書きすべきではない。すべてソフトコーディングにしておけば、こんなチグハグなことは起こらなかった」。返信の自撮りの文がコードに直書きで 🧩 から保存できず、設定の上書きの表 `act_prompts`（元の文 → 直した文。差分ダンプの種類にも足した）で覆ったのは誤り。いまも、コードが組み立てる場面（`lifetype` の暮らしの型・お風呂・寝込み・相手の家・お泊りなど）・部屋・足元（`FEET_NEG`）・出会いの見た目・罰ゲームの決め打ちのポーズ・顔アイコン（`ICON_POS`）は 🧩 で直せない（🧪）。直書きは 21 ファイル・約 120 か所（多い順に lifetype 25・engine 20・encounters 15・forfeit 11・posing 10・facetalk 7）＋ 1 語だけの文。
+
+設計:
+- `defaults/prompts.json`（全体の一覧。服・ポーズと同じく `data/prompts.json` で上書き、既定に増えた項目は一度だけ足す）: `[{id, label, where, pos, neg}]`。コードはキーで引くだけ（`app.prompt(key)`）。名前・大胆さ・場所を持つ表は形を残して文だけキーに。同じ概念のデータファイルが既にあるもの（ポーズの種類と `poses.json` など）はそちらへまとめる。
+- 🧩: 合成の層にキーを持たせ、その定義へ書き戻す（場面・部屋・足元も、定義 1 つから来る層は ✎ に）。設定画面に「組み込みの絵のプロンプト」（使う場所ごと・名前で探す）。
+- 差分ダンプ・既定への追従は全体の一覧の仕組み（`defaults_sync.GLOBAL_LISTS`）に乗せる。`act_prompts` の仕組み（`promptedit.builtin_override`・`build_prompt` の `base`・書き出しの種類 `act_prompts`・`pull_edits` / `build_default_history` の分・テストの節）は消す。12/05 の画面の直し（生成前に保存を聞く・トークの自撮りから 🧩）は残す。
+- 遡及: 実機の設定に `act_prompts` があれば、一度だけ該当するキーの `data/prompts.json` に移して消す（二重にしない）。文が同じなので、ほかの絵の見た目は変わらない。
+- 再発を防ぐ: `core/` にタグらしい英語の文字列があれば落ちるテスト。
+- テスト: `test_promptedit`・`test_pull_edits`、触ったモジュールのテスト（posing・forfeit・encounters・lifetype・games など）、engine を触る決まりの 4 本。
 
 ## 機能追加
 
