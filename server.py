@@ -217,6 +217,8 @@ def route(method, path, q, body):
             return r
         if path == "/api/free/quit":
             return a.freetable.quit()
+        if path == "/api/info":               # 情報タブ (ミニゲームの成績・暮らしの記録)
+            return a.info_view()
         if path == "/api/free/stats":
             with a.lock:
                 return a.freetable.stats_view(b.get("length"), b.get("rate"))

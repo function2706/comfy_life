@@ -207,6 +207,57 @@ class Games:
         return self._fmt(self._text(char, line), char, self.app.scene_at(char, st, dt), dt,
                          {k: v for k, v in extra.items() if isinstance(v, (str, int, float))}) or None
 
+    # ---- 成績 (情報タブ. 12/05): 決着・途中でやめた・中断を 1 試合 1 回だけ data/worlds/<id>/game_stats.json に
+    STATS_KEEP = 3000
+
+    def _stat(self, cid, char, g, game, result):
+        """result: win / lose / draw / quit (やめた) / interrupted (中断). 卓のゲームは順位も."""
+        if not game or game.get("_stat"):
+            return
+        game["_stat"] = True
+        rec = {"t": time.time(), "gid": g.get("id"), "kind": g.get("kind"), "name": g.get("name", ""), "cid": cid, "result": result}
+        m = game.get("mj4") or game.get("dfg")
+        if m and m.get("final") and game.get("table"):
+            rk = m["final"]["ranks"]
+            her = table_mod.seat_of(game["table"], "char")
+            rec.update(rank=rk[0], her_rank=rk[her] if her is not None else None, seats=len(rk))
+        p = store_mod.wpath("game_stats.json")
+        lst = store_mod.load(p, []) or []
+        lst.append(rec)
+        store_mod.save(p, lst[-self.STATS_KEEP:])
+
+    def stats(self):
+        """ミニゲームの成績: ゲームごと (と相手ごと) の回数・勝ち・負け・引き分け・やめた・勝率・卓のゲームの平均順位."""
+        lst = store_mod.load(store_mod.wpath("game_stats.json"), []) or []
+        out = {}
+
+        def add(d, r):
+            d["n"] += 1
+            d[r["result"] if r["result"] in ("win", "lose", "draw") else "quit"] += 1
+            if r.get("rank"):
+                d["ranks"].append(r["rank"])
+            d["last"] = max(d["last"], r["t"])
+        for r in lst:
+            g = out.setdefault(r["gid"], {"gid": r["gid"], "name": r.get("name", ""), "kind": r.get("kind"), "n": 0, "win": 0, "lose": 0,
+                                          "draw": 0, "quit": 0, "ranks": [], "last": 0, "by": {}})
+            add(g, r)
+            ch = self.app.chars.get(r.get("cid")) or {}
+            b = g["by"].setdefault(r.get("cid") or "", {"cid": r.get("cid"), "name": ch.get("name") or "（いまはいない人）", "n": 0, "win": 0,
+                                                         "lose": 0, "draw": 0, "quit": 0, "ranks": [], "last": 0})
+            add(b, r)
+
+        def fin(d):
+            done = d["win"] + d["lose"] + d["draw"]
+            d["rate"] = round(100.0 * d["win"] / done, 1) if done else None
+            d["avg_rank"] = round(sum(d["ranks"]) / float(len(d["ranks"])), 2) if d["ranks"] else None
+            d.pop("ranks")
+            return d
+        games = []
+        for g in out.values():
+            g["by"] = sorted((fin(b) for b in g["by"].values()), key=lambda x: -x["n"])
+            games.append(fin(g))
+        return sorted(games, key=lambda x: (-x["n"], -x["last"]))
+
     def _save(self, cid):
         self.app.save_state(cid)
         self.app.save_log(cid)
@@ -580,6 +631,7 @@ class Games:
             if not over and (not cond.check(g.get("require", ""), app.context(char, st, dt))
                              or self.place_why(g, cid, dt.timestamp())):     # 途中でほかの人が来た・外に出た
                 line = self._line(g, "interrupted", self._ctx(char, st, dt, game))
+                self._stat(cid, char, g, game, "interrupted")
                 st["game"] = None
                 entry, job = self._record(cid, char, st, g, line, {}, "", "quit", "")
                 self._save(cid)
@@ -622,6 +674,8 @@ class Games:
                 raise ValueError("未対応のゲームです: %s" % kind)
             if kind not in UNIT_ROUND_KINDS + TABLE_KINDS and r.get("ended") in ("win", "lose", "draw"):
                 self._game_unit(cid, char, st, g, game, r)
+            if r.get("ended") in ("win", "lose", "draw"):
+                self._stat(cid, char, g, game, r["ended"])
             self._save(cid)
             return r
 
@@ -700,6 +754,7 @@ class Games:
                 self._save(cid)
                 return {"entry": None, "job": None, "ended": "closed"}
             g = self.get(game["id"])
+            self._stat(cid, char, g, game, "quit")
             line = self._line(g, "quit", self._ctx(char, st, datetime.now(), game))
             entry, job = self._record(cid, char, st, g, line, {}, "", "quit", "")
             self._save(cid)

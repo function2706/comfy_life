@@ -780,7 +780,15 @@ def app_side():
         got = (tk["mine"] - tickets0["mine"], tk["hers"] - tickets0["hers"])
         assert got == ((1, 0) if ends[0] == "win" else (0, 1)), (ends, got)
         assert nsteps > n, (nsteps, n)
-        print("1 試合を最後まで: OK | %s・%d 手・券 %s・捨てた順 %d 枚・宣言牌 %d" % (ends[0], n, got, nsteps, nriichi))
+        recs = engine.store.load(engine.store.wpath("game_stats.json"), [])
+        assert recs[-1]["gid"] == "mahjong4" and recs[-1]["result"] == ends[0] and recs[-1]["rank"] in (1, 2, 3, 4), recs[-1]
+        assert sum(1 for r in recs if r["result"] in ("win", "lose")) == 1, recs           # 決着は 1 試合 1 回だけ (閉じるで二重にならない)
+        sg = next(g for g in app.games.stats() if g["gid"] == "mahjong4")
+        assert sg["win"] + sg["lose"] == 1 and sg["avg_rank"] == recs[-1]["rank"] and sg["by"][0]["name"] == char["name"], sg
+        iv = app.info_view()
+        assert iv["games"] and iv["life"]["days"] >= 1 and iv["life"]["people"] >= 1, iv
+        print("1 試合を最後まで: OK | %s・%d 手・券 %s・捨てた順 %d 枚・宣言牌 %d・成績 %s" % (ends[0], n, got, nsteps, nriichi,
+                                                                              {k: sg[k] for k in ("n", "win", "lose", "quit")}))
 
         # ---- 一人で雀荘: 打つのはフリー卓 (tools/test_freetable.py). 卓に着かなければ払わない
         reset()

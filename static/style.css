@@ -1319,3 +1319,9 @@ body.phone-only .chat-close { display: none; }
 .mjt-bubble.riichi { color: #fff; background: #c0303f; border-color: #ffd5d5; font-size: 24px; padding: 6px 22px; letter-spacing: 4px;
   animation: mjt-riichi .5s ease-out; }
 @keyframes mjt-riichi { from { transform: translate(-50%, -50%) scale(1.8); opacity: 0; } to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
+/* 情報タブ (static/app.js の renderInfo) */
+#tab-info .cat { margin-bottom: 14px; }
+#tab-info .free-stats { border: none; padding: 0; margin-top: 4px; }
+.info-game { padding: 4px 0; border-bottom: 1px solid var(--line); }
+.info-game summary { cursor: pointer; }
+.info-by { padding: 2px 0 2px 14px; }

@@ -593,7 +593,8 @@ function showTab(tab) {
   if (tab === 'with' && !T()) tab = 'solo';
   S.tab = tab;
   $$('#tabs button').forEach((x) => x.classList.toggle('on', x.dataset.tab === tab));
-  for (const t of ['solo', 'with', 'money', 'items', 'people', 'log']) $('#tab-' + t).hidden = t !== tab;
+  for (const t of ['solo', 'with', 'money', 'items', 'people', 'log', 'info']) $('#tab-' + t).hidden = t !== tab;
+  if (tab === 'info') loadInfo();             // 開くたびに取り直す (成績は打ったあとに増える)
 }
 function showSub(sub) {
   S.sub = sub;
@@ -692,7 +693,6 @@ function renderSoloTab() {
     v.dine && !v.dine.with ? dineCard(v.dine) : null,
     soloNow,
     taskNow,
-    S.freeStats && (v.free || {}).has_stats && v.presence && v.presence.mode === 'none' ? freeStatsEl() : null,
     bl && !busyNow ?h('div', { class: 'blocked-note' }, `⏸ ${bl}`) : null,
     h('div', { class: 'cat solo' },
       h('div', { class: 'cat-title' }, '一人で'),
@@ -703,8 +703,6 @@ function renderSoloTab() {
       h('div', { class: 'cmds' }, ...kinds,
         h('button', { class: 'cmd', disabled: S.busy, title: '自炊・外食・買って食べる・買ってきたものを食べる', onclick: openMeal },
           h('span', { class: 'ic' }, '🍚'), h('span', {}, '食べる'), (v.meal || {}).satiety_low ? h('small', { class: 'muted' }, (v.meal || {}).hunger) : null),
-        (v.free || {}).has_stats ? h('button', { class: 'cmd', title: '雀荘のフリー卓の成績（順位率・和了率・放銃率・収支など）',
-          onclick: () => { S.freeStats = !S.freeStats; renderSoloTab(); } }, h('span', { class: 'ic' }, '🀄'), h('span', {}, S.freeStats ? '成績を閉じる' : '麻雀の成績')) : null,
         h('button', { class: 'cmd', disabled: S.busy, title: '今日の出来事から日記をつける（読み返しもここから）', onclick: openDiary },
           h('span', { class: 'ic' }, '📓'), h('span', {}, so.diary_today ? '日記（今日の分あり）' : '日記をつける')),
 
@@ -7513,23 +7511,23 @@ function freeCard() {
     S.freeStats ? freeStatsEl() : '');
 }
 /* 成績 (牌譜屋のような): 長さ・レートで絞る. 開いたとき・対局が増えたときにサーバから取る */
-function freeStatsEl() {
+function freeStatsEl(inInfo) {           // inInfo: 情報タブの中 (見出しは外側にあるので省く)
   const F = S.freeStatsQ = S.freeStatsQ || { length: '', rate: '', data: null, key: null };
   const key = `${F.length}|${F.rate}|${(S.view.free || {}).n_games}`;
   if (F.key !== key) {
     F.key = key;
-    api('/api/free/stats', { length: F.length || null, rate: F.rate || null }).then((r) => { F.data = r; renderAway(); if (!S.freeOn) renderSoloTab(); }).catch((e) => toast(e.message, 'err'));
+    api('/api/free/stats', { length: F.length || null, rate: F.rate || null }).then((r) => { F.data = r; renderAway(); renderInfo(); }).catch((e) => toast(e.message, 'err'));
   }
   const d = F.data;
   if (!d) return h('div', { class: 'muted small' }, '成績を読み込み中…');
   const s = d.stats;
   const pc = (v) => (v == null ? '—' : `${v}%`);
   const yen2 = (v) => `${v > 0 ? '+' : ''}${(v || 0).toLocaleString()}円`;
-  const sel = (val, opts, set) => h('select', { onchange: (e) => { set(e.target.value); renderAway(); if (!S.freeOn) renderSoloTab(); } },
+  const sel = (val, opts, set) => h('select', { onchange: (e) => { set(e.target.value); renderAway(); renderInfo(); } },
     opts.map(([v, l]) => h('option', { value: v, selected: v === val }, l)));
   const row = (pairs) => h('div', { class: 'free-stats-row' }, pairs.map(([k, v]) => h('div', { class: 'fs-cell' }, h('div', { class: 'muted small' }, k), h('b', {}, v))));
   return h('div', { class: 'free-stats' },
-    h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap;align-items:center' }, h('b', {}, '📊 麻雀の成績（フリー卓）'),
+    h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap;align-items:center' }, inInfo ? '' : h('b', {}, '📊 麻雀の成績（フリー卓）'),
       sel(F.length, [['', '東風・半荘'], ...d.lengths.map((x) => [x.id, x.label])], (v) => { F.length = v; }),
       sel(F.rate, [['', 'すべてのレート'], ['bet', 'レートありだけ'], ...d.rates.map((x) => [x.id, x.label])], (v) => { F.rate = v; })),
     s.games || s.abandoned ? [
@@ -7547,4 +7545,32 @@ function freeStatsEl() {
           + (g.abandoned ? '途中で抜けた' : `${g.rank} 位 ${g.points.toLocaleString()}`) + (g.rate !== 'none' ? `　${yen2(g.money)}` : '')
           + `　（${(g.opps || []).join('・')}）`)))]
       : h('div', { class: 'muted small' }, 'この条件の対局はまだありません'));
+}
+
+/* ---------------------------------------------------------------- 情報タブ (12/05): 成績と記録をまとめる
+   麻雀 (雀荘のフリー卓. freeStatsEl)・ミニゲーム (相手との勝ち負け. core/games.py の stats)・暮らし (見えている数だけ). 開くたびに取り直す */
+async function loadInfo() {
+  try { S.info = await api('/api/info', {}); } catch (e) { toast(e.message, 'err'); }
+  renderInfo();
+}
+function renderInfo() {
+  const box = $('#tab-info');
+  if (!box || box.hidden) return;
+  const d = S.info;
+  if (!d) { box.replaceChildren(h('p', { class: 'muted' }, '読み込み中…')); return; }
+  const RES = (x) => `${x.n} 回（勝ち ${x.win}・負け ${x.lose}` + (x.draw ? `・引き分け ${x.draw}` : '') + (x.quit ? `・やめた ${x.quit}` : '') + '）'
+    + (x.rate != null ? `　勝率 ${x.rate}%` : '') + (x.avg_rank != null ? `　平均順位 ${x.avg_rank.toFixed(2)}` : '');
+  const games = (d.games || []).length ? d.games.map((g) => h('details', { class: 'info-game' },
+    h('summary', {}, h('b', {}, g.name), h('span', { class: 'muted small' }, '　' + RES(g))),
+    g.by.map((b) => h('div', { class: 'small info-by' }, `${b.name}と　${RES(b)}　（最後 ${fmtTime(b.last)}）`))))
+    : h('p', { class: 'muted small' }, 'まだ記録がありません（12/05 から、相手と遊んだミニゲームの勝ち負けを残しています）');
+  const L = d.life || {};
+  box.replaceChildren(
+    h('div', { class: 'cat' }, h('div', { class: 'cat-title' }, '🀄 麻雀（雀荘のフリー卓）'),
+      d.free ? freeStatsEl(true) : h('p', { class: 'muted small' }, 'まだ打っていません（一人で雀荘へ行くと、フリー卓で打てます）')),
+    h('div', { class: 'cat' }, h('div', { class: 'cat-title' }, '🎲 ミニゲーム（相手と）'), games),
+    h('div', { class: 'cat' }, h('div', { class: 'cat-title' }, '🏠 暮らし'),
+      h('div', { class: 'free-stats-row' },
+        [['始めてから', `${L.days} 日目`], ['日記', `${L.diary} 日分`], ['知っている人', `${L.people} 人`],
+          ...(L.stages || []).map((x) => [x.label, `${x.n} 人`])].map(([k, v]) => h('div', { class: 'fs-cell' }, h('div', { class: 'muted small' }, k), h('b', {}, v))))));
 }

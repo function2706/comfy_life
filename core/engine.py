@@ -5760,6 +5760,20 @@ class App:
             return {"ok": True}
 
     # ------------------------------------------------------------------ worlds
+    def info_view(self):
+        """情報タブ (12/05): ミニゲームの成績・雀荘のフリー卓の有無・暮らしの記録 (見えている数だけ. 家計簿の裏の記録は出さない)."""
+        with self.lock:
+            meta = store.load_worlds()
+            w = next((x for x in meta.get("worlds") or [] if x.get("id") == store.WORLD), {})
+            days = int((time.time() - float(w.get("created") or time.time())) // 86400) + 1
+            stages = {}
+            for cid in self.chars:
+                lb = bonds_mod.STAGE_LABEL.get(self.bonds.stage(cid), "")
+                stages[lb] = stages.get(lb, 0) + 1
+            return {"games": self.games.stats(), "free": bool(self.freetable.data()["games"]),
+                    "life": {"days": days, "world": w.get("name", ""), "diary": len(self.solo.diary_list()), "people": len(self.chars),
+                             "stages": [{"label": k, "n": v} for k, v in stages.items() if k]}}
+
     def worlds_view(self):
         meta = store.load_worlds()
         return {"current": store.WORLD, "worlds": meta.get("worlds") or []}
