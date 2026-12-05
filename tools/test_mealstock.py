@@ -288,6 +288,17 @@ def main():
         r = app.act("cook", "hina", opts={"stock": e["sid"]})
         assert "温めて出した" in r["entry"]["text"] and b["meals"][-1]["label"] == "作り置きのカレーライス" and b["meals"][-2]["label"] == "印"             and not b["stock"], (r["entry"]["text"], b["meals"][-2:])
         raises(lambda: app.act("cook", "hina", opts={"stock": e["sid"]}), "もうありません")
+        # 相手の家: 作り置きはあなたの家の冷蔵庫. 欄に出さず, 出せもしない (以前は欄に出て, 押すと断られた)
+        e = B.stock_add("curry", now - 3600, 0.9, False, [["rice", "potato", "carrot", "onion", "pork"]] * 2)
+        keep_mode = app.bonds.mode
+        try:
+            app.bonds.mode = lambda cid, t=None: "visit"
+            assert app.taste.menu("hina")["stock"] == [], app.taste.menu("hina")["stock"]
+            raises(lambda: app.act("cook", "hina", opts={"stock": e["sid"]}), "家にあります")
+            assert B.stock_find(e["sid"])["n"] == 2
+        finally:
+            app.bonds.mode = keep_mode
+        assert [x["sid"] for x in app.taste.menu("hina")["stock"]] == [e["sid"]]
         print("相手に出す: OK |", r["entry"]["text"][:60])
 
         # ---- 7. 同居相手が留守に食べる

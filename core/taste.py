@@ -175,7 +175,8 @@ class Taste:
                             min=int(round(app.body.cook_minutes(d["id"], two=True, rand=False))),
                             fav=d["id"] in k["fav"], ng=d["id"] in k["ng"]))
         return {"dishes": out, "hints": self.hints(char, st), "koi": [list(x) for x in KOI], "kara": [list(x) for x in KARA],
-                "stock": [dict(x, fav=x["name"] in [d[1] for d in body_mod.DISHES if d[0] in k["fav"]]) for x in app.body.stock_view() if x["n"] > 0],
+                "stock": [dict(x, fav=x["name"] in [d[1] for d in body_mod.DISHES if d[0] in k["fav"]]) for x in app.body.stock_view()
+                          if x["n"] > 0] if mine else [],     # 作り置きはあなたの家の冷蔵庫. 相手の家では出せない
                 "can_ask": time.time() - float(k.get("asked", 0)) >= ASK_COOL}
 
     # ------------------------------------------------------------------ 味の手ごたえ
