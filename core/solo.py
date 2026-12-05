@@ -339,6 +339,23 @@ class Solo:
         sl = p.get("solo") or {}
         return sl if p.get("mode") == "busy" and sl.get("kind") == "cook" else None
 
+    def meal_hold(self, label, now):
+        """家で, 作らずに食べる (作り置き・買ってきたお弁当など): 食べ終えるまで食事中にする (料理の出来上がったあとと同じ枠).
+        休んでいる途中なら, 休むは先に終える. ほかのことの途中 (家事など) なら枠は作らない (False. その場で食べ終えた扱い)."""
+        app = self.app
+        d = app.doing_now()
+        if d and d["kind"] == "rest":
+            app.come_back(quiet=True)
+        p = app.presence.rec()
+        if p.get("mode") != "none" and app.presence.at(now) not in ("here", "idle"):
+            return False
+        app.presence.declare("busy", now)
+        p = app.presence.rec()
+        p["solo"] = {"kind": "cook", "skill": None, "t": now, "dish": None, "need": 0.0, "ate": now, "for": None, "used": [],
+                     "eat": round(random.uniform(*body_mod.EAT_MIN[False]), 1), "label": label, "meal": True}
+        app.presence.save()
+        return True
+
     def _cook_back(self, t):
         """料理を終えて, 何も重ねずに戻る (t に戻った. 心拍の時刻はそのまま)."""
         p = self.app.presence.rec()

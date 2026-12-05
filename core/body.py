@@ -838,8 +838,9 @@ class Body:
             raise ValueError("それは持っていません")
         if not self.at_home(now):
             raise ValueError("家で食べます")
-        app.items.add(iid, -1)
         from .items import CATALOG
+        app.solo.meal_hold(CATALOG[iid]["name"], now)       # 食べ終えるまで食事中 (F29)
+        app.items.add(iid, -1)
         nutri, full = ITEM_MEALS[iid]
         r = self._eat(now, "item", CATALOG[iid]["name"], nutri, full)
         app.solo.note("meal", r["text"], now, id="e%d" % int(now * 1000), icon="🍱", name="食べる")
@@ -996,6 +997,8 @@ class Body:
             if cur.get("place") in EAT_OUT_PLACES or app.dine.solo_now():
                 raise ValueError("お店の中でお弁当は食べられません")
         bag = not home or not e.get("n")
+        if home:                                # 食べ終えるまで食事中 (F29. 出先のお弁当は, いる間に食べる)
+            app.solo.meal_hold(("お弁当（%s）" if bag else "作り置きの%s") % next(x[1] for x in DISHES if x[0] == e["did"]), now)
         r = self._eat_stock_at(e, now, bag=bag, cold=home and not bag and not self.can_heat())
         if home:
             app.home.add(dishes=3)              # 温め直した器の洗い物 (少し)
