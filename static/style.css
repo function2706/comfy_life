@@ -1254,3 +1254,57 @@ body.phone-only .chat-close { display: none; }
 .fr-rank { display: inline-block; width: 20px; text-align: center; border-radius: 4px; font-size: 12px; color: #fff; }
 .fr-rank.r1 { background: #c9a227; } .fr-rank.r2 { background: #8a94a6; } .fr-rank.r3 { background: #a0704a; } .fr-rank.r4 { background: #5a4a6a; }
 .fr-rank.rx { background: #444; }
+
+/* ---------- 4 人麻雀の卓 (static/minigames.js の renderMahjong4. 12/05 作り直し) ----------
+   すべての大きさは --u (川の牌の幅) の倍数. 盤の幅と画面の高さの両方に収まる値にする (横の席の列や手牌が, 川に重ならないように).
+   寸法 (u): 真ん中の欄 S = 6.8, 川の深さ R = 4.6 (3 段 + リーチの横), 手の帯 H = 1.3, すき間 g = 0.3.
+   卓の幅 = S + 2 × (R + H + 3g) = 20.4, 高さ = 上 6.8 + S + 下 (R + 2g) 5.2 = 18.8. 真ん中の点 = (10.2, 10.2).
+   席ごとの部品 (.mjt-side) は真ん中の点に置き, その人の向きで組んで回す (川は真ん中の欄の辺から外へ, 手はその外). */
+.board.mj4 { --u: clamp(13px, min(calc((100cqw - 12px) / 20.6), calc((100vh - 240px) / 20.8)), 40px); }
+.mjt { position: relative; width: calc(var(--u) * 20.4); height: calc(var(--u) * 18.8); margin: 2px auto 4px; }
+.mjt-center { position: absolute; left: calc(var(--u) * 6.8); top: calc(var(--u) * 6.8); width: calc(var(--u) * 6.8); height: calc(var(--u) * 6.8);
+  box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--u) * .15);
+  border: 1px solid var(--line); border-radius: calc(var(--u) * .3); background: rgba(0, 0, 0, .18); }
+.mjt-round { font-weight: 700; font-size: max(12px, calc(var(--u) * .5)); }
+.mjt-info { font-size: max(11px, calc(var(--u) * .36)); color: var(--muted, #aaa); }
+.mjt-dora { --rw: calc(var(--u) * .8); display: flex; gap: 1px; }
+.mjt-side { position: absolute; left: calc(var(--u) * 10.2); top: calc(var(--u) * 10.2); width: 0; height: 0; transform-origin: 0 0; }
+.mjt-river { position: absolute; left: calc(var(--u) * -3.4); top: calc(var(--u) * 3.7); }
+.board.mj4 .mjt .river6 { --rw: var(--u); gap: 1px; margin: 0; align-items: flex-start; }
+.board.mj4 .mjt .river6 .r6-row { gap: 1px; }
+.mjt-hand { --rw: calc(var(--u) * .8); position: absolute; left: 0; top: calc(var(--u) * 8.6); transform: translateX(-50%);
+  display: flex; align-items: flex-end; flex-wrap: nowrap; white-space: nowrap; }
+.mjt-hand.open { --rw: calc(var(--u) * .86); }
+.mjt-hand > .tile.back { margin-right: -1px; }
+.board.mj4 .mjt .mjt-hand .meld { --rw: calc(var(--u) * .8); margin-left: calc(var(--u) * .15); }
+.mjt .gap { width: calc(var(--u) * .3); flex: none; }
+/* 牌の大きさはここで決めた --rw に (ゲーム中の配置の .layout.gaming .tile.small などより強く). 副露の横の牌 (.yoko) の枠も --rw なので揃う */
+.board.mj4 .mjt .tile.small, .board.mj4 .mjt .tile.back { --tw: var(--rw); }
+.board.mj4 .mj4-myhand { --rw: calc(var(--u) * 1.4); gap: 1px; margin-top: 2px; }
+.board.mj4 .mj4-myhand .tile { --tw: calc(var(--u) * 1.4); }
+.board.mj4 .mj4-myhand .gap { width: calc(var(--u) * .35); }
+.board.mj4 .mj4-mymelds { --rw: calc(var(--u) * 1.1); margin-left: calc(var(--u) * .4); }
+.board.mj4 .mj4-mymelds .tile.small, .board.mj4 .mj4-mymelds .tile.back { --tw: var(--rw); }
+/* 名前・風・点・リーチは卓の四隅に (回さない). 対面 = 左上・下家 = 右上・上家 = 左下・あなた = 右下 */
+.mjt-lab { position: absolute; max-width: calc(var(--u) * 4.8); font-size: max(11px, calc(var(--u) * .42)); line-height: 1.35; padding: 2px 6px;
+  border-radius: 6px; background: rgba(0, 0, 0, .22); }
+.mjt-lab.top { left: calc(var(--u) * .2); top: calc(var(--u) * .2); }
+.mjt-lab.right { right: calc(var(--u) * .2); top: calc(var(--u) * .2); text-align: right; }
+.mjt-lab.left { left: calc(var(--u) * .2); bottom: calc(var(--u) * .2); }
+.mjt-lab.bottom { right: calc(var(--u) * .2); bottom: calc(var(--u) * .2); text-align: right; }
+.mjt-lab.dealer .mjt-wind { color: var(--accent2); }
+.mjt-lab .mjt-pts { color: var(--muted, #aaa); }
+.mjt-lab .riichi-badge { margin-left: 4px; }
+/* 鳴き・和了の吹き出し: その人の川のあたりに (回さない) */
+.mjt-bubble { position: absolute; transform: translate(-50%, -50%); z-index: 5; pointer-events: none; padding: 4px 14px; border: 2px solid var(--accent2);
+  border-radius: 6px; background: var(--panel3); color: var(--accent2); font-weight: 700; font-size: 18px; letter-spacing: 2px; white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .45); }
+.mjt-bubble.bottom { left: calc(var(--u) * 10.2); top: calc(var(--u) * 16); }
+.mjt-bubble.top { left: calc(var(--u) * 10.2); top: calc(var(--u) * 4.4); }
+.mjt-bubble.left { left: calc(var(--u) * 4.4); top: calc(var(--u) * 10.2); }
+.mjt-bubble.right { left: calc(var(--u) * 16); top: calc(var(--u) * 10.2); }
+.layout.gaming #free-box .board.mj4 { padding-top: 4px; }
+.mjt-result { position: absolute; left: calc(var(--u) * 10.2); top: calc(var(--u) * 10.2); transform: translate(-50%, -50%); z-index: 6;
+  width: calc(var(--u) * 11.5); max-height: calc(var(--u) * 12.6); overflow-y: auto; box-sizing: border-box; padding: 8px 10px;
+  background: rgba(28, 22, 36, .94); border: 1px solid var(--accent2); border-radius: 10px; box-shadow: 0 4px 18px rgba(0, 0, 0, .5); }
+.mjt-result .mj-result { margin: 0; }

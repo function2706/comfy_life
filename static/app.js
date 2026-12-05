@@ -1987,7 +1987,7 @@ async function gameAct(path, body) {
       S.busy = true;
       renderGames();
       let r = null;
-      try { r = await api(path, body); } catch (e) { toast(e.message, 'err'); }
+      try { r = await api(path, body); } catch (e) { toast(e.message, 'err'); S.mj4Pend = null; }
       S.busy = false;
       if (r && r.free) { S.view.free = r.free; S.freeAt = Date.now(); }
       if (!r || r.ended || !(S.view.free || {}).current) { await refresh(); return; }
@@ -2004,6 +2004,7 @@ async function gameAct(path, body) {
       r.unit ? `この勝負は${r.unit.result === 'win' ? 'あなたの勝ち' : r.unit.result === 'lose' ? 'あなたの負け' : '引き分け'}（${r.unit.me} - ${r.unit.her}）` : r.accepted === false ? '断られてしまった…（券は手元に残る）' : r.refused ? '断られてしまった…' : null;
     if (r.entry) handleActResult(r);
   } catch (e) {
+    S.mj4Pend = null;                 // 押した牌 (返事を待たずに川へ出した) を手に戻す
     toast(e.message, 'err');
   } finally {
     S.busy = false;
