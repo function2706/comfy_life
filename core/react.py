@@ -12,6 +12,7 @@
   遅れてでも返せば, 重くなった分の一部は戻る.
 """
 import random
+import re
 import time
 from datetime import datetime
 
@@ -35,6 +36,8 @@ REACTS = [
     ("re_late", "遅いよ", "😤", "（「遅いよ」と返した）", "tease"),                      # 返事が遅れて謝られたときだけ
     ("re_yes", "そうだね", "👍", "（「そうだね」と返した）", "cheerful"),                # 相手の言い分 (好き・苦手・意見・相談への答え) があるときだけ (core/stance.py)
     ("re_no", "それはちょっと", "🤔", "（「それはちょっと」と返した）", "curt"),          # 同上
+    ("re_un", "うん", "🙆", "（「うん」と返した）", "cheerful"),                        # はい・いいえで答える問いかけ (「観た？」) のときだけ
+    ("re_uun", "ううん", "🙅", "（「ううん」と返した）", "expand"),                     # 同上
 ]
 IDS = tuple(r[0] for r in REACTS)
 CAT = {r[0]: r[4] for r in REACTS}
@@ -48,6 +51,9 @@ TONE_LABEL = {"happy": "うれしい話", "down": "疲れた・沈んだ話", "u
               "notice": "予定・用件の連絡", "greet": "あいさつ", "close": "切り上げ", "plain": "ふつうの話",
               "sorry": "謝られた", "sorry_late": "返事が遅れて謝られた"}
 SORRY = ("sorry", "sorry_late")
+YN = ("re_un", "re_uun")                                  # はい・いいえで答える (問いかけが yn のときだけ並ぶ)
+YN_FIT = {"re_un": 10, "re_uun": 6}                       # 聞かれたことへのまっとうな答え (否定のほうが少しだけ話が続きにくい)
+_WH = re.compile("(?:何|なに|どこ|誰|だれ|どう|どれ)(?!か|も|ぞ)|なんで|なんの|どっち|どちら|どんな|どの|いつ(?!か|も)|いくら|いくつ")      # 「何か」「誰か」「どうか」「いつも」は問いの語ではない
 # 返信の場面の鍵 → 向き (無ければ plain. 問いかけで終わる文面は question)
 _TONES = {
     "happy": ("invite_yes", "appoint_yes", "visit_now_yes", "appoint_change_glad", "flirt", "tease", "photo", "selfie_yes", "stamp_heart", "smalltalk",
@@ -86,7 +92,7 @@ AWAIT = ("question", "where", "news", "lonely", "bored", "down", "happy", "sorry
 # 返し方そのものの重み (msgreply.KIND_BASE と同じ目盛り: 10 以上で よく効く / -8 未満で よくない)
 BASE = {"re_glad": 6, "re_hard": 4, "re_more": 6, "re_agree": 5, "re_really": 2, "re_lol": 1, "re_sokka": -5, "re_ok": -3, "re_answer": 3,
         "tease": 0, "you_ok": 3, "re_nevermind": 4, "re_late": -2,
-        "re_yes": 2, "re_no": 0}            # 肯定・否定の合い方は, 向きではなく言い分で (stance.fit)
+        "re_yes": 2, "re_no": 0, "re_un": 0, "re_uun": 0}            # 肯定・否定の合い方は, 向きではなく言い分で (stance.fit)
 # 謝られたとき: 「気にしないで」がいちばん. 「了解」は可, 「そっか」は少し冷たい, 喜ぶ・笑う・掘り下げるのは外れ.
 # 「遅いよ」は, からかいと同じく仲しだい (judge)
 _FIT_SORRY = {"re_nevermind": 12, "re_ok": 2, "re_agree": -2, "re_sokka": -8, "re_glad": -12, "re_lol": -8, "re_more": -6,
@@ -124,7 +130,8 @@ BAD_TELL = {"re_glad": "{call}に、話を軽く流された", "re_hard": "{call
             "re_agree": "{call}に、分かったふうに言われた", "re_really": "{call}に、疑われた", "re_lol": "{call}に、笑われた",
             "re_sokka": "{call}の返事が素っ気なかった", "re_ok": "{call}の返事が事務的だった", "re_answer": "{call}の答えがずれていた",
             "re_nevermind": "{call}に、謝ったのを軽く流された", "re_late": "{call}に、遅いって責められた",
-            "re_yes": stance_mod.TELL["re_yes"], "re_no": stance_mod.TELL["re_no"]}
+            "re_yes": stance_mod.TELL["re_yes"], "re_no": stance_mod.TELL["re_no"],
+            "re_un": "{call}の「うん」が、適当に聞こえた", "re_uun": "{call}に、そっけなく「ううん」とだけ返された"}
 # 共通の返し (性格プリセットに無ければ). 鍵は chat.react_<返し方>_<結果>
 LINES = {
     "chat.react_glad_good": "📱『ありがとうございます。{call}にそう言ってもらえると、もっとうれしくなります』",
@@ -166,6 +173,12 @@ LINES = {
     "chat.react_no_good": "📱『えっ、そうですか？ ……でも、そうはっきり言ってもらえるの、嫌いじゃないです』",
     "chat.react_no_neutral": "📱『そうですか？ まあ、人それぞれですよね』",
     "chat.react_no_bad": "📱『……そこまで言わなくても』",
+    "chat.react_un_good": "📱『そうなんですね。ちゃんと答えてくれて、うれしいです』",
+    "chat.react_un_neutral": "📱『そうですか』",
+    "chat.react_un_bad": "📱『……ほんとに？ なんだか、適当に返してません？』",
+    "chat.react_uun_good": "📱『そうなんですね。正直に言ってくれて、ありがとうございます』",
+    "chat.react_uun_neutral": "📱『そうですか。わかりました』",
+    "chat.react_uun_bad": "📱『……そうですか。ずいぶんあっさりですね』",
 }
 _RES_LABEL = {"good": "よく効いた", "neutral": "ふつう", "bad": "よくなかった"}
 SCENE_LABEL = {"react_%s_%s" % (r[0][3:], o): "相手のメッセージへの返し「%s」に %s" % (r[1], _RES_LABEL[o])
@@ -230,6 +243,16 @@ def text_question(text):
     return t.endswith(("？", "?"))
 
 
+def text_yesno(text):
+    """文面に, はい・いいえで答える問いかけがあるか (「昨日の〇〇、観た？」「何かあった？ 返事がいつもと違うから……」).
+    文の途中の問いも見る. 「何してる？」「どこ？」のような問いが一つでもあれば違う."""
+    t = (text or "").split("\n")[0].strip()
+    if t.startswith("📱『"):
+        t = t[2:]
+    qs = re.findall("[^。！!？?]*[？?]", t)
+    return bool(qs) and not any(_WH.search(q) for q in qs)
+
+
 def tone_of(app, st, it):
     """相手のメッセージ (トークの 1 件) の向き."""
     kind = it.get("kind") or ""
@@ -268,6 +291,8 @@ def target(app, cid, st, now):
         tg["stance"] = sv
     if it.get("kind") == "approach":      # 「話そう」の文面が問いかけ (「いま何してます？」): 「答える」も並べる (kinds_for)
         tg["asks"] = bool(it["asks"]) if "asks" in it else text_question(it.get("text"))     # 印 (添えた近況で文面の終わりが変わっても) / 以前の記録は文面から
+    if text_yesno(it.get("text")):
+        tg["yn"] = True                   # 「観た？」「何かあった？ ……」: 「うん」「ううん」も並べる (文の途中の問いでも)
     return tg
 
 
@@ -286,11 +311,12 @@ def ap_tone(aid, why):
     return AP_TONE.get(aid, "plain")
 
 
-def kinds_for(tone, asks=False, stance=None):
+def kinds_for(tone, asks=False, stance=None, yn=False):
     """「返す」に並べる種類 (「答える」は問いかけのときだけ. 「気にしないで」は謝られたときだけ, 「遅いよ」は返事が遅れて謝られたときだけ).
-    asks: 話の向きは別 (退屈・寂しい など) だが, 文面が問いかけで終わる (「暇で。いま何してます？」). 「答える」も並べる."""
+    asks: 話の向きは別 (退屈・寂しい など) だが, 文面が問いかけで終わる (「暇で。いま何してます？」). 「答える」も並べる.
+    yn: はい・いいえで答える問いかけ (「観た？」). 「うん」「ううん」も並べる."""
     return [k for k in IDS if (k != "re_answer" or asks or tone in ("question", "where")) and (k != "re_nevermind" or tone in SORRY)
-            and (k != "re_late" or tone == "sorry_late") and (k not in stance_mod.KINDS or stance)]
+            and (k != "re_late" or tone == "sorry_late") and (k not in stance_mod.KINDS or stance) and (k not in YN or yn)]
 
 
 # 問いかけで終わる「話そう」に「答える」(いま何をしているか・どうしているかを話す) で返したときの合い方 (FIT の代わり).
@@ -299,15 +325,24 @@ ASK_FIT = {"bored": 15, "lonely": 4, "down": 2, "happy": -2}      # 退屈: ノ�
 ASK_FIT_ELSE = 6
 
 
+def _ap_text(app, cid, ap):
+    t = float(ap.get("t") or 0)
+    for it in reversed(app.chat.load(cid)["items"]):
+        if it.get("who") == "her" and it.get("kind") == "approach" and abs(float(it.get("t", 0)) - t) < 1:
+            return it.get("text") or ""
+    return ""
+
+
 def ap_asks(app, cid, ap):
     """相手から来たメッセージ (働きかけ) の文面が, 問いかけで終わるか. 送ったときの印 (asks) が無い以前のものは, トークの文面から."""
     if "asks" in ap:
         return bool(ap["asks"])
-    t = float(ap.get("t") or 0)
-    for it in reversed(app.chat.load(cid)["items"]):
-        if it.get("who") == "her" and it.get("kind") == "approach" and abs(float(it.get("t", 0)) - t) < 1:
-            return text_question(it.get("text"))
-    return False
+    return text_question(_ap_text(app, cid, ap))
+
+
+def ap_yn(app, cid, ap):
+    """相手から来たメッセージ (働きかけ) が, はい・いいえで答える問いかけか (トークの文面から)."""
+    return text_yesno(_ap_text(app, cid, ap))
 
 
 def group(app, cid, st, now):
@@ -317,9 +352,11 @@ def group(app, cid, st, now):
     if ap and (app.presence.find(ap.get("id")) or {}).get("apart"):
         tone = ap_tone(ap.get("id"), ap.get("why"))
         tg = {"t": ap.get("t"), "kind": "approach", "tone": tone, "ap": ap.get("id"), "asks": ap_asks(app, cid, ap)}
+        if ap_yn(app, cid, ap):
+            tg["yn"] = True
     if not tg:
         return None, None
-    return {"id": GROUP[0], "icon": GROUP[1], "label": GROUP[2], "kinds": kinds_for(tg["tone"], tg.get("asks"), tg.get("stance"))}, tg
+    return {"id": GROUP[0], "icon": GROUP[1], "label": GROUP[2], "kinds": kinds_for(tg["tone"], tg.get("asks"), tg.get("stance"), tg.get("yn"))}, tg
 
 
 def judge(app, char, st, tone, kind, late_h=0.0, rng=random, noise=12, ease=1.0, asks=False, stance=None):
@@ -334,6 +371,8 @@ def judge(app, char, st, tone, kind, late_h=0.0, rng=random, noise=12, ease=1.0,
     fit = FIT.get(tone, FIT["plain"]).get(kind, 0)
     if asks and kind == "re_answer" and tone not in ("question", "where"):
         fit = ASK_FIT.get(tone, ASK_FIT_ELSE)
+    if kind in YN:                           # 「うん」「ううん」は, はい・いいえの問いかけにだけ並ぶ: 向きによらず, まっとうな答え
+        fit = YN_FIT[kind]
     lv = nori.level(st, time.time())         # 会話のノリ: 乗っているほど軽い返し・冗談が通じ, 素っ気ない返しは冷や水になる
     if kind in stance_mod.KINDS:
         fit = stance_mod.fit(app, char, st, stance, kind, lv=lv)

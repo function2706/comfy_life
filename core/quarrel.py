@@ -7,6 +7,8 @@
 - 言い争い: 行き先で押し切った / 家事でたしなめて反発された (core/chores.py). しばらく相手が素っ気ない (話しかけてこない・
   ノリが低い・返事が冷たい). 仲直りは謝罪 (いつもの謝罪の仕組み. 言い争いの理由が解決すれば終わる) か, 時間 (根に持つ性格ほど長い).
   相手に非があったときは, 献身度が高いほど相手から謝ってくることがあり, 許す / まだ許さない を選ぶ.
+- 遅刻の謝り: 約束に相手が 10 分以上遅れて来たとき, 着いた場面で謝ることがある (献身度・遅れの長さしだい. 謝らない人もいる).
+  謝ったら, 許す / まだ許さない を選ぶ (会っている間だけ. 別れたら答えないまま).
 """
 import random
 import time
@@ -29,6 +31,9 @@ LINES = {
     "fight.not_forgiven": "……そうですよね。……ごめんなさい",
     "fight.appoint_forgiven": "……ありがとうございます。次は絶対、行きますから",
     "fight.appoint_not_forgiven": "……はい。待たせたのは、{fp}ですから。……ごめんなさい",
+    "fight.late_sorry": "遅れてごめんなさい。待たせちゃいましたよね",
+    "fight.late_forgiven": "……よかった。ありがとうございます",
+    "fight.late_not_forgiven": "……ですよね。待たせたのは{fp}ですから。……ごめんなさい",
 }
 SCENE_LABEL = {"disagree": "行き先の意見が割れる ({place} に相手の行きたい所)", "push_unhappy": "行き先を押し切られて, 渋々",
                "push_fight": "行き先を押し切られて, 言い争いに", "yield_happy": "行き先を譲ってもらって, 喜ぶ",
@@ -36,8 +41,12 @@ SCENE_LABEL = {"disagree": "行き先の意見が割れる ({place} に相手の
                "dodge": "話をそらされて, むっとする", "cold": "言い争いのあと, 素っ気ない返事",
                "sorry": "言い争いのあと, 自分から謝る", "forgiven": "謝って, 許してもらえた", "not_forgiven": "謝ったが, まだ許してもらえない",
                "appoint_forgiven": "約束をすっぽかしたのを謝って, 許してもらえた",
-               "appoint_not_forgiven": "約束をすっぽかしたのを謝ったが, 許してもらえない"}
+               "appoint_not_forgiven": "約束をすっぽかしたのを謝ったが, 許してもらえない",
+               "late_sorry": "約束に遅れて着いて, 謝る", "late_forgiven": "約束に遅れたのを謝って, 許してもらえた",
+               "late_not_forgiven": "約束に遅れたのを謝ったが, 許してもらえない"}
 APPOINT_SORRY_SPAN = 24 * 3600     # すっぽかしの謝罪に答えられる間 (過ぎたら, 答えないままになる)
+LATE_SORRY_MIN = 10                # これ以上遅れて来たら, 謝ることがある (分)
+LATE_SORRY_SPAN = 3 * 3600         # 遅刻の謝りに答えられる間 (会っている間だけ)
 
 
 class Quarrel:
@@ -116,6 +125,10 @@ class Quarrel:
             if st.get("fight_sorry"):
                 return {"kind": "sorry", "cid": cid, "name": char.get("name", ""), "text": "（%sが謝ってきた）" % char.get("name", ""),
                         "choices": [{"id": k, "label": v} for k, v in SORRY.items()]}
+            if st.get("late_sorry") and time.time() - st["late_sorry"] < LATE_SORRY_SPAN and app.bonds.together(cid):
+                return {"kind": "late_sorry", "cid": cid, "name": char.get("name", ""), "icon": "⌚",
+                        "text": "（%sが、遅れて来たことを謝ってきた）" % char.get("name", ""),
+                        "choices": [{"id": k, "label": v} for k, v in SORRY.items()]}
             if st.get("appoint_sorry") and time.time() - st["appoint_sorry"] < APPOINT_SORRY_SPAN:
                 return {"kind": "appoint_sorry", "cid": cid, "name": char.get("name", ""), "icon": "📅",
                         "text": "（%sが、約束をすっぽかしたことを謝ってきた）" % char.get("name", ""),
@@ -134,6 +147,8 @@ class Quarrel:
             return self._sorry_answer(char, st, choice, now)
         if pv["kind"] == "appoint_sorry":
             return self._appoint_sorry_answer(char, st, choice, now)
+        if pv["kind"] == "late_sorry":
+            return self._late_sorry_answer(char, st, choice, now)
         d = st.pop("disagree")
         if choice not in CHOICES:
             raise ValueError("選び方が違います")
@@ -252,6 +267,34 @@ class Quarrel:
         else:
             app.chat.add(char["id"], "me", said, kind=key, t=now)
             app.chat.add(char["id"], "her", self.line(char, key, phone=True), kind=key, t=now + 0.001)
+        app.save_state(char["id"])
+        return {"entry": e, "key": key}
+
+    def late_sorry(self, char, st, late, now):
+        """約束に遅れて着いた: 謝るか (献身度が高いほど・遅れが長いほど謝る. 謝らない人もいる). 謝ればそのセリフ, 謝らなければ None."""
+        if late < LATE_SORRY_MIN:
+            return None
+        fv = self.app.attach.factor(char, st, "devotion")
+        p = max(0.15, min(0.95, 0.6 + 0.25 * fv + 0.005 * min(late, 60)))
+        said = random.random() < p
+        self.app.trace.add("fight", "遅れて着いて謝るか", char["id"], now, late=late, p=round(p, 2), said=said)
+        if not said:
+            return None
+        st["late_sorry"] = now                  # 許すかどうか (すっぽかしの謝りと同じく, 答えを待つ)
+        return self.line(char, "late_sorry")
+
+    def _late_sorry_answer(self, char, st, choice, now):
+        """遅れて来たのを謝ってきた: 許す / まだ許さない (会っている場面で)."""
+        app = self.app
+        if choice not in SORRY:
+            raise ValueError("選び方が違います")
+        st.pop("late_sorry", None)
+        if choice == "forgive":
+            key, deltas = "late_forgiven", self._eff(char, st, {"mood": 2, "trust": 0.5}, now, "late_forgive")
+        else:
+            key, deltas = "late_not_forgiven", self._eff(char, st, {"mood": -2}, now, "late_not_yet")
+        said = "（許した）" if choice == "forgive" else "（まだ許せないと言った）"
+        e = self._entry(char, st, now, key, said + "\n" + self.line(char, key), deltas)
         app.save_state(char["id"])
         return {"entry": e, "key": key}
 

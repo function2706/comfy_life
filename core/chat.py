@@ -550,6 +550,8 @@ class Chat:
                 raise ValueError("返す相手のメッセージがありません")
             if tg and kind in ("re_yes", "re_no") and not tg.get("stance"):         # 肯定・否定は, 言い分のあるメッセージにだけ
                 raise ValueError("いまのメッセージには、その返し方はできません")
+            if tg and kind in react.YN and not tg.get("yn"):                        # 「うん」「ううん」は, はい・いいえの問いかけにだけ
+                raise ValueError("いまのメッセージには、その返し方はできません")
         extra = msgpick.check_extra(self.app, kind, extra, cid)
         return self.app.act("message", cid, opts={"msg_kind": kind, "msg_extra": {k: v for k, v in extra.items() if k != "said" or v != KINDS[kind][2]} or None})
 

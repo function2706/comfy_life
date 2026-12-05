@@ -1883,6 +1883,12 @@ class Appoint:
         notes = []
         if late:
             notes.append("（%sは%d分ほど遅れて来た%s）" % (char.get("name", ""), late, "。遅れると連絡はあった" if (x.get("plan") or {}).get("told") else ""))
+            with app.lock:
+                sorry = app.quarrel.late_sorry(char, app.state(cid), late, now)     # 謝ることがある: 許す / まだ許さない (core/quarrel.py)
+                if sorry:
+                    app.save_state(cid)
+            if sorry:
+                notes.append(sorry)
         if me_late:             # あなたが遅れて行った: 少し機嫌を損ねる (性格しだい. 遅れると伝えて, そのうちに着けば軽い)
             eff, why, _ = self._late_cost(x, x.get("arrived") or now)
             with app.lock:
