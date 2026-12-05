@@ -94,7 +94,12 @@ def main():
             st["params"].update(affection=aff, trust=trust, mood=55)
             love.rec(st)["r"] = {45: 10.0, 68: 52.0, 85: 75.0}[aff] if r is None else r     # 恋心が主な項 (A84)
             return Counter({"friend": "no"}.get(k, k) for k in (love.answer_kind(char, st, now + 60 * i) for i in range(n)))
-        lo, mid, hi = dist(45, 40), dist(68, 55), dist(85, 70)
+        lo, hi = dist(45, 40), dist(85, 70)
+        # 中くらい: 揺らぎを除いた点が, 受ける線と保留の線の真ん中に来る恋心で (恋心以外の項は性格・見立てで動くので, 決め打ちの値では真ん中にならない)
+        st["params"].update(affection=68, trust=55, mood=55)
+        love.rec(st)["r"] = 52.0
+        mid_r = 52.0 + ((L.ACCEPT + L.HOLD) / 2 - love.score(char, st, now, rand=False)) / 1.1
+        mid = dist(68, 55, r=mid_r)
         assert lo["no"] > 300 and lo["yes"] == 0, lo
         assert hi["yes"] > 300 and hi["hold"] > 0, hi            # 高くても, 必ずではない
         assert min(mid.values()) > 5 and len(mid) == 3, mid      # 中くらいは 3 つとも起きる

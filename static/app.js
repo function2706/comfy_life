@@ -1375,7 +1375,7 @@ function renderCommands() {
     h('div', { class: 'cmds' }, h('button', { class: 'cmd', disabled: S.busy, title: 'この店で売っているものを、その場で買って渡します（払うのはあなた。いらなければ買う前に断られます）',
       onclick: () => shopGiftPicker(t) }, h('span', { class: 'ic' }, '🛍'), h('span', {}, `${t.name}に買ってあげる`)),
       h('button', { class: 'cmd', disabled: S.busy, title: 'この店で欲しいものがあるか聞きます（何もいらないと言われることもあります）',
-        onclick: () => shopWantAsk(t) }, h('span', { class: 'ic' }, '💭'), h('span', {}, '何か欲しい？')))));
+        onclick: () => shopWantAsk(t) }, h('span', { class: 'ic' }, '💭'), h('span', {}, '欲しいものを聞く')))));
   for (const [cat, list] of cats) {
     // 話しかける (S56): 話したい・褒める・お礼・話題を振る などは「話しかける ▾」1 つにまとめる (会話の途中なら, 会話の中で振る)
     const talks = list.filter((a) => a.id === 'talk' || FACE_PITCH.has(a.id));
@@ -1437,12 +1437,12 @@ function stayCard(s) {
   return h('div', { class: 'cat' },
     h('div', { class: 'cat-title' }, '🌙 お泊り'),
     s.staying ? h('div', { class: 'muted small' }, `${guest ? '泊まっていきます' : '泊めてもらいます'}。寝ても別れたことにはなりません（朝、何時までいるかは聞けば分かります）`) : '',
-    s.offered ? h('div', { class: 'cmds' }, btn('🌙', guest ? '泊まっていっていいよ' : '泊まっていく', () => go('/api/stay/answer', { yes: true })),
+    s.offered ? h('div', { class: 'cmds' }, btn('🌙', guest ? '泊めてあげる' : '泊まっていく', () => go('/api/stay/answer', { yes: true })),
       btn('🚪', guest ? '今日は送っていく' : '今日は帰る', () => go('/api/stay/answer', { yes: false })))
-      : s.can_ask ? h('div', { class: 'cmds' }, btn('🌙', guest ? '泊まっていく？' : '泊まっていってもいい？', () => go('/api/stay/ask'))) : '');
+      : s.can_ask ? h('div', { class: 'cmds' }, btn('🌙', guest ? '泊まりに誘う' : '泊まりたいと頼む', () => go('/api/stay/ask'))) : '');
 }
 
-// いられる時間 (A71): 時間は画面に出さない. 聞けば答える (時刻・ぼかす・決めてない). 「もう少しいて」はいつでも (応じるかは相手しだい)
+// いられる時間 (A71): 時間は画面に出さない. 聞けば答える (時刻・ぼかす・決めてない). 引き止めるはいつでも (応じるかは相手しだい). ボタンの名前は場面ごと (core/aim.py LABEL)
 function aimCard(m) {
   const go = async (path) => {
     if (S.busy) return;
@@ -1453,8 +1453,8 @@ function aimCard(m) {
   const btn = (ic, label, fn) => h('button', { class: 'cmd', disabled: S.busy, onclick: fn }, h('span', { class: 'ic' }, ic), h('span', {}, label));
   return h('div', { class: 'cat' },
     h('div', { class: 'cat-title' }, '🕰 時間'),
-    h('div', { class: 'cmds' }, btn('🕰', '何時までいられる？', () => go('/api/aim/ask')),
-      m.can_more ? btn('🫶', 'もう少しいて', () => go('/api/aim/more')) : ''));
+    h('div', { class: 'cmds' }, btn('🕰', m.ask_label || 'いつまでいられるか聞く', () => go('/api/aim/ask')),
+      m.can_more ? btn('🫶', m.more_label || '引き止める', () => go('/api/aim/more')) : ''));
 }
 
 // 相手の家にいるとき: 頼まれごとの手伝い (始める / ひと休み / 切り上げる). お客の立場でできないコマンドは, 下の一覧で選べない
@@ -3024,8 +3024,8 @@ async function phoneAct(cid, action) {
   finally { S.busy = false; await drawChat(); refresh(); }
 }
 // 電話 (A4): 話すことを選んでかける. 謝る・お礼・相談・話題は, もう一段選ぶ
-const CALL_TALK = [['smalltalk', '💬 話したい'], ['ask_how', '❓ 最近どう？'], ['consult', '🤔 相談する ▸'], ['thanks', '🙏 お礼を言う ▸'],
-  ['apology', '🙇 謝る ▸'], ['topic', '💬 話題を振る ▸'], ['flirt', '💕 甘える'], ['invite', '📅 会おうよ'], ['late', '⏰ 約束に遅れると伝える ▸']];
+const CALL_TALK = [['smalltalk', '💬 雑談を持ちかける'], ['ask_how', '❓ 近況を聞く'], ['consult', '🤔 相談する ▸'], ['thanks', '🙏 お礼を言う ▸'],
+  ['apology', '🙇 謝る ▸'], ['topic', '💬 話題を振る ▸'], ['flirt', '💕 甘える'], ['invite', '📅 会おうと誘う'], ['late', '⏰ 約束に遅れると伝える ▸']];
 function callPicker(th) {
   const P = th.pick || {};
   const btn = (label, onclick) => h('button', { class: 'chat-kind', disabled: S.busy, onclick }, label);

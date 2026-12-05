@@ -5170,6 +5170,33 @@
   ],
   "fight.late_not_forgiven": [
    "……そう。今回は、{fp}が悪かったわね"
+  ],
+  "aim.host.exact": [
+   "{t}ごろまでならいいわよ"
+  ],
+  "aim.host.vague": [
+   "{t}くらいまでね。きっちりは決めてないわ"
+  ],
+  "aim.host.none": [
+   "決めてないわ。好きにしていけば"
+  ],
+  "aim.host.again": [
+   "さっき言ったでしょう。{t}ごろまでよ"
+  ],
+  "aim.host.later": [
+   "{t}ごろまでいてもいいわよ"
+  ],
+  "aim.host.earlier": [
+   "悪いけど、{t}ごろまでにしてもらうわ"
+  ],
+  "more.host.still": [
+   "まだいいわよ"
+  ],
+  "more.host.yes": [
+   "……いいわ。もう少しいなさい"
+  ],
+  "more.host.no": [
+   "今日はそろそろね"
   ]
  }
 }

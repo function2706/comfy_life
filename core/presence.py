@@ -816,7 +816,7 @@ class Presence:
         a = self.find(ap["id"]) or {}
         return {"id": ap["id"], "entry": ap.get("entry"), "until": ap["until"], "label": a.get("label", ""), "act": ap.get("act"),
                 "icon": a.get("icon", "💬"), "apart": bool(a.get("apart")),
-                "accept": (a.get("accept") or {}).get("label") or "うん", "later": (a.get("later") or {}).get("label") or "あとでね",
+                "accept": (a.get("accept") or {}).get("label") or "応じる", "later": (a.get("later") or {}).get("label") or "あとにしてもらう",
                 "decline": (a.get("decline") or {}).get("label"),      # 断る (告白・一緒に住もう. A82)
                 "choices": msgreply.options(ap["id"], ap.get("why")) if a.get("apart")
                 else react.face_choices(a["talk"]) if a.get("talk") else None}       # そばで話しかけられた: 返し方を選ぶ

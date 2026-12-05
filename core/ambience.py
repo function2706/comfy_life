@@ -339,7 +339,7 @@ class Music(Reactor):
 
     def choices(self, talk):
         if talk.get("play"):
-            return {"match": "かけていいよ", "push": "いまはやめておいてもらう"}
+            return {"match": "かけてもらう", "push": "いまはやめておいてもらう"}
         return {"match": "止める" if talk["want"] == "off" else "%sに変える" % self.label(talk["want"]), "push": "このままがいいと言う"}
 
     def answer(self, char, st, talk, choice, now):

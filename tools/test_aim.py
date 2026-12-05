@@ -351,7 +351,26 @@ def main():
                     ok = False
                 assert ok == shown, (name, api, shown, ok)
             cases.append("%s=%s" % (name, "聞く・引き止め" if v and v["can_more"] else "聞く" if v else "なし"))
+            want = {"来客": AM.LABEL["guest"], "お泊り": AM.LABEL["guest"], "相手の家": AM.LABEL["host"], "お出かけ": AM.LABEL["meet"]}.get(name)
+            if v:
+                assert (v["ask_label"], v["more_label"]) == want, (name, v)
         print("押せる = できる: OK | %s" % " / ".join(cases))
+
+        # ---- 9. 場面ごとの言い方: 相手の家では, 帰るのはあなた (迎える側の言い方で答える). 記録の名前もボタンと同じ
+        AM.FIXED_STYLE = "none"
+        for name, setup, side in (("来客", lambda: come("guest"), "guest"), ("相手の家", lambda: come("visit"), "host"),
+                                  ("相手の家に泊まった朝", lambda: (come("visit").update(stay={"t": time.time()}), B.save()), "host")):
+            setup()
+            e = app.aim.ask(cid)["entry"]
+            want = app.aim.line(char, "aim.host.none" if side == "host" else "aim.none")
+            assert want in entry_text({"entry": e}) and e["action_name"] == AM.LABEL[side][0], (name, e)
+        come("visit")
+        w = app.bonds.with_rec()
+        w["until"] = time.time() + 3 * 3600
+        B.save()
+        r = app.aim.more(cid)
+        assert r["key"] == "more.host.still" and app.aim.line(char, "more.host.still") in entry_text(r), r
+        print("場面ごとの言い方: OK")
     finally:
         AM.FIXED_STYLE = None
         PT.FIXED = None

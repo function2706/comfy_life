@@ -264,7 +264,7 @@ def main():
         # かけたい (相手の好きな曲): いいよ → 流れる / 答えないままはうやむや (機嫌は下げない)
         A.you_music("")
         st["mu_talk"] = {"t": time.time(), "want": "jazz", "from": "off", "play": True, "sour": False}
-        assert [x["label"] for x in A.pending()["choices"]] == ["かけていいよ", "いまはやめておいてもらう"]
+        assert [x["label"] for x in A.pending()["choices"]] == ["かけてもらう", "いまはやめておいてもらう"]
         A.respond("mu", "match")
         assert A.music()["v"] == "jazz"
         st["mu_talk"] = {"t": time.time() - 7 * 3600, "want": "jazz", "from": "off", "play": True, "sour": False}

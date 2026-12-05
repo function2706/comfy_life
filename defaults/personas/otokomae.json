@@ -5214,6 +5214,33 @@
   ],
   "fight.late_not_forgiven": [
    "……そうだな。待たせたのは{fp}だ。すまない"
+  ],
+  "aim.host.exact": [
+   "{t}ごろまでなら大丈夫だ"
+  ],
+  "aim.host.vague": [
+   "{t}くらいまでだな。細かくは決めていない"
+  ],
+  "aim.host.none": [
+   "決めていない。ゆっくりしていってくれ"
+  ],
+  "aim.host.again": [
+   "さっき言った通り、{t}ごろまでだ"
+  ],
+  "aim.host.later": [
+   "{t}ごろまでいてもらって構わなくなった"
+  ],
+  "aim.host.earlier": [
+   "すまない、{t}ごろまでにしてもらえるか"
+  ],
+  "more.host.still": [
+   "まだ大丈夫だ"
+  ],
+  "more.host.yes": [
+   "いいぞ。もう少しいてくれ"
+  ],
+  "more.host.no": [
+   "すまない、今日はそろそろだ"
   ]
  }
 }

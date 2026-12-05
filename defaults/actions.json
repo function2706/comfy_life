@@ -435,7 +435,7 @@
  },
  {
   "id": "talk",
-  "name": "話したい",
+  "name": "話しかける",
   "icon": "💬",
   "category": "会話",
   "when": "free=true",
@@ -632,7 +632,7 @@
  },
  {
   "id": "congrats",
-  "name": "おめでとう",
+  "name": "お祝いを言う",
   "icon": "🎉",
   "category": "会話",
   "when": "asleep=false, away=false",
@@ -844,7 +844,7 @@
  },
  {
   "id": "ask_mood",
-  "name": "何かあった？",
+  "name": "様子を聞く",
   "icon": "💭",
   "category": "会話",
   "when": "free=true",
@@ -1204,7 +1204,7 @@
  },
  {
   "id": "tell_plan",
-  "name": "〇〇と会ってくるね",
+  "name": "ほかの人と会うと伝える",
   "icon": "🗣",
   "category": "会話",
   "when": "free=true",
@@ -1225,7 +1225,7 @@
  },
  {
   "id": "bind_stay",
-  "name": "行かないでほしい",
+  "name": "引き止める",
   "icon": "🥺",
   "category": "会話",
   "when": "bind_open=true, apart=false, asleep=false",
@@ -1245,7 +1245,7 @@
  },
  {
   "id": "bind_fun",
-  "name": "楽しんできて",
+  "name": "快く送り出す",
   "icon": "👋",
   "category": "会話",
   "when": "bind_open=true, apart=false, asleep=false",
@@ -1265,7 +1265,7 @@
  },
  {
   "id": "vm_ask",
-  "name": "誰か来てた？",
+  "name": "来客をさりげなく聞く",
   "icon": "🚪",
   "category": "会話",
   "when": "vm_open=true, apart=false, asleep=false",
@@ -1285,7 +1285,7 @@
  },
  {
   "id": "vm_joke",
-  "name": "誰か来てたでしょ（冗談めかして）",
+  "name": "来客を冗談めかして聞く",
   "icon": "😏",
   "category": "会話",
   "when": "vm_open=true, apart=false, asleep=false",
@@ -1305,7 +1305,7 @@
  },
  {
   "id": "vm_press",
-  "name": "誰が来てたのか問い詰める",
+  "name": "来客を問い詰める",
   "icon": "❗",
   "category": "会話",
   "when": "vm_open=true, apart=false, asleep=false",
@@ -1325,7 +1325,7 @@
  },
  {
   "id": "ask_peer",
-  "name": "〇〇のこと、どう思う？",
+  "name": "〇〇のことをどう思うか聞く",
   "icon": "👥",
   "category": "会話",
   "when": "free=true",
@@ -1346,7 +1346,7 @@
  },
  {
   "id": "ask_single",
-  "name": "付き合ってる人いるの？",
+  "name": "恋人がいるか聞く",
   "icon": "💭",
   "category": "会話",
   "when": "free=true",
@@ -3202,7 +3202,7 @@
  },
  {
   "id": "game",
-  "name": "一緒にゲーム",
+  "name": "一緒にゲームする",
   "icon": "🎮",
   "category": "あそび",
   "when": "free=true",
@@ -3493,7 +3493,7 @@
  },
  {
   "id": "clean",
-  "name": "一緒に掃除",
+  "name": "一緒に掃除する",
   "icon": "🧹",
   "category": "あそび",
   "when": "free=true",
@@ -4925,7 +4925,7 @@
  },
  {
   "id": "ask_visit",
-  "name": "家に行ってもいい？",
+  "name": "家に行っていいか聞く",
   "icon": "🔑",
   "category": "会う",
   "when": "stage=contact, asleep=false, busy=false",
@@ -5000,7 +5000,7 @@
  },
  {
   "id": "leave_visit",
-  "name": "そろそろ帰るね",
+  "name": "おいとまする",
   "icon": "👋",
   "category": "会う",
   "when": "with_mode=visit",
@@ -5066,7 +5066,7 @@
  },
  {
   "id": "invite_home",
-  "name": "うちに来ない？",
+  "name": "家に招く",
   "icon": "🏠",
   "category": "会う",
   "when": "stage=visit, apart=true, free=true, asleep=false, phase!=midnight",
@@ -5104,7 +5104,7 @@
  },
  {
   "id": "see_off",
-  "name": "そろそろ送っていくね",
+  "name": "家まで送っていく",
   "icon": "👋",
   "category": "会う",
   "when": "with_mode=guest",
@@ -5167,7 +5167,7 @@
  },
  {
   "id": "bring_home",
-  "name": "うちに寄っていく？",
+  "name": "自分の家に誘う",
   "icon": "🏠",
   "category": "会う",
   "when": "stage=visit, with_mode=meet, phase!=midnight, stay_back!=guest",
@@ -5215,7 +5215,7 @@
  },
  {
   "id": "go_her_home",
-  "name": "家に寄ってもいい？",
+  "name": "相手の家に寄りたいと言う",
   "icon": "🚪",
   "category": "会う",
   "when": "stage=visit, with_mode=meet, phase!=midnight, stay_back!=visit",
@@ -5263,7 +5263,7 @@
  },
  {
   "id": "ask_live",
-  "name": "一緒に住まない？",
+  "name": "一緒に住もうと持ちかける",
   "icon": "🏡",
   "category": "会う",
   "when": "stage=visit, lover=true, apart=false, living_other=false, asleep=false, busy=false, move_plan=false",
@@ -5434,7 +5434,7 @@
  },
  {
   "id": "friend_back",
-  "name": "友達に戻ろうと言う",
+  "name": "友達に戻ろうと持ちかける",
   "icon": "🤝",
   "category": "会う",
   "when": "lover=true, apart=false, asleep=false, move_plan=false",
@@ -5578,7 +5578,7 @@
  },
  {
   "id": "go_busy",
-  "name": "ちょっと作業するね",
+  "name": "作業しに行く",
   "icon": "🖥",
   "category": "あなたの予定",
   "when": "presence=here|idle",
@@ -5632,7 +5632,7 @@
  },
  {
   "id": "go_work",
-  "name": "仕事に行ってくる",
+  "name": "仕事に行く",
   "icon": "💼",
   "category": "あなたの予定",
   "when": "presence=here|idle|busy, outing=false, hour>=6, hour<21, my_stamina>=20",
@@ -5698,7 +5698,7 @@
  },
  {
   "id": "go_out",
-  "name": "ちょっと出かけてくる",
+  "name": "出かける",
   "icon": "🚪",
   "category": "あなたの予定",
   "when": "presence=here|idle|busy, outing=false",
@@ -5755,7 +5755,7 @@
  },
  {
   "id": "go_sleep",
-  "name": "先に寝るね",
+  "name": "先に寝る",
   "icon": "🌙",
   "category": "あなたの予定",
   "when": "presence=here|idle|busy, phase=night|midnight|dawn",
@@ -5797,7 +5797,7 @@
  },
  {
   "id": "go_leave",
-  "name": "またね（そばを離れる）",
+  "name": "そばを離れる",
   "icon": "👋",
   "category": "あなたの予定",
   "when": "presence=here|idle|busy",
@@ -6569,7 +6569,7 @@
  },
  {
   "id": "_pose",
-  "name": "ポーズを取って",
+  "name": "ポーズを頼む",
   "icon": "📸",
   "category": "system",
   "when": "asleep=false, busy=false",
@@ -6648,7 +6648,7 @@
  },
  {
   "id": "_show",
-  "name": "見せて",
+  "name": "見せてもらう",
   "icon": "👀",
   "category": "system",
   "when": "asleep=false, busy=false",
@@ -6727,7 +6727,7 @@
  },
  {
   "id": "_tryon",
-  "name": "いま着てみて",
+  "name": "試しに着てもらう",
   "icon": "🧥",
   "category": "system",
   "when": "asleep=false, busy=false",
@@ -6786,7 +6786,7 @@
  },
  {
   "id": "_wear",
-  "name": "脱いで / 着て",
+  "name": "脱ぐ・着るよう頼む",
   "icon": "🧥",
   "category": "system",
   "when": "asleep=false, busy=false",
@@ -6848,7 +6848,7 @@
  },
  {
   "id": "_return",
-  "name": "おかえり",
+  "name": "出迎える",
   "icon": "🏠",
   "category": "system",
   "when": "",
@@ -6956,7 +6956,7 @@
  },
  {
   "id": "_req_yes",
-  "name": "いいよ",
+  "name": "頼みに応じる",
   "icon": "👍",
   "category": "system",
   "when": "request=money|gift|treat|present",
@@ -7013,7 +7013,7 @@
  },
  {
   "id": "_req_no",
-  "name": "ごめんね",
+  "name": "頼みを断る",
   "icon": "🙅",
   "category": "system",
   "when": "request=money|gift|treat",

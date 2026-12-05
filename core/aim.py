@@ -15,6 +15,8 @@
 - もう少しいて (more): いたい見込み × 0.5^回数 と, 次の予定の動かしにくさ (hard) しだい. 何度も頼むと重く受け取る人もいる.
 - 玄関 (door): 時間が来たら, すぐ別れず「じゃあ, 帰るね」(leave_door_*) を出して 5 分待つ. 返事がなければ帰る.
 泊まり (朝の時刻は決めるだけ. 揺らさない)・留守番・手伝い・同居は, 聞く・引き止める・玄関の対象外.
+- 場面で言い方が変わる (12/05): あなたの家に来ている (guest) は相手が帰る側, 相手の家 (visit. 泊まりの朝も) はあなたが帰る側で,
+  相手は迎える側の言い方で答える (aim.host.* / more.host.*), 外で会っている (meet) は一緒にいられる時間. ボタンの名前も場面ごと (LABEL).
 """
 import random
 import time
@@ -43,7 +45,21 @@ LINES = {
     "more.no": "ごめんなさい、今日はそろそろ。",
     "more.cant": "このあと予定があって……ごめんなさい。",
     "more.heavy": "……そんなに何度も言われると、ちょっと困ります。",
+    # 相手の家 (帰るのはあなた): 迎える側の言い方
+    "aim.host.exact": "{t}ごろまでなら大丈夫ですよ。",
+    "aim.host.vague": "{t}くらいまでなら。はっきりは決めてないです。",
+    "aim.host.none": "特に決めてないです。ゆっくりしていってください。",
+    "aim.host.again": "さっき言った通り、{t}ごろまでなら大丈夫ですよ。",
+    "aim.host.later": "{t}ごろまでいてもらっても大丈夫になりました。",
+    "aim.host.earlier": "ごめんなさい、{t}ごろまでにしてもらえますか。",
+    "more.host.still": "まだ大丈夫ですよ。ゆっくりしていってください。",
+    "more.host.yes": "いいですよ。もう少しいてください。",
+    "more.host.no": "ごめんなさい、今日はそろそろ……。",
 }
+# ボタン (と記録) の名前: (聞く, 引き止める). guest = あなたの家に来ている / host = 相手の家 / meet = 外で会っている
+LABEL = {"guest": ("いつまでいられるか聞く", "引き止める"), "host": ("いつまでいていいか聞く", "もう少しいたいと頼む"),
+         "meet": ("いつまで一緒にいられるか聞く", "もう少し一緒にいたいと頼む")}
+HOST_KEYS = ("aim.exact", "aim.vague", "aim.none", "aim.again", "aim.later", "aim.earlier", "more.still", "more.yes", "more.no")
 SCENE = {
     "aim.exact": "「何時までいられる？」と聞かれて, 時刻ではっきり答える ({t} に時刻. 例: 5時半)",
     "aim.vague": "「何時までいられる？」と聞かれて, ぼかして答える ({t} にだいたいの時間帯. 例: 夕方)",
@@ -56,6 +72,15 @@ SCENE = {
     "more.no": "「もう少しいて」と言われて, 断る (気持ち・疲れ)",
     "more.cant": "「もう少しいて」と言われて, 次の予定があって断る",
     "more.heavy": "「もう少しいて」を何度も言われて, 重く感じている",
+    "aim.host.exact": "相手の家で「いつまでいていい？」と聞かれて, 時刻ではっきり答える ({t} に時刻)",
+    "aim.host.vague": "相手の家で「いつまでいていい？」と聞かれて, ぼかして答える ({t} にだいたいの時間帯)",
+    "aim.host.none": "相手の家で「いつまでいていい？」と聞かれて, 決めていない (ゆっくりしていって)",
+    "aim.host.again": "相手の家で「いつまでいていい？」を, 少し前にも聞かれた ({t})",
+    "aim.host.later": "相手の家で, 前に答えた時刻より遅くまでいてもらえることになって言い直す ({t})",
+    "aim.host.earlier": "相手の家で, 前に答えた時刻より早く帰ってもらうことになって言い直す ({t})",
+    "more.host.still": "相手の家で「もう少しいたい」と言われたが, まだ時間はある",
+    "more.host.yes": "相手の家で「もう少しいたい」と言われて, 応じる",
+    "more.host.no": "相手の家で「もう少しいたい」と言われて, 断る",
 }
 VAGUE = ((5, "朝のうち"), (10, "お昼前"), (12, "お昼すぎ"), (15, "夕方"), (18, "夜"), (21, "夜遅く"), (24, "夜中"))
 
@@ -104,6 +129,17 @@ class Aim:
         if ov:
             return ov, "meet"
         return None, None
+
+    def host(self, r, kind):
+        """相手の家にいる (帰るのはあなた): 泊まりなら, 泊まっている所で."""
+        return kind == "visit" or (kind == "stay" and r.get("mode") == "visit")
+
+    def side(self, r, kind):
+        return "host" if self.host(r, kind) else "meet" if kind == "meet" else "guest"
+
+    def key(self, r, kind, key):
+        """場面のセリフの鍵: 相手の家では迎える側の言い方."""
+        return key.replace(".", ".host.", 1) if self.host(r, kind) and key in HOST_KEYS else key
 
     def set_until(self, cid, r, kind, t):
         app = self.app
@@ -205,7 +241,7 @@ class Aim:
             app.trace.add("aim", "つもりが揺れた", cid, now, kind=kind, mins=int((new - until) // 60))
             told = a.get("told")
             if told and abs(new - float(told)) >= 30 * 60 and random.random() < float(app.traits(char).get("punctual", 0.75)):
-                key = "aim.later" if new > float(told) else "aim.earlier"
+                key = self.key(r, kind, "aim.later" if new > float(told) else "aim.earlier")
                 a["told"] = new
                 e = app.note_entry(char, st, now, "_aim_change", "帰る時刻", "🕰", self.line(char, key, clock(round_to(new, 900))))
         if kind in ("guest", "visit"):
@@ -259,7 +295,8 @@ class Aim:
                 app.bonds.save()
             st["last_interaction"] = now
             app.presence.touch(now)
-            e = app.note_entry(char, st, now, "_aim_ask", "何時までいられる？", "🕰", self.line(char, key, t))
+            key = self.key(r, kind, key)
+            e = app.note_entry(char, st, now, "_aim_ask", LABEL[self.side(r, kind)][0], "🕰", self.line(char, key, t))
             app.trace.add("aim", "何時までいられる？", cid, now, kind=kind, key=key, until=until)
             app.save_state(cid)
             return {"entry": e}
@@ -300,7 +337,8 @@ class Aim:
                 app.bonds.save()
             st["last_interaction"] = now
             app.presence.touch(now)
-            e = app.note_entry(char, st, now, "_aim_more", "もう少しいて", "🫶", self.line(char, key), deltas)
+            key = self.key(r, kind, key)
+            e = app.note_entry(char, st, now, "_aim_more", LABEL[self.side(r, kind)][1], "🫶", self.line(char, key), deltas)
             app.trace.add("aim", "もう少しいて", cid, now, kind=kind, key=key, n=n, until=r.get("until"))
             app.save_state(cid)
             return {"entry": e, "key": key}
@@ -339,7 +377,8 @@ class Aim:
         r, kind = self.rec(cid, now)
         if not r:
             return None
-        return {"kind": kind, "can_more": kind != "stay" and not r.get("door")}
+        lab = LABEL[self.side(r, kind)]
+        return {"kind": kind, "can_more": kind != "stay" and not r.get("door"), "ask_label": lab[0], "more_label": lab[1]}
 
     def line(self, char, key, t=""):
         app = self.app
