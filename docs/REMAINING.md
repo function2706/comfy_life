@@ -74,11 +74,13 @@
 | S89 家電・家具を買う 段 1（仕組みと、コマンドがもうある品） | A83 | 重 | 要（品の一覧・無いときの扱い・遡及の配り方） | 前提なし（S83 の故障の仕組み `items.APPL_LIFE` は済）。段 2・3 はこのあと | `core/items.py`（`CATALOG`・`APPL_LIFE`・`OMEN_WORD`・`ps` の遡及 `appl_v` 3）・`core/home.py`（`ac_add`・洗濯物・掃除）・`core/season.py`（`AC_MODES`）・`defaults/actions.json`（`tv`・`movie`・`game`・`clean`）・`core/engine.py`（`available`）・`static/app.js` |
 | S90 家電・家具を買う 段 2（寝る・座る・机） | A83 | 中〜重 | 要（ベッドと布団・来客用・椅子の数と同居） | S89 のあと | `core/life.py`（`tick_world` の寝ている間の戻り）・`core/offline.py`（`stamina_recover_sleep`）・お泊り・添い寝・同居（`core/bonds.py`・`core/moving.py`）・`core/items.py` |
 | S91 家電・家具を買う 段 3（スマホ・PC） | A83 | 重 | 要（壊れたときに連絡・仕事・内職をどこまで止めるか） | S89 のあと | `core/phonetalk.py`・メッセージ / 電話・`core/earn.py`（内職）・研鑽・`core/items.py` |
-| S98 プロンプトの直書きをなくす | A88 | 中〜重 | 済（項目に書いた） | ほかの群と干渉しうる（`core/` の 21 ファイルの文を触る）。単独で進める | `defaults/prompts.json`（新規）・`core/promptedit.py`・`core/engine.py`・`core/lifetype.py`・`core/encounters.py`・`core/forfeit.py`・`core/posing.py`・`core/facetalk.py` ほか・設定画面 |
+| S98 プロンプトの直書きをなくす（クレジット 5% まで） | A88 | 中〜重 | 済（項目に書いた） | ほかの群と干渉しうる（`core/` の 21 ファイルの文を触る）。単独で進める | `defaults/prompts.json`（新規）・`core/promptedit.py`・`core/engine.py`・`core/lifetype.py`・`core/encounters.py`・`core/forfeit.py`・`core/posing.py`・`core/facetalk.py` ほか・設定画面 |
 
 ## 修正
 
 ### A88 プロンプトの直書きをなくす（すべて定義ファイルへ）— 中〜重
+
+**使ってよいクレジットは 5% まで**（12/05 ユーザー）。読むのは直書きの箇所だけにし、テストは触ったモジュールの分に絞る。5% で収まらない見込みになったら、そこで止めて残りを項目に書き直し、ユーザーに伝える。
 
 12/05 ユーザー「そもそもプロンプトなんかは直書きすべきではない。すべてソフトコーディングにしておけば、こんなチグハグなことは起こらなかった」。返信の自撮りの文がコードに直書きで 🧩 から保存できず、設定の上書きの表 `act_prompts`（元の文 → 直した文。差分ダンプの種類にも足した）で覆ったのは誤り。いまも、コードが組み立てる場面（`lifetype` の暮らしの型・お風呂・寝込み・相手の家・お泊りなど）・部屋・足元（`FEET_NEG`）・出会いの見た目・罰ゲームの決め打ちのポーズ・顔アイコン（`ICON_POS`）は 🧩 で直せない（🧪）。直書きは 21 ファイル・約 120 か所（多い順に lifetype 25・engine 20・encounters 15・forfeit 11・posing 10・facetalk 7）＋ 1 語だけの文。
 
