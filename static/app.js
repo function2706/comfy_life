@@ -4951,11 +4951,24 @@ function setBlocks(r) {
   renderParts();
 }
 const NOTE_SRC = /^(照れ|除外)/;
+// 見えないはずの内側 (状態タグの名前・好感度などの条件・照れの値) は, 押すまで隠す. 服装・場面・ポーズは絵で分かるので出す
+const SPOIL_NAME = /^(状態|照れ)/, SPOIL_COND = /^(状態|行動|反応)/;
+const spoilShown = () => !!S.pdSpoil;
+function partSrc(p) { return !spoilShown() && SPOIL_NAME.test(p.src) ? p.src.split(':')[0] + ': ？？？' : p.src; }
+function partNote(p) { return !spoilShown() && SPOIL_NAME.test(p.src) ? (p.note || '').replace(/「[^」]*」/g, '「？？？」') : (p.note || ''); }
+function partCond(p) { return !spoilShown() && SPOIL_COND.test(p.src) ? '？？？' : p.cond; }
+function spoilBtn() {
+  const b = $('#pd-spoil'); if (!b) return;
+  const any = ((S.pd || {}).parts || []).some((p) => SPOIL_NAME.test(p.src) || (SPOIL_COND.test(p.src) && p.cond));
+  b.hidden = !any;
+  b.textContent = spoilShown() ? '🙈 状態を隠す' : '👁 状態を見る';
+}
 function renderParts() {
   const pd = S.pd || { parts: [] };
   $('#pd-parts').replaceChildren(...pd.parts.map((p) => {
     if (NOTE_SRC.test(p.src)) {          // 後処理の印 (照れの値・外したもの): 直すものではない
-      return h('div', { class: 'part' }, h('span', { class: 'src' }, p.src), h('span', { class: 'muted' }, p.neg || p.pos));
+      return h('div', { class: 'part' }, h('span', { class: 'src' }, p.src),
+        h('span', { class: 'muted' }, !spoilShown() && SPOIL_NAME.test(p.src) ? '（？？？）' : (p.neg || p.pos)));
     }
     const row = h('div', { class: 'part edit' });
     const ta = (k) => {
@@ -4965,12 +4978,13 @@ function renderParts() {
       t.disabled = k === 'neg' && !!p.ref && p.ref.t === 'looks';
       return t;
     };
-    row.append(h('span', { class: 'src', title: p.note || '' }, (p.ref ? '✎ ' : '🧪 ') + p.src, p.cond ? h('small', { class: 'cond' }, (/^服装/.test(p.src) ? '内訳: ' : '条件: ') + p.cond) : null, h('small', {}, p.note || '')),
+    row.append(h('span', { class: 'src', title: partNote(p) }, (p.ref ? '✎ ' : '🧪 ') + partSrc(p), p.cond ? h('small', { class: 'cond' }, (/^服装/.test(p.src) ? '内訳: ' : '条件: ') + partCond(p)) : null, h('small', {}, partNote(p))),
       h('div', {}, ta('pos'), ta('neg')));
     p.el = row;
     return row;
   }));
   partsChanged(true);
+  spoilBtn();
 }
 function splitTagsJs(s) {               // core/engine.py の split_tags と同じ (括弧の中では分けない)
   const out = []; let buf = '', depth = 0;
@@ -5014,7 +5028,7 @@ async function saveBlocks() {
   const dirty = dirtyParts(), items = dirty.filter((p) => p.ref);
   if (!items.length) return;
   const skip = dirty.length - items.length;
-  if (!confirm('次の設定に書き戻します。この先の絵すべてに効きます。\n\n' + items.map((p) => '・' + p.note).join('\n')
+  if (!confirm('次の設定に書き戻します。この先の絵すべてに効きます。\n\n' + items.map((p) => '・' + partNote(p)).join('\n')
     + (skip ? `\n\n（🧪 の層 ${skip} つは書き戻しません）` : ''))) return;
   try {
     await api('/api/prompt/blocks/save', { items: items.map((p) => ({ ref: p.ref, was: { pos: p.pos0, neg: p.neg0 }, pos: p.pos, neg: p.neg })) });
@@ -5196,6 +5210,7 @@ Negative: ${im.neg}`;
     $('#lightbox').close(); $('#gallery-dlg').close();
     $('#jobs-panel').hidden = true;
     $('#prompt-drawer').hidden = false;
+    S.pdSpoil = false;
     fillPromptDrawer(e, { pin: true, im });
   };
   $('#lb-delete').onclick = async () => {
@@ -7342,7 +7357,7 @@ function bind() {
   $('#btn-prompt').addEventListener('click', () => {
     const d = $('#prompt-drawer');
     d.hidden = !d.hidden;
-    if (!d.hidden) fillPromptDrawer(S.current);
+    if (!d.hidden) { S.pdSpoil = false; fillPromptDrawer(S.current); }
     else S.pdPin = false;
   });
   $('#pd-close').addEventListener('click', () => { $('#prompt-drawer').hidden = true; S.pdPin = false; });
@@ -7366,6 +7381,7 @@ function bind() {
     } catch (err) { toast(err.message, 'err'); }
   });
   $('#pd-save').addEventListener('click', saveBlocks);
+  $('#pd-spoil').addEventListener('click', () => { S.pdSpoil = !S.pdSpoil; renderParts(); });
   $('#pd-reset').addEventListener('click', () => {
     if (!S.pd) return;
     S.pd.parts.forEach((p) => { p.pos = p.pos0; p.neg = p.neg0; });
