@@ -35,7 +35,7 @@ function renderGames() {
       gv.list.length ? '' : h('p', { class: 'muted' }, 'ミニゲームがありません（設定 → ミニゲーム）'));
     return;
   }
-  if (cur.kind === 'mahjong') { box.replaceChildren(boutBar(cur), renderMahjong(cur)); return; }
+  if (cur.kind === 'mahjong') { const b = renderMahjong4(cur); box.replaceChildren(boutBar(S.mj2Shown || cur), b); return; }     // 2 人麻雀も 4 人麻雀の卓で (duo)
   if (cur.kind === 'mahjong4') { box.replaceChildren(boutBar(cur), renderMahjong4(cur)); return; }
   if (FRAME_KINDS.includes(cur.kind)) { box.replaceChildren(boutBar(cur), renderFramed(cur)); return; }
   if (cur.kind === 'numeron') { box.replaceChildren(boutBar(cur), renderNumeron(cur)); return; }
@@ -353,96 +353,18 @@ function tileEl(t, o = {}) {
 }
 const tileBack = (small) => h('div', { class: 'tile back' + (small ? ' small' : '') });     // 裏は今の色のまま (絵の裏は赤が強いので)
 
-/* 2 人麻雀: 相手の打牌は, あなたの打牌から「捨てる間隔」だけあけて出す (サーバは 1 回の操作で相手の打牌まで進める).
-   出すまでは, 相手の新しい捨て牌・あなたのツモ牌・操作を出さない. 新しい局と開き直した直後はすぐ出す */
-function mj2Anim(m) {
-  const n = ((m.river || {}).a || []).length;
-  let A = S.mj2A;
-  if (!A || A.key !== m.hand_no) {
-    if (A && A.timer) clearTimeout(A.timer);
-    S.mj2A = { key: m.hand_no, seen: n, timer: null };
-    return 0;
-  }
-  if (n < A.seen || mj4Speed() === 0) A.seen = n;
-  if (n > A.seen) {
-    if (!A.timer) A.timer = setTimeout(() => { A.timer = null; if (S.mj2A === A) { A.seen = n; renderGames(); } }, mj4Speed());
-    return n - A.seen;
-  }
-  return 0;
-}
-function renderMahjong(cur) {
-  const m0 = cur.mj, me = S.view.name;
-  const hide = mj2Anim(m0);
-  const m = hide ? Object.assign({}, m0, { river: Object.assign({}, m0.river, { a: m0.river.a.slice(0, m0.river.a.length - hide) }),
-    drawn: null, can_tsumo: false, phase: 'a_turn', last: null,
-    riichi: Object.assign({}, m0.riichi, { a: m0.riichi.a && (m0.riichi_at || {}).a != null && m0.riichi_at.a < m0.river.a.length - hide }) }) : m0;
-  const turn = m.phase === 'p_turn' && !S.busy;
-  const riichiMode = S.mjRiichi && turn && m.riichi_tiles.length;
-  const discard = (t) => {
-    const riichi = riichiMode;
-    S.mjRiichi = false;
-    gameAct('/api/game/move', { act: riichi ? 'riichi' : 'discard', tile: t });
-  };
-  const handTile = (t, drawn) => {
-    const okRiichi = m.riichi_tiles.includes(t);
-    const locked = m.riichi.p && !drawn;   // リーチ後はツモ切りのみ
-    return tileEl(t, { drawn, onclick: () => discard(t), disabled: !turn || locked || (riichiMode && !okRiichi),
-      hl: riichiMode && okRiichi, title: drawn ? 'ツモ牌' : '' });
-  };
-  const river = (who) => riverEl(m.river[who] || [], m.last && m.last.who === who ? (m.river[who] || []).length - 1 : -1, '',
-    (m.riichi_at || {})[who]);
-  let controls;
-  if (m.phase === 'hand_end') {
-    const r = m.result;
-    const who = r.winner === 'p' ? 'あなた' : r.winner === 'a' ? me : null;
-    controls = h('div', { class: 'mj-result' },
-      h('div', { class: 'mj-res-head' }, who ? `${who}の${r.how}！` : '流局',
-        r.han ? h('span', { class: 'han' }, r.yakuman ? '役満' : `${r.han}翻`) : ''),
-      r.yaku && r.yaku.length ? h('div', { class: 'yaku' }, r.yaku.map(([n, v]) => h('span', {}, `${n} ${v >= 13 ? '' : v}`))) : '',
-      h('div', { class: 'sc-who', style: 'margin:8px 0 4px' }, `${me}の手牌`),
-      h('div', { class: 'hand small-hand' }, (m.her_hand || []).map((t) => tileEl(t, { small: true, hl: t === r.win_tile && r.winner === 'a' }))),
-      h('div', { class: 'row', style: 'margin-top:10px;justify-content:center' },
-        m.over ? h('button', { class: 'btn primary', disabled: S.busy, onclick: () => gameAct('/api/game/move', { act: 'next' }) },
-          m.over === 'win' ? '🎉 勝利！ 閉じる' : '😵 敗北… 閉じる')
-          : h('button', { class: 'btn primary', disabled: S.busy, onclick: () => gameAct('/api/game/move', { act: 'next' }) }, '次の局へ')));
-  } else if (m.phase === 'p_ron') {
-    controls = h('div', { class: 'row', style: 'justify-content:center' },
-      h('span', { class: 'prompt-q' }, `${me}の捨て牌でロンできます`),
-      h('button', { class: 'btn primary', disabled: S.busy, onclick: () => gameAct('/api/game/move', { act: 'ron' }) }, 'ロン！'),
-      h('button', { class: 'btn', disabled: S.busy, onclick: () => gameAct('/api/game/move', { act: 'skip' }) }, '見送り'));
-  } else {
-    controls = h('div', { class: 'row', style: 'justify-content:center' },
-      m.can_tsumo ? h('button', { class: 'btn primary', disabled: S.busy, onclick: () => gameAct('/api/game/move', { act: 'tsumo' }) }, 'ツモ！') : '',
-      !m.riichi.p && m.riichi_tiles.length ? h('button', { class: 'btn' + (riichiMode ? ' primary' : ''), disabled: !turn,
-        onclick: () => { S.mjRiichi = !S.mjRiichi; renderGames(); } }, riichiMode ? 'リーチ：切る牌を選ぶ（取消）' : 'リーチ') : '',
-      h('span', { class: 'muted small' }, hide ? `${me}の番…` : m.riichi.p ? 'リーチ中（和了れる牌が来たらツモ）' : turn ? '切る牌を選んでください' : '…'));
-  }
-  return h('div', { class: 'board mj' },
-    boardHead(cur, h('span', { class: 'muted small' }, `第${m.hand_no}局・親：${m.dealer === 'p' ? 'あなた' : me}`)),
-    stripScore(cur, `残り${m.wall}枚`),
-    h('div', { class: 'mj-row' }, h('span', { class: 'sc-who' }, me), m.riichi.a ? h('span', { class: 'riichi-badge' }, 'リーチ') : '',
-      h('div', { class: 'hand backs' }, Array.from({ length: m.her_count }, () => tileBack(true)))),
-    river('a'),
-    h('div', { class: 'mj-center' }, h('span', { class: 'sc-who' }, 'ドラ表示'), (m.dora || []).map((t) => tileEl(t, { small: true }))),
-    river('p'),
-    h('div', { class: 'mj-row' }, h('span', { class: 'sc-who' }, 'あなた'), m.riichi.p ? h('span', { class: 'riichi-badge' }, 'リーチ') : ''),
-    h('div', { class: 'hand' }, m.hand.map((t) => handTile(t, false)), m.drawn != null ? h('span', { class: 'gap' }) : '',
-      m.drawn != null ? handTile(m.drawn, true) : ''),
-    S.gameHint && !hide ? h('div', { class: 'hint-bubble', style: 'margin-top:10px' }, '💭 ' + S.gameHint) : '',
-    h('div', { style: 'margin-top:10px' }, controls),
-    h('div', { class: 'mj4-opts' }, speedPick('相手の手の間隔')));
-}
-
-/* 捨て牌: 1 行 6 枚で左詰め. 3 行目は最後まで続ける. hl: 光らせる牌の番号. yoko: リーチの宣言牌の番号 (横にする) */
-function riverEl(tiles, hl, cls, yoko, giri) {
+/* 捨て牌: 1 行 6 枚で左詰め. 3 行目は最後まで続ける. hl: 光らせる牌の番号. yoko: リーチの宣言牌の番号 (横にする).
+   per: 1 行の枚数 (2 人麻雀は 12. 山が長く一人 35 枚まで切るので, 6 枚だと 3 行目が名札まで伸びた) */
+function riverEl(tiles, hl, cls, yoko, giri, per) {
+  per = per || 6;
   const one = (t, k) => {
     const g = giri && giri.has(k);                  // ツモ切り (4 人麻雀): 暗く. 手出しは明るいまま
     const el = tileEl(t, { small: true, hl: k === hl, dim: g, title: (k === yoko ? 'リーチ宣言牌' : '') + (g ? (k === yoko ? '・' : '') + 'ツモ切り' : '') });
     return k === yoko ? h('span', { class: 'yoko' }, el) : el;
   };
-  const rows = [tiles.slice(0, 6), tiles.slice(6, 12), tiles.slice(12)];
+  const rows = [tiles.slice(0, per), tiles.slice(per, 2 * per), tiles.slice(2 * per)];
   return h('div', { class: 'river6 ' + (cls || '') }, rows.map((r, j) => r.length || j === 0
-    ? h('div', { class: 'r6-row' }, r.map((t, k) => one(t, j * 6 + k))) : ''));
+    ? h('div', { class: 'r6-row' }, r.map((t, k) => one(t, j * per + k))) : ''));
 }
 
 /* 4 人麻雀の捨て牌・鳴きを一人ずつ見せる. サーバは操作 1 回ぶんをまとめて進め, その順を steps で返す
@@ -467,14 +389,23 @@ function mj4Anim(m) {
     A = S.mj4A = { key, shown: 0, timer: null, born: Date.now(), first: true };
   }
   A.shown = Math.min(A.shown, steps.length);      // 間隔を「なし」にして出し切ったあとに, 前のタイマーが 1 つ進めても超えない
-  while (A.shown < steps.length && (steps[A.shown].s === 0 || mj4Speed() === 0)) A.shown++;
+  while (A.shown < steps.length && ((steps[A.shown].s === 0 && !steps[A.shown].auto) || mj4Speed() === 0)) A.shown++;
   if (A.shown < steps.length && !A.timer) {
     const prev = A.shown > 0 ? steps[A.shown - 1] : null;
+    const nx = steps[A.shown];
     let d = mj4Speed() * (prev && prev.r ? 2.2 : 1);              // リーチの宣言のあとは, 気づけるように間を長く
     if (A.first && S.mj4ClickAt && A.born - S.mj4ClickAt < 3000) d = Math.max(60, d - (A.born - S.mj4ClickAt));   // 返事を待った分は差し引く
     A.first = false;
-    A.timer = setTimeout(() => { A.timer = null; if (S.mj4A === A) { A.shown++; renderGames(); } }, d);
+    // リーチ後の自動ツモ切り (auto): まず引いた牌を手に出し (間隔の半分), 間隔だけ見せてから川へ.
+    // 12/05 ユーザー「リーチ後なぜ最後まで突っ走るの？ドキドキ感がない」
+    if (nx.auto && nx.s === 0 && A.drew !== A.shown) {
+      const at = A.shown;
+      A.timer = setTimeout(() => { A.timer = null; if (S.mj4A === A) { A.drew = at; renderGames(); } }, Math.max(60, d * 0.5));
+    } else {
+      A.timer = setTimeout(() => { A.timer = null; if (S.mj4A === A) { A.shown++; renderGames(); } }, d);
+    }
   }
+  const myDraw = A.shown < steps.length && steps[A.shown].auto && steps[A.shown].s === 0 && A.drew === A.shown ? steps[A.shown].t : null;
   const n = m.seats.length;
   const hide = Array(n).fill(0), riichiHide = Array(n).fill(false), meldHide = Array(n).fill(0), untake = new Set();
   for (let k = A.shown; k < steps.length; k++) {
@@ -520,7 +451,7 @@ function mj4Anim(m) {
   else if (lastShown && lastShown.r && lastShown.s !== 0) callout = `${m.seats[lastShown.s].name} リーチ`;
   // 点・供託・本場・局・残り・ドラは, まだ見せていない最初の手の直前の値 (サーバは精算まで済ませた値を返す)
   const before = A.shown < steps.length ? steps[A.shown].before || null : null;
-  return { pending: A.shown < steps.length, hide, riichiHide, meldHide, untake, lastSeat, callout, bubble, bubbleAge, handAdd, before };
+  return { pending: A.shown < steps.length, hide, riichiHide, meldHide, untake, lastSeat, callout, bubble, bubbleAge, handAdd, before, myDraw };
 }
 /* 自動和了・ツモ切り・鳴きなし (見せ終えてから. 同じ場面で二度は送らない) */
 function mj4Auto(m) {
@@ -565,6 +496,14 @@ function renderMahjong4(cur) {
   if (!m) return h('div', { class: 'board' }, boardHead(cur));
   const an = mj4Anim(m);
   if (!an.pending && !S.busy) mj4Auto(m);
+  // 2 人麻雀: ライフ・脱いだ段・勝負の数は, 和了を見せ終えるまで前の値 (サーバは決着まで済ませた値を返す. 4 人麻雀の点と同じ)
+  let sc = cur;
+  if (m.duo) {
+    const F = S.mj2Freeze;
+    if (an.pending && F && F.hand === m.hand_no && F.cur.lives_max === cur.lives_max) sc = F.cur;
+    else if (!an.pending) S.mj2Freeze = { hand: m.hand_no, cur };
+    S.mj2Shown = sc;
+  } else S.mj2Shown = null;
   const pend = S.mj4Pend && S.mj4Pend.key === m.step_id ? S.mj4Pend : null;     // 押した牌: 返事を待たずに川へ
   const turn = m.phase === 'p_turn' && !S.busy && !an.pending && !pend;
   const bf = an.before;
@@ -614,7 +553,7 @@ function renderMahjong4(cur) {
       shown.push(t);
     });
     const hl = (i === 0 && pend) ? shown.length - 1 : an.lastSeat === i && all.length && !taken.has(all.length - 1) ? shown.length - 1 : -1;
-    return riverEl(shown, hl, '', yoko, giri);
+    return riverEl(shown, hl, '', yoko, giri, m.duo ? 12 : 6);
   };
   // ほかの人の手: 伏せた牌 (和了・聴牌なら開く) と副露. 自分の席の向きで左から右へ (副露は右端)
   const oppHand = (i) => {
@@ -632,14 +571,14 @@ function renderMahjong4(cur) {
     i === 0 ? '' : oppHand(i)));
   const label = (s, i) => h('div', { class: `mjt-lab ${s.pos}` + (s.dealer ? ' dealer' : '') + (m.phase === 'p_turn' && i === 0 ? ' turn' : '') },
     h('div', {}, h('b', { class: 'mjt-wind' }, s.wind), ' ', h('b', {}, s.name)),
-    h('div', { class: 'mjt-pts' }, pts[i].toLocaleString(),
+    m.duo ? '' : h('div', { class: 'mjt-pts' }, pts[i].toLocaleString(),
       i === 0 ? '' : h('span', { class: 'mjt-diff ' + (pts[i] > pts[0] ? 'up' : pts[i] < pts[0] ? 'down' : '') },
         `（${pts[i] === pts[0] ? '±0' : (pts[i] > pts[0] ? '+' : '−') + Math.abs(pts[i] - pts[0]).toLocaleString()}）`)));     // リーチは川の手前のリーチ棒と吹き出しで
   const bubbles = res ? [] : m.seats.map((s, i) => (an.bubble[i] ? h('div', { class: 'mjt-bubble ' + s.pos + (an.bubble[i] === 'リーチ' ? ' riichi' : ''),
       style: `animation-delay: -${an.bubbleAge[i]}ms` }, an.bubble[i]) : ''));     // 結果を出している間は欄に書いてある
   const center = h('div', { class: 'mjt-center' },
     h('div', { class: 'mjt-round' }, String(bf ? bf.round : m.round).replace(/・\d+本場$/, '')),
-    h('div', { class: 'mjt-sticks' }, `${(bf ? bf.honba : m.honba) || 0}本場`,
+    m.duo ? '' : h('div', { class: 'mjt-sticks' }, `${(bf ? bf.honba : m.honba) || 0}本場`,
       h('span', { class: 'mjt-kyo', title: '供託（リーチ棒）' }, `供託 ${(bf ? bf.sticks : m.sticks) || 0}`)),
     h('div', { class: 'mjt-info' }, `残り ${bf ? bf.wall : m.wall}`),
     h('div', { class: 'mjt-dora' }, (m.dora || []).slice(0, bf ? bf.dora : undefined).map((t) => tileEl(t, { small: true }))));
@@ -672,7 +611,7 @@ function renderMahjong4(cur) {
       turn ? (m.ankan || []).map((k) => tilesBtn('暗槓', [k, k, k, k], { act: 'ankan', kind: k })) : '',
       turn ? (m.kakan || []).map((k) => tilesBtn('加槓', [k], { act: 'kakan', kind: k })) : '',
       !me.riichi && m.riichi_tiles.length ? h('button', { class: 'btn' + (riichiMode ? ' primary' : ''), disabled: !turn,
-        onclick: () => { S.mjRiichi = !S.mjRiichi; renderGames(); } }, riichiMode ? 'リーチ：切る牌を選ぶ（取消）' : 'リーチ（1,000 点）') : '',
+        onclick: () => { S.mjRiichi = !S.mjRiichi; renderGames(); } }, riichiMode ? 'リーチ：切る牌を選ぶ（取消）' : m.duo ? 'リーチ' : 'リーチ（1,000 点）') : '',
       h('span', { class: 'muted small' }, (m.furiten ? 'フリテン・' : '') + (me.riichi ? 'リーチ中（和了れる牌が来たらツモ）'
         : turn ? (forbid.length ? '切る牌を選んでください（喰い替えはできません）' : '切る牌を選んでください') : '…')));
   }
@@ -684,6 +623,7 @@ function renderMahjong4(cur) {
   } else {
     let hand = [...m.hand];
     let drawn = m.drawn != null && !an.pending ? m.drawn : null;
+    if (an.myDraw != null) drawn = an.myDraw;                         // リーチ後の自動ツモ切り: 引いた牌を見せている所
     if (pend) {
       if (drawn === pend.t) drawn = null;
       else {
@@ -706,9 +646,12 @@ function renderMahjong4(cur) {
       discard(m.drawn);
     }
   };
-  return h('div', { class: 'board mj mj4' + (m.mode === 'video' ? ' tv-frame' : ''), oncontextmenu: onRight },
-    boardHead(cur, h('span', { class: 'muted small' }, `${m.length}・${m.mode === 'video' ? 'ゲーム機' : '卓'}` + (m.rules ? `・${m.rules}` : ''))),
+  return h('div', { class: 'board mj mj4' + (m.duo ? ' duo' : '') + (m.mode === 'video' ? ' tv-frame' : ''), oncontextmenu: onRight },
+    boardHead(cur, h('span', { class: 'muted small' }, m.duo ? `第${m.hand_no}局` + (m.rules ? `・${m.rules}` : '')
+      : `${m.length}・${m.mode === 'video' ? 'ゲーム機' : '卓'}` + (m.rules ? `・${m.rules}` : ''))),
+    m.duo && cur.strip ? stripScore(sc, '') : '',
     table,
+    m.duo && S.gameHint && !an.pending ? h('div', { class: 'hint-bubble', style: 'margin-top:6px' }, '💭 ' + S.gameHint) : '',
     h('div', { class: 'hand mj4-myhand' }, mine, myMelds.length ? h('span', { class: 'mj4-mymelds' }, myMelds) : ''),
     h('div', { class: 'mj4-ctl' }, controls),
     mj4Opts());
@@ -731,7 +674,7 @@ function mj4Result(m) {
   return h('div', { class: 'mj-result' },
     (r.wins || []).length ? (r.wins || []).map(winEl) : h('div', { class: 'mj-res-head' }, reason),
     r.tenpai && !(r.wins || []).length ? h('div', { class: 'muted small' }, '聴牌: ' + (m.seats.filter((s, i) => r.tenpai[i]).map((s) => s.name).join('・') || 'なし') + '（手は卓の上で開いています）') : '',
-    h('div', { class: 'mj4-moves' }, m.seats.map((s, i) => h('span', {}, `${s.name} ${r.moved[i] > 0 ? '+' : ''}${r.moved[i].toLocaleString()}`))),
+    m.duo ? '' : h('div', { class: 'mj4-moves' }, m.seats.map((s, i) => h('span', {}, `${s.name} ${r.moved[i] > 0 ? '+' : ''}${r.moved[i].toLocaleString()}`))),
     m.final ? h('div', { class: 'mj4-final' }, h('b', {}, `${m.length} 終わり`),
       m.seats.map((s, i) => ({ s, rank: m.final.ranks[i], pts: m.final.points[i], sc: (m.final.scores || [])[i] }))
         .sort((a, b) => a.rank - b.rank)
@@ -739,7 +682,7 @@ function mj4Result(m) {
     m.final && m.settle ? freeSettleEl(m) : '',
     h('div', { class: 'row', style: 'margin-top:10px;justify-content:center' },
       m.over ? h('button', { class: 'btn primary', disabled: S.busy, onclick: () => gameAct('/api/game/move', { act: 'next' }) },
-        m.free ? '閉じる' : m.over === 'win' ? `🎉 ${S.view.name}より上でした 閉じる` : `😵 ${S.view.name}より下でした 閉じる`)
+        m.free ? '閉じる' : m.duo ? (m.over === 'win' ? '🎉 勝利！ 閉じる' : m.over === 'lose' ? '😵 敗北… 閉じる' : '閉じる') : m.over === 'win' ? `🎉 ${S.view.name}より上でした 閉じる` : `😵 ${S.view.name}より下でした 閉じる`)
         : h('button', { class: 'btn primary', disabled: S.busy, onclick: () => gameAct('/api/game/move', { act: 'next' }) }, '次の局へ')));
 }
 /* フリー卓の精算 (core/freetable.py): 席ごとの勝ち負け (レート × 成績 + 祝儀) と, あなたのゲーム代 */

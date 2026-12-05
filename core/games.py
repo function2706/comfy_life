@@ -2,7 +2,7 @@
 
 kind ごとの遊び方:
   yakyuken   野球拳 (脱衣)          acchimuite  あっち向いてホイ
-  mahjong    二人打ち簡易麻雀 (脱衣)  connect4 / hex / reversi  盤面の二人対戦
+  mahjong    二人打ち麻雀 (脱衣. 進行は 4 人麻雀の core/mj4.py を 2 席で)  connect4 / hex / reversi  盤面の二人対戦
 
 ゲームの状態はキャラの state["game"] に持つ. 要所ごとにログ記録 (セリフ・効果・画像) を作る.
 セリフ・効果・プロンプト・段階は data/minigames.json で編集できる.
@@ -464,7 +464,7 @@ class Games:
             if kind in CARD_KINDS:
                 out["cards"] = self._cards_view(g, cur)
             if kind == "mahjong":
-                out["mj"] = self._mj_view(cur)
+                out["mj4"] = self._mj2_view(cur, char)
             if kind in BOARD_KINDS:
                 out["board"] = self._board_view(g, cur)
             if kind == "yacht":
@@ -588,7 +588,7 @@ class Games:
         hint = None
         if kind == "mahjong":
             game["phase"] = "mj"
-            hint = self._mj_new_hand(cid, char, st, g, game, first=True)
+            hint = self._mj2_deal(cid, char, st, g, game)
         elif kind in BOARD_KINDS:
             hint = self._board_start(char, st, g, game)
         elif kind == "yacht":
@@ -861,216 +861,118 @@ class Games:
         return {"entry": entry, "job": job, "ended": ended, "result": res, "her": her,
                 "phase": (st.get("game") or {}).get("phase")}
 
-    # ================================================================== 麻雀
-    # 状態 game["mj"]: wall / dora / ura / hands{p,a} / drawn{p,a} / river{p,a} / riichi{p,a}
-    #                  dealer / hand_no / phase (p_turn | p_ron | hand_end) / last / result
-    def _mj_view(self, game):
-        m = game.get("mj") or {}
-        hand = list(m.get("hands", {}).get("p", []))
-        drawn = m.get("drawn", {}).get("p")
-        if drawn is not None and drawn in hand:
-            hand.remove(drawn)
-        hand.sort()
-        res = m.get("result")
-        out = {"phase": m.get("phase"), "hand": hand, "drawn": drawn, "hand_no": m.get("hand_no", 1),
-               "dealer": m.get("dealer"), "dora": m.get("dora", []), "wall": len(m.get("wall", [])),
-               "river": m.get("river", {}), "riichi": m.get("riichi", {}), "riichi_at": m.get("riichi_at") or {},
-               "her_count": len(m.get("hands", {}).get("a", [])), "last": m.get("last"),
-               "can_tsumo": bool(m.get("can_tsumo")), "riichi_tiles": m.get("riichi_tiles", []),
-               "can_ron": m.get("phase") == "p_ron", "result": res, "over": game.get("over")}
-        if res:
-            out["her_hand"] = sorted(m.get("hands", {}).get("a", []))
-        return out
+    # ================================================================== 2 人麻雀
+    # 進行は core/mj4.py を 2 席で (席 0 = あなた・1 = 相手. 鳴き・槓・手の開き方・一打ずつの見せ方も 4 人麻雀と同じ).
+    # 状態 game["mj2"] (core/mj4.py の試合の形). 点・本場・供託は使わない (局ごとに戻す. リーチの 1,000 点も気にしない).
+    # 1 局 = 1 勝負: 和了った翻数で脱ぐ段数 (han_steps) → forfeit.unit. 流局は勝負にしない. 決着まで局を続ける (長さはない).
+    def _mj2_seats(self, char):
+        return [{"who": "me", "name": "あなた", "pos": "bottom", "cpu": False},
+                {"who": "char", "name": char.get("name", ""), "pos": "top", "cpu": False}]
 
-    def _mj_visible(self, m, who):
-        vis = MJ.to_counts(m["hands"][who])
-        for t in m["river"]["p"] + m["river"]["a"] + m["dora"]:
-            vis[t] += 1
-        return vis
+    def _mj2_ai(self, g, char, st):
+        """相手の打ち方 (4 人麻雀の相手キャラと同じ: 強さ・誤り・リーチのしやすさ. 慎重な性格ほど降りる・鳴かない)."""
+        def ai(seat):
+            _skill, err = self._skill(g, st)
+            caution = float(self.app.traits(char).get("caution", 0))
+            rr = float(g.get("riichi_rate", 0.75)) + (0.15 if st["params"].get("mood", 50) >= 70 else 0)
+            return {"err": err, "attack": min(1.0, max(0.0, 0.5 - caution / 20.0)), "riichi": min(0.95, rr),
+                    "call": min(0.9, max(0.2, 0.55 - caution / 25.0))}
+        return ai
 
-    def _mj_furiten(self, m, who):
-        hand13 = list(m["hands"][who])
-        return bool(set(MJ.waits(hand13)) & set(m["river"][who]))
+    def _mj2_migrate(self, g, game):
+        """以前の版 (鳴きなしの 2 人麻雀. game["mj"]) の途中の局を, 同じ局の番号・親で配り直す (一度だけ. 脱いだ段・ライフはそのまま)."""
+        old = game.pop("mj", None)
+        if game.get("mj2") or not old:
+            return
+        m = MJ4.new_match(2, "tonpu", rules=g.get("rules"))
+        m["first"] = m["dealer"] = 0 if old.get("dealer") == "p" else 1
+        m["hand_no"] = max(0, int(old.get("hand_no", 1)) - 1)
+        MJ4.start_hand(m, int(g.get("live_wall", 70)))
+        game["mj2"] = m
+        if old.get("phase") == "hand_end":           # 局の終わりで止まっていた: 結果の画面のまま (勝負はもう数えてある)
+            m.update(phase="hand_end", result={"winner": None, "how": "流局", "yaku": [], "han": 0, "wins": [], "moved": [0, 0],
+                                               "tenpai": [False, False], "label": MJ4.round_label(m)})
+            return
+        MJ4.begin_steps(m)
+        MJ4.run(m, lambda s: {"err": 0.1, "attack": 0.5, "riichi": 0.7, "call": 0.4})
+        m["events"] = []
 
-    def _mj_eval(self, m, who, win, tsumo):
-        seat = 27 if m["dealer"] == who else 28   # 親 = 東, 子 = 南
-        tiles = list(m["hands"][who]) + ([] if tsumo else [win])
-        if not MJ.is_agari(MJ.to_counts(tiles)):
-            return None
-        return MJ.evaluate(sorted(tiles), win, tsumo, m["riichi"][who], seat, 27, m["dora"], m["ura"])
+    def _mj2_deal(self, cid, char, st, g, game):
+        """次の局を配る (最初の局も). 点・供託・本場は毎局戻す (2 人麻雀は点を使わない)."""
+        self._mj2_migrate(g, game)
+        m = game.get("mj2")
+        if not m:
+            m = game["mj2"] = MJ4.new_match(2, "tonpu", rules=g.get("rules"))
+        m.update(points=[MJ4.START_POINTS] * 2, sticks=0, honba=0, over=False)
+        MJ4.start_hand(m, int(g.get("live_wall", 70)))
+        m["honba"] = 0
+        MJ4.begin_steps(m)
+        return self._mj2_run(cid, char, st, g, game)
 
-    def _mj_new_hand(self, cid, char, st, g, game, first=False):
-        m = game.get("mj") or {"hand_no": 0, "dealer": "a"}
-        wall = [t for t in range(34) for _ in range(4)]
-        random.shuffle(wall)
-        dead, live = wall[:14], wall[14:]
-        live = live[:26 + int(g.get("live_wall", 70))]
-        m.update({"hand_no": m.get("hand_no", 0) + 1, "dealer": "p" if m.get("dealer") == "a" else "a",
-                  "wall": live[26:], "dora": [dead[4]], "ura": [dead[5]],
-                  "hands": {"p": sorted(live[:13]), "a": sorted(live[13:26])},
-                  "drawn": {"p": None, "a": None}, "river": {"p": [], "a": []},
-                  "riichi": {"p": False, "a": False}, "riichi_at": {}, "phase": "p_turn", "last": None, "result": None,
-                  "can_tsumo": False, "riichi_tiles": []})
-        game["mj"] = m
-        if m["dealer"] == "a":
-            return self._mj_draw_and_ai(cid, char, st, g, game)
-        return self._mj_player_draw(cid, char, st, g, game)
+    def _mj2_run(self, cid, char, st, g, game):
+        m = game["mj2"]
+        her_river = len(m["river"][1])
+        MJ4.run(m, self._mj2_ai(g, char, st))
+        return self._mj2_events(cid, char, st, g, game, her_river)
 
-    def _mj_ryuukyoku(self, cid, char, st, g, game):
-        m = game["mj"]
-        m["phase"] = "hand_end"
-        m["result"] = {"winner": None, "how": "流局", "yaku": [], "han": 0}
-        line = self._line(g, "ryuukyoku", self._ctx(char, st, datetime.now(), game))
-        entry, job = self._record(cid, char, st, g, line, {}, "", "ryuukyoku", "（第%d局 流局）" % m["hand_no"])
-        game["_entry"], game["_job"] = entry, job
-        return None
-
-    def _mj_end(self, cid, char, st, g, game, who, how, res, win):
-        m = game["mj"]
-        m["phase"] = "hand_end"
-        steps = MJ.stage_steps(res, g.get("han_steps") or [[1, 1], [5, 2], [8, 3]])
-        yaku_text = "・".join("%s" % n for n, _ in res["yaku"])
-        m["result"] = {"winner": who, "how": how, "yaku": res["yaku"], "han": res["han"],
-                       "yakuman": res["yakuman"], "win_tile": win, "steps": steps}
-        extra = {"yaku": yaku_text, "han": "役満" if res["yakuman"] else "%d翻" % res["han"],
-                 "stage": ""}
-        ended = self.app.forfeit.unit(cid, char, st, g, game, who, 99 if res["yakuman"] else steps)
-        event = eff = ended if ended in ("win", "lose") else ("hand_win" if who == "p" else "hand_lose")
-        extra["stage"] = (game.get("outfit") or {}).get("label", "")
-        if ended:
-            game["over"] = ended
-        ctx = self._ctx(char, st, datetime.now(), game, han=res["han"], yakuman=res["yakuman"],
-                        tsumo=(how == "ツモ"))
-        line = self._line(g, event, ctx)
-        label = "（第%d局 %sの%s）" % (m["hand_no"], "あなた" if who == "p" else char.get("name", ""), how)
-        entry, job = self._record(cid, char, st, g, line, extra, "", eff, label)
-        game["_entry"], game["_job"] = entry, job
-        return None
-
-    def _mj_player_draw(self, cid, char, st, g, game):
-        m = game["mj"]
-        if not m["wall"]:
-            return self._mj_ryuukyoku(cid, char, st, g, game)
-        t = m["wall"].pop(0)
-        m["hands"]["p"].append(t)
-        m["drawn"]["p"] = t
-        res = self._mj_eval(m, "p", t, True) if MJ.is_agari(MJ.to_counts(m["hands"]["p"])) else None
-        m["can_tsumo"] = bool(res)
-        m["riichi_tiles"] = [] if m["riichi"]["p"] else MJ.riichi_discards(m["hands"]["p"])
-        m["phase"] = "p_turn"
-        if m["riichi"]["p"] and not res:     # リーチ後は和了れない牌を自動でツモ切り
-            return self._mj_player_discard(cid, char, st, g, game, t, auto=True)
-        return None
-
-    def _mj_player_discard(self, cid, char, st, g, game, t, riichi=False, auto=False):
-        m = game["mj"]
-        if t not in m["hands"]["p"]:
-            raise ValueError("その牌は手牌にありません")
-        if m["riichi"]["p"] and t != m["drawn"]["p"]:
-            raise ValueError("リーチ後はツモ切りしかできません")
-        hint = None
-        if riichi:
-            if t not in m["riichi_tiles"]:
-                raise ValueError("その牌を切ってもテンパイになりません")
-            m["riichi"]["p"] = True
-            m.setdefault("riichi_at", {})["p"] = len(m["river"]["p"])     # 宣言牌 (このあと捨て牌に足す. 画面で横に)
-            line = self._line(g, "my_riichi", self._ctx(char, st, datetime.now(), game))
-            entry, job = self._record(cid, char, st, g, line, {}, "", "my_riichi", "（リーチ）")
-            game["_entry"], game["_job"] = entry, job
-        m["hands"]["p"].remove(t)
-        m["hands"]["p"].sort()
-        m["drawn"]["p"] = None
-        m["river"]["p"].append(t)
-        m["last"] = {"who": "p", "t": t}
-        m["can_tsumo"], m["riichi_tiles"] = False, []
-        # キャラのロン
-        res = self._mj_eval(m, "a", t, False)
-        if res and not self._mj_furiten(m, "a"):
-            m["hands"]["a"].append(t)
-            return self._mj_end(cid, char, st, g, game, "a", "ロン", res, t)
-        return self._mj_draw_and_ai(cid, char, st, g, game) or hint
-
-    def _mj_draw_and_ai(self, cid, char, st, g, game):
-        m = game["mj"]
-        if not m["wall"]:
-            return self._mj_ryuukyoku(cid, char, st, g, game)
-        t = m["wall"].pop(0)
-        m["hands"]["a"].append(t)
-        m["drawn"]["a"] = t
-        res = self._mj_eval(m, "a", t, True) if MJ.is_agari(MJ.to_counts(m["hands"]["a"])) else None
-        if res:
-            return self._mj_end(cid, char, st, g, game, "a", "ツモ", res, t)
-        skill, err = self._skill(g, st)
-        if m["riichi"]["a"]:
-            d = t
-        else:
-            d = MJ.choose_discard(m["hands"]["a"], self._mj_visible(m, "a"), m["riichi"]["p"],
-                                  m["river"]["p"], err)
-        hint = None
-        m["hands"]["a"].remove(d)
-        if not m["riichi"]["a"]:
-            tenpai = MJ.shanten(MJ.to_counts(m["hands"]["a"])) == 0
-            if tenpai and random.random() < float(g.get("riichi_rate", 0.75)) + (0.15 if st["params"].get("mood", 50) >= 70 else 0):
-                m["riichi"]["a"] = True
-                m.setdefault("riichi_at", {})["a"] = len(m["river"]["a"])
-                line = self._line(g, "her_riichi", self._ctx(char, st, datetime.now(), game))
-                entry, job = self._record(cid, char, st, g, line, {}, "", "her_riichi", "（リーチ）")
-                game["_entry"], game["_job"] = entry, job
-            elif random.random() < float(g.get("hint_rate", 0.15)):
-                honest = random.random() < float(g.get("hint_honesty", 0.6))
-                hint = self._say(char, st, g, "hint", game, tenpai=(tenpai if honest else not tenpai))
-        m["hands"]["a"].sort()
-        m["drawn"]["a"] = None
-        m["river"]["a"].append(d)
-        m["last"] = {"who": "a", "t": d}
-        # あなたのロン判定
-        res = self._mj_eval(m, "p", d, False)
-        if res and not self._mj_furiten(m, "p"):
-            m["phase"] = "p_ron"
-            m["ron_res"] = res
-            return hint
-        return self._mj_player_draw(cid, char, st, g, game) or hint
+    def _mj2_events(self, cid, char, st, g, game, her_river):
+        """進行で起きたこと (リーチ・和了・流局) を記録にする. 和了は 1 勝負の決着 (脱ぐ・ライフ). 相手が切ったら, ときどき聴牌のほのめかし."""
+        m = game["mj2"]
+        evs, m["events"] = m.get("events") or [], []
+        hint, riichi_now = None, False
+        for e in evs:
+            dt = datetime.now()
+            if e["type"] == "riichi":
+                ev = "her_riichi" if e["seat"] == 1 else "my_riichi"
+                riichi_now = riichi_now or e["seat"] == 1
+                line = self._line(g, ev, self._ctx(char, st, dt, game))
+                game["_entry"], game["_job"] = self._record(cid, char, st, g, line, {}, "", ev, "（リーチ）")
+            elif e["type"] == "ryuukyoku":
+                r = m["result"]
+                line = self._line(g, "ryuukyoku", self._ctx(char, st, dt, game))
+                game["_entry"], game["_job"] = self._record(cid, char, st, g, line, {}, "", "ryuukyoku",
+                                                            "（第%d局 %s）" % (m["hand_no"], r.get("reason") or "流局"))
+            elif e["type"] == "win":
+                res = (m["result"].get("wins") or [m["result"]])[0]
+                who = "p" if res["winner"] == 0 else "a"
+                steps = MJ.stage_steps(res, g.get("han_steps") or [[1, 1], [5, 2], [8, 3]])
+                ended = self.app.forfeit.unit(cid, char, st, g, game, who, 99 if res["yakuman"] else steps)
+                m["result"]["steps"] = steps
+                ev = ended if ended in ("win", "lose") else ("hand_win" if who == "p" else "hand_lose")
+                if ended:
+                    game["over"] = ended
+                extra = {"yaku": "・".join(n for n, _ in res["yaku"]), "han": "役満" if res["yakuman"] else "%d翻" % res["han"],
+                         "stage": (game.get("outfit") or {}).get("label", "")}
+                ctx = self._ctx(char, st, dt, game, han=res["han"], yakuman=res["yakuman"], tsumo=res["from"] is None)
+                line = self._line(g, ev, ctx)
+                label = "（第%d局 %sの%s）" % (m["hand_no"], "あなた" if who == "p" else char.get("name", ""), res["how"])
+                game["_entry"], game["_job"] = self._record(cid, char, st, g, line, extra, "", ev, label)
+        if m["phase"] != "hand_end" and len(m["river"][1]) > her_river and not m["riichi"][1] and not riichi_now \
+                and random.random() < float(g.get("hint_rate", 0.15)):
+            tenpai = MJ4.tenpai_of(m, 1)
+            honest = random.random() < float(g.get("hint_honesty", 0.6))
+            hint = self._say(char, st, g, "hint", game, tenpai=(tenpai if honest else not tenpai))
+        return hint
 
     def _move_mahjong(self, cid, char, st, g, game, payload):
-        m = game["mj"]
+        self._mj2_migrate(g, game)
+        m = game["mj2"]
         act = payload.get("act")
         game.pop("_entry", None)
         game.pop("_job", None)
-        hint = None
         if act == "next":
             if m["phase"] != "hand_end":
                 raise ValueError("まだ局の途中です")
             if game.get("over"):
                 st["game"] = None
                 return {"entry": None, "job": None, "ended": "closed"}
-            hint = self._mj_new_hand(cid, char, st, g, game)
-        elif act == "tsumo":
-            if m["phase"] != "p_turn" or not m.get("can_tsumo"):
-                raise ValueError("ツモ和了できません")
-            t = m["drawn"]["p"]
-            self._mj_end(cid, char, st, g, game, "p", "ツモ", self._mj_eval(m, "p", t, True), t)
-        elif act == "ron":
-            if m["phase"] != "p_ron":
-                raise ValueError("ロンできません")
-            t = m["last"]["t"]
-            res = m.pop("ron_res")
-            m["hands"]["p"].append(t)
-            self._mj_end(cid, char, st, g, game, "p", "ロン", res, t)
-        elif act == "skip":
-            if m["phase"] != "p_ron":
-                raise ValueError("見送る牌がありません")
-            m.pop("ron_res", None)
-            hint = self._mj_player_draw(cid, char, st, g, game)
-        elif act in ("discard", "riichi"):
-            if m["phase"] != "p_turn":
-                raise ValueError("今は打牌できません")
-            t = int(payload.get("tile"))
-            hint = self._mj_player_discard(cid, char, st, g, game, t, riichi=(act == "riichi"))
+            hint = self._mj2_deal(cid, char, st, g, game)
         else:
-            raise ValueError("不明な操作です: %s" % act)
-        ended = game.get("over") if (st.get("game") is game and m.get("phase") == "hand_end") else None
-        return {"entry": game.pop("_entry", None), "job": game.pop("_job", None), "hint": hint,
-                "ended": ended}
+            MJ4.begin_steps(m)
+            mj4_player_act(m, payload, int(g.get("live_wall", 70)))
+            hint = self._mj2_run(cid, char, st, g, game)
+        ended = game.get("over") if (st.get("game") is game and m["phase"] == "hand_end") else None
+        return {"entry": game.pop("_entry", None), "job": game.pop("_job", None), "hint": hint, "ended": ended}
 
     # ================================================================== 卓のゲーム (3 人以上. S22 / S23)
     # 卓 (席の並び・空いた席の埋め方) は core/table.py, 4 人麻雀の進行は core/mj4.py.
@@ -1290,8 +1192,21 @@ class Games:
         ended = game.get("over") if (st.get("game") is game and m["phase"] == "hand_end" and m.get("over")) else None
         return {"entry": game.pop("_entry", None), "job": game.pop("_job", None), "hint": None, "ended": ended}
 
-    def _mj4_view(self, game, char):
-        m, tbl = game.get("mj4") or {}, game.get("table") or {}
+    def _mj2_view(self, game, char):
+        """2 人麻雀の画面 (4 人麻雀の卓の形で 2 席. duo: 点・本場・供託を出さない)."""
+        self._mj2_migrate(self.get(game["id"]), game)
+        out = self._mj4_view(game, char, m=game.get("mj2") or {}, seats=self._mj2_seats(char))
+        if out:
+            m = game["mj2"]
+            r = MJ4.rules_of(m)                              # 2 人麻雀で効く決まりだけ (ウマ・オカ・延長などは点の決まり)
+            out.update(duo=True, hand_no=m.get("hand_no", 1), mode="duo",
+                       rules="赤%s・喰いタン%s" % ("なし" if not r["aka"] else r["aka"], "あり" if r["kuitan"] else "なし"))
+        return out
+
+    def _mj4_view(self, game, char, m=None, seats=None):
+        tbl = game.get("table") or {}
+        if m is None:
+            m = game.get("mj4") or {}
         if not m.get("hands"):
             return None
         MJ4.migrate(m)                                       # 以前の版で始めた途中の試合 (同じ種で配り直すので, 何度見ても同じ)
@@ -1301,7 +1216,7 @@ class Games:
         if drawn is not None and drawn in hand:
             hand.remove(drawn)
         hand.sort(key=MJ.sort_key)
-        seats = table_mod.view(tbl, char.get("name", ""))
+        seats = seats or table_mod.view(tbl, char.get("name", ""))
 
         def melds_of(i):
             out = []

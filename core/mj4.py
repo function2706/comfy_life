@@ -13,7 +13,8 @@
 本場 300 点 (ツモは 100 点ずつ). リーチ 1,000 点 (宣言牌でロンされたら払わない). 供託は次に和了った人 (ダブロンは上家取り).
 ロン: ダブロンあり. 三人がロンなら三家和で流局. あなたが見送ると, その巡目は (リーチ後はずっと) フリテン.
 流局: 荒牌 (ノーテン罰符 3,000 点. 流し満貫があれば, それだけを満貫のツモで払い, 罰符はなし).
-  途中流局: 九種九牌・四風連打・四家立直・四開槓・三家和 (連荘・本場 1 本).
+  途中流局: 九種九牌・四風連打・四家立直・四開槓・三家和 (連荘・本場 1 本). 四風連打・四家立直は 4 人のときだけ.
+2 人麻雀 (games の kind mahjong) もこの進行を n = 2 で使う (チーは相手から. 点・本場・供託は局ごとに戻す).
 役満の包: 大三元・大四喜・四槓子を確定させる鳴きをさせた人が払う (ツモは全額, ロンは振った人と半分ずつ).
 状態は game["mj4"] (dict. JSON にそのまま保存できる形).
 """
@@ -365,7 +366,7 @@ def _reveal_dora(m):
         m["ura"].append(m["ura_pool"][k])
 
 
-def _discard(m, seat, t, riichi=False):
+def _discard(m, seat, t, riichi=False, auto=False):
     if m["riichi"][seat]:
         m["ippatsu"][seat] = False                 # 一発は宣言の次の自分の打牌まで
     giri = m["drawn"][seat] is not None and t == m["drawn"][seat]      # ツモ切り (手出しと見分ける. 画面は暗く出す)
@@ -389,7 +390,10 @@ def _discard(m, seat, t, riichi=False):
         m["riichi_pay"] = seat                    # 払うのは, この牌が通ってから
         _ev(m, type="riichi", seat=seat)
     m["fresh"][seat] = False
-    _step(m, s=seat, t=t, r=bool(riichi))
+    if auto:                                      # リーチ後の自動ツモ切り (画面はツモ牌を手に見せてから切る)
+        _step(m, s=seat, t=t, r=False, auto=True)
+    else:
+        _step(m, s=seat, t=t, r=bool(riichi))
     m["phase"] = "claims"
     m["claim"] = {"stage": "ron"}
 
@@ -769,12 +773,12 @@ def _claims(m, ai_of):
             m["claim"] = None
             return "go"
         # 途中流局 (この打牌が通ったとき)
-        if all(len(r) == 1 for r in m["river"]) and not m["calls_made"]:
+        if n == 4 and all(len(r) == 1 for r in m["river"]) and not m["calls_made"]:
             ks = {MJ.kind(r[0]) for r in m["river"]}
             if len(ks) == 1 and 27 <= next(iter(ks)) <= 30:
                 _abort(m, "四風連打")
                 return "end"
-        if all(m["riichi"]):
+        if n == 4 and all(m["riichi"]):
             _abort(m, "四家立直")
             return "end"
         if len(m["kans"]) == 4 and len(set(m["kans"])) > 1:
@@ -835,7 +839,7 @@ def run(m, ai_of):
             if seat == 0:
                 _player_turn_opts(m)
                 if m["riichi"][0] and not m["can_tsumo"] and not m["ankan"]:     # リーチ後は和了れない牌をツモ切り
-                    _discard(m, 0, t)
+                    _discard(m, 0, t, auto=True)
                     continue
                 m["phase"] = "p_turn"
                 return

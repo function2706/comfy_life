@@ -55,30 +55,102 @@ def test_yaku():
     print("yaku: OK")
 
 
+STATS = {"my_melds": 0, "her_melds": 0, "auto": 0, "both_riichi": 0, "p_win": 0, "a_win": 0, "draw": 0, "tenpai_open": 0}
+
+
+def check_view(app, st):
+    """画面に出る形: 相手の手は, 相手が和了ったときと流局で聴牌のときだけ. あなたが和了っても開かない (12/05 ユーザー)."""
+    v = app.person_view()["games"]["current"]["mj4"]
+    m = st["game"]["mj2"]
+    assert v["duo"] and len(v["seats"]) == 2 and [s["pos"] for s in v["seats"]] == ["bottom", "top"], v["seats"]
+    assert v["seats"][1]["count"] == len(m["hands"][1])
+    r = v.get("result")
+    if v["phase"] != "hand_end" or not r:
+        assert not r, r
+        return v
+    wins = r.get("wins") or []
+    if wins:
+        assert all(w["winner"] == wins[0]["winner"] for w in wins)
+        assert not r.get("open"), "和了の局に聴牌の手を開いている"
+        if wins[0]["winner"] == 0:
+            assert all(w["winner"] == 0 for w in wins), "あなたが和了ったのに相手の手が出ている"
+    elif r.get("how") == "流局":
+        tp = r.get("tenpai") or [False, False]
+        assert [o["seat"] for o in r.get("open") or []] == ([1] if tp[1] else []), (r.get("open"), tp)
+        if tp[1]:
+            STATS["tenpai_open"] += 1
+    return v
+
+
 def play_mahjong(app, st, policy):
     app.games.start("mahjong")
-    for _ in range(3000):
+    for _ in range(4000):
         g = st.get("game")
         if not g:
             return None
-        m = g["mj"]
+        m = g["mj2"]
+        v = check_view(app, st)
+        for stp in m.get("steps") or []:
+            if stp.get("auto"):
+                STATS["auto"] += 1
+                assert stp["s"] == 0 and m["riichi"][0], stp
+        if all(m["riichi"]):
+            STATS["both_riichi"] += 1
         if m["phase"] == "hand_end":
-            if g.get("over"):
-                over = g["over"]
-                app.games.move(payload={"act": "next"})
-                return over
+            STATS["my_melds"] += len(m["melds"][0])
+            STATS["her_melds"] += len(m["melds"][1])
+            w = (m["result"].get("wins") or [{}])[0].get("winner")
+            STATS["p_win" if w == 0 else "a_win" if w == 1 else "draw"] += 1
+            over = g.get("over")
             app.games.move(payload={"act": "next"})
-        elif m["phase"] == "p_ron":
-            app.games.move(payload={"act": "ron"})
+            if over:
+                assert st.get("game") is None
+                return over
+        elif m["phase"] == "p_call":
+            o = m["call_opts"]
+            if o.get("ron"):
+                app.games.move(payload={"act": "ron"})
+            elif policy == "call" and (o["pon"] or o["chi"]):
+                app.games.move(payload={"act": "pon" if o["pon"] else "chi", "idx": 0})
+            else:
+                app.games.move(payload={"act": "pass"})
         elif m.get("can_tsumo"):
             app.games.move(payload={"act": "tsumo"})
-        elif m["riichi_tiles"] and policy == "ai":
+        elif m["riichi_tiles"] and policy in ("ai", "call"):
             app.games.move(payload={"act": "riichi", "tile": m["riichi_tiles"][0]})
         else:
-            hand = m["hands"]["p"]
-            t = MJ.choose_discard(hand, MJ.to_counts(hand)) if policy == "ai" else m["drawn"]["p"]
+            hand = m["hands"][0]
+            forbid = m.get("forbid") or []
+            if policy == "tsumogiri" and m["drawn"][0] is not None:
+                t = m["drawn"][0]
+            else:
+                t = MJ.choose_discard(hand, MJ.to_counts(hand), forbid=forbid)
             app.games.move(payload={"act": "discard", "tile": t})
     raise AssertionError("麻雀が終わらない")
+
+
+def test_migrate(app, st):
+    """以前の版 (鳴きなし. game["mj"]) の途中の局: 同じ局の番号・親で配り直す. 脱いだ段・ライフはそのまま."""
+    app.games.start("mahjong")
+    g = st["game"]
+    g.pop("mj2")
+    g["stage"], g["lives"] = 1, 2
+    g["mj"] = {"hand_no": 4, "dealer": "p", "phase": "p_turn", "hands": {"p": [0] * 13, "a": [1] * 13}}
+    v = app.person_view()["games"]["current"]["mj4"]
+    m = g["mj2"]
+    assert "mj" not in g and m["hand_no"] == 4 and m["dealer"] == 0 and v["phase"] in ("p_turn", "p_call", "hand_end"), (m["hand_no"], m["dealer"])
+    assert g["stage"] == 1 and g["lives"] == 2
+    assert len(m["hands"][0]) + len(m["melds"][0]) * 3 >= 13
+    app.games.quit()
+    # 局の終わりで止まっていた: 結果の画面のまま. 「次の局へ」で次の局
+    app.games.start("mahjong")
+    g = st["game"]
+    g.pop("mj2")
+    g["mj"] = {"hand_no": 2, "dealer": "a", "phase": "hand_end", "hands": {"p": [], "a": []}, "result": {"winner": "p"}}
+    app.games.move(payload={"act": "next"})
+    assert st["game"]["mj2"]["hand_no"] == 3, st["game"]["mj2"]["hand_no"]
+    app.games.quit()
+    print("migrate: OK")
 
 
 def play_board(app, st, gid):
@@ -114,8 +186,16 @@ def main():
 
         results = [play_mahjong(app, st, "ai") for _ in range(3)]
         print("mahjong (AI的に打つ):", results)
+        results = [play_mahjong(app, st, "call") for _ in range(3)]
+        print("mahjong (鳴く):", results)
         results = [play_mahjong(app, st, "tsumogiri") for _ in range(2)]
         print("mahjong (ツモ切り):", results)
+        print("  集計:", STATS)
+        assert STATS["my_melds"] > 0, "あなたが鳴けていない"
+        assert STATS["her_melds"] > 0, "相手が鳴いていない"
+        assert STATS["auto"] > 0, "リーチ後の自動ツモ切りの印が無い"
+        assert STATS["p_win"] and STATS["a_win"], STATS
+        test_migrate(app, st)
         log = app.log("hina")
         print("  例:", [e["action_name"] + " " + e["text"] for e in log if "局" in e["action_name"]][-3:])
         for gid in ("connect4", "hex", "reversi"):
