@@ -77,6 +77,7 @@ from . import quals as quals_mod
 from . import chores as chores_mod
 from . import quarrel as quarrel_mod
 from . import moneytalk as moneytalk_mod
+from . import freetable as freetable_mod
 from . import shopwant as shopwant_mod
 from . import aircon as aircon_mod
 from . import ambience as ambience_mod
@@ -234,6 +235,7 @@ class App:
         threading.excepthook = hook
         self.reload()
         self.games = games.Games(self)
+        self.freetable = freetable_mod.FreeTable(self)    # 一人で雀荘のフリー卓 (店の客と打つ. 賭けと成績)
         self.life = life.Life(self)
         self.bonds = bonds_mod.Bonds(self)
         self.moneytalk = moneytalk_mod.MoneyTalk(self)  # お金の使い方への口出し・どっちが出すか
@@ -638,6 +640,9 @@ class App:
         exam = self.quals.exam_now()
         if exam:
             return {"kind": "exam", "label": "%sの試験" % exam}
+        ft = self.freetable.busy()
+        if ft:                                  # 雀荘のフリー卓で打っている途中: 終えるか「やめる」(ラス扱い) まで
+            return {"kind": "free_table", "label": ft, "stop": "対局を終える"}
         p = self.presence.rec()
         sl = p.get("solo") or {}
         dn = (p.get("dine") or {}) if not (p.get("dine") or {}).get("with") else {}
@@ -4270,6 +4275,7 @@ class App:
                 self.presence.beat(time.time(), idle)
             arrival = self.geo.tick() if beat else None             # 移動していて着いた (行き先 / 家)
             closed = self.outdoor.closing() if beat else None       # いる行き先が閉まったら出される
+            free_left = self.freetable.check(now)        # フリー卓に着いたまま店を離れた (話しかけられた・約束で動いた など): ラス扱いで抜けた
             street_auto = self.street.live()                 # 声をかけられたまま返事をしなかった: 無難な対応に
             street = self.outdoor.live() if beat else None     # 外出中の偶然の出会い (心拍のたびに)
             shop_done = self.solo.shop_tick() if beat else None  # 店にいて品を選び終えた: その場で買い物が済む
@@ -4318,7 +4324,7 @@ class App:
                 "with": self.person_view(tid, dt) if tid else None,
                 "you": dict(self.life.player_view(), care=round(self.life.skill_soft("care"), 2)), "earn": self.earn.view(now), "kakeibo": self.kakeibo.view(now), "meal": self.body.view(now),
                 "log": log, "log_total": log_total, "jobs": pending,
-                "solo": self.solo.view(), "home": self.home.view(), "replies": replies, "outdoor": self.outdoor.view(), "gap": gap,
+                "solo": self.solo.view(), "free": self.freetable.view(now), "free_left": free_left, "home": self.home.view(), "replies": replies, "outdoor": self.outdoor.view(), "gap": gap,
                 "street": street, "items": self.items.view(), "shop_done": shop_done, "cook_done": cook_done, "dine_done": dine_done, "dine": self.dine.view(now), "arrival": arrival, "workplace": workplace,
                 "appoints": self.appoint.view(), "appoint_events": appoint_events, "closed": closed, "plan": self.planner.view(now),
                 "side_job": self.task_ready(now), "task_active": self.task_active(),
@@ -4937,6 +4943,10 @@ class App:
         出先にいれば, まず家へ移動する (core/geo.py. 着いたら arrived=True でここに戻ってくる).
         onward: 家には帰らず, そのままほかの行き先へ (仕事を終えて寄り道. solo.move). 出迎えはなく, 文は「終えた」."""
         with self.lock:
+            if self.freetable.busy():
+                if not quiet:
+                    raise ValueError("%sの途中です（終えるか、卓の「やめる」で抜けてから）" % self.freetable.busy())
+                self.freetable.leave()                 # 画面を長く閉じていた: ラス扱いで抜けたことに
             if not quiet and not arrived and self.presence.rec().get("mode") in ("out", "work") and self.geo.away():
                 r = self.geo.head_home(how=how)        # how: 帰る行き方 (無ければおまかせ)
                 if r:

@@ -148,6 +148,8 @@ class Outdoor:
         cur = self.current(now)
         if not cur or cur["kind"] == "work" or cur.get("moving"):
             return None
+        if app.freetable.busy():
+            return None                            # 雀荘の最後の卓: 打ち終えるまでは出されない (閉店間際は新しい卓が立たない)
         pl = cur["place"]
         o = places_mod.open_state(pl, datetime.fromtimestamp(now))
         if o["open"]:

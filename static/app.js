@@ -336,6 +336,7 @@ async function refresh() {
   if (v.street_auto) toast(v.street_auto.text.split('\n')[0], 'ok');
   for (const m of v.appoint_events || []) toast(`📅 ${m}`, 'ok');
   if (v.closed) toast(v.closed.text, 'ok');
+  if (v.free_left) toast(v.free_left.replace(/^（|）$/g, ''), 'ok');
   if (v.arrival) { if (v.arrival.act) handleActResult(v.arrival.act); toast(`📍 ${v.arrival.text.replace(/^（|）$/g, '')}`, 'ok'); }
   if (v.cook_done) {     // 料理が出来上がった・食べ終えた・作ってあげた相手がのぞきに来た (S74)
     if (v.cook_done.act) handleActResult(v.cook_done.act);
@@ -543,8 +544,11 @@ function renderStageMode() {
 // ゲームの途中 (決着して「閉じる」を押すまで) は, 盤を真ん中に・相手の絵と会話欄を右の欄に入れ替える (.layout.gaming).
 // 入れ替えは CSS の並びだけ (盤の要素は作り直さない. スピードの問い合わせが二重に動いたり止まったりしないように)
 function renderGamingMode() {
-  const gaming = !!(T() && ((T().games || {}).current));
-  if (gaming) { S.tab = 'with'; S.sub = 'games'; }       // 盤が見える所に (このあとの renderTabs / renderWith が出し分ける)
+  S.freeOn = !!((S.view.free || {}).current);           // 雀荘のフリー卓 (一人で. core/freetable.py): 盤は「一人で」のタブに
+  const gaming = S.freeOn || !!(T() && ((T().games || {}).current));
+  if (S.freeOn) S.tab = 'solo';
+  else if (gaming) { S.tab = 'with'; S.sub = 'games'; }       // 盤が見える所に (このあとの renderTabs / renderWith が出し分ける)
+  $('.layout').classList.toggle('free-table', S.freeOn);     // 一人の卓: 相手の絵も会話も無いので, 盤だけを広く
   if (gaming === !!S.gaming) return;
   S.gaming = gaming;
   $('.layout').classList.toggle('gaming', gaming);
@@ -634,6 +638,11 @@ function cmdButton(a) {
 // 「一人で」: 一人の行動 (休む・家事・研鑽・日記・外出・仕事・内職・寝る など) と スマホ. 下に, あなたの体力とスキル
 function renderSoloTab() {
   const v = S.view, so = v.solo || {}, Y = v.you || {};
+  if (S.freeOn) {                  // フリー卓で打っている: 盤だけ (static/minigames.js の renderGames が #free-box に描く)
+    if (!$('#free-box')) $('#tab-solo').replaceChildren(h('div', { id: 'free-box' }));
+    renderGames();
+    return;
+  }
   const free = (v.presence || {}).mode === 'none';
   const notFree = free ? '' : `いまは${(v.presence || {}).label || '手が離せない'}です（終えてから）`;
   // 誰かと出かけている・相手の家にいる途中は, 一人ですることはできない (寝る・席を外すは別: outOk)
@@ -681,6 +690,7 @@ function renderSoloTab() {
     v.dine && !v.dine.with ? dineCard(v.dine) : null,
     soloNow,
     taskNow,
+    S.freeStats && (v.free || {}).has_stats && v.presence && v.presence.mode === 'none' ? freeStatsEl() : null,
     bl && !busyNow ?h('div', { class: 'blocked-note' }, `⏸ ${bl}`) : null,
     h('div', { class: 'cat solo' },
       h('div', { class: 'cat-title' }, '一人で'),
@@ -691,6 +701,8 @@ function renderSoloTab() {
       h('div', { class: 'cmds' }, ...kinds,
         h('button', { class: 'cmd', disabled: S.busy, title: '自炊・外食・買って食べる・買ってきたものを食べる', onclick: openMeal },
           h('span', { class: 'ic' }, '🍚'), h('span', {}, '食べる'), (v.meal || {}).satiety_low ? h('small', { class: 'muted' }, (v.meal || {}).hunger) : null),
+        (v.free || {}).has_stats ? h('button', { class: 'cmd', title: '雀荘のフリー卓の成績（順位率・和了率・放銃率・収支など）',
+          onclick: () => { S.freeStats = !S.freeStats; renderSoloTab(); } }, h('span', { class: 'ic' }, '🀄'), h('span', {}, S.freeStats ? '成績を閉じる' : '麻雀の成績')) : null,
         h('button', { class: 'cmd', disabled: S.busy, title: '今日の出来事から日記をつける（読み返しもここから）', onclick: openDiary },
           h('span', { class: 'ic' }, '📓'), h('span', {}, so.diary_today ? '日記（今日の分あり）' : '日記をつける')),
 
@@ -1965,6 +1977,11 @@ async function doPose(aid, ids) {
 
 async function gameAct(path, body) {
   if (S.busy) return;
+  if (S.freeOn) {                  // フリー卓: 同じ操作を /api/free/ へ. 途中でやめるのはラス扱い
+    const fc = (S.view.free || {}).current;
+    if (path === '/api/game/quit' && fc && !(fc.mj4 || {}).over && !confirm('途中で抜けると、ラス（4 位）扱いで精算します。抜けますか？')) return;
+    path = path.replace('/api/game/', '/api/free/');
+  }
   S.busy = true;
   renderGames();
   try {
@@ -3731,7 +3748,7 @@ function renderAway() {
   const box = $('#away-overlay');
   const p = S.view.presence || {};
   const a = AWAY[p.mode];
-  if (!a) { box.hidden = true; return; }
+  if (!a || S.freeOn) { box.hidden = true; return; }      // フリー卓で打っている間は盤を出す (覆わない)
   const comp = (S.view.company || []).map((c) => c.name).join('・');
   const since = p.since ? Math.max(0, Date.now() / 1000 - p.since) : 0;
   box.hidden = false;
@@ -3749,6 +3766,7 @@ function renderAway() {
       return c ? h('div', { class: 'muted' }, `${c.icon} ${c.label}・${wx.icon || ''}${wx.label || ''}${wxTemp(wx)}`) : ''; })(),
     shopCard(p),
     doorCard(p),
+    freeCard(),
     dineAway(p),
     streetCard() || '',
     joinCard() || '',
@@ -7434,3 +7452,85 @@ async function init() {
   if (fresh && confirm('新しいワールドです。キャラメイキング（いくつかの質問に答えて、あなたのスキル・所持金などを決める）をしますか？\n（あとからでも、設定 → あなた でできます）')) await openSettings('player');
 }
 init();
+
+/* ---------------------------------------------------------------- 雀荘のフリー卓 (一人で. core/freetable.py)
+   店に着いていれば, 外出中の覆いに「卓に着く」の欄 (長さ・レート・祝儀・決まり). 打っている間は「一人で」のタブに盤.
+   成績 (牌譜屋のような順位率・和了率など) は欄の「📊 成績」から */
+function freeSel(o) {
+  if (!S.freeSel) {
+    const last = o.last || {};
+    S.freeSel = { length: last.length || 'hanchan', rate: last.rate || o.rates[0].id, chip: last.chip == null ? '' : String(last.chip),
+      rules: Object.assign({}, last.rules || {}) };
+  }
+  return S.freeSel;
+}
+function freeCard() {
+  const o = (S.view.free || {}).offer;
+  if (!o) return '';
+  const hasStats = (S.view.free || {}).has_stats;
+  const sel = freeSel(o);
+  const rate = o.rates.find((r) => r.id === sel.rate) || o.rates[0];
+  const fee = (o.fee || {})[sel.length] || 0;
+  const chipNow = sel.chip === '' ? rate.chip : +sel.chip;
+  const pick = (label, val, opts, set) => h('label', { class: 'ff-opt' }, label + ' ', h('select', { disabled: S.busy, onchange: (e) => { set(e.target.value); renderAway(); } },
+    opts.map(([v, l]) => h('option', { value: String(v), selected: String(v) === String(val) }, l))));
+  const start = async () => {
+    if (S.busy) return;
+    S.busy = true;
+    try { await api('/api/free/start', { length: sel.length, rate: sel.rate, chip: sel.chip === '' ? null : +sel.chip, rules: sel.rules }); S.gameResult = null; }
+    catch (e) { toast(e.message, 'err'); }
+    finally { S.busy = false; await refresh(); }
+  };
+  return h('div', { class: 'shop-card free-card' },
+    h('div', { class: 'shop-head' }, h('b', {}, `🀄 ${o.label}のフリー卓`), h('span', { class: 'muted small' }, '店の客 3 人と同じ卓で（顔ぶれは毎回替わる）')),
+    h('div', { class: 'ff-opts tbl-opts' },
+      pick('長さ', sel.length, o.lengths.map((x) => [x.id, x.label]), (v) => { sel.length = v; }),
+      pick('レート', sel.rate, o.rates.map((r) => [r.id, r.yen ? `${r.label}（1,000 点 ${r.yen.toLocaleString()}円）` : r.label]), (v) => { sel.rate = v; }),
+      rate.yen ? pick('祝儀', sel.chip, [['', `レートの標準（1 枚 ${rate.chip.toLocaleString()}円）`], ...o.chips.map((c) => [c, c ? `1 枚 ${c.toLocaleString()}円` : 'なし'])], (v) => { sel.chip = v; }) : ''),
+    h('details', { open: !!S.freeRulesOpen, ontoggle: (e) => { S.freeRulesOpen = e.target.open; } },
+      h('summary', { class: 'small' }, '決まり（' + (o.rules || []).map((r) => { const c = r.choices.find((x) => String(x.id) === String(sel.rules[r.id])); return `${r.label.replace(/（.*）/, '')} ${c ? c.label : ''}`; }).join('・') + '）'),
+      h('div', { class: 'ff-opts tbl-opts' }, (o.rules || []).map((r) => pick(r.label, sel.rules[r.id], r.choices.map((c) => [c.id, c.label]), (v) => { sel.rules[r.id] = v; })))),
+    h('div', { class: 'muted small' }, `ゲーム代 ${fee.toLocaleString()}円` + (o.top_prize ? '（トップはもう 1 回分）' : '')
+      + (rate.yen ? (chipNow ? '・祝儀は赤・裏・一発 1 枚（役満はツモ 5 枚オール・ロン 10 枚）・トビ賞 1 枚' : '・祝儀なし') : '・賭けなし')),
+    o.why ? h('div', { class: 'small down' }, o.why) : '',
+    h('div', { class: 'row', style: 'gap:6px;justify-content:center;margin-top:6px;flex-wrap:wrap' },
+      h('button', { class: 'btn small primary', disabled: S.busy || !!o.why, onclick: start }, '卓に着く'),
+      hasStats ? h('button', { class: 'btn small', onclick: () => { S.freeStats = !S.freeStats; renderAway(); } }, S.freeStats ? '成績を閉じる' : '📊 成績') : ''),
+    S.freeStats ? freeStatsEl() : '');
+}
+/* 成績 (牌譜屋のような): 長さ・レートで絞る. 開いたとき・対局が増えたときにサーバから取る */
+function freeStatsEl() {
+  const F = S.freeStatsQ = S.freeStatsQ || { length: '', rate: '', data: null, key: null };
+  const key = `${F.length}|${F.rate}|${(S.view.free || {}).n_games}`;
+  if (F.key !== key) {
+    F.key = key;
+    api('/api/free/stats', { length: F.length || null, rate: F.rate || null }).then((r) => { F.data = r; renderAway(); if (!S.freeOn) renderSoloTab(); }).catch((e) => toast(e.message, 'err'));
+  }
+  const d = F.data;
+  if (!d) return h('div', { class: 'muted small' }, '成績を読み込み中…');
+  const s = d.stats;
+  const pc = (v) => (v == null ? '—' : `${v}%`);
+  const yen2 = (v) => `${v > 0 ? '+' : ''}${(v || 0).toLocaleString()}円`;
+  const sel = (val, opts, set) => h('select', { onchange: (e) => { set(e.target.value); renderAway(); if (!S.freeOn) renderSoloTab(); } },
+    opts.map(([v, l]) => h('option', { value: v, selected: v === val }, l)));
+  const row = (pairs) => h('div', { class: 'free-stats-row' }, pairs.map(([k, v]) => h('div', { class: 'fs-cell' }, h('div', { class: 'muted small' }, k), h('b', {}, v))));
+  return h('div', { class: 'free-stats' },
+    h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap;align-items:center' }, h('b', {}, '📊 麻雀の成績（フリー卓）'),
+      sel(F.length, [['', '東風・半荘'], ...d.lengths.map((x) => [x.id, x.label])], (v) => { F.length = v; }),
+      sel(F.rate, [['', 'すべてのレート'], ['bet', 'レートありだけ'], ...d.rates.map((x) => [x.id, x.label])], (v) => { F.rate = v; })),
+    s.games || s.abandoned ? [
+      row([['対局数', `${s.games}`], ['平均順位', s.avg_rank == null ? '—' : s.avg_rank.toFixed(2)], ['1 位率', pc(s.rank_rate[0])], ['2 位率', pc(s.rank_rate[1])],
+        ['3 位率', pc(s.rank_rate[2])], ['4 位率', pc(s.rank_rate[3])], ['トビ率', pc(s.tobi)], ['途中で抜けた', `${s.abandoned}`]]),
+      row([['局数', `${s.hands}`], ['和了率', pc(s.win)], ['放銃率', pc(s.deal_in)], ['ツモ率', pc(s.tsumo)], ['ダマ率', pc(s.dama)],
+        ['立直率', pc(s.riichi)], ['副露率', pc(s.call)], ['流局率', pc(s.draw)], ['流局時聴牌率', pc(s.draw_tenpai)]]),
+      row([['平均打点', s.avg_win == null ? '—' : s.avg_win.toLocaleString()], ['平均放銃', s.avg_deal == null ? '—' : s.avg_deal.toLocaleString()],
+        ['役満', `${s.yakuman}`], ['最高得点', s.best == null ? '—' : s.best.toLocaleString()], ['成績の合計', `${s.score > 0 ? '+' : ''}${s.score.toFixed(1)}`],
+        ['勝ち負け', yen2(s.money)], ['祝儀', `${s.chips > 0 ? '+' : ''}${s.chips} 枚`], ['ゲーム代', `${(s.fee || 0).toLocaleString()}円`], ['収支（ゲーム代こみ）', yen2(s.net)]]),
+      h('div', { class: 'free-recent' }, h('span', { class: 'muted small' }, '最近の順位 '),
+        s.recent.map((r) => h('span', { class: 'fr-rank r' + (r.abandoned ? 'x' : r.rank), title: fmtTime(r.t) }, r.abandoned ? '抜' : String(r.rank)))),
+      h('details', {}, h('summary', { class: 'small' }, '最近の対局'),
+        d.games.map((g) => h('div', { class: 'small' }, `${fmtTime(g.t)} ${g.place_label} ${g.length_label}・${g.rate_label}　`
+          + (g.abandoned ? '途中で抜けた' : `${g.rank} 位 ${g.points.toLocaleString()}`) + (g.rate !== 'none' ? `　${yen2(g.money)}` : '')
+          + `　（${(g.opps || []).join('・')}）`)))]
+      : h('div', { class: 'muted small' }, 'この条件の対局はまだありません'));
+}

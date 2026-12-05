@@ -79,6 +79,39 @@ def judge(me, her):
     return 1 if BEATS[me] == her else -1
 
 
+
+def mj4_player_act(m, payload, live_wall=70):
+    """4 人麻雀のあなたの操作 (次の局へ・ツモ・ロン・見送り・鳴き・槓・九種九牌・打牌) を進める. 卓は相手キャラの卓とフリー卓 (core/freetable.py) で共通."""
+    act = payload.get("act")
+    if act == "next":
+        if m["phase"] != "hand_end":
+            raise ValueError("まだ局の途中です")
+        MJ4.start_hand(m, live_wall)
+    elif act == "tsumo":
+        MJ4.player_tsumo(m)
+    elif act == "ron":
+        MJ4.player_ron(m)
+    elif act in ("skip", "pass"):
+        MJ4.player_skip(m)
+    elif act in ("pon", "chi", "minkan"):
+        MJ4.player_call(m, act, payload.get("idx", 0))
+    elif act in ("ankan", "kakan"):
+        try:
+            MJ4.player_kan(m, act, int(payload.get("kind")))
+        except (TypeError, ValueError) as e:
+            raise ValueError(str(e) if isinstance(e, ValueError) and str(e) else "槓する牌を選んでください")
+    elif act == "kyuushu":
+        MJ4.player_kyuushu(m)
+    elif act in ("discard", "riichi"):
+        try:
+            t = int(payload.get("tile"))
+        except (TypeError, ValueError):
+            raise ValueError("切る牌を選んでください")
+        MJ4.player_discard(m, t, riichi=(act == "riichi"))
+    else:
+        raise ValueError("不明な操作です: %s" % act)
+
+
 class Games:
     def __init__(self, app):
         self.app = app
@@ -1194,36 +1227,10 @@ class Games:
         game.pop("_entry", None)
         game.pop("_job", None)
         MJ4.begin_steps(m)
-        if act == "next":
-            if m["phase"] != "hand_end":
-                raise ValueError("まだ局の途中です")
-            if game.get("over"):
-                st["game"] = None
-                return {"entry": None, "job": None, "ended": "closed"}
-            MJ4.start_hand(m, int(g.get("live_wall", 70)))
-        elif act == "tsumo":
-            MJ4.player_tsumo(m)
-        elif act == "ron":
-            MJ4.player_ron(m)
-        elif act in ("skip", "pass"):
-            MJ4.player_skip(m)
-        elif act in ("pon", "chi", "minkan"):
-            MJ4.player_call(m, act, payload.get("idx", 0))
-        elif act in ("ankan", "kakan"):
-            try:
-                MJ4.player_kan(m, act, int(payload.get("kind")))
-            except (TypeError, ValueError) as e:
-                raise ValueError(str(e) if isinstance(e, ValueError) and str(e) else "槓する牌を選んでください")
-        elif act == "kyuushu":
-            MJ4.player_kyuushu(m)
-        elif act in ("discard", "riichi"):
-            try:
-                t = int(payload.get("tile"))
-            except (TypeError, ValueError):
-                raise ValueError("切る牌を選んでください")
-            MJ4.player_discard(m, t, riichi=(act == "riichi"))
-        else:
-            raise ValueError("不明な操作です: %s" % act)
+        if act == "next" and m["phase"] == "hand_end" and game.get("over"):
+            st["game"] = None
+            return {"entry": None, "job": None, "ended": "closed"}
+        mj4_player_act(m, payload, int(g.get("live_wall", 70)))
         self._mj4_run(cid, char, st, g, game)
         ended = game.get("over") if (st.get("game") is game and m["phase"] == "hand_end" and m.get("over")) else None
         return {"entry": game.pop("_entry", None), "job": game.pop("_job", None), "hint": None, "ended": ended}

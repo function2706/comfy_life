@@ -12,7 +12,7 @@
    一覧の ok (画面で押せる) と start (本当に始まる) を突き合わせる. 雀荘の場代は始まったときに 1 回だけ (断られたら払わない・
    お金が足りなければ始まらない). 人前でできない罰・一発以外の形は断る. おまかせは人前でできる罰だけ. 二重に始めない.
    開き直し (App を作り直す) で続きから. 雀荘を出たら打ち切り. 1 試合を最後まで打って, 罰の決着が 1 回だけ.
-   一人で雀荘に行ったときの場代.
+   一人で雀荘に行って卓に着かなければ払わない (フリー卓は test_freetable).
 見込み: 6 分ほど (鳴く AI で 10 試合・App を 3 回作る・本体で 1 試合).
 
     python tools/run_test.py --limit 900 tools/test_table.py
@@ -782,11 +782,11 @@ def app_side():
         assert nsteps > n, (nsteps, n)
         print("1 試合を最後まで: OK | %s・%d 手・券 %s・捨てた順 %d 枚・宣言牌 %d" % (ends[0], n, got, nsteps, nriichi))
 
-        # ---- 一人で雀荘: 半荘の回数ぶんの場代
+        # ---- 一人で雀荘: 打つのはフリー卓 (tools/test_freetable.py). 卓に着かなければ払わない
         reset()
         money = ps["money"]
         out = app.solo.result("see", 2.5, time.time(), place="jansou")
-        assert ps["money"] == money - 1400 and out["money"] == -1400, (money, ps["money"], out)
+        assert ps["money"] == money and out["money"] == 0 and "着かなかった" in out["text"], (money, ps["money"], out)
         print("一人で雀荘: OK | %s" % out.get("text"))
         print("ALL OK")
     finally:

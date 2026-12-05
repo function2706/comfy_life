@@ -80,9 +80,13 @@ PLACES = {
 }
 # 卓のある店 (S22 / A28): 店にある道具 (games.NEEDS のキー) と, 空いた席に座る常連の顔ぶれ (games の卓. core/table.py).
 # 常連は名前・強さ (0〜1)・打ち方の癖 (attack: 押す / 降りる, riichi: リーチの早さ) だけ. その卓のあいだだけの席で, セーブには残さない.
-# fee: 一人あたりの場代 (1 試合ごと. 東風戦 / 半荘). 点数はお金に換えない (賭けはしない. 賭けの扱いは A52・S48 で決める)
+# fee: 一人あたりの場代 (1 試合ごと. 東風戦 / 半荘). 相手キャラと打つ卓は点数をお金に換えない.
+# free: 一人で行ったときのフリー卓 (core/freetable.py): 遊ぶゲーム・選べるレート (freetable.RATES)・トップ賞 (トップはゲーム代をもう 1 回分).
+#       ポーカールームを足すときは, ここに {"game": "holdem", ...} を持たせ, freetable.KINDS に進行を足す
 TABLES = {
     "jansou": {"needs": ["tiles"], "fee": {"tonpu": 400, "hanchan": 700},
+               "free": {"game": "mahjong4", "rates": ["none", "ten1", "ten2", "ten3", "ten4", "ten5", "ten7", "pin", "ryanpin", "uupin", "dekapin"],
+                        "top_prize": True},
                "regulars": [{"name": "常連の三浦さん", "skill": 0.8, "attack": 0.7, "riichi": 0.8},
                             {"name": "常連の小野さん", "skill": 0.6, "attack": 0.3, "riichi": 0.5},
                             {"name": "常連の宮下さん", "skill": 0.7, "attack": 0.5, "riichi": 0.9},

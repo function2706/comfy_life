@@ -11,6 +11,10 @@
 
 /* ---------------------------------------------------------------- games tab */
 function renderGames() {
+  if (S.freeOn && $('#free-box')) {        // 雀荘のフリー卓 (一人で. 本体の app.js が S.freeOn と #free-box を用意する)
+    const fc = (S.view.free || {}).current;
+    if (fc) { $('#free-box').replaceChildren(renderMahjong4(fc)); return; }
+  }
   const gv = S.view.games;
   const box = $('#tab-games');
   const cur = gv.current;
@@ -655,10 +659,21 @@ function mj4Result(m) {
       m.seats.map((s, i) => ({ s, rank: m.final.ranks[i], pts: m.final.points[i], sc: (m.final.scores || [])[i] }))
         .sort((a, b) => a.rank - b.rank)
         .map((x) => h('div', {}, `${x.rank} 位　${x.s.name}　${x.pts.toLocaleString()}` + (x.sc != null ? `（${x.sc > 0 ? '+' : ''}${x.sc.toFixed(1)}）` : '')))) : '',
+    m.final && m.settle ? freeSettleEl(m) : '',
     h('div', { class: 'row', style: 'margin-top:10px;justify-content:center' },
       m.over ? h('button', { class: 'btn primary', disabled: S.busy, onclick: () => gameAct('/api/game/move', { act: 'next' }) },
-        m.over === 'win' ? `🎉 ${S.view.name}より上でした 閉じる` : `😵 ${S.view.name}より下でした 閉じる`)
+        m.free ? '閉じる' : m.over === 'win' ? `🎉 ${S.view.name}より上でした 閉じる` : `😵 ${S.view.name}より下でした 閉じる`)
         : h('button', { class: 'btn primary', disabled: S.busy, onclick: () => gameAct('/api/game/move', { act: 'next' }) }, '次の局へ')));
+}
+/* フリー卓の精算 (core/freetable.py): 席ごとの勝ち負け (レート × 成績 + 祝儀) と, あなたのゲーム代 */
+function freeSettleEl(m) {
+  const st = m.settle;
+  const yen = (v) => `${v > 0 ? '+' : ''}${v.toLocaleString()}円`;
+  return h('div', { class: 'mj4-final' }, h('b', {}, `精算（${st.rate}${st.chip ? `・祝儀 1 枚 ${st.chip.toLocaleString()}円` : ''}）`),
+    st.abandoned ? h('div', { class: 'small down' }, '途中で抜けたので、あなたはラス扱い') : '',
+    m.seats.map((s, i) => h('div', {}, `${s.name}　${yen(st.money[i])}` + (st.chip ? `（祝儀 ${st.chips[i] > 0 ? '+' : ''}${st.chips[i]} 枚）` : ''))),
+    h('div', { class: 'muted small' }, `ゲーム代 ${st.fee.toLocaleString()}円` + (st.top_fee ? `・トップ賞 ${st.top_fee.toLocaleString()}円` : '')
+      + `・あなたの収支 ${yen(st.money[0] - st.fee - st.top_fee)}` + (st.short ? `（持ち合わせが足りず ${st.short.toLocaleString()}円は払えなかった）` : '')));
 }
 /* 自動和了・ツモ切り・鳴きなしの切り替えと, 捨てる間隔 */
 function mj4Opts() {

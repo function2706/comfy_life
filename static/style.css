@@ -787,7 +787,7 @@ a.btn { color: inherit; }
 @keyframes callpulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(120, 180, 255, 0); } 50% { box-shadow: 0 0 0 4px rgba(120, 180, 255, .45); } }
 .tag.busy { background: #263a33; color: #bff0dc; border: 0; cursor: pointer; font: inherit; font-size: 11px; }
 .delta.skill { color: var(--sky); }
-.away-overlay { position: fixed; inset: 58px 0 0 0; z-index: 20; display: grid; place-items: center; background: rgba(12,10,16,.82); backdrop-filter: blur(6px); }
+.away-overlay { position: fixed; inset: 58px 0 0 0; z-index: 20; display: grid; place-items: center; background: rgba(12,10,16,.82); backdrop-filter: blur(6px); overflow-y: auto; }   /* 欄が多くて背より高いときはスクロール */
 .away-card { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 26px 30px; text-align: center; max-width: min(420px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 6px; align-items: center; }
 .away-ic { font-size: 46px; }
 .away-title { font-size: 20px; font-weight: 700; }
@@ -1236,3 +1236,18 @@ body.phone-only .chat-close { display: none; }
 .fold-head.sub { border-bottom: 0; font-weight: 500; padding-left: 12px; margin: 2px 0; font-size: .88em; opacity: .85; }
 .meal-filter { margin: 6px 0; }
 .part.edit .src small.cond { color: var(--accent2); opacity: .85; word-break: break-all; }
+
+/* 雀荘のフリー卓 (一人で. static/app.js の freeCard / freeStatsEl) */
+.layout.gaming #free-box { max-width: 1040px; margin: 0 auto; }
+.layout.gaming.free-table { grid-template-columns: 1fr; }
+.layout.gaming.free-table .stage { display: none; }
+.free-card .tbl-opts { margin: 6px 0; }
+.free-card details { margin: 2px 0 6px; }
+.away-card { margin: 12px 0; }
+.free-stats { margin-top: 8px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; text-align: left; }
+.free-stats-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; margin-top: 6px; }
+.free-stats .fs-cell { padding: 4px 6px; background: var(--bg); border-radius: 6px; }
+.free-recent { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 3px; align-items: center; }
+.fr-rank { display: inline-block; width: 20px; text-align: center; border-radius: 4px; font-size: 12px; color: #fff; }
+.fr-rank.r1 { background: #c9a227; } .fr-rank.r2 { background: #8a94a6; } .fr-rank.r3 { background: #a0704a; } .fr-rank.r4 { background: #5a4a6a; }
+.fr-rank.rx { background: #444; }

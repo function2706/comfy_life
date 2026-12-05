@@ -208,6 +208,15 @@ def route(method, path, q, body):
             return a.games.move(cid, b)
         if path == "/api/game/quit":
             return a.games.quit(cid)
+        if path == "/api/free/start":         # 雀荘のフリー卓 (一人で. core/freetable.py)
+            return a.freetable.start(b)
+        if path == "/api/free/move":
+            return a.freetable.move(b)
+        if path == "/api/free/quit":
+            return a.freetable.quit()
+        if path == "/api/free/stats":
+            with a.lock:
+                return a.freetable.stats_view(b.get("length"), b.get("rate"))
         if path == "/api/persona/save":
             return {"persona": a.save_persona(b["persona"])}
         if path == "/api/persona/reset":

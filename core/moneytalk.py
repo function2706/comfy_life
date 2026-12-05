@@ -6,8 +6,13 @@
 - どっちが出すか: 一緒に払う行動のたびに, 誰が払ったかを覚える (pay_hist). 性格の好み PAY_PREF:
   treat = おごられたい (割り勘・自分が払うと, ときどき言わないまま少し冷める. たまに口に出す) /
   split = 割り勘がいい (いつもあなたが払うと, 気が引ける) / それ以外は気にしない. 必ずではない (公理).
+- 賭け事 (12/05. 雀荘のフリー卓のレートあり. core/freetable.py が player.json の gamble_log に残す): 賭け事を嫌う傾き
+  (gamble_aversion. 0〜1) を性格の傾向 traits (慎重さ caution・貯める savings・きちんとさ manners・強欲 greed・遊び好き play) から
+  計算する (性格の一覧では決めない. キャラごとの揺れ traitvar も効く). 嫌う傾きが強いほど, 許せる回数・負けが少なく (行き過ぎの線が低く),
+  気づいたときに機嫌が下がり, 口に出す (gamble). 傾きが弱い人は, 大きく負けたときだけ ふだんの使い方の口出し (spend_log の「賭け麻雀」).
 変わるのは相手の値だけ (あなたの値は無い). 遡及なし (これから使ったお金・払った分から).
 """
+import math
 import random
 import time
 from datetime import datetime
@@ -23,6 +28,7 @@ BIG = 5000
 CHOICES = {"explain": "わけを説明する", "sorry": "謝る", "push": "言い返す", "ignore": "聞き流す"}
 LINES = {
     "money.complain": "……また{what}ですか？ そういうの、ちょっと心配なんですけど",
+    "money.gamble": "……また賭けて麻雀してきたんですか。{fp}、そういうのはあまり好きじゃないです",
     "money.explain_ok": "……そういうことなら、まあ。でも、ほどほどにしてくださいね",
     "money.explain_meh": "……ふうん。言いたいことはわかりますけど",
     "money.sorry_ok": "わかってくれたなら、いいです。気をつけてくださいね",
@@ -33,7 +39,8 @@ LINES = {
     "money.tight_split": "……あの、今月ちょっときびしくて。今日は割り勘でもいいですか？",
     "money.tight_no": "ごめんなさい、今月はきびしくて……{fp}が出すのは、ちょっと無理です",
 }
-SCENE_LABEL = {"complain": "あなたのお金の使い方に口を出す ({what} に 宝くじ・株・高い買い物)",
+SCENE_LABEL = {"complain": "あなたのお金の使い方に口を出す ({what} に 宝くじ・株・高い買い物・賭け麻雀)",
+               "gamble": "あなたが賭け麻雀を続けている・負けが込んでいるのに気づき, 嫌だと言う (賭け事を嫌う傾きが強い相手)",
                "explain_ok": "使い方のわけを聞いて, 納得する", "explain_meh": "使い方のわけを聞いたが, 微妙",
                "sorry_ok": "使い方を謝られて, 受け入れる", "fight": "使い方のことで言い返されて, 言い争いに",
                "ignore": "使い方の話を聞き流されて, 冷める",
@@ -76,7 +83,9 @@ class MoneyTalk:
         """家計簿の裏の記録から: 宝くじ・株を買った・高い買い物を覚える."""
         if amount >= 0:
             return
-        what = "宝くじ" if note.startswith("宝くじ") else "株" if cat == "invest" else \
+        if "の勝ち負け（" in note and cat == "fun" and -amount < BIG:
+            return                                  # 賭けの小さな負けは, ふだんの口出しには数えない (嫌う人は gamble で別に気づく)
+        what = "賭け麻雀" if "の勝ち負け（" in note and cat == "fun" else "宝くじ" if note.startswith("宝くじ") else "株" if cat == "invest" else \
             "高い買い物（%s）" % note if cat == "shopping" and -amount >= BIG else None
         if not what:
             return
@@ -84,6 +93,40 @@ class MoneyTalk:
         log = [x for x in ps.get("spend_log") or [] if t - x["t"] < 14 * 86400]
         log.append({"t": t, "what": what, "amount": int(-amount)})
         ps["spend_log"] = log[-40:]
+
+    def gamble_aversion(self, char):
+        """賭け事を嫌う傾き (0〜1): 慎重 (caution が負)・貯める (savings)・きちんと (manners) ほど強く, 強欲 (greed)・遊び好き (play) ほど弱い."""
+        t = self.app.traits(char)
+        z = -float(t.get("caution", 0)) / 10.0 + (float(t.get("savings", 1.0)) - 1.0) * 0.4 + float(t.get("manners", 0)) / 12.0             - (float(t.get("greed", 0.25)) - 0.25) * 3.0 - float(t.get("play", 0)) * 0.4
+        return 1.0 / (1.0 + math.exp(-z))         # 性格の既定で おおよそ 0.1 (天真) 〜 0.95 (お嬢様)
+
+    def gamble_over(self, char, now):
+        """賭け事が, この相手にとって行き過ぎか → (行き過ぎの度合い 0〜, 直近 7 日の回数, 負け). 許せる回数・負けは嫌う傾きしだい."""
+        av = self.gamble_aversion(char)
+        gl = [x for x in self.app.life.player_state().get("gamble_log") or [] if now - x["t"] < 7 * 86400]
+        n, loss = len(gl), -sum(min(0, int(x["net"])) for x in gl)
+        ok_n = 1 + (1.0 - av) * 8                    # 嫌う傾き 1 → 週 1 回でも, 0 → 週 9 回まで気にしない
+        ok_loss = 2000 + (1.0 - av) ** 2 * 40000
+        return max(n / ok_n, loss / ok_loss) - 1.0, n, loss, av
+
+    def _gamble_tick(self, char, st, now, seen):
+        """嫌う傾きのある相手が, 行き過ぎた賭け事に気づく: 機嫌が下がり (言わないままのことも), 口に出すことも."""
+        app = self.app
+        if not [x for x in app.life.player_state().get("gamble_log") or [] if x["t"] > seen and now - x["t"] < 3 * 86400]:
+            return False
+        over, n, loss, av = self.gamble_over(char, now)
+        if over <= 0 or av < 0.2:
+            return False
+        p = min(0.9, av * (0.35 + 0.25 * min(2.0, over)))
+        app.trace.add("money_talk", "賭け事に気づいた", char["id"], now, av=round(av, 2), n=n, loss=loss, over=round(over, 2), p=round(p, 2))
+        if random.random() >= p:
+            return False
+        d = app.apply_effects(st, app.trait_effects(char, {"mood": -(1 + 4 * av * min(1.5, over))}))
+        app.life.add_reason(st, "player", "bad", "賭け麻雀を続けている", now, told=False, delta=d.get("affection", 0), action="_gamble")
+        if random.random() < 0.3 + 0.5 * av:
+            st["money_talk"] = {"what": "賭け麻雀", "amount": loss, "t": now}
+            self._entry(char, st, now, "gamble", self.line(char, "gamble"), d)
+        return True
 
     def tick(self, char, st, now):
         """そばにいる (同居相手か, 家に行ける仲で好感度 50 以上の) 相手が, あなたの使い方に気づいて口を出すか (一日に一度)."""
@@ -98,6 +141,10 @@ class MoneyTalk:
         if st.get("money_day") == day:
             return
         seen = float(st.get("money_seen", 0))
+        if self._gamble_tick(char, st, now, seen):
+            st["money_day"] = day
+            st["money_seen"] = now
+            return
         new = [x for x in app.life.player_state().get("spend_log") or [] if x["t"] > seen and now - x["t"] < 3 * 86400]
         if not new:
             return
