@@ -421,7 +421,7 @@ python tools/minigame_lab.py --port 8792 --no-browser
 
 ### 清潔さ（S67 = A62）
 
-あなた: `core/body.py` の `clean`（0〜100、始めは 80）。起きている間 1 時間に 1.2・寝ている間 0.4 減り、体を動かした量（`move_rate`・`add_exercise`）× 0.12 と暑い外（`_exposure` の hot、1 時間に 4。屋内の行き先は 3 割）でも減る。戻すのは一人の時間の「お風呂に入る」（`solo.KINDS["bath"]`。家でだけ。18 分ほどで 100。体力 2）と、閉じていた間の寝る前（`body.routine_bath`。行動パターンの睡眠の始め）。体調 3・体力 8 未満は入れない（`body.bath_why`）。画面は言葉だけ（`state_view.meal.health.clean`: 50 未満「少し汗ばんでいる」・30 未満「汗くさい気がする」）。
+あなた: `core/body.py` の `clean`（0〜100、始めは 80）。起きている間 1 時間に 1.2・寝ている間 0.4 減り、体を動かした量（`move_rate`・`add_exercise`）× 0.12 と暑い外（`_exposure` の hot、1 時間に 4。屋内の行き先は 3 割）でも減る。戻すのは一人の時間の「お風呂に入る」（`solo.KINDS["bath"]`。家でだけ。18 分ほどで 100。体力 2）と、閉じていた間の寝る前（`body.routine_bath`。行動パターンの睡眠の始め）。体調 3・体力 8 未満は入れない（`body.bath_why`）。画面は言葉だけで、いつも出す（`state_view.meal.health.clean`: 80 以上「さっぱりしている」・50 以上「汗は特に気にならない」・50 未満「少し汗ばんでいる」・30 未満「汗くさい気がする」）。
 
 相手（`core/clean.py`）: 不潔耐性 `clean.fussy` = (`neat` + 8) / 16（0〜1。高いほど汚れが気になる）。
 - 汗 `sweat_rate`: 清潔の 1 時間あたりの追加の減り。誰かとのお出かけ 6 × 行き先の `places.effort`・26℃ 以上の外 (気温 − 24) × 0.8（屋内の行き先 3 割・予定の外出 5 割）・手伝い 6。`engine` のパラメータの進め方で hygiene に足す。

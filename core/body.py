@@ -34,7 +34,7 @@
 清潔さ (clean 0〜100. S67 = A62): 起きている間は 1 時間に CLEAN_PER_H, 寝ている間は CLEAN_PER_H_SLEEP 減る. 体を動かした分
 (move_rate × CLEAN_MOVE)・暑い外 (1 時間に CLEAN_HOT. 屋内の行き先は 3 割) でも減る. お風呂 (一人の時間の「お風呂に入る」.
 閉じていた間は寝る前に) で戻る. 寝込むほど (体調 3)・体力が BATH_STAMINA 未満だと入れない. 自覚できる言葉でだけ出す
-(「汗くさい気がする」). そばにいる相手が気づくかは core/clean.py.
+(「汗くさい気がする」. いつも出す: 50 以上は「汗は特に気にならない」「さっぱりしている」). そばにいる相手が気づくかは core/clean.py.
 """
 import random
 import time
@@ -395,7 +395,8 @@ class Body:
 
     @staticmethod
     def clean_word(c):
-        return "汗くさい気がする。お風呂に入りたい" if c < 30 else "少し汗ばんでいる" if c < 50 else ""
+        return "汗くさい気がする。お風呂に入りたい" if c < 30 else "少し汗ばんでいる" if c < 50 else \
+            "汗は特に気にならない" if c < 80 else "さっぱりしている"
 
     def stamina_cap(self):
         """体力の上限: 運動不足が続くと下がる (最大 25). よく動く日が続くと上がる (最大 FIT_CAP. A63)."""

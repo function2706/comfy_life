@@ -159,7 +159,9 @@ def main():
         app.presence.rec()["since"] -= 20 * 60
         res = app.come_back()["solo"]
         assert B.clean() >= 99 and "お風呂" in res["text"], (B.clean(), res)
-        assert B.view()["health"]["clean"] == ""
+        assert B.view()["health"]["clean"] == "さっぱりしている"
+        for c, w in ((29, "汗くさい"), (30, "汗ばんで"), (49, "汗ばんで"), (50, "気にならない"), (79, "気にならない"), (80, "さっぱり")):
+            assert w in B.clean_word(c), (c, B.clean_word(c))      # どの値でも何か出る (空にしない)
         ps = app.life.player_state()
         ps["stamina"] = 5.0
         assert B.bath_why() and "疲れ" in B.bath_why()
