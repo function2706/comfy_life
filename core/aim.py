@@ -93,6 +93,13 @@ def clock(t):
     return "%d時" % h + ("" if m == 0 else "半" if m == 30 else "%d分" % m)
 
 
+def day_word(t, now):
+    """答える時刻が, 明け方 5 時を区切りにして翌日なら「明日の」(泊まりの朝の時刻を, 今夜の時刻に読ませない)."""
+    def day(x):
+        return (datetime.fromtimestamp(x) - timedelta(hours=5)).date()
+    return "明日の" if day(t) > day(now) else ""
+
+
 def vague(t):
     h = datetime.fromtimestamp(t).hour
     h = h + 24 if h < 5 else h
@@ -280,10 +287,10 @@ class Aim:
                     x = random.random()
                     style = "exact" if x < pun - 0.2 else "none" if x > 1 - (0.1 + (1 - pun) * 0.3) else "vague"
                 if style == "exact":
-                    t = clock(round_to(until, 900 if pun >= 0.85 else 1800))
+                    t = day_word(until, now) + clock(round_to(until, 900 if pun >= 0.85 else 1800))
                     a["told"] = until
                 elif style == "vague":
-                    t = vague(until)
+                    t = day_word(until, now) + vague(until)
                     a["told"] = until
                 else:
                     t = ""

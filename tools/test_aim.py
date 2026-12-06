@@ -5,7 +5,7 @@
 - 何時までいられる？: 時刻 / ぼかす / 決めてない. punctual が高いほど時刻で言う. すぐ聞き直すと「さっき言った」
 - もう少しいて: まだ先なら「まだ帰らない」/ 予定が迫れば「予定がある」/ いたいなら延びる・くたくたなら断る / 何度も頼むと応じにくい・重い
 - 玄関: 時間が来たら「帰るね」を出して待つ. 「もう少しいて」で延びる / 「うん」で別れる / 返事がなければ別れる
-- 泊まり: 朝の時刻は相手の起きる時刻から. 「もう少しいて」はできない
+- 泊まり: 朝の時刻は相手の起きる時刻から. 「もう少しいて」はできない. 泊まると決まる前に聞いた時刻を, 決まったあとに「さっき言った」で返さない (12/06 の報告). 翌日の時刻は「明日の」
 - 画面で押せる = 本当にできる: 状態ごとに aim の view と API を突き合わせる
 (一時データ)
 
@@ -332,6 +332,19 @@ def main():
         except ValueError:
             pass
         assert "{" not in entry_text(app.aim.ask(cid))
+        # 泊まると決まる前に聞いて, 決まったあとすぐ聞き直す: 朝の時刻で答え直す (「さっき言った」で前の時刻を返さない)
+        for mode in ("visit", "guest"):
+            w = come(mode)
+            AM.FIXED_STYLE = "exact"
+            before = entry_text(app.aim.ask(cid))
+            app.stay._begin(w, char, time.time())
+            w = B.with_rec()
+            r = entry_text(app.aim.ask(cid))
+            AM.FIXED_STYLE = None
+            pun = app.traits(char).get("punctual", 0.75)
+            say = "明日の" + AM.clock(AM.round_to(w["until"], 900 if pun >= 0.85 else 1800))
+            assert say in r and r != before, (mode, before, r)
+            print("泊まりが決まったあと聞き直す (%s): OK | 前「%s」→ 後「%s」" % (mode, before, r))
         print("お泊りの朝: OK | 6 時起き → %s・10 時起き → %s・8 時に出かける → %s" % tuple(
             datetime.fromtimestamp(x).strftime("%H:%M") for x in (late[0], late[1], m)))
 

@@ -88,6 +88,7 @@ class Stay:
         w.pop("stay_offer", None)
         w["until"] = max(float(w.get("until", 0)), self.app.aim.morning(char, self.app.state(char["id"]), now))     # 起きる時刻と朝の予定から (A71)
         w.pop("door", None)
+        w.pop("aim", None)          # 前に答えた帰る時刻は, 泊まると決まる前のもの. 聞き直されたら朝の時刻で答える (12/06 の報告)
         app.bonds.save()
         st = app.state(char["id"])
         if (st.get("override") or {}).get("activity") == "guest":
