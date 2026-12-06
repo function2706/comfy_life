@@ -1112,9 +1112,9 @@ function openMeal() {
       !M.home && (M.stock || []).some((x) => x.bag) ? h('div', { class: 'pgroup' }, h('h4', {}, 'カバンのお弁当'),
         M.stock.filter((x) => x.bag).map((x) => row(`${x.name} ×${x.bag}`, x.word,
           h('button', { class: 'btn small', disabled: S.busy, onclick: () => eat('stock', x.sid) }, '食べる')))) : '',
-      M.home && (M.items || []).length ? h('div', { class: 'pgroup' }, h('h4', {}, '買ってきたもの'),
+      (M.home || M.theirs) && (M.items || []).length ? h('div', { class: 'pgroup' }, h('h4', {}, '買ってきたもの'),
         M.items.map((x) => row(`${x.name} ×${x.count}`, '', h('button', { class: 'btn small', disabled: S.busy, onclick: () => eat('item', x.id) }, '食べる')))) : '',
-      !M.home && !M.place && !(M.stock || []).some((x) => x.bag) ? h('p', { class: 'muted' }, 'いまは食べられるところにいません。') : ''));
+      !M.home && !M.place && !(M.stock || []).some((x) => x.bag) && !(M.theirs && (M.items || []).length) ? h('p', { class: 'muted' }, 'いまは食べられるところにいません。') : ''));
   };
   draw();
   document.body.append(dlg);

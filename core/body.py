@@ -774,6 +774,12 @@ class Body:
         now = now or time.time()
         return app.activity.home_free(now)
 
+    def at_theirs(self, now=None):
+        """相手の家にいる (遊びに行っている・泊まっている. 泊まり中に一人で外に出ている間は除く).
+        買ってきたもの・カバンのお弁当はここでも食べられる (台所・作り置きは自分の家のものなので使わない)."""
+        w = self.app.bonds.with_rec()
+        return bool(w and w.get("mode") == "visit" and not self.app.stay.stepped_out(w, now or time.time()))
+
     def here(self, now=None):
         """いる行き先 (一人の外出・誰かとのお出かけ). 家なら None."""
         cur = self.app.outdoor.current(now)
@@ -831,15 +837,17 @@ class Body:
         return r
 
     def eat_item(self, iid, now=None):
-        """買ってきたもの (お弁当・カップ麺) を家で食べる."""
+        """買ってきたもの (お弁当・カップ麺) を家で食べる. 相手の家でも (出先のお弁当と同じく, その場で食べ終えた扱い)."""
         app = self.app
         now = now or time.time()
         if iid not in ITEM_MEALS or app.items.count(iid) <= 0:
             raise ValueError("それは持っていません")
-        if not self.at_home(now):
+        home = self.at_home(now)
+        if not home and not self.at_theirs(now):
             raise ValueError("家で食べます")
         from .items import CATALOG
-        app.solo.meal_hold(CATALOG[iid]["name"], now)       # 食べ終えるまで食事中 (F29)
+        if home:
+            app.solo.meal_hold(CATALOG[iid]["name"], now)       # 食べ終えるまで食事中 (F29)
         app.items.add(iid, -1)
         nutri, full = ITEM_MEALS[iid]
         r = self._eat(now, "item", CATALOG[iid]["name"], nutri, full)
@@ -992,6 +1000,8 @@ class Body:
             if not e.get("bag"):
                 raise ValueError("その作り置きは家にあります")
             cur = app.outdoor.current(now)
+            if self.at_theirs(now):             # 相手の家: カバンのお弁当を広げる
+                cur = {"place": None}
             if not cur or cur.get("moving"):
                 raise ValueError("いまはお弁当を広げられません")
             if cur.get("place") in EAT_OUT_PLACES or app.dine.solo_now():
@@ -1216,7 +1226,7 @@ class Body:
         health["cap"] = round(self.stamina_cap())
         health["clean"] = self.clean_word(b["clean"])
         return {"health": health, "hunger": self.hunger_word(b["satiety"]), "satiety_low": b["satiety"] < 30, "nutri": self.nutri_words(),
-                "home": self.at_home(now), "dishes": self.dishes(), "items": items, "stock": self.stock_view(now), "stock_max": STOCK_MAX,
+                "home": self.at_home(now), "theirs": self.at_theirs(now), "dishes": self.dishes(), "items": items, "stock": self.stock_view(now), "stock_max": STOCK_MAX,
                 "place": place, "place_label": self.app.places.label(place) if place else "",
                 "menu": self.menu(place, now) if place else [],
                 "dine_ok": place in EAT_OUT_PLACES, "crowd_word": self.app.dine.wait_word(place, now) if place in EAT_OUT_PLACES else "",
