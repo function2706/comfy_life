@@ -251,6 +251,45 @@ def main():
             assert FT.rec() and r.get("face"), (aid, r.keys())
         assert "confront" in F.PITCH and "confront" not in F.OPENERS
         print("会話の外で話しかける: 弾む・ふつう → 会話になる / 乗らない → 一言で終わる")
+        # 一言で済むこと (褒める・お礼など) への返事に返さなくても響かない (12/06): 待つ (席にいる / 外している)・そろそろ・
+        # ほかのことを始める → 一言のやりとりで静かに終わる (機嫌・好感度・理由・記録が動かない). 返せば会話が続く
+        HJ["res"] = "hit"
+        seen1 = []
+        for how in ("wait_here", "wait_away", "bye", "end", "other", "phone", "reply"):
+            fresh()
+            app.face_pitch("praise", lambda: app.act("praise", cid), cid=cid)
+            c = FT.rec()
+            assert c and c["beat"].get("opener"), (how, c and c.get("beat"))
+            p0 = dict(st["params"])
+            n0, r0 = len(app.log(cid)), len(st.get("reasons") or [])
+            now = time.time()
+            if how == "wait_away":
+                away()
+            else:
+                app.presence.rec()["input"] = now                   # 画面の前にいる (今までは生返事になった)
+            if how.startswith("wait"):
+                end = FT.tick(c["beat"]["due"] + 30)
+            elif how == "bye":
+                end = FT.reply("bye", now)["ended"]
+            elif how == "end":
+                end = FT.end(now)
+            elif how in ("other", "phone"):
+                end = FT.interrupt(now, how)
+            else:
+                FT.reply("aizuchi", now)
+                assert FT.rec() and not (FT.rec().get("beat") or {}).get("opener"), "返したら会話は続く"
+                seen1.append(how)
+                continue
+            assert end and end["why"] == "oneshot" and end.get("quiet") and not FT.rec(), (how, end)
+            for k in ("mood", "affection", "trust"):
+                assert abs(st["params"][k] - p0[k]) < 0.01, (how, k, p0[k], st["params"][k])
+            assert len(st.get("reasons") or []) == r0 and len(app.log(cid)) == n0, (how, st.get("reasons"))
+            seen1.append(how)
+        # 「話したい」で始めた会話は今までどおり (返さなければ生返事・上の空)
+        fresh()
+        c = talk()
+        assert not c["beat"].get("opener")
+        print("一言のやりとりのあと返さない: 響かずに終わる", seen1)
 
         # ---- 6. 話がかぶったとき: 返さずに振る (skip)・相手が話し出す直前 (kaburi)・相手の答えにかぶせた (over)
         seen = {}

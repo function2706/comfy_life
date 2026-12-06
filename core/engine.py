@@ -2768,7 +2768,7 @@ class App:
             self.trace.add("talk", "話しかけた (%s): %s" % (aid, hima_mod.LABEL[res]), cid, now, **hv)
             if res not in ("hit", "ok"):
                 return r
-            self.facetalk.begin(char, st, facetalk_mod.FaceTalk.said_from(e) or "……うん。", e, now)
+            self.facetalk.begin(char, st, facetalk_mod.FaceTalk.said_from(e) or "……うん。", e, now, opener=True)
             self.save_state(cid)
             return dict(r, face=self.facetalk.view(now))
 

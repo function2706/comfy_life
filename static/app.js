@@ -3285,6 +3285,7 @@ function redrawFace() {
 function faceEnded(e) {
   if (!e || NOTIFY.seen.has('faceend:' + e.id)) return;
   NOTIFY.seen.add('faceend:' + e.id);
+  if (e.quiet) return;     // 一言のやりとりで終わった (知らせない)
   toast(`💬 ${e.name}との話が終わった（${e.mins}分ほど${e.note ? '。' + e.note : ''}）${e.last ? '「' + e.last + '」' : ''}`, e.why === 'silent' ? 'err' : 'ok');
 }
 async function faceReply(kind) {

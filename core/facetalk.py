@@ -149,8 +149,10 @@ class FaceTalk(PhoneTalk):
         return False
 
     # ------------------------------------------------------------------ 始まる
-    def begin(self, char, st, said, entry, now):
-        """「話したい」の反応 (said) が済んだところから. entry はその絵の記録 (様子 start)."""
+    def begin(self, char, st, said, entry, now, opener=False):
+        """「話したい」の反応 (said) が済んだところから. entry はその絵の記録 (様子 start).
+        opener: 「話しかける」(褒める・お礼など一言で済むこと) への返事から始まった. その返事に返さなければ (待っても・
+        そろそろ・ほかのことを始めても) 一言のやりとりで自然に終わり, 響かない (褒めて「ありがとう」で終わるのはふつう. 12/06)."""
         app = self.app
         if nori_mod.level(st, now) is None:
             nori_mod.start(app, char, st, now, why="話したい")
@@ -164,6 +166,8 @@ class FaceTalk(PhoneTalk):
             text = text[1:-1]
         app.presence.rec()[self.KEY] = c
         self._new_beat(char, st, c, "reply", None, text or "……うん。", now)
+        if opener:
+            c["beat"]["opener"] = True
         app.presence.save()
         app.trace.add("talk", "対面の会話が始まった", char["id"], now, span=c["span"])
         return c
@@ -237,7 +241,10 @@ class FaceTalk(PhoneTalk):
             return None
         if c.get("cid") in app.chars and not app.bonds.together(c["cid"]):
             return self._finish(app.char(c["cid"]), app.state(c["cid"]), c, now, "you", "apart")
-        stage0 = (c.get("beat") or {}).get("stage", 0)
+        b0 = c.get("beat") or {}
+        if b0.get("opener") and not b0.get("stage") and b0.get("due") is not None and now >= b0["due"]:
+            return self._finish(app.char(c["cid"]), app.state(c["cid"]), c, b0["due"], "you", "oneshot")
+        stage0 = b0.get("stage", 0)
         out = PhoneTalk.tick(self, now)
         if out is None:
             c = self.rec()
@@ -266,6 +273,8 @@ class FaceTalk(PhoneTalk):
             return {"ended": self._finish(char, st, c, now, "you", kind)}
         if kind not in [k for k, _, _ in self.returns_for(c, b)]:
             raise ValueError("返し方を選んでください")
+        if kind == "bye" and b.get("opener"):           # 一言のやりとりのまま終える (響かない)
+            return {"ended": self._finish(char, st, c, now, "you", "oneshot")}
         out = PhoneTalk.reply(self, kind, now)
         c = self.rec()
         if c and "ended" not in out:
@@ -312,12 +321,22 @@ class FaceTalk(PhoneTalk):
         if not c:
             return None
         app = self.app
+        if (c.get("beat") or {}).get("opener"):
+            why = "oneshot"                           # 一言のやりとりのあと: ほかのことを始めても響かない
         return self._finish(app.char(c["cid"]), app.state(c["cid"]), c, now, "you", why)
 
     # ------------------------------------------------------------------ 終わる
     def _finish(self, char, st, c, t, who, why, res=None):
         app = self.app
         cid = char["id"]
+        if why == "oneshot":                          # 一言のやりとりで終わった: 記録も響きも無し (言ったことの記録はもうある)
+            app.presence.rec().pop(self.KEY, None)
+            app.presence.save()
+            app.trace.add("talk", "一言のやりとりで終わった", cid, t)
+            out = {"mins": 0, "name": char.get("name", ""), "who": who, "why": why, "how": "", "last": None, "note": "",
+                   "turns": 0, "cid": cid, "id": uuid.uuid4().hex[:8], "face": True, "quiet": True}
+            self._last = dict(out, at=time.time())
+            return out
         mins = max(1, int(round((t - c["t"]) / 60.0)))
         rs = c.get("res") or []
         avg = c.get("score", 0) / max(1, len(rs))
