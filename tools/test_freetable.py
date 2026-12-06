@@ -329,6 +329,9 @@ def app_side():
             if mt._gamble_tick(char, st, now, 0):
                 hits += 1
                 assert st["params"]["mood"] < 60
+                # 理由の文は「あなたが〜」(主語が無いと, 近況・機嫌を聞かれたとき本人の打ち明け話に読めた. 12/06)
+                rs = [r for r in st.get("reasons") or [] if r.get("action") == "_gamble"]
+                assert rs and rs[-1]["tell"] == "%sが賭け麻雀を続けている" % app.pronouns(char)[2], rs
         assert 10 < hits < 30, hits
         app.traits = orig
         print("口出し: OK | 嫌う %.2f で 30 回中 %d 回気づく・嫌わない %.2f は気にしない" % (av, hits, av2))

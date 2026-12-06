@@ -122,7 +122,7 @@ class MoneyTalk:
         if random.random() >= p:
             return False
         d = app.apply_effects(st, app.trait_effects(char, {"mood": -(1 + 4 * av * min(1.5, over))}))
-        app.life.add_reason(st, "player", "bad", "賭け麻雀を続けている", now, told=False, delta=d.get("affection", 0), action="_gamble")
+        app.life.add_reason(st, "player", "bad", "%sが賭け麻雀を続けている" % app.pronouns(char)[2], now, told=False, delta=d.get("affection", 0), action="_gamble")
         if random.random() < 0.3 + 0.5 * av:
             st["money_talk"] = {"what": "賭け麻雀", "amount": loss, "t": now}
             self._entry(char, st, now, "gamble", self.line(char, "gamble"), d)
