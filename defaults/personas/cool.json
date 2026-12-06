@@ -1876,6 +1876,18 @@
   "ap.sleepy.ignore": [
    "（{name}は、いつの間にかうとうとしていた）"
   ],
+  "ap.stay_bed.call": [
+   "布団、敷いた。眠いなら寝れば"
+  ],
+  "ap.stay_bed.accept": [
+   "……おやすみ。寒かったら言って"
+  ],
+  "ap.stay_bed.later": [
+   "……そう。好きにすれば"
+  ],
+  "ap.stay_bed.ignore": [
+   "（{name}は布団の位置を少し直してから、黙って部屋へ戻っていった）"
+  ],
   "ap.coffee.call": [
    "無理しないで。……コーヒー、置いとく。"
   ],
@@ -2817,6 +2829,24 @@
   ],
   "stay.offer_no": [
    "……そう。気をつけて"
+  ],
+  "stay.bath_yes": [
+   "いいよ。タオルはそこ"
+  ],
+  "stay.bath_no": [
+   "……今、散らかってる。あとにして"
+  ],
+  "stay.bath_offer": [
+   "お風呂、先に入って。タオルは出してある"
+  ],
+  "stay.bath_later": [
+   "……そう。入りたくなったら勝手にどうぞ"
+  ],
+  "stay.her_bath": [
+   "お風呂入ってくる。好きにしてて"
+  ],
+  "stay.guest_bath": [
+   "お風呂借りる。……すぐ出るから"
   ],
   "chat.help_yes": [
    "📱『{when}、{what}。いいよ、行く』"
