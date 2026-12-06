@@ -10,6 +10,7 @@ kind ごとの遊び方:
 import json
 import math
 import random
+import re
 import time
 from datetime import datetime
 
@@ -133,6 +134,10 @@ class Games:
         ctx = self.app.context(char, st, dt)
         ctx.update({"game": game["id"], "game_stage": game.get("stage", 0), "game_round": game.get("round", 0),
                     "lives": game.get("lives", 0), "my_point": game.get("me", 0), "her_point": game.get("her", 0)})
+        try:        # 脱衣つきの勝負か (罰ゲームしだい). 脱衣でなければ, セリフから脱ぐ話を外す (_text)
+            ctx["strip"] = self.strips(self.get(game["id"]), game)
+        except (KeyError, TypeError):
+            ctx["strip"] = False
         ctx.update(extra)
         return ctx
 
@@ -155,10 +160,28 @@ class Games:
             return r
         r = dict(r)
         r["_pkey"] = "mg.%s.%s.%s" % (g["id"], event, line_keys(lines)[lines.index(r)])   # 性格プリセットの差し替え用
+        if not ctx.get("strip", True):
+            r["_nostrip"] = True
         return r
 
+    # 脱ぐ話の文 (「……脱ぐのはそっちかもね？」「{call}、1枚脱いでね！」「{call}、1枚だよっ！」). 脱衣でない勝負では, この文だけ外す (12/06).
+    # 「カードを一枚ずつ」「石を一枚」のような文は残す (枚は, 相手への呼びかけ・お願いと同じ文にあるときだけ)
+    _SENT = re.compile(r"（[^）]*）|[^。！？!?（\n]+[。！？!?]*|\n")
+
+    @classmethod
+    def unstrip(cls, text):
+        """脱衣でない勝負のセリフから, 脱ぐ話の文を外す. 全部が脱ぐ話なら空 (呼ぶ側で既定の文に戻す)."""
+        if not text or not re.search(r"脱|枚", text):
+            return text
+        keep = [x for x in cls._SENT.findall(text)
+                if not ("脱" in x or ("枚" in x and re.search(r"\{call\}|お願い|どうぞ", x)))]
+        return "".join(keep).strip(" 　")
+
     def _text(self, char, line):
-        return self.app.persona_text(char, line.get("_pkey")) or line.get("text", "")
+        t = self.app.persona_text(char, line.get("_pkey")) or line.get("text", "")
+        if line.get("_nostrip"):
+            t = self.unstrip(t) or self.unstrip(line.get("text", "")) or "勝負ね。"
+        return t
 
     def _fmt(self, text, char, scene, dt, extra):
         text = self.app.format_text(text, char, scene, dt)

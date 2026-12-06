@@ -429,6 +429,7 @@ class Bonds:
         char = self.app.chars.get(cid) or {"id": cid}
         return {"stage": self.stage(cid), "apart": m is None, "with_mode": m or "none", "company": len(self.company(t)),
                 "guest_day": bool(hasattr(self.app, "stay") and self.app.stay.guest_day(cid)),     # 招いていて泊まっていかない
+                "staying": bool(hasattr(self.app, "stay") and self.app.stay.staying(cid)),         # 泊まる・泊める (相手の家 / あなたの家)
                 "living_other": bool(live and live != cid), "rivals": len(rv),
                 "rivals_known": sum(1 for o in rv if o in known),
                 # 現実的な深まり方: 最近の交流日数 / ご無沙汰の日数 / 提案を受ける気持ち / 贈り物・お金の受け止め方

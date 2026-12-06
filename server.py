@@ -445,6 +445,10 @@ def route(method, path, q, body):
             return a.stay.ask(b.get("character") or cid)
         if path == "/api/stay/answer":
             return a.stay.answer(b.get("character") or cid, bool(b.get("yes")))
+        if path == "/api/stay/bath":
+            return a.stay.bath_ask(b.get("character") or cid)
+        if path == "/api/stay/bath_answer":
+            return a.stay.bath_answer(b.get("character") or cid, bool(b.get("yes")))
         if path == "/api/visit/give":
             return a.care.give(b.get("character") or cid, b.get("item"))
         if path == "/api/visit/thanks":

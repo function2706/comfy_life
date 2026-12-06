@@ -51,7 +51,7 @@ KINDS = {
     "read": {"label": "本を読む", "icon": "📖", "mode": "busy", "doing": "読書中", "go": "go_busy"},
     "movie": {"label": "映画を観る", "icon": "🎬", "mode": "busy", "doing": "映画を観ている", "go": "go_busy"},
     "tv": {"label": "テレビを観る", "icon": "📺", "mode": "busy", "doing": "テレビを観ている", "go": "go_busy"},
-    "bath": {"label": "お風呂に入る", "icon": "🛁", "mode": "busy", "doing": "入浴中", "go": "go_busy"},     # S67. 家でだけ
+    "bath": {"label": "お風呂に入る", "icon": "🛁", "mode": "busy", "doing": "入浴中", "go": "go_busy"},     # S67. 家でだけ (泊まった相手の家では, 借りてから. core/stay.py)
     # 料理 (S74): 「食べる」の自炊・お世話の「ご飯を作る」から始める (一人の時間の一覧からは始めない). 時間が来たら出来上がる (cook_tick)
     "cook": {"label": "料理する", "icon": "🍳", "mode": "busy", "doing": "料理中", "go": "go_busy"},
 }
@@ -602,7 +602,11 @@ class Solo:
         pr.pop("solo", None)
         return app.drop_in(d["cid"], now)
 
-    def _start(self, kind, skill, place, cid, how, frm, tell=True):
+    def bath_at_host(self):
+        """相手の家に泊まっていて, お風呂を借りた (core/stay.py が頼み・答えを済ませてから). 声はもうかけてある."""
+        return self._start("bath", None, None, None, None, None, tell=False, host=True)
+
+    def _start(self, kind, skill, place, cid, how, frm, tell=True, host=False):
         app = self.app
         k = KINDS.get(kind)
         if not k:
@@ -618,7 +622,7 @@ class Solo:
         if kind == "chores" and skill and skill not in PART_LABEL:
             raise ValueError("何を片付けるか選んでください")
         if kind == "bath":
-            why = app.body.bath_why(home=app.body.at_home())
+            why = app.body.bath_why(home=host or app.body.at_home())
             if why:
                 raise ValueError(why)
         place = self._place(kind, place)

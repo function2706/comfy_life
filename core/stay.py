@@ -9,6 +9,16 @@
   あなたが寝ても別れたことにならない. 相手も寝る時間には寝ている (泊まっている家で).
   寝るのは別々. 添い寝 (sleep_together) は泊まっていて, 好感度 SLEEP_AFF・信頼 SLEEP_TRUST 以上のときだけ.
   朝になれば, 相手の家ならあなたが帰る / あなたの家なら相手が帰る (いつもの別れ方).
+- お風呂 (12/06): 相手の家に泊まっている夜 (18 時〜翌 3 時) は, お風呂を借りられる.
+  頼む (bath_ask): たいていは貸してくれる (慣れ・信頼で上がり, 照れ屋だと少し下がる. 0.55〜0.97). 渋られたら「あとで」(1 時間たてばまた頼める).
+  相手から勧める (live): 泊まると決まって少しして, 起きていて手が空いていれば一度だけ考える (世話焼きほど言い出しやすい) → 答えるまで with.bath_offer.
+  一度勧められたら, あとで頼んでも必ず貸してくれる. 相手が入っている間・寝ている間は頼めない.
+  入るのは家と同じ「お風呂に入る」(solo の bath. 戻るまで入浴中). 入ったら with.bathed (もう勧めない・頼めない).
+- 相手のお風呂 (12/06): 泊まっている間も, 相手はいつもの入浴の時間 (生活の型の bath) にお風呂へ行く (以前は「一緒に過ごしている」に
+  置き換わって, 入りに行かなかった). 入りに行くとき一度だけ一言 (相手の家「入ってきますね」/ あなたの家「借りてもいいですか」).
+  あなたが入っている最中なら, 上がるまで待つ. 汗をかいて先に入った (clean.want_bath) ときは, その一言で済ませる.
+- 朝, 相手の家でも起こしてよい (泊まっているときだけ. お客のままなら起こさない). 寝床: 相手の家に泊まっている夜, 相手から
+  「布団, 敷いておきました」と声をかけてくることがある (働きかけ stay_bed. 応じたら寝る).
 """
 import random
 import time
@@ -28,13 +38,29 @@ LINES = {
     "stay.guest_offer": "あの……今日、泊まっていってもいいですか？",
     "stay.offer_yes": "（泊まっていくことにした）",
     "stay.offer_no": "そうですか……じゃあ、気をつけて",
+    "stay.bath_yes": "どうぞ。タオル、出しておきますね",
+    "stay.bath_no": "あ……いま散らかってて。もう少しあとでもいいですか？",
+    "stay.bath_offer": "お風呂、先に入ってください。タオルは出しておきますから",
+    "stay.bath_take": "（お風呂を借りることにした）",
+    "stay.bath_later": "わかりました。入りたくなったら、いつでも言ってくださいね",
+    "stay.her_bath": "{fp}、お風呂入ってきますね。適当にくつろいでてください",
+    "stay.guest_bath": "あの……お風呂、借りてもいいですか？",
 }
 SCENE_LABEL = {
     "stay.yes": "泊まっていいか聞いて, 受けてくれた (相手の家)", "stay.no": "泊まっていいか聞いて, 断られた (相手の家)",
     "stay.guest_yes": "泊まっていくか誘って, 受けてくれた (あなたの家)", "stay.guest_no": "泊まっていくか誘って, 断られた (あなたの家)",
     "stay.offer": "相手から, 泊まっていくか聞いてくる (相手の家)", "stay.guest_offer": "相手から, 泊まっていいか聞いてくる (あなたの家)",
     "stay.offer_no": "相手から泊まっていくか聞かれて, 帰ると答えた",
+    "stay.bath_yes": "泊まっていて, お風呂を借りたいと頼み, 貸してくれた (相手の家)",
+    "stay.bath_no": "泊まっていて, お風呂を借りたいと頼み, 少しあとにしてと言われた (相手の家)",
+    "stay.bath_offer": "泊まっていて, 相手からお風呂を先にどうぞと勧める (相手の家)",
+    "stay.bath_later": "お風呂を勧められて, あとにすると答えた",
+    "stay.her_bath": "泊まっている夜, 相手が自分の家でお風呂に入りに行く (相手の家)",
+    "stay.guest_bath": "あなたの家に泊まりに来ていて, お風呂を借りに行く (あなたの家)",
 }
+BATH_FROM = 18          # お風呂を借りられる時刻 (〜翌 BATH_TO 時)
+BATH_TO = 3
+BATH_RETRY = 3600       # 渋られてから, また頼めるまで
 
 
 def night(dt):
@@ -133,7 +159,9 @@ class Stay:
         """来ているあいだ (tick): 夜 22 時を過ぎた最初のときに一度だけ, 相手から言い出すか考える."""
         app = self.app
         w = self.rec(cid)
-        if not w or w.get("stay") or w.get("stay_checked") or w.get("helping"):
+        if w and w.get("stay"):
+            return self._her_bath(w, cid, now) or self._bath_offer(w, cid, now)
+        if not w or w.get("stay_checked") or w.get("helping"):
             return None
         dt = datetime.fromtimestamp(now)
         if not (dt.hour >= 22 or dt.hour < 3):
@@ -169,6 +197,143 @@ class Stay:
             app.save_state(cid)
             return {"entry": e}
 
+    # ------------------------------------------------------------------ お風呂 (相手の家に泊まっているとき)
+    def _bath_time(self, now):
+        h = datetime.fromtimestamp(now).hour
+        return h >= BATH_FROM or h < BATH_TO
+
+    def bath_here(self, cid=None):
+        """相手の家に泊まっていて, お風呂を借りられる時刻 (頼む・入るの前提)."""
+        w = self.rec(cid)
+        return bool(w and w["mode"] == "visit" and w.get("stay") and self._bath_time(time.time()))
+
+    def _bath_why(self, w, now):
+        """いまお風呂を頼めない理由 (頼めるなら None)."""
+        app = self.app
+        if not (w and w["mode"] == "visit" and w.get("stay")):
+            return "お風呂を借りられるのは、相手の家に泊まっているときです"
+        if not self._bath_time(now):
+            return "お風呂を借りるのは、夜になってから"
+        if w.get("bathed"):
+            return "もうお風呂は借りました"
+        if app.presence.at(now) not in ("here", "idle"):
+            return "いまは頼めません"
+        char = app.chars[w["cid"]]
+        sc = app.scene_at(char, app.state(w["cid"]), datetime.fromtimestamp(now))
+        if sc.get("asleep"):
+            return "%sは寝ています" % char.get("name", "")
+        if sc.get("activity") == "bath":
+            return "いま%sが入っています" % char.get("name", "")
+        if not w.get("bath_ok") and now - float(w.get("bath_asked", 0)) < BATH_RETRY:
+            return "さっき頼んだばかりです"
+        return app.body.bath_why()
+
+    def bath_chance(self, char, st, now):
+        """お風呂を貸してくれる見込み (泊めるほどの仲なので, たいていは貸す)."""
+        app = self.app
+        p = st["params"]
+        tr = app.traits(char)
+        c = 0.78 + 0.15 * app.athome.fam(char["id"], st, now)[0] + (p.get("trust", 50) - 60) / 400.0 \
+            - max(0.0, float(tr.get("modesty", 0))) / 80.0
+        return max(0.55, min(0.97, c))
+
+    def bath_ask(self, cid=None, now=None):
+        """お風呂を借りたいと頼む. 貸してくれたら, そのまま入る (solo の bath)."""
+        app = self.app
+        now = now or time.time()
+        with app.lock:
+            w = self.rec(cid) or self.rec()
+            why = self._bath_why(w, now)
+            if why:
+                raise ValueError(why)
+            cid = w["cid"]
+            char, st = app.chars[cid], app.state(cid)
+            w.pop("bath_offer", None)
+            ok = bool(w.get("bath_ok")) or random.random() < self.bath_chance(char, st, now)
+            if not ok:
+                w["bath_asked"] = now
+                app.bonds.save()
+                e = app.note_entry(char, st, now, "_stay_bath", "お風呂を借りたい", "🛁", self.line(char, "stay.bath_no"), {})
+                app.save_state(cid)
+                return {"entry": e, "bath": False}
+            e = app.note_entry(char, st, now, "_stay_bath", "お風呂を借りたい", "🛁", self.line(char, "stay.bath_yes"), {})
+            app.save_state(cid)
+            return dict(self._bathe(w, cid, now), entry=e, bath=True)
+
+    def _bathe(self, w, cid, now):
+        app = self.app
+        w["bathed"] = now
+        w.pop("bath_offer", None)
+        app.bonds.save()
+        return app.solo.bath_at_host()
+
+    def _bath_offer(self, w, cid, now):
+        """泊まると決まって少ししてから, 相手から一度だけ「お風呂, 先にどうぞ」(tick)."""
+        app = self.app
+        if w["mode"] != "visit" or w.get("bath_checked") or w.get("bathed") or not self._bath_time(now):
+            return None
+        t0 = float(w["stay"].get("t", 0)) if isinstance(w["stay"], dict) else 0.0    # (以前の形・テストでは True だけ)
+        if now - t0 < 600 or app.presence.at(now) not in ("here", "idle"):
+            return None                                   # 泊まると決まってすぐには言わない. あなたが手を離せないときも
+        char, st = app.chars[cid], app.state(cid)
+        sc = app.scene_at(char, st, datetime.fromtimestamp(now))
+        if sc.get("asleep") or sc.get("activity") == "bath":
+            return None
+        w["bath_checked"] = True
+        carer = max(0.0, float(app.traits(char).get("carer", 0)))
+        if random.random() >= min(0.9, 0.55 + carer / 20.0):
+            app.bonds.save()                              # 言い出さなかった (頼めば貸してくれる)
+            return None
+        w["bath_offer"] = w["bath_ok"] = True
+        app.bonds.save()
+        return app.note_entry(char, st, now, "_stay_bath_offer", "お風呂どうぞ", "🛁", self.line(char, "stay.bath_offer"))
+
+    def _you_bathing(self, t):
+        """あなたが (相手の家・自分の家で) いまお風呂に入っている."""
+        p = self.app.presence.rec()
+        return abs(t - time.time()) < 5 and p.get("mode") == "busy" and (p.get("solo") or {}).get("kind") == "bath"
+
+    def _her_bath(self, w, cid, now):
+        """泊まっている間, 相手がいつもの入浴の時間にお風呂へ行く: 一度だけ一言 (tick)."""
+        app = self.app
+        if w.get("her_bath"):
+            return None
+        char, st = app.chars[cid], app.state(cid)
+        sc = app.scene_at(char, st, datetime.fromtimestamp(now))
+        if sc.get("activity") != "bath":
+            return None
+        w["her_bath"] = now
+        app.bonds.save()
+        if (st.get("override") or {}).get("from_action") == "_clean_bath":
+            return None                                   # 汗をかいて先に入った: そのときに一言済んでいる (core/clean.py)
+        if app.presence.at(now) not in ("here", "idle", "busy"):
+            return None
+        key = "stay.guest_bath" if w["mode"] == "guest" else "stay.her_bath"
+        return app.note_entry(char, st, now, "_stay_her_bath", "お風呂に入る", "🛁", self.line(char, key))
+
+    def bath_answer(self, cid, yes, now=None):
+        """相手からの「お風呂, 先にどうぞ」に答える."""
+        app = self.app
+        now = now or time.time()
+        with app.lock:
+            w = self.rec(cid) or self.rec()
+            if not w or not w.get("bath_offer"):
+                raise ValueError("いまは勧められていません")
+            cid = w["cid"]
+            char, st = app.chars[cid], app.state(cid)
+            if yes:
+                why = self._bath_why(w, now)
+                if why:
+                    raise ValueError(why)
+                e = app.note_entry(char, st, now, "_stay_bath", "お風呂を借りる", "🛁", self.line(char, "stay.bath_take"), {})
+                app.save_state(cid)
+                return dict(self._bathe(w, cid, now), entry=e, bath=True)
+            w.pop("bath_offer", None)
+            app.bonds.save()
+            e = app.note_entry(char, st, now, "_stay_bath", "あとにする", "🛁", self.line(char, "stay.bath_later"), {})
+            app.save_state(cid)
+            return {"entry": e, "bath": False}
+
     # ------------------------------------------------------------------ 場面・できること
     def scene(self, char, base, t):
         """泊まっている間 / 招いている間の相手の場面. 相手の家のふだんの場面は visit.host_scene."""
@@ -176,6 +341,8 @@ class Stay:
         if not w or not w.get("stay") or not (w.get("t", 0) - 60 <= t < w.get("until", 0)):
             return None
         where = "自宅" if w["mode"] == "visit" else "あなたの家"
+        if base.get("activity") == "bath" and not self._you_bathing(t):      # いつもの入浴の時間: 泊まっていても入りに行く
+            return dict(base, label="お風呂を借りている" if w["mode"] == "guest" else base.get("label") or "入浴中", location="浴室")
         if base.get("asleep"):
             return dict(base, label="泊まっていて、寝ている" if w["mode"] == "guest" else base.get("label") or "就寝中", location=where)
         return dict(base, activity="stay", label="あなたの家に泊まりに来ている" if w["mode"] == "guest" else "家で一緒に過ごしている",
@@ -186,6 +353,9 @@ class Stay:
         寝かしつけは, あなたの家に招いて泊まっているときだけ (泊まらない来客は帰る人. 相手の家ではお客なのでしない: core/visit.py)."""
         if a["id"] == "tuck_in":
             return "泊まっていかないので、寝かしつけはしません" if self.guest_day(cid) else None
+        if a["id"] == "wake":           # 泊めてもらった朝は, 相手の家でも起こしてよい (お客のままなら起こさない: core/visit.py)
+            w = self.rec(cid)
+            return "ok" if w and w["mode"] == "visit" and w.get("stay") else None
         if a["id"] != "sleep_together" or not self.rec(cid):
             return None
         if not self.staying(cid):
@@ -202,7 +372,9 @@ class Stay:
             return None
         now = now or time.time()
         return {"mode": w["mode"], "staying": bool(w.get("stay")), "offered": bool(w.get("stay_offer")),
-                "can_ask": not w.get("stay") and not w.get("stay_asked") and not w.get("helping") and night(datetime.fromtimestamp(now))}
+                "can_ask": not w.get("stay") and not w.get("stay_asked") and not w.get("helping") and night(datetime.fromtimestamp(now)),
+                "bath_offered": bool(w.get("bath_offer")),
+                "bath_can_ask": w["mode"] == "visit" and bool(w.get("stay")) and not w.get("bath_offer") and not self._bath_why(w, now)}
 
     def line(self, char, key):
         app = self.app

@@ -84,7 +84,7 @@ def main():
 
         # そばに同居相手がいる: 告げる形 (既存の go_* と同じ)
         v = S.view()
-        assert v["near"]["cid"] == "hina" and v["plain"][0]["label"] == "ちょっと作業するね", v["plain"]
+        assert v["near"]["cid"] == "hina" and v["plain"][0]["label"] == app.action("go_busy")["name"], v["plain"]
         r = S.start("busy")
         assert r["act"]["entry"]["action"] == "go_busy"
         app.come_back()

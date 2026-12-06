@@ -93,6 +93,13 @@
   "ignore": {"text": "（{name}は、いつの間にかうとうとしていた）", "effects": {"mood": -1}}
  },
  {
+  "id": "stay_bed", "label": "寝床を用意してくれた", "icon": "🛏", "when": "phase=night|midnight, with_mode=visit, staying=true, sleepiness>=55, asleep=false, presence=here|idle", "weight": 3, "cooldown_h": 8,
+  "text": "そろそろ寝ます？ {call}のお布団、敷いておきましたよ。", "pos": "holding pillow, bedroom, futon, smile", "neg": "",
+  "accept": {"label": "寝る", "action": "go_sleep", "text": "はい、おやすみなさい。……何かあったら、起こしてくださいね。", "effects": {"mood": 2}},
+  "later": {"label": "もう少し起きている", "text": "じゃあ、眠くなったらいつでもどうぞ。", "effects": {}},
+  "ignore": {"text": "（{name}は布団を整えて、先に部屋へ戻っていった）", "effects": {"mood": -1}}
+ },
+ {
   "id": "coffee", "label": "差し入れをくれた", "icon": "☕", "when": "presence=busy, affection>=40", "weight": 3, "cooldown_h": 3,
   "text": "無理しないでくださいね。……コーヒー、置いておきますね。", "pos": "holding coffee cup, gentle smile, quiet", "neg": "",
   "accept": {"label": "お礼を言う", "text": "ふふ。がんばってくださいね。", "effects": {"mood": 4, "affection": 2, "trust": 1},

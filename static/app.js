@@ -1368,7 +1368,7 @@ function renderCommands() {
   const dn = S.view.dine;
   if (dn && dn.with === (t.character || t.id)) out.push(dineCard(dn));
   if (t.visit) out.push(visitCard(t.visit));
-  if (t.stay && (t.stay.staying || t.stay.offered || t.stay.can_ask)) out.push(stayCard(t.stay));
+  if (t.stay && (t.stay.staying || t.stay.offered || t.stay.can_ask || t.stay.bath_offered)) out.push(stayCard(t.stay));
   if (t.aim) out.push(aimCard(t.aim));
   if (t.askhelp) out.push(askHelpCard(t.askhelp));
   if (t.shopgift) out.push(h('div', { class: 'cat' }, h('div', { class: 'cat-title' }, `${t.shopgift.label}で`),
@@ -1439,7 +1439,11 @@ function stayCard(s) {
     s.staying ? h('div', { class: 'muted small' }, `${guest ? '泊まっていきます' : '泊めてもらいます'}。寝ても別れたことにはなりません（朝、何時までいるかは聞けば分かります）`) : '',
     s.offered ? h('div', { class: 'cmds' }, btn('🌙', guest ? '泊めてあげる' : '泊まっていく', () => go('/api/stay/answer', { yes: true })),
       btn('🚪', guest ? '今日は送っていく' : '今日は帰る', () => go('/api/stay/answer', { yes: false })))
-      : s.can_ask ? h('div', { class: 'cmds' }, btn('🌙', guest ? '泊まりに誘う' : '泊まりたいと頼む', () => go('/api/stay/ask'))) : '');
+      : s.can_ask ? h('div', { class: 'cmds' }, btn('🌙', guest ? '泊まりに誘う' : '泊まりたいと頼む', () => go('/api/stay/ask'))) : '',
+    // お風呂 (相手の家に泊まっているとき): 勧められたら答える / 頼む
+    s.bath_offered ? h('div', { class: 'cmds' }, btn('🛁', 'お風呂を借りる', () => go('/api/stay/bath_answer', { yes: true })),
+      btn('⏳', 'あとにする', () => go('/api/stay/bath_answer', { yes: false })))
+      : s.bath_can_ask ? h('div', { class: 'cmds' }, btn('🛁', 'お風呂を借りたいと頼む', () => go('/api/stay/bath'))) : '');
 }
 
 // いられる時間 (A71): 時間は画面に出さない. 聞けば答える (時刻・ぼかす・決めてない). 引き止めるはいつでも (応じるかは相手しだい). ボタンの名前は場面ごと (core/aim.py LABEL)
