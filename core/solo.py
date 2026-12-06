@@ -346,23 +346,6 @@ class Solo:
         sl = p.get("solo") or {}
         return sl if p.get("mode") == "busy" and sl.get("kind") == "cook" else None
 
-    def meal_hold(self, label, now):
-        """家で, 作らずに食べる (作り置き・買ってきたお弁当など): 食べ終えるまで食事中にする (料理の出来上がったあとと同じ枠).
-        休んでいる途中なら, 休むは先に終える. ほかのことの途中 (家事など) なら枠は作らない (False. その場で食べ終えた扱い)."""
-        app = self.app
-        d = app.doing_now()
-        if d and d["kind"] == "rest":
-            app.come_back(quiet=True)
-        p = app.presence.rec()
-        if p.get("mode") != "none" and app.presence.at(now) not in ("here", "idle"):
-            return False
-        app.presence.declare("busy", now)
-        p = app.presence.rec()
-        p["solo"] = {"kind": "cook", "skill": None, "t": now, "dish": None, "need": 0.0, "ate": now, "for": None, "used": [],
-                     "eat": round(random.uniform(*body_mod.EAT_MIN[False]), 1), "label": label, "meal": True}
-        app.presence.save()
-        return True
-
     def _cook_back(self, t):
         """料理を終えて, 何も重ねずに戻る (t に戻った. 心拍の時刻はそのまま)."""
         p = self.app.presence.rec()
@@ -373,7 +356,7 @@ class Solo:
         return ll
 
     def cook_tick(self, now=None):
-        """料理の途中: 作る分がたったら出来上がって食べる → 食べる分がたったら戻る (心拍のたび. 閉じていた間も時刻で).
+        """料理の途中: 作る分がたったら出来上がり, 料理の枠を終える (食べるなら, そこからは食事中. body.meal_begin) (心拍のたび. 閉じていた間も時刻で).
         作ってあげているなら, 途中で一度だけ相手がのぞきに来ることがあり, 出来上がったら「ご飯を作る」の反応. 知らせを返す (無ければ None)."""
         app = self.app
         now = now or time.time()
@@ -392,26 +375,29 @@ class Solo:
                         return {"text": None, "entry": self._cook_line(cid, now, "peek")}
                 return None
             return self._cook_for_done(sl, done_t)
+        if sl.get("ate"):                         # 以前の形 (食べている段が料理の枠の中にあった): 一度だけ食事中へ移す
+            until = sl["ate"] + sl.get("eat", 0) * 60
+            self._cook_back(min(now, sl["ate"]))
+            if until > now:
+                app.presence.rec()["meal"] = {"label": sl.get("label") or "ご飯", "t": round(sl["ate"], 1), "until": round(until, 1)}
+                app.presence.save()
+            return None
+        if now < done_t:
+            return None
         out = {}
-        if not sl.get("ate"):
-            if now < done_t:
-                return None
-            r = app.body.cook_at(sl["dish"], done_t, used=sl.get("used") or [], lots=sl.get("lots"), eat=not sl.get("keep"))
-            sl["ate"] = done_t
-            extra = self._cook_keep(sl, done_t, r)
-            app.presence.save()
-            app.life.tire(2)
-            if sl.get("keep"):                    # 作るだけ (A87): 食事の記録ではなく, 料理の記録に
-                self.note("cook", r["text"] + extra, done_t)
-                rest = r["text"].split("。", 1)[1] + "。" if "。" in r["text"] else ""      # 「〜を作った」は「〜ができた」と重なる
-                out["text"] = "🍳 %sができた。%s%s" % (sl["label"], rest, extra.lstrip("。"))
-            else:
-                self.note("meal", r["text"] + extra, done_t, id="e%d" % int(done_t * 1000), icon="🍳", name="自炊")
-                out["text"] = "🍳 %sができた。%s%s" % (sl["label"], r["text"], extra)
-        if now >= sl["ate"] + sl["eat"] * 60:
-            self._cook_back(sl["ate"] + sl["eat"] * 60)
-            out["ended"] = True
-        return out or None
+        r = app.body.cook_at(sl["dish"], done_t, used=sl.get("used") or [], lots=sl.get("lots"), eat=not sl.get("keep"))
+        extra = self._cook_keep(sl, done_t, r)
+        app.life.tire(2)
+        if sl.get("keep"):                    # 作るだけ (A87): 食事の記録ではなく, 料理の記録に
+            self.note("cook", r["text"] + extra, done_t)
+            rest = r["text"].split("。", 1)[1] + "。" if "。" in r["text"] else ""      # 「〜を作った」は「〜ができた」と重なる
+            out["text"] = "🍳 %sができた。%s%s" % (sl["label"], rest, extra.lstrip("。"))
+        else:
+            self.note("meal", r["text"] + extra, done_t, id="e%d" % int(done_t * 1000), icon="🍳", name="自炊")
+            out["text"] = "🍳 %sができた。%s%s" % (sl["label"], r["text"], extra)
+        self._cook_back(done_t)
+        out["ended"] = True                   # 料理の枠はここで終わる (食べ終えるまでは食事中)
+        return out
 
     def _cook_keep(self, sl, t, r):
         """まとめて作った残りを作り置きにする (S77. 一度だけ). 書き足す言葉を返す.
@@ -1006,7 +992,8 @@ class Solo:
             else:
                 menu = [m for m in app.body.menu(place, now) if m["price"] <= L.player_state()["money"]]
                 if menu:
-                    r = app.body.eat_at(min(menu, key=lambda m: m["price"])["id"], place, now, log=False)
+                    t_eat = max(now - h * 3600, now - max(x[1] for x in body_mod.EAT_MIN.values()) * 60)     # 店にいた間に食べ終えて出た (食事中は家に持ち越さない)
+                    r = app.body.eat_at(min(menu, key=lambda m: m["price"])["id"], place, t_eat, log=False)
                     text = "%s%sで%s" % (_dur(h), where, r["text"])
                     out["money"] = -r["price"]
                 else:

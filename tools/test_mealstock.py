@@ -61,6 +61,7 @@ def main():
         def reset():
             if P.rec().get("mode") != "none":
                 P.back()
+            P.rec().pop("meal", None)            # 食事中 (core/body.py の meal_begin) は次の段に持ち越さない
             I.ps()["items"] = {k: 1 for k in items_mod.KITCHEN}
             I.ps()["bag"] = {}
             b["stock"] = []

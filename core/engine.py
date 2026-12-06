@@ -652,6 +652,8 @@ class App:
             return {"kind": "cook", "label": "食事" if sl.get("ate") else "料理", "stop": "食事を終える" if sl.get("ate") else "料理をやめる"}
         if p.get("mode") == "busy" and sl.get("kind") in solo_mod.KINDS:
             return {"kind": sl["kind"], "label": solo_mod.KINDS[sl["kind"]]["doing"].replace("中", "")}
+        if self.body.eating():                  # 食事中 (場所によらない. core/body.py の meal_begin)
+            return {"kind": "meal", "label": "食事", "stop": "食事を終える"}
         for c in self.chars:
             if (self.states.get(c) or {}).get("game"):
                 return {"kind": "game", "label": "%sとのミニゲーム" % self.chars[c].get("name", "")}
@@ -671,6 +673,8 @@ class App:
             return None                         # 休んでいる途中に作って食べるのはかまわない
         if what == "game" and d["kind"] == "game":
             return None                         # 続き
+        if what == "social" and d["kind"] == "meal":
+            return None                         # 食べながら話すのはかまわない
         if d["kind"] == "call":
             if what in ("solo", "cook"):
                 return None                     # ながら電話: 手が空く一人のこと (家事・休む・歩き / 電車) はできる. 行動ごとの可否は solo.start
@@ -4288,6 +4292,7 @@ class App:
             shop_done = self.solo.shop_tick() if beat else None  # 店にいて品を選び終えた: その場で買い物が済む
             cook_done = self.solo.cook_tick() if beat else None  # 料理が出来上がった・食べ終えた (S74)
             dine_done = self.dine.tick() if beat else []        # 店で: 席に着いた・料理が来た・食べ終えた・店を出た (S75)
+            meal_done = self.body.meal_tick() if beat else None  # 食べ終えた (家・相手の家・出先のどこでも)
             workplace = self.knowsched.at_workplace() if beat else []   # 行き先で, 知り合いが店員として働いていた
             now = time.time()
             company = self.bonds.company(now)
@@ -4332,7 +4337,7 @@ class App:
                 "you": dict(self.life.player_view(), care=round(self.life.skill_soft("care"), 2)), "earn": self.earn.view(now), "kakeibo": self.kakeibo.view(now), "meal": self.body.view(now),
                 "log": log, "log_total": log_total, "jobs": pending,
                 "solo": self.solo.view(), "free": self.freetable.view(now), "free_left": free_left, "home": self.home.view(), "replies": replies, "outdoor": self.outdoor.view(), "gap": gap,
-                "street": street, "items": self.items.view(), "shop_done": shop_done, "cook_done": cook_done, "dine_done": dine_done, "dine": self.dine.view(now), "arrival": arrival, "workplace": workplace,
+                "street": street, "items": self.items.view(), "shop_done": shop_done, "cook_done": cook_done, "dine_done": dine_done, "dine": self.dine.view(now), "meal_done": meal_done, "meal_now": self.body.meal_view(now), "arrival": arrival, "workplace": workplace,
                 "appoints": self.appoint.view(), "appoint_events": appoint_events, "closed": closed, "plan": self.planner.view(now),
                 "side_job": self.task_ready(now), "task_active": self.task_active(),
                 "task_paused": bool(self.task_active()) and not self.task_running(), "blocked": self.blocked_view(), "on_call": self.call_view(now), "on_face": self.face_view(now), "ring": self.ring.view(now),

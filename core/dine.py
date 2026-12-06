@@ -328,7 +328,7 @@ class Dine:
             m = d["me"]
             f = 1.0 if frac >= 1.0 else frac
             r = app.body._eat(t, "out", m["name"], {k: v * f for k, v in m["nutri"].items()}, m["full"] * f, 0, d["place"],
-                              "" if f >= 1.0 else "途中で切り上げた")
+                              "" if f >= 1.0 else "途中で切り上げた", hold=False)     # 食べている時間は店の流れの中 (例外)
             if cid:
                 r["text"] = "%sと%s" % (app.chars[cid].get("name", ""), r["text"])
             app.solo.note("meal", r["text"], t, id="e%d" % int(t * 1000), icon="🍽", name="外食")

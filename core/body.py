@@ -551,7 +551,9 @@ class Body:
         return {"text": "%s（%s円）" % (text, format(paid, ",")), "money": -paid}
 
     # ------------------------------------------------------------------ 食べる
-    def _eat(self, t, how, label, nutri, full, price=0, where="", note=""):
+    def _eat(self, t, how, label, nutri, full, price=0, where="", note="", hold=True):
+        """食べた (お腹・栄養・食事の記録). 食べる道はすべてここを通り, ここで食事中が始まる (meal_begin).
+        hold=False は, 食べている時間をほかで持っている所だけ (店の外食: 待つ・注文・食べる・会計の流れ. core/dine.py)."""
         b = self.rec()
         before = b["satiety"]
         f = max(0.3, 1.0 - max(0.0, before - 60) / 60.0)        # お腹いっぱいのときは, あまり入らない
@@ -563,7 +565,54 @@ class Body:
         self.app.life.save_player()
         text = "%s%sを食べた%s" % (_meal_label(t) + "に" if how != "snack" else "", label,
                                  "（%s円）" % format(price, ",") if price else "") + (note and "。" + note)
+        if hold:
+            self.meal_begin(label, t)
         return {"text": text, "satiety": round(b["satiety"]), "how": how}
+
+    # ------------------------------------------------------------------ 食事中 (場所によらない 1 つの記録. presence の meal)
+    def meal_begin(self, label, t):
+        """食べ始めた (t): 食べ終えるまで食事中 (EAT_MIN: 一人 / そばに誰か). 家・相手の家・出先のどこでも同じ.
+        閉じていた間の食事は終わる時刻も過去なので, 何も止めない. 休んでいる途中なら, 休むは先に終える.
+        例外: 食事中にもう一つ食べても延びない. 家事・内職など別のことの途中なら食事中にしない (その場で食べ終えた扱い. そちらが続く)."""
+        app = self.app
+        until = t + random.uniform(*EAT_MIN[bool(app.bonds.company(t))]) * 60
+        if until <= time.time() or self.eating():
+            return
+        d = app.doing_now()
+        if d and d["kind"] == "rest":
+            app.come_back(quiet=True)
+        elif d and d["kind"] not in ("cook", "call"):      # 料理の出来上がり (料理の枠を終える直前)・ながら電話は食事中に
+            return
+        app.presence.rec()["meal"] = {"label": label, "t": round(t, 1), "until": round(until, 1)}
+        app.presence.save()
+
+    def eating(self, now=None):
+        """食事中ならその記録 ({label, t, until}). 食べ終えていれば None."""
+        m = self.app.presence.rec().get("meal")
+        return m if m and m["until"] > (now or time.time()) else None
+
+    def meal_tick(self, now=None):
+        """食べ終える時刻を過ぎた: 食事中を終える (心拍のたび. 閉じていた間も時刻で). 終えたら知らせ, 無ければ None."""
+        p = self.app.presence.rec()
+        m = p.get("meal")
+        if not m or m["until"] > (now or time.time()):
+            return None
+        p.pop("meal")
+        self.app.presence.save()
+        return {"ended": True, "label": m["label"]}
+
+    def meal_end(self, now=None):
+        """「食事を終える」: 食べ終える前に切り上げる (食べた分はそのまま)."""
+        if not self.eating(now):
+            raise ValueError("いまは食事中ではありません")
+        self.app.presence.rec().pop("meal")
+        self.app.presence.save()
+        return {"text": "食べ終えた"}
+
+    def meal_view(self, now=None):
+        now = now or time.time()
+        m = self.eating(now)
+        return {"label": m["label"], "remain": max(1, round((m["until"] - now) / 60))} if m else None
 
     def _cooked(self, did):
         """作った回数 (作り慣れ). 基本の献立は, はじめから作り慣れている."""
@@ -837,17 +886,14 @@ class Body:
         return r
 
     def eat_item(self, iid, now=None):
-        """買ってきたもの (お弁当・カップ麺) を家で食べる. 相手の家でも (出先のお弁当と同じく, その場で食べ終えた扱い)."""
+        """買ってきたもの (お弁当・カップ麺) を家で食べる. 相手の家でも."""
         app = self.app
         now = now or time.time()
         if iid not in ITEM_MEALS or app.items.count(iid) <= 0:
             raise ValueError("それは持っていません")
-        home = self.at_home(now)
-        if not home and not self.at_theirs(now):
+        if not self.at_home(now) and not self.at_theirs(now):
             raise ValueError("家で食べます")
         from .items import CATALOG
-        if home:
-            app.solo.meal_hold(CATALOG[iid]["name"], now)       # 食べ終えるまで食事中 (F29)
         app.items.add(iid, -1)
         nutri, full = ITEM_MEALS[iid]
         r = self._eat(now, "item", CATALOG[iid]["name"], nutri, full)
@@ -855,6 +901,8 @@ class Body:
         return r
 
     def eat(self, how, mid, now=None, n=1, eat=True):
+        if how == "end":                      # 食事を終える
+            return self.meal_end(now)
         if how == "cook":
             return self.cook(mid, now, n=n, eat=eat)
         if how == "item":
@@ -1007,8 +1055,6 @@ class Body:
             if cur.get("place") in EAT_OUT_PLACES or app.dine.solo_now():
                 raise ValueError("お店の中でお弁当は食べられません")
         bag = not home or not e.get("n")
-        if home:                                # 食べ終えるまで食事中 (F29. 出先のお弁当は, いる間に食べる)
-            app.solo.meal_hold(("お弁当（%s）" if bag else "作り置きの%s") % next(x[1] for x in DISHES if x[0] == e["did"]), now)
         r = self._eat_stock_at(e, now, bag=bag, cold=home and not bag and not self.can_heat())
         if home:
             app.home.add(dishes=3)              # 温め直した器の洗い物 (少し)

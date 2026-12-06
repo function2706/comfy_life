@@ -112,7 +112,9 @@ def main():
         b["cooked"] = {}
         texts = []
         def cooked(did):
-            """作り始めて, 時間を進めて出来上がらせる (S74). 出来上がりの文を返す."""
+            """作り始めて, 時間を進めて出来上がらせる (S74). 出来上がりの文を返す.
+            食べたあとは食事中 (core/body.py の meal_begin) なので, 作り始める前に前の食事を終えておく."""
+            app.presence.rec().pop("meal", None)
             B.cook(did)
             r = app.solo.cook_tick(time.time() + 4 * 3600)
             assert r and r.get("ended") and not app.solo.cooking(), r
@@ -161,6 +163,8 @@ def main():
         print("自炊:", r, "| 腕前が足りない鍋 %.1f / 足りる鍋 %.1f" % (avg(low), avg(high)))
 
         # ---- 3. 外食: 行き先のメニュー. 払ったお金は家計簿の元の記録にも
+        assert B.eating(), "自炊で食べたあとは食事中"
+        B.eat("end", "")
         app.solo.start("out", place="ramen")
         m = B.view()["menu"]
         assert m and m[0]["name"] == "ラーメン", m
@@ -182,6 +186,7 @@ def main():
         app.presence.rec()["since"] -= 1800
         res = app.come_back()["solo"]
         assert "ドリア" in res["text"] and b["satiety"] > 30, res
+        assert not B.eating(), "店にいた間に食べ終えている: 帰ってから食事中にしない"
         # 閉まっている店では食べられない
         assert B.menu("teishoku", time.mktime((2026, 10, 18, 12, 0, 0, 0, 0, -1))) == [], "日曜は休み"
 

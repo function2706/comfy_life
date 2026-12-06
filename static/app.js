@@ -346,6 +346,7 @@ async function refresh() {
     if (v.cook_done.text) toast(v.cook_done.text, 'ok');
     else if (v.cook_done.ended) toast('🍽 食べ終えた', 'ok');
   }
+  if (v.meal_done) toast('🍽 食べ終えた', 'ok');      // 食事中を終えた (家・相手の家・出先のどこでも)
   for (const d of v.dine_done || []) {    // 店で: 注文・料理が来た・食べ終えた・店を出た (S75)
     if (d.entry) handleActResult({ entry: d.entry });
     if (d.text) toast(d.text, 'ok');
@@ -358,7 +359,7 @@ async function refresh() {
   // 音は一度の取り直しで 1 つだけ (重なると聞き分けられない): 返信 → 約束・予定 → 終わった の順. 話しかけ・声をかけられたは notifyCall で
   if ((v.replies || []).length) playSound('message');
   else if ((v.appoint_events || []).length) playSound('appoint');
-  else if (v.shop_done || v.arrival || (v.cook_done && v.cook_done.text) || (v.dine_done || []).some((d) => d.ended)) playSound('done');
+  else if (v.shop_done || v.arrival || v.meal_done || (v.cook_done && v.cook_done.text) || (v.dine_done || []).some((d) => d.ended)) playSound('done');
   // 入力の途中 (プルダウン・時刻・文字の欄にフォーカスがある) なら, 描き直さない. 描き直すと欄が作り直されて, フォーカスが外れる
   // (プルダウンが勝手に閉じる). 欄を離れたら描き直す (tools/test_focus_keep.py)
   if (editingForm()) { S.renderPending = true; return; }
@@ -679,7 +680,7 @@ function renderSoloTab() {
       : v.task_paused ? '家事・研鑽・休むなどはできます。出かけるのは、内職を終えてから'
       : '終えるときは、内職の画面で「やめる」か、できあがりまで（✕で一時停止して閉じられます）'),
     h('button', { class: 'btn primary small', disabled: S.busy || !!soloNow, onclick: openTask }, '内職の続きを開く')) : null;
-  const busyNow = soloNow || taskNow || v.on_call || (v.dine && !v.dine.with);
+  const busyNow = soloNow || taskNow || v.on_call || (v.dine && !v.dine.with) || v.meal_now;
   const near = so.near;
   const sj = v.side_job;
   const bl = (v.blocked || {}).solo;
@@ -692,6 +693,7 @@ function renderSoloTab() {
     callBar(),
     bagLine,
     v.dine && !v.dine.with ? dineCard(v.dine) : null,
+    mealCard(v.meal_now),
     soloNow,
     taskNow,
     bl && !busyNow ?h('div', { class: 'blocked-note' }, `⏸ ${bl}`) : null,
@@ -1367,6 +1369,8 @@ function renderCommands() {
   if (face) out.push(face);
   const dn = S.view.dine;
   if (dn && dn.with === (t.character || t.id)) out.push(dineCard(dn));
+  const mc = mealCard(S.view.meal_now);
+  if (mc) out.push(mc);
   if (t.visit) out.push(visitCard(t.visit));
   if (t.stay && (t.stay.staying || t.stay.offered || t.stay.can_ask || t.stay.bath_offered)) out.push(stayCard(t.stay));
   if (t.aim) out.push(aimCard(t.aim));
@@ -3805,6 +3809,21 @@ const fmtDur = (sec) => { const m = Math.floor(sec / 60); return m >= 60 ? `${Ma
 const AWAY = { out: ['🚪', '外出中', '帰る'], work: ['💼', '仕事中', '仕事から帰る'], sleep: ['🌙', '就寝中', 'おはよう'],
   left: ['👋', 'そばを離れています', '戻る'] };
 
+// 食事中 (家・相手の家・出先のどこでも同じ 1 つの記録. core/body.py の meal_begin): 食べ終えるまで. 「食事を終える」で切り上げる
+function mealCard(m) {
+  if (!m) return null;
+  const end = async () => {
+    if (S.busy) return;
+    S.busy = true;
+    try { const r = await api('/api/meal', { how: 'end', id: '' }); toast(`🍽 ${r.meal.text}`, 'ok'); } catch (e) { toast(e.message, 'err'); }
+    finally { S.busy = false; await refresh(); }
+  };
+  return h('div', { class: 'solo-now' },
+    h('span', {}, `🍽 食事中（${m.label}・あと${m.remain}分ほど）…`),
+    h('span', { class: 'muted small' }, '食べ終えたら戻ります（話しかけるのは、食べながらできます）'),
+    h('button', { class: 'btn primary small', disabled: S.busy, onclick: end }, '食事を終える'));
+}
+
 function renderAway() {
   const box = $('#away-overlay');
   const p = S.view.presence || {};
@@ -3827,6 +3846,7 @@ function renderAway() {
       return c ? h('div', { class: 'muted' }, `${c.icon} ${c.label}・${wx.icon || ''}${wx.label || ''}${wxTemp(wx)}`) : ''; })(),
     shopCard(p),
     doorCard(p),
+    mealCard(S.view.meal_now),
     freeCard(),
     dineAway(p),
     streetCard() || '',

@@ -1,6 +1,7 @@
 """料理に時間がかかる (S74 = A69) の確認 (一時データ, 画像生成なし).
 - 献立ごとの所要時間: 腕前・作り慣れで短く, 初めてはのびる, 二人ぶんは少しのびる
-- 自炊: 始めると料理中 (食材はそのとき取り出す) → 作る分がたつと出来上がって食べる (食べた時刻は出来上がり) → 食事中 → 自分で戻る
+- 自炊: 始めると料理中 (食材はそのとき取り出す) → 作る分がたつと出来上がって食べる (食べた時刻は出来上がり). 料理の枠はそこで終わり,
+  食べ終えるまでは場所によらない食事中 (core/body.py の meal_begin. tools/test_mealhold.py)
 - やめる: 始めて 5 分未満なら食材は戻る / 途中なら食べず食材は戻らない / 75% 以上なら少し早めに切り上げて食べる
 - 料理中はほかのことを始められない (止める言葉は「料理をやめる」). 休んでいる途中からは始められる (休むは先に終える). 電話しながらはできる
 - 閉じていた間: 料理中に閉じたら, 出来上がり・食べ終えるまで進んでから閉じていた間の過ごし方に. 終わる前に開いたら続く.
@@ -57,6 +58,7 @@ def main():
         def reset():
             if P.rec().get("mode") != "none":
                 P.back()
+            P.rec().pop("meal", None)            # 食事中 (core/body.py の meal_begin) は次の段に持ち越さない
             I.ps()["items"] = {k: 1 for k in KITCHEN}
             b["satiety"] = 30.0
 
@@ -96,13 +98,13 @@ def main():
         n_meals = len(b["meals"])
         assert S.cook_tick(t0 + need * 60 - 5) is None and len(b["meals"]) == n_meals, "まだ出来上がらない"
         r = S.cook_tick(t0 + need * 60 + 5)
-        assert r and "親子丼" in r["text"] and not r.get("ended"), r
+        assert r and "親子丼" in r["text"], r
         assert abs(b["meals"][-1]["t"] - (t0 + need * 60)) < 1 and b["satiety"] > 30, "食べた時刻は出来上がりの時刻"
-        assert S.cooking() and P.view(t0 + need * 60 + 5)["solo"]["label"] == "食事中" and "食事" in app.blocked("solo")
-        eat_end = t0 + (need + sl["eat"]) * 60
-        assert S.cook_tick(eat_end - 5) is None
-        r = S.cook_tick(eat_end + 5)
-        assert r and r.get("ended") and not S.cooking() and P.rec()["mode"] == "none" and app.blocked("solo") is None, r
+        m = B.eating(t0 + need * 60 + 5)
+        assert not S.cooking() and P.rec()["mode"] == "none" and m and abs(m["t"] - (t0 + need * 60)) < 1, (P.rec(), m)
+        assert "食事" in app.blocked("solo"), app.blocked("solo")
+        assert not B.meal_tick(m["until"] - 5)
+        assert B.meal_tick(m["until"] + 5)["ended"] and app.blocked("solo") is None
         assert P.rec()["beat"] >= t0, "心拍の時刻は戻さない"
         print("自炊:", r)
 
@@ -125,6 +127,8 @@ def main():
         res = S.finish(P.back(t0 + sl["need"] * 60 * 0.8))
         assert res["ate"] and "早めに切り上げた" in res["text"] and len(b["meals"]) == n_meals + 2, res
         # 画面の「料理をやめる」(come_back) でも同じ. そばの相手の「おかえり」は重ねない
+        assert B.eating(), "切り上げて食べた: そこから食事中"
+        P.rec().pop("meal", None)
         fill("tkg")
         start("tkg", time.time())
         r = app.come_back()
