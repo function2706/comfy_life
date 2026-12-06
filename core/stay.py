@@ -17,6 +17,10 @@
 - 相手のお風呂 (12/06): 泊まっている間も, 相手はいつもの入浴の時間 (生活の型の bath) にお風呂へ行く (以前は「一緒に過ごしている」に
   置き換わって, 入りに行かなかった). 入りに行くとき一度だけ一言 (相手の家「入ってきますね」/ あなたの家「借りてもいいですか」).
   あなたが入っている最中なら, 上がるまで待つ. 汗をかいて先に入った (clean.want_bath) ときは, その一言で済ませる.
+- 一人で外出 (12/06): 相手の家に泊まっている間は, 声をかけてから一人で出かけられる (散歩・買い物・外出・走る. 家ですることは
+  相手の家ではしない. 家への行き先も選べない). 泊まりは続き, 戻る先は相手の家 (geo.base). 出ている間は離れている (bonds.mode).
+  相手の受け止めは, 招いた相手を残して出かけるとき (留守番. core/home.py) と同じ: 引き止める・「じゃあ帰ったら」・待たせた長さで機嫌.
+  朝 (帰る時刻) までに戻らなければ, そこで泊まりは終わる (相手からメッセージ).
 - 朝, 相手の家でも起こしてよい (泊まっているときだけ. お客のままなら起こさない). 寝床: 相手の家に泊まっている夜, 相手から
   「布団, 敷いておきました」と声をかけてくることがある (働きかけ stay_bed. 応じたら寝る).
 """
@@ -81,6 +85,19 @@ class Stay:
     def staying(self, cid=None):
         w = self.rec(cid)
         return bool(w and w.get("stay"))
+
+    def host_stay(self, w=None):
+        """相手の家に泊まっている with (外に出ている間も). 無ければ None."""
+        w = w if w is not None else self.app.bonds.with_rec()
+        return w if w and w.get("mode") == "visit" and w.get("stay") else None
+
+    def stepped_out(self, w=None, t=None):
+        """相手の家に泊まっていて, いまは一人で外に出ている (戻る先は相手の家. 留守番は core/home.py)."""
+        return bool(self.host_stay(w)) and hasattr(self.app, "presence") and self.app.presence.at(t or time.time()) in ("out", "work")
+
+    def can_step_out(self):
+        """相手の家に泊まっていて, いまその家にいる (一人で外出できる. 家ですることは, 相手の家ではしない)."""
+        return bool(self.host_stay()) and not self.stepped_out()
 
     def guest_day(self, cid):
         """あなたの家に招いていて, 泊まっていかない (いずれ帰る来客)."""

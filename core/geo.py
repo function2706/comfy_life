@@ -1063,7 +1063,7 @@ class Geo:
         if tr:
             return self.midway(now) or tr["to"]
         w = app.bonds.with_rec()
-        if w and w.get("mode") == "visit":
+        if w and w.get("mode") == "visit" and not app.stay.stepped_out(w, now):     # 泊めてもらっている家から一人で出ていれば, その出先
             return "home:" + w["cid"]
         for cid in app.chars:
             if app.bonds.together(cid):
@@ -1078,9 +1078,18 @@ class Geo:
             return p.get("pos") or p.get("place") or places_mod.HOME_ME
         return places_mod.HOME_ME
 
+    def base(self):
+        """戻る先: ふだんはあなたの家. 相手の家に泊めてもらっていて一人で出ているあいだは, その家 (core/stay.py)."""
+        w = self.app.bonds.with_rec()
+        return "home:" + w["cid"] if self.app.stay.host_stay(w) and w.get("left_t") else places_mod.HOME_ME
+
+    def base_label(self, pid=None):
+        pid = pid or self.base()
+        return "家" if pid == places_mod.HOME_ME else self.app.places.label(pid)
+
     def away(self, now=None):
-        """家から離れたところにいる (帰るのに移動がいる)."""
-        return self.where(now) != places_mod.HOME_ME
+        """戻る先 (ふだんは家) から離れたところにいる (戻るのに移動がいる)."""
+        return self.where(now) != self.base()
 
     # ------------------------------------------------------------------ 出かける・着く・帰る
     def depart(self, to, how=None, now=None, then=None, frm=None, direction="go"):
@@ -1151,8 +1160,9 @@ class Geo:
         """出先から家へ向かう (戻るを押した). 着くまで「家へ移動中」."""
         now = now or time.time()
         p = self.rec_p()
+        base = self.base()                       # ふだんは家. 泊めてもらっている家から出ていれば, その家へ戻る
         if p.get("travel") and p["travel"].get("dir") == "home":
-            raise ValueError("家へ向かっている途中です（あと%d分）" % max(1, round((p["travel"]["arr"] - now) / 60)))
+            raise ValueError("%sへ向かっている途中です（あと%d分）" % (self.base_label(p["travel"].get("to")), max(1, round((p["travel"]["arr"] - now) / 60))))
         if INSTANT:
             return None
         frm = self.where(now)
@@ -1161,23 +1171,24 @@ class Geo:
             p["arrived"] = now
         p["left"] = now
         p.setdefault("arrived", p.get("since", now))     # 移動の記録が無い外出 (以前のセーブ): 出かけたときから
-        tr = self.depart(places_mod.HOME_ME, how, now, frm=frm, direction="home")
+        tr = self.depart(base, how, now, frm=frm, direction="home")
         if not tr:                               # 家を出たところで引き返した: すぐ家
             return None
-        return {"traveling": True, "text": "（家へ向かった。%sで%d分ほど）" % (HOW_LABEL[tr["how"]], max(1, round((tr["arr"] - now) / 60))),
+        return {"traveling": True, "text": "（%sへ向かった。%sで%d分ほど）" % (self.base_label(base), HOW_LABEL[tr["how"]], max(1, round((tr["arr"] - now) / 60))),
                 "travel": self.view(now)}
 
     def home_eta(self, t):
-        """t に出先を出たら, 家に着く時刻 (画面を閉じたとき. 揺らぎなし)."""
+        """t に出先を出たら, 戻る先 (ふだんは家) に着く時刻 (画面を閉じたとき. 揺らぎなし)."""
         p = self.rec_p()
         tr = p.get("travel")
         if tr and tr.get("dir") == "home":
             return max(t, tr["arr"])
+        base = self.base()
         frm = (self.midway(t) or tr["to"]) if tr else self.where(t)
-        if frm == places_mod.HOME_ME or INSTANT:
+        if frm == base or INSTANT:
             return t
         try:
-            return t + self.leg(frm, places_mod.HOME_ME, None, t, rand=False)["min"] * 60
+            return t + self.leg(frm, base, None, t, rand=False)["min"] * 60
         except ValueError:
             return t
 
@@ -1193,11 +1204,18 @@ class Geo:
         did = self.finish_doing(tr, tr["arr"])        # 移動中に読んでいた・観ていた
         if did:
             tr["note"] = "。".join(x for x in (tr.get("note"), did) if x)
+        if tr["dir"] == "home" and tr["to"] != places_mod.HOME_ME and tr["to"] != self.base():
+            # 泊めてもらっている家へ戻る途中で, 泊まりが終わった (朝になった・出先で別の人と会った): 家の前に着いただけ
+            p["arrived"] = tr["arr"]
+            app.presence.save()
+            r = app.solo._at_door(tr["to"], tr["arr"])
+            return dict(r, text=r.get("done") or r.get("text"))
         if tr["dir"] == "home":
-            p["pos"] = places_mod.HOME_ME
+            p["pos"] = tr["to"]                  # ふだんは家. 泊めてもらっている家へ戻ったなら, その家
             app.presence.save()
             r = app.come_back(at=tr["arr"], arrived=True)
-            return {"text": "（家に着いた%s）" % ("。" + tr["note"] if tr.get("note") else ""), "act": r}
+            return {"text": "（%sに%s%s）" % (self.base_label(tr["to"]), "着いた" if tr["to"] == places_mod.HOME_ME else "戻った",
+                                           "。" + tr["note"] if tr.get("note") else ""), "act": r}
         p["pos"], p["arrived"] = tr["to"], tr["arr"]
         app.presence.save()
         label = app.places.label(tr["to"])
@@ -1218,7 +1236,7 @@ class Geo:
         if not tr:
             return None
         seg, seg_remain = self.seg_now(tr, now)
-        return {"to": tr["to"], "from": tr["from"], "t0": tr["t0"], "label": self.app.places.label(tr["to"]) if tr["dir"] == "go" else "家",
+        return {"to": tr["to"], "from": tr["from"], "t0": tr["t0"], "label": self.app.places.label(tr["to"]) if tr["dir"] == "go" else self.base_label(tr["to"]),
                 "from_label": self.app.places.label(tr["from"]) if tr["from"] != places_mod.HOME_ME else "家",
                 "how": tr["how"], "how_label": HOW_LABEL.get(tr["how"], ""), "dir": tr["dir"],
                 "remain": max(0, int(tr["arr"] - now)), "arr": tr["arr"], "fare": tr["fare"], "note": tr.get("note", ""),

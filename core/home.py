@@ -50,6 +50,13 @@ LINES = {
     "home.busy_leave": "あ、忙しいなら、{fp}はそろそろ帰りますね。",
     "home.live_out_no": "えー、今から出かけるんですか？ もう少し一緒にいてくださいよ。",
     "home.live_busy_no": "今はやめて、こっちにいてください。……ちょっとだけでいいので。",
+    # 相手の家に泊めてもらっていて, あなたが一人で出かける (相手は自分の家で待つ. core/stay.py)
+    "home.host_out_ok": "いってらっしゃい。鍵は開けておきますね。",
+    "home.host_out_no": "えっ、今から出かけるんですか？ ……せっかく泊まっていくのに。もう少し、ここにいてください。",
+    "home.host_out_leave": "……出かけるなら、今日はもう帰ったほうがいいんじゃないですか。",
+    "home.host_wait_back": "あ、おかえりなさい。",
+    "home.host_wait_back_long": "……おかえりなさい。ずいぶん遅かったですね。",
+    "home.host_wait_gone": "結局、戻ってこなかったんですね。……泊まっていくって言ったのに。",
 }
 SCENE_LABEL = {
     "home.guest_clean": "招いた相手 / 片付いていて好印象", "home.guest_messy_mind": "招いた相手 / 散らかっていて気にする",
@@ -67,6 +74,12 @@ SCENE_LABEL = {
     "home.busy_leave": "招いた相手 / 一人ですることを告げられて、それなら帰ると言う",
     "home.live_out_no": "同居相手 / 出かけると告げられて、引き止める",
     "home.live_busy_no": "同居相手 / 一人ですること（家事・読書・内職など）を告げられて、今はしないでと言う",
+    "home.host_out_ok": "泊めている / 泊まりに来た人が一人で出かけると言い、自分の家で送り出す",
+    "home.host_out_no": "泊めている / 泊まりに来た人が一人で出かけると言い、引き止める",
+    "home.host_out_leave": "泊めている / 泊まりに来た人が一人で出かけると言い、それなら今日は帰ればと言う",
+    "home.host_wait_back": "泊めている / 一人で出かけた人が、少しで自分の家に戻ってきた",
+    "home.host_wait_back_long": "泊めている / 一人で出かけた人が、長く待たせて自分の家に戻ってきた",
+    "home.host_wait_gone": "泊めている / 一人で出かけた人が、朝まで戻ってこなかった（メッセージ）",
 }
 
 
@@ -350,7 +363,7 @@ class Home:
         if not c:
             return None, False
         m = app.bonds.mode(c)
-        if m == "guest":
+        if m == "guest" or (m == "visit" and app.stay.host_stay()):     # 招いている相手 / 泊めてもらっている相手
             return c, False
         if m == "home" and app.bonds.living() == c:
             return c, True
@@ -384,7 +397,8 @@ class Home:
                "text": {"ok": "（%sに声をかけた）" % name,
                         "no": "（%sに「今はしないで」と言われて、やめておいた）" % name if group == "home"
                         else "（%sに引き止められて、出かけるのをやめた）" % name,
-                        "leave": "（%sは帰ることになった）" % name}[ans]}
+                        "leave": "（泊まらずに、%sの家を出ることになった）" % name if not live and app.stay.host_stay()
+                        else "（%sは帰ることになった）" % name}[ans]}
         if live and ans == "ok":
             app.save_state(cid)
             return res
@@ -395,6 +409,8 @@ class Home:
         say = say or ("ちょっと出かけてくるね" if group == "out" else "ちょっとやることがあるから、少しいいかな")
         lead = "（浴室のドア越しに「%s」と声をかけた）" % say if scene.get("activity") == "bath" else "（「%s」と声をかけた）" % say
         key = {("out", False): "home.out_", ("home", False): "home.busy_", ("out", True): "home.live_out_", ("home", True): "home.live_busy_"}[(group, live)] + ans
+        if not live and app.stay.host_stay():
+            key = "home.host_out_" + ans                 # 泊めてもらっている相手の家から出かける (相手は自分の家で待つ)
         res["entry"] = app.note_entry(char, st, now, "_ask_out", "一人のことを告げた", "🚪" if group == "out" else "💬",
                                       "%s「%s」" % (lead, self._line(char, key)), {k: round(v, 1) for k, v in eff.items()})
         if ans == "leave":
@@ -414,7 +430,7 @@ class Home:
         if p.get("untold") != char["id"] or app.presence.at(t) not in ("busy", "out"):
             return 0.0
         w = app.bonds.with_rec()
-        here = (w and w.get("cid") == char["id"] and w.get("mode") == "guest") or             (app.bonds.living() == char["id"] and not app.scene_at(char, st, datetime.fromtimestamp(t))["away"])
+        here = (w and w.get("cid") == char["id"] and (w.get("mode") == "guest" or app.stay.host_stay(w))) or             (app.bonds.living() == char["id"] and not app.scene_at(char, st, datetime.fromtimestamp(t))["away"])
         if not here:
             return 0.0
         k = float(app.traits(char).get("absence", 1.0))
@@ -422,9 +438,10 @@ class Home:
         return self.UNTOLD_LONELY * k * close
 
     def leave_guest(self, now):
-        """招いている相手を家に残して出かけた (別れない). 出た時刻を残す (何度出ても, 最初の時刻のまま)."""
+        """招いている相手を家に残して出かけた / 泊めてもらっている家から一人で出かけた (別れない).
+        出た時刻を残す (何度出ても, 最初の時刻のまま)."""
         w = self.app.bonds.with_rec()
-        if w and w.get("mode") == "guest" and not w.get("left_t"):
+        if w and (w.get("mode") == "guest" or self.app.stay.host_stay(w)) and not w.get("left_t"):
             w["left_t"] = now
             self.app.bonds.save()
 
@@ -441,7 +458,7 @@ class Home:
         何かあれば, その記録 (書かなかったときは True). 何もなければ False."""
         app = self.app
         w = app.bonds.with_rec()
-        if not w or w.get("cid") != cid or w.get("mode") != "guest" or not w.get("left_t"):
+        if not w or w.get("cid") != cid or not (w.get("mode") == "guest" or app.stay.host_stay(w)) or not w.get("left_t"):
             return False
         until = float(w.get("until", 0))                # 泊まりなら朝まで (stay で延びている)
         if app.presence.at(now) not in ("out", "work"):
@@ -467,11 +484,13 @@ class Home:
         if app.scene_at(char, st, dt)["asleep"]:
             return None                                 # 寝ている: 出ていたことを知らない
         mood = self._wait_mood(char, mins, untold)
-        key = "home.wait_back_long" if mood <= -3 else "home.wait_back"
+        host = bool(app.stay.host_stay(w))               # 泊めている側 (相手の家に戻った)
+        key = ("home.host_" if host else "home.") + ("wait_back_long" if mood <= -3 else "wait_back")
         eff = {"mood": mood} if mood else {}
         if mood:
             app.apply_effects(st, eff, now)
-            app.life.add_reason(st, "player", "bad", "家で%d分ほど待たされた%s" % (round(mins), "（黙って出かけていた）" if untold else ""), now,
+            app.life.add_reason(st, "player", "bad", "%s%d分ほど待たされた%s" % ("泊まりに来たのに出かけて、" if host else "家で", round(mins),
+                                                                           "（黙って出かけていた）" if untold else ""), now,
                                 told=key == "home.wait_back_long",
                                 delta=mood, action="_wait")
         app.save_state(cid)
@@ -486,14 +505,17 @@ class Home:
         w = app.bonds.with_rec()
         char = app.chars[cid]
         mins = max(0.0, (t - float(w.get("left_t", t))) / 60.0)
+        host = bool(app.stay.host_stay(w))               # 泊めている側: 朝まで戻ってこなかった (泊まりはここで終わる)
         eff = {"mood": self._wait_mood(char, mins, bool(w.get("left_untold"))) - random.uniform(1, 3), "affection": -random.uniform(0.5, 2)}
         app.apply_effects(st, eff, t)
-        app.life.add_reason(st, "player", "bad", "家で待っていたのに帰ってこなかった", t, told=True, delta=eff["mood"], action="_wait")
+        app.life.add_reason(st, "player", "bad", "泊まっていくと言ったのに、出かけたまま戻ってこなかった" if host
+                            else "家で待っていたのに帰ってこなかった", t, told=True, delta=eff["mood"], action="_wait")
         app.bonds.end(go_home=False)
         app.save_state(cid)
         if quiet:
             return None
-        return app.note_entry(char, st, t, "_wait_gone", "先に帰った", "📱", "📱『%s』" % self._line(char, "home.wait_gone"),
+        return app.note_entry(char, st, t, "_wait_gone", "戻らなかった" if host else "先に帰った", "📱",
+                              "📱『%s』" % self._line(char, "home.host_wait_gone" if host else "home.wait_gone"),
                               {k: round(v, 1) for k, v in eff.items()})
 
     # ------------------------------------------------------------------ 同居相手 (日々の家の様子)

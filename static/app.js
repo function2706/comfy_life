@@ -660,9 +660,9 @@ function renderSoloTab() {
     : k.id === 'read' || k.id === 'movie' ? btn(k.icon, k.label, () => { S.readOpen = S.readOpen === k.id ? null : k.id; renderSoloTab(); },
       k.id === 'read' ? '小説（ジャンルを選ぶ）か、持っている技能の本（その技能の研鑽）を読む' : 'ジャンルを選んで、家で映画を観る（配信）')
     : k.id === 'tv' ? btn(k.icon, k.label, () => soloStart(k.id), `いまは${(v.tv || {}).now || 'テレビ'}${(v.tv || {}).kind ? `（${v.tv.kind}）` : ''}。番組は時間帯で決まる（戻るまで観る）`)
-    : k.id === 'out' ? btn(k.icon, k.label, openMap, '外出のウィンドウ（地図）で、行き先と行き方を選んで出かける。画面を開いているあいだだけ（閉じたら家に帰る）。偶然の出会いはその間に')
+    : k.id === 'out' ? btn(k.icon, k.label, openMap, '外出のウィンドウ（地図）で、行き先と行き方を選んで出かける。画面を開いているあいだだけ（閉じたら家に帰る）。偶然の出会いはその間に', false, '', k.out_ok)
     : OD_CHOICES()[k.id] ? btn(k.icon, k.label, () => { S.placeFor = S.placeFor === k.id ? null : k.id; renderSoloTab(); },
-      '行き先を選んで出かける。画面を開いているあいだだけ（閉じたら家に帰る）。偶然の出会いはその間に')
+      '行き先を選んで出かける。画面を開いているあいだだけ（閉じたら家に帰る）。偶然の出会いはその間に', false, '', k.out_ok)
       : btn(k.icon, k.label, () => soloStart(k.id), '家で、戻るまで'));
   const pres = v.presence || {};
   // 一人でしていること (研鑽など). 内職を一時停止して始めたときも, こちらで終える (終えるまで内職は再開できない)
@@ -3819,7 +3819,7 @@ function renderAway() {
     // 離れる直前の, 相手との最後のやりとり (解散して家へ など): この画面が会話を覆うので, ここに出す
     p.last_words ? h('div', { class: 'away-words' }, h('div', { class: 'muted small' }, `${fmtTime(p.last_words.t)} ${p.last_words.name}と別れぎわ`),
       h('div', {}, p.last_words.text)) : '',
-    p.travel ? h('div', { class: 'muted small' }, p.travel.dir === 'home' ? '家に着くまでは、まだ外です（スマホは使えます）'
+    p.travel ? h('div', { class: 'muted small' }, p.travel.dir === 'home' ? `${p.base_label || '家'}に着くまでは、まだ外です（スマホは使えます）`
       : `着くまでは、${p.travel.label}でのことはできません（スマホは使えます）${p.travel.note ? '。' + p.travel.note : ''}`) : '',
     p.travel ? travelSteps(p.travel) : '',
     p.travel ? travelDoing(p.travel) : '',
@@ -3846,14 +3846,15 @@ function renderAway() {
     // 外出・仕事は画面を開いているあいだだけ (閉じたら家に帰る). 就寝・またね は閉じてかまわない
     ['out', 'work'].includes(p.mode) ? h('p', { class: 'muted small' },
       p.mode === 'work' ? '働いているあいだに、同僚と顔を合わせることがあります。' : '出かけているあいだに、偶然だれかに会うことがあります（会わないことも）。',
-      h('br'), p.travel ? `移動中は画面を閉じても、移動は続きます（着いてから10分以内に開けば、そのまま${p.travel.dir === 'home' ? '家に着いています' : '行き先にいます'}。それより遅ければ、着いてすぐ家へ引き返したことになります）。`
-        : `画面を閉じると、そこで${p.mode === 'work' ? '仕事' : '外出'}を切り上げて家に帰ります。誰かに会えるのは、画面を開いて出かけているあいだだけです${p.mode === 'work' ? '（給料も閉じた時点まで）' : ''}。`,
-      (S.boot.settings.offline || {}).enabled !== false ? h('span', {}, h('br'), '閉じたあとは「オフライン時の過ごし方」どおりに過ごします（勤務時間なら仕事、それ以外は家で静かに）。') : '',
-      h('br'), p.mode === 'work' ? '戻ったときに、働いた時間ぶんのお給料が入ります（上限あり）。' : '「' + a[2] + '」で戻ります。')
+      h('br'), p.travel ? `移動中は画面を閉じても、移動は続きます（着いてから10分以内に開けば、そのまま${p.travel.dir === 'home' ? `${p.base_label || '家'}に着いています` : '行き先にいます'}。それより遅ければ、着いてすぐ${p.base_label || '家'}へ引き返したことになります）。`
+        : `画面を閉じると、そこで${p.mode === 'work' ? '仕事' : '外出'}を切り上げて${p.base_label ? p.base_label + 'に戻ります' : '家に帰ります'}。誰かに会えるのは、画面を開いて出かけているあいだだけです${p.mode === 'work' ? '（給料も閉じた時点まで）' : ''}。`,
+      p.base_label ? h('span', {}, h('br'), `閉じたあとは、${p.base_label}に戻って、朝まで一緒に過ごしたことになります。`)
+        : (S.boot.settings.offline || {}).enabled !== false ? h('span', {}, h('br'), '閉じたあとは「オフライン時の過ごし方」どおりに過ごします（勤務時間なら仕事、それ以外は家で静かに）。') : '',
+      h('br'), p.mode === 'work' ? '戻ったときに、働いた時間ぶんのお給料が入ります（上限あり）。' : '「' + (p.base_label ? p.base_label + 'に戻る' : a[2]) + '」で戻ります。')
       : h('p', { class: 'muted small' }, comp ? `${comp}のそばを離れています。このまま画面を閉じてもかまいません。`
         : '一人で過ごしています。このまま画面を閉じてもかまいません。', h('br'), '「' + a[2] + '」で戻ります。'),
     h('button', { class: 'btn primary', disabled: S.busy || (p.travel && p.travel.dir === 'home'), onclick: comeBack },
-      p.travel && p.travel.dir === 'home' ? '家へ向かっている' : p.travel ? '引き返す' : a[2])));
+      p.travel && p.travel.dir === 'home' ? `${p.base_label || '家'}へ向かっている` : p.travel ? '引き返す' : p.base_label && p.mode === 'out' ? `${p.base_label}に戻る` : a[2])));
 }
 
 // 一人で食べに行く店にいる (S75): 店の前の混み具合と「店に入る」. 入ったら「店で」の欄 (注文・店を出る)

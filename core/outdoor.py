@@ -119,7 +119,8 @@ class Outdoor:
             out["with_outing"] = {"cid": cid, "name": char.get("name", ""), "place": ov.get("place"), "spots": spots,
                                   "moving": bool(trip), "to": trip["to"] if trip and trip["dir"] == "go" else None}
         else:
-            out["out_with"] = self.app.out_with(now)          # 相手の家にいる途中など: 一人では出かけられない
+            # 相手の家にいる途中など: 一人では出かけられない (泊めてもらっているなら, 声をかけて出られる. core/stay.py)
+            out["out_with"] = None if self.app.stay.can_step_out() else self.app.out_with(now)
         out["map"] = self.app.geo.map_view(sorted(set(ch["out"]) | set(places_mod.OUT_PLACES)), now)
         out["net"] = self.app.geo.transit.map_view()          # 路線と駅・停留所 (地図に描く. 押すと時刻表)
         return out
@@ -286,7 +287,9 @@ class Outdoor:
         # 出先・向かう途中で閉じた: 行動パターン・予定で過ごすなら, 家に寄らずにその場所から次の場所へ (なにも無ければ家へ).
         # 向かう途中なら, 着いて, ふだんどおりの長さ (買い物なら店のふだんの長さ, ほかは 45 分ほど) を過ごしてから
         place = tr["to"] if tr and tr.get("dir") == "go" else (None if tr else p.get("pos"))
-        if mode in ("out", "work") and place and not places_mod.is_home(place):
+        # 泊めてもらっている家から一人で出ていた (core/stay.py): 次の予定へは向かわず, 閉じた時刻にその家へ戻ったことにする (下で)
+        host_out = mode == "out" and app.stay.host_stay(w) and w.get("left_t")
+        if mode in ("out", "work") and place and not places_mod.is_home(place) and not host_out:
             if tr:
                 t_out = tr["arr"] + 60 * (app.solo.shop_typical(place) if places_mod.solo_kind(place) == "shopping" else 45)
                 t_out = min(now, t_out)
@@ -324,17 +327,19 @@ class Outdoor:
             if not (tr and tr.get("dir") != "go") and app.geo.home_eta(t_out) > now:
                 # 家に着く前に開いた: まだ帰り道の途中 (着いたら geo.tick で戻る). 以前は開いた時刻に家に着いたことにしていた
                 frm = p.get("pos")
-                trv = app.geo.depart(places_mod.HOME_ME, None, t_out, frm=frm, direction="home")
+                base = app.geo.base()          # ふだんは家. 泊めてもらっている家から出ていたなら, その家へ戻る
+                trv = app.geo.depart(base, None, t_out, frm=frm, direction="home")
                 if trv and trv["arr"] > now:
                     label = app.places.label(frm)
-                    app.solo.note("out", "%sを出て家へ向かった" % label, t_out)
-                    return {"text": "（画面を閉じていたあいだ、%sに%sを出て、いま家へ向かっている。あと%d分ほど）"
-                            % (datetime.fromtimestamp(t_out).strftime("%H:%M"), label, max(1, round((trv["arr"] - now) / 60)))}
+                    app.solo.note("out", "%sを出て%sへ向かった" % (label, app.geo.base_label(base)), t_out)
+                    return {"text": "（画面を閉じていたあいだ、%sに%sを出て、いま%sへ向かっている。あと%d分ほど）"
+                            % (datetime.fromtimestamp(t_out).strftime("%H:%M"), label, app.geo.base_label(base), max(1, round((trv["arr"] - now) / 60)))}
                 if trv:
                     home_at = trv["arr"]
                     p.pop("travel", None)
+            base_label = app.geo.base_label()
             res = app.come_back(at=t_out, quiet=True)
-            msgs.append((res.get("text") or "") + ("。家に着いたのは%s" % datetime.fromtimestamp(home_at).strftime("%H:%M")
+            msgs.append((res.get("text") or "") + ("。%sに着いたのは%s" % (base_label, datetime.fromtimestamp(home_at).strftime("%H:%M"))
                                                    if home_at - t_out >= 300 or t_out != beat else ""))
         w = app.bonds.with_rec()
         if w and w.get("mode") == "guest" and w.get("left_t") and w.get("cid") in app.chars:
@@ -351,6 +356,30 @@ class Outdoor:
                 app.home.wait_gone(cid, st, float(w.get("until", home_at)), quiet=True)
                 msgs.append("%sは待ちきれずに、先に帰っていた" % name)
             app.save_state(cid)
+        elif w and app.stay.host_stay(w) and w.get("left_t") and w.get("cid") in app.chars:
+            # 泊めてもらっている家から一人で出ていた (core/stay.py): 朝より前にその家へ戻れていれば泊まりは続く
+            # (開いた時刻がまだ朝より前ならそのまま. 過ぎていれば, 泊まって朝に別れた). 戻らずに次の予定へ行った / 朝を過ぎたなら, 戻らなかった
+            cid = w["cid"]
+            name = app.chars[cid].get("name", "")
+            st = app.state(cid)
+            until = float(w.get("until", 0))
+            if not start and home_at < until:
+                app.home.wait_back(cid, st, home_at, quiet=True)
+                app.save_state(cid)
+                leave = self._with_leave(w, home_at)            # 相手の家にいたまま閉じたときと同じ: 朝か, その前の予定まで一緒
+                if leave > now:
+                    text = "（画面を閉じていたあいだ、%s）" % "。".join(m for m in msgs if m)
+                    app.solo.note("out", text.strip("（）"), beat)
+                    return {"text": text}
+                app.bonds.end(go_home=False)
+                app.bonds.sync(cid, st, now)
+                app.save_state(cid)
+                start = "home:" + cid
+                lead, home_at = (home_at, "%sの家に戻って泊まった" % name), leave
+            else:
+                app.home.wait_gone(cid, st, until if start else min(until, home_at), quiet=True)
+                msgs.append("%sの家には戻らなかった" % name)
+                app.save_state(cid)
         p["pos"] = places_mod.HOME_ME
         if cook_end:
             home_at = max(home_at, cook_end)           # 料理を終えてから, 閉じていた間の過ごし方に入る

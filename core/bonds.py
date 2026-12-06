@@ -149,6 +149,8 @@ class Bonds:
         if w and w["cid"] == cid:
             if w["mode"] == "guest" and self.app.presence.at(t or time.time()) in ("out", "work"):
                 return None                     # 招いた相手を家に残して出かけている (留守番. core/home.py): 離れている
+            if w["mode"] == "visit" and hasattr(self.app, "stay") and self.app.stay.stepped_out(w, t):
+                return None                     # 泊めてもらっている家から, 一人で出かけている: 離れている
             return w["mode"]
         if w and w["mode"] != "guest":         # 外で会っている・相手の家にいる: 同居相手は家
             return None
@@ -238,7 +240,7 @@ class Bonds:
         vm = getattr(self.app, "visitmark", None)
         if vm and prev.get("mode") == "guest" and not (prev.get("cid") == cid and mode == "guest"):
             vm.close(prev.get("cid"), now, stay=prev.get("stay"))      # 招いていた人と別れずに, ほかの形になった (来客の跡. A68)
-        if prev.get("mode") == "guest" and prev.get("left_t") and prev.get("cid") != cid and prev.get("cid") in self.app.chars:
+        if prev.get("mode") in ("guest", "visit") and prev.get("left_t") and prev.get("cid") != cid and prev.get("cid") in self.app.chars:
             self.app.home.wait_gone(prev["cid"], self.app.state(prev["cid"]), now)     # 留守番の相手を待たせて, 出先で別の人と会った
             prev = {}
         b = prev.get("base") if prev.get("mode") == "meet" and prev.get("cid") == cid else None
@@ -369,7 +371,7 @@ class Bonds:
             # 1.7.0 までのセーブ: 家から二人で出かけたのに「相手の家にいる / 招いている」のままだった. 外で会っているに直す
             self.go_out(cid, now)
             return False
-        if w["mode"] == "guest" and w.get("left_t"):    # 家に残して出かけている (留守番. core/home.py)
+        if w["mode"] in ("guest", "visit") and w.get("left_t"):    # 家に残して / 泊めてもらっている家から出かけている (留守番. core/home.py)
             return bool(self.app.home.wait_check(cid, st, now)) and not self.with_rec()
         if w["mode"] in ("visit", "guest") and now >= w.get("until", 0):
             if self.app.parting._at_home(self.app.chars[cid], st, now) and self.app.aim.door(self.app.chars[cid], st, w, w["mode"], now):

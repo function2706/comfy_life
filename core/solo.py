@@ -92,6 +92,8 @@ PLAIN = {
 # 誰かと出かけている・相手の家にいる途中でもできる (寝る: 泊まっているとき).
 # 「席を外す」(またね) は 11/29 になくした: 泊まっていない相手には解散と同じで, 同居相手には黙って閉じたときの罰を避けるためだけだった
 OUT_WITH_OK = ("sleep",)
+# 相手の家に泊まっている間は, 一人で外へ出られる (戻る先は相手の家. core/stay.py). 家ですることは相手の家ではしない
+STEP_OUT_KINDS = ("out", "jog", "walk", "shopping", "cafe")
 # 始める前のひと言 (core/home.py ask)
 SAY = {"rest": "ちょっと休むね", "chores": "ちょっと家事するね", "practice": "ちょっと勉強するね", "read": "ちょっと本読むね",
        "movie": "ちょっと映画観るね", "tv": "ちょっとテレビ観るね", "out": "ちょっと出かけてくるね", "jog": "ちょっと走ってくるね",
@@ -135,6 +137,8 @@ class Solo:
         """一人のことを始める前に, そばにいる同居相手・家に招いている相手にひと言 (core/home.py ask).
         (告げた結果 or None, 黙って始める相手 or None). tell=False なら声をかけない (その間, 相手の寂しさが募る)."""
         group = "out" if ALL_KINDS.get(kind, {}).get("mode") == "out" or kind in LEGACY else "home"
+        if tell is None:                    # 出先から次の行き先へ移るだけ (solo._move): 声はかけず, 黙って出たことにもしない
+            return None, None
         if not tell:
             return None, self.app.home.tell_target(cid)[0]
         return self.app.home.ask(group, cid, time.time(), say=SAY.get(kind)), None
@@ -147,7 +151,7 @@ class Solo:
         p = app.presence.rec()
         p["untold"] = who
         w = app.bonds.with_rec()
-        if w and w.get("cid") == who and w.get("mode") == "guest" and w.get("left_t"):
+        if w and w.get("cid") == who and w.get("mode") in ("guest", "visit") and w.get("left_t"):
             w["left_untold"] = True
         app.presence.save()
 
@@ -188,8 +192,11 @@ class Solo:
         app = self.app
         frm = frm or app.geo.where()
         why = app.blocked("solo")
-        if why and not (kind in OUT_WITH_OK and why == app.out_with()):
+        step = kind in STEP_OUT_KINDS and app.stay.can_step_out()       # 泊めてもらっている家から, 一人で出る
+        if why and not ((kind in OUT_WITH_OK or step) and why == app.out_with()):
             raise ValueError(why)
+        if step and places_mod.is_home(place or ""):
+            raise ValueError("泊めてもらっている間は、家へは行けません（ほかの行き先なら出かけられます）")
         if app.call_now():                  # 電話の途中: 手が空くこと (家事・休む・歩き / 電車) だけ, ながらでできる (core/phonetalk.py)
             why = app.phonetalk.nagara_why("out" if kind in LEGACY else kind, how)
             if why:
@@ -820,6 +827,8 @@ class Solo:
             raise ValueError("いまは出かけていません")
         if app.stay_home():
             raise ValueError(app.stay_home())
+        if mode == "out" and place != places_mod.HOME_ME and place == app.geo.base():
+            return app.come_back(how=how)      # 泊めてもらっている家を選んだ: 戻る (core/stay.py)
         self._place("out", place)
         frm = app.geo.where(now)
         tr = p.get("travel")
@@ -839,7 +848,7 @@ class Solo:
         else:
             ll = app.presence.back(now)
             res = self.finish(ll) if ll else None
-        r = self.start("out", place=place, how=how, frm=frm)
+        r = self.start("out", place=place, how=how, frm=frm, tell=None)     # もう出ている: 家にいる人に声をかけ直さない
         r["solo"] = res
         if refund and r.get("done"):
             r["done"] = r["done"].rstrip("）") + "。途中でやめた分の%s円は払わずに済んだ）" % format(refund, ",")
@@ -1231,7 +1240,8 @@ class Solo:
         return {"current": dict(cur, **{k: ALL_KINDS.get(cur["kind"], KINDS["out"])[k] for k in ("label", "icon", "doing")}) if cur else None,
                 "near": {"cid": near, "name": self.app.chars[near].get("name", "")} if near else None, "plain": plain,
                 "out_with": self.app.out_with(),
-                "kinds": [{"id": k, "label": v["label"], "icon": v["icon"], "mode": v["mode"]} for k, v in KINDS.items() if k != "cook"],
+                "kinds": [{"id": k, "label": v["label"], "icon": v["icon"], "mode": v["mode"],
+                           "out_ok": k in STEP_OUT_KINDS and self.app.stay.can_step_out()} for k, v in KINDS.items() if k != "cook"],
                 "skills": SKILL_LABEL, "diary_today": any(d["day"] == date.today().isoformat() for d in self.diary_list()),
                 "genres": self.app.topics.genres_view(), "novels": self.app.items.count("novel"),
                 "reading": [(x or {}).get("title") for x in self.app.topics.reading()],

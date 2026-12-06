@@ -138,7 +138,7 @@ class Activity:
         (家に来てもらっている・同居相手と家にいるのは含めない)"""
         now = now or time.time()
         w = self.app.bonds.with_rec()
-        if w and w.get("mode") in ("meet", "visit"):
+        if w and w.get("mode") in ("meet", "visit") and not self.app.stay.stepped_out(w, now):
             return w["cid"]
         return self.outing(now)[0]
 

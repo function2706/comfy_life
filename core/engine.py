@@ -693,6 +693,8 @@ class App:
             return None
         name = self.chars[cid].get("name", "")
         if w and w.get("mode") == "visit" and w.get("cid") == cid:
+            if w.get("stay"):
+                return "%sの家に泊めてもらっています。一人で出かけることはできます（家ですることは、帰ってから）" % name
             return "%sの家に来ている途中です（一人ですることは、帰ってから）" % name
         return "%sと出かけている途中です（一人ですることは、解散してから）" % name
 
@@ -4964,7 +4966,7 @@ class App:
             # 仕事から帰ったときは, 機嫌だけ動かして, 出迎えはいつもの「仕事から帰る」で
             waited, wcid = None, None
             w = self.bonds.with_rec()
-            if not quiet and not onward and w and w.get("mode") == "guest" and w.get("left_t"):
+            if not quiet and not onward and w and w.get("mode") in ("guest", "visit") and w.get("left_t"):
                 wcid = w["cid"]
                 waited = self.home.wait_check(wcid, self.state(wcid), at or time.time(), quiet=ll["mode"] == "work")
             near = None if quiet or onward else self.solo.near(cid)       # 戻った先にいる人 (家にいる同居相手・来ている人)

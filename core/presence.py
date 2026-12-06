@@ -184,6 +184,8 @@ class Presence:
         p = self.rec()
         m = self.at(now)
         out = {"mode": p["mode"], "state": m, "label": MODE_LABEL.get(m, m), "since": p.get("since")}
+        if p["mode"] in ("out", "work") and hasattr(self.app, "geo") and self.app.geo.base() != "home:me":
+            out["base_label"] = self.app.geo.base_label()      # 戻る先が家でない (泊めてもらっている家から出ている. core/stay.py)
         sl = p.get("solo") if p["mode"] in ("busy", "out") else None
         if sl:      # 一人の時間 (休む・家事・研鑽・外出)
             from .solo import ALL_KINDS
