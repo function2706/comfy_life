@@ -2465,7 +2465,7 @@ class App:
             selfie = False
             if not self.bonds.together(cid):
                 # 離れている相手の画像は出さない. ただしメッセージには, テンションしだいで自撮りが添えられる
-                selfie = bool(a.get("selfie")) and not r.get("override") and random.random() < self.bonds.selfie_chance(ctx)
+                selfie = bool(a.get("selfie")) and not r.get("override") and random.random() < self.bonds.selfie_chance(ctx) * self.bonds.selfie_damp(cid, now)
                 gen_ok = selfie
             pa = dict(a, pos=a.get("selfie_pos") or "selfie, holding smartphone, looking at viewer, upper body") if selfie else a
             if pose and not r.get("override"):        # 受けてくれたら, そのポーズ・部位で
@@ -3310,7 +3310,7 @@ class App:
             selfie = key == "selfie_yes" or (
                 key not in ("too_often", "too_often_mild", "late_night", "tease_hurt", "flirt_cold", "apology_confused", "selfie_no", "selfie_pester",
                         "appoint_where_cant", "appoint_where_much", "appoint_her_late")
-                and random.random() < self.bonds.selfie_chance(ctx) * (1.5 if kind == "photo" else 1.0))
+                and random.random() < self.bonds.selfie_chance(ctx) * self.bonds.selfie_damp(cid, now) * (1.5 if kind == "photo" else 1.0))
             self.chat.add(cid, "her", text + ("\n（📷 自撮りが添えられていた）" if selfie else ""), kind=key, t=now, selfie=selfie,
                           re=self.chat.ref(cid, pend.get("kind_t") or pend.get("t"), rq),       # どのメッセージへの返事か (トークで引用)
                           **({"sorry": True} if sorry else {}), **({"stance": extra["stance"]} if extra.get("stance") else {}))

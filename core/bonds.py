@@ -960,3 +960,16 @@ class Bonds:
         f = 0.04 + max(0.0, ctx.get("mood", 50) - 50) / 250.0 + max(0.0, ctx.get("affection", 50) - 40) / 400.0 \
             + max(0.0, ctx.get("heart", 0) - 30) / 500.0 - max(0.0, ctx.get("stress", 0) - 50) / 300.0
         return max(0.0, min(0.35, f * float(self.cfg()["selfie_rate"])))
+
+    SELFIE_REST_H = 6.0                 # 自撮りを送ってから, 次に添えたくなるまでの時間 (この間はだんだん戻る)
+
+    def selfie_damp(self, cid, now):
+        """直前に写真を送っていれば, 次の返事には添えにくい (12/06 ユーザー「毎ターン贈ってくる」).
+        24 時間のうちに送った写真 (返事に添えた・自分から送った・頼まれて送った. トークの記録から数える) の最後からの時間で
+        0 → 1 (SELFIE_REST_H 時間) に戻り, 2 枚目からは 1 枚ごとに半分. 記録から数えるので, いまのセーブにもそのまま効く."""
+        ts = [float(it.get("t", 0)) for it in self.app.chat.load(cid)["items"]
+              if it.get("who") == "her" and (it.get("selfie") or "（📷" in (it.get("text") or ""))]
+        recent = [t for t in ts if 0 <= now - t < 24 * 3600]
+        if not recent:
+            return 1.0
+        return min(1.0, (now - max(recent)) / 3600.0 / self.SELFIE_REST_H) * 0.5 ** (len(recent) - 1)

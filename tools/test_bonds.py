@@ -183,6 +183,21 @@ def main():
         lo = B.selfie_chance({"mood": 30, "affection": 40, "stress": 70})
         hi = B.selfie_chance({"mood": 95, "affection": 90, "heart": 60})
         assert lo < 0.05 < hi <= 0.35, (lo, hi)
+        # 直前に写真を送っていれば, 次の返事には添えにくい (12/06 「毎ターン贈ってくる」): 最後の 1 枚から 6 時間で戻る・2 枚目から半分
+        now = time.time()
+        d0 = app.chat.load("hina")
+        keep = list(d0["items"])
+        assert B.selfie_damp("hina", now) == 1.0
+        app.chat.add("hina", "her", "📱『どう？』" + chr(10) + "（📷 自撮りが添えられていた）", kind="smalltalk", t=now - 60, selfie=True)
+        assert B.selfie_damp("hina", now) < 0.01
+        assert abs(B.selfie_damp("hina", now + 3 * 3600 - 60) - 0.5) < 0.01
+        assert B.selfie_damp("hina", now + 7 * 3600) == 1.0
+        app.chat.add("hina", "her", "📱『見て』" + chr(10) + "（📷 写真が添えられていた）", kind="her_photo", t=now - 10 * 3600)
+        assert abs(B.selfie_damp("hina", now + 7 * 3600) - 0.5) < 0.01          # 24 時間のうちに 2 枚
+        assert B.selfie_damp("hina", now + 15 * 3600) == 1.0                    # 10 時間前の分が 24 時間を過ぎ, 最後の 1 枚からも 6 時間以上
+        d0 = app.chat.load("hina")
+        d0["items"] = keep
+        app.chat.save("hina", d0)
         B.selfie_chance = lambda ctx: 1.0
         out = reply()
         assert len(out) == 1 and out[0]["name"] == "ひな", out
