@@ -3,6 +3,7 @@
 (直後に「約束してくれた」とお礼を言うと「え、何がだ？」と返っていた. 11/08 の報告).
 - 応じて決まった約束: 「約束してくれた」が効く
 - 相手からの誘いなら: 「会おうと言ってくれた」も効く
+- お礼を言ったあとに, 同じ日にまた約束してくれた: 新しい約束へのお礼は効く (まとめて「お礼済み」にしない. 12/06 の報告)
 (一時データ)
 
     python tools/test_appoint_thanks.py
@@ -88,6 +89,25 @@ def main():
         k2, _ = M.thanks_pick(st, time.time() + 60, "invite", app.char(cid))
         assert k1 == "thanks" and k2 == "thanks", (k1, k2)
         print("誘われて別の日時を返した: OK | 約束してくれた → %s / 会おうと言ってくれた → %s" % (k1, k2))
+
+        # ---- 6. 昼の約束にお礼 → 5 時間半後に夜の約束 → 夜の約束にお礼 (12/06 の報告: 「それはもう聞いたわ」)
+        t0 = time.time()
+        st["favors"] = []
+        M.favor(st, "appoint", t0)
+        assert M.thanks_pick(st, t0 + 60, {"type": "favor", "what": "appoint", "t": t0}, app.char(cid))[0] == "thanks"
+        t1 = t0 + 5.5 * 3600
+        M.favor(st, "appoint", t1)
+        assert len(st["favors"]) == 2, st["favors"]
+        k1, _ = M.thanks_pick(st, t1 + 60, {"type": "favor", "what": "appoint", "t": t1}, app.char(cid))
+        assert k1 == "thanks", k1
+        k2, _ = M.thanks_pick(st, t1 + 120, {"type": "favor", "what": "appoint", "t": t1}, app.char(cid))
+        assert k2 == "thanks_again", k2
+        # 昼の約束へのお礼を, 夜の約束のお礼で「済んだ」ことにしない / 逆も
+        st["favors"] = []
+        M.favor(st, "appoint", t0)
+        M.favor(st, "appoint", t0 + 600)                      # お礼の前に続いたものは一つにまとまる
+        assert len(st["favors"]) == 1, st["favors"]
+        print("お礼のあとにまた約束: OK | 新しい約束 → %s / もう一度 → %s" % (k1, k2))
 
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

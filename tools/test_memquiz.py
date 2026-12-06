@@ -91,9 +91,9 @@ def main():
         types = sorted(e["type"] for e in items.values())
         assert types.count("fault") == 1 and "real" in types and "other" in types and "shift" in types, types
         fault = items[tok(items, "fault")]
-        assert fault["label"] == "「おやすみ」と送った", fault
-        assert any(e["label"] == "「からかう」と送った" and e["type"] == "real" for e in items.values())
-        assert any(e["label"] == "「お疲れさま」と送った" and e["type"] == "other" for e in items.values())
+        assert fault["label"] == "おやすみと送った", fault
+        assert any(e["label"] == "からかった" and e["type"] == "real" for e in items.values())
+        assert any(e["label"] == "お疲れさまと送った" and e["type"] == "other" for e in items.values())
         print("直後:", [c["label"] for c in q["choices"]])
         # 開き直すと並びは変わりうるが, 中身は同じ. 札は 1 回きり
         q2, _ = quiz()

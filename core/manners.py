@@ -181,10 +181,12 @@ class Manners:
 
     # ------------------------------------------------------------------ お礼
     def favor(self, st, what, now):
-        """相手が何かしてくれた (お礼の心当たり). 同じことが続けば一つにまとめる (6 時間)."""
+        """相手が何かしてくれた (お礼の心当たり). 同じことが続けば一つにまとめる (6 時間).
+        もうお礼を言ったものにはまとめない (お礼のあとにまたしてくれたのは, 別にお礼を言えること. 12/06 の報告:
+        昼の約束にお礼したあと, 夜の約束がまとめられて「それはもう聞いた」と返っていた)."""
         fs = [f for f in st.get("favors") or [] if now - f["t"] < FAVOR_SPAN * 2]
         last = next((f for f in reversed(fs) if f["what"] == what), None)
-        if last and now - last["t"] < 6 * 3600:
+        if last and not last["thanked"] and now - last["t"] < 6 * 3600:
             last["t"] = now
         else:
             fs.append({"t": now, "what": what, "thanked": 0})
@@ -214,6 +216,8 @@ class Manners:
                            type=typ, favors=[f["what"] for f in st.get("favors") or []])
         if not fs:
             return "thanks_what", {}
+        if pick.get("t") is not None:       # 選んだのが いつのことか分かれば, そのことだけ (同じ種類の別の時のことは別のお礼)
+            fs = [f for f in fs if abs(f["t"] - pick["t"]) < 1] or fs
         fresh = [f for f in fs if not f["thanked"] and now - f["t"] < FAVOR_SPAN]
         for f in fs:
             f["thanked"] += 1

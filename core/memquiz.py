@@ -84,8 +84,11 @@ def body(app, ev):
     if s == "msg":
         if ev["kind"] == "call":
             return "電話をかけた" if n == 1 else "%d回続けて電話をかけた" % n
-        w = KINDS.get(ev["kind"], (ev["kind"],))[0]
-        return "「%s」と送った" % w if n == 1 else "「%s」を%d回続けて送った" % (w, n)
+        k = KINDS.get(ev["kind"])
+        if k:       # あなたの発言の要約 (「（おやすみと送った）」). ボタン名は意図の形 (「おやすみを言う」) なので文にしない
+            said = k[2].strip("（）")
+            return said if n == 1 else "%s（%d回続けて）" % (said, n)
+        return "「%s」と送った" % ev["kind"] if n == 1 else "「%s」を%d回続けて送った" % (ev["kind"], n)
     if s == "cmd":
         w = ("%sで" % ev["where"]) if ev.get("where") else ""
         return "%s「%s」をした" % (w, ev["name"]) if n == 1 else "%s「%s」を%d回した" % (w, ev["name"], n)
