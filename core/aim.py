@@ -279,7 +279,9 @@ class Aim:
             a = r.setdefault("aim", {})
             until = float(r["until"])
             pun = float(app.traits(char).get("punctual", 0.75))
-            if now - float(a.get("asked_t", 0)) < ASK_AGAIN and a.get("said"):
+            # 「さっき言った通り」は, 答えた時刻がいまも同じときだけ (泊まると決まった・延びた・揺れたあとに, 前の時刻を返さない.
+            # 12/06 の報告. 以前の版で残った記録にも, この比べ方でそのまま効く)
+            if now - float(a.get("asked_t", 0)) < ASK_AGAIN and a.get("said") and abs(float(a.get("told") or 0) - until) < 60:
                 key, t = "aim.again", a["said"]
             else:
                 style = FIXED_STYLE

@@ -345,6 +345,17 @@ def main():
             say = "明日の" + AM.clock(AM.round_to(w["until"], 900 if pun >= 0.85 else 1800))
             assert say in r and r != before, (mode, before, r)
             print("泊まりが決まったあと聞き直す (%s): OK | 前「%s」→ 後「%s」" % (mode, before, r))
+        # 以前の版で残った記録 (泊まる前の答えが残ったまま, 10 分前にも聞いた): 前の時刻を返さない (12/06 の実機)
+        w = B.with_rec()
+        w["aim"] = {"said": "9時半", "told": time.time() + 3600, "asked_t": time.time() - 600}
+        B.save()
+        AM.FIXED_STYLE = "exact"
+        r = entry_text(app.aim.ask(cid))
+        AM.FIXED_STYLE = None
+        assert "明日の" in r and "9時半" not in r, r
+        r2 = entry_text(app.aim.ask(cid))                     # 答え直した時刻のままなら「さっき言った通り」
+        assert r2 == app.aim.line(char, app.aim.key(w, "stay", "aim.again"), w["aim"]["said"]), r2
+        print("以前の版で残った記録: OK | 「%s」→「%s」" % (r, r2))
         print("お泊りの朝: OK | 6 時起き → %s・10 時起き → %s・8 時に出かける → %s" % tuple(
             datetime.fromtimestamp(x).strftime("%H:%M") for x in (late[0], late[1], m)))
 

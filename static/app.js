@@ -5595,7 +5595,10 @@ function bugReportBox() {
     try { await navigator.clipboard.writeText(B.res.block); toast('コピーしました。そのまま貼ってください', 'ok'); }
     catch (e) {         // クリップボードが使えない: 選んでおく (Ctrl+C)
       const ta = h('textarea', { style: 'position:fixed;left:-9999px' }, B.res.block); document.body.append(ta); ta.select();
-      try { document.execCommand('copy'); toast('コピーしました', 'ok'); } catch (e2) { toast('コピーできませんでした。ファイルに保存してください', 'err'); }
+      // execCommand は失敗しても例外を出さず false を返す (以前は false でも「コピーしました」と出て, 古いクリップボードが貼られた)
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch (e2) { ok = false; }
+      toast(ok ? 'コピーしました' : 'コピーできませんでした。ファイルに保存してください', ok ? 'ok' : 'err');
       ta.remove();
     }
   };
@@ -5621,7 +5624,8 @@ function bugReportBox() {
         } catch (e) { toast(e.message, 'err'); }
       } }, '書き出す')),
     B.res ? h('div', { class: 'row', style: 'gap:6px;align-items:center;margin-top:6px' },
-      h('span', { class: 'small' }, `書き出しました（${B.res.lines.toLocaleString()} 行分・貼る文字数 ${B.res.block.length.toLocaleString()}）`),
+      h('span', { class: 'small' }, `書き出しました（${B.res.at || ''}・${B.res.lines.toLocaleString()} 行分・貼る文字数 ${B.res.block.length.toLocaleString()}）`,
+        B.res.crc ? h('span', { class: 'muted' }, ` 先頭の行の crc=${B.res.crc}（貼ったものと同じか見比べられます）`) : ''),
       h('button', { class: 'btn small', onclick: copy }, '📋 コピー'),
       h('button', { class: 'btn small', onclick: save }, '💾 ファイルに保存')) : '');
 }

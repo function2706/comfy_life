@@ -94,6 +94,11 @@ def main():
         blk = r["block"]
         assert blk.startswith("-----BEGIN KURASHI-DUMP v1") and blk.rstrip().endswith("-----END KURASHI-DUMP-----")
         assert "params" not in blk and "mood" not in blk and max(len(x) for x in blk.splitlines()[1:-1]) <= 76
+        # 見分ける印 (画面に出す crc・時刻) と, 書き出したことの記録 (12/06: 古い書き出しが貼られた)
+        assert r["crc"] and ("crc=%s-" % r["crc"]) in blk.splitlines()[0] and r["at"], (r.get("crc"), blk.splitlines()[0])
+        assert any(x.get("c") == "debug" and (x.get("v") or {}).get("crc") == r["crc"] for x in app.trace.read()), "書き出しが記録に無い"
+        r2 = app.debugdump.dump(hours=48, cid=cid, now=now + 60)
+        assert r2["crc"] != r["crc"], "続けて書き出しても同じブロック"     # 前の書き出しの記録が入るので, 中身が変わる
         back, probs = decode_block("こんにちは、これです\n" + blk + "\nよろしく")
         assert back == text and not probs, probs
         cut = "\n".join(blk.splitlines()[:len(blk.splitlines()) // 2])

@@ -157,8 +157,16 @@ class DebugDump:
 
     def dump(self, hours=24, day=None, cid=None, brief=False, now=None):
         text = self.build(hours, day, cid, brief, now)
-        return {"block": encode_block(text), "lines": text.count("\n") + 1, "chars": len(text),
-                "name": "kurashi_debug_%s.txt" % datetime.fromtimestamp(now or time.time()).strftime("%Y%m%d_%H%M")}
+        block = encode_block(text)
+        head = block.split("\n", 1)[0]
+        crc = head.rsplit("crc=", 1)[-1].strip("-") if "crc=" in head else ""
+        t = now or time.time()
+        # 書き出したことを判断の記録に残す (貼られたものが, いつの書き出しか・押されたかを後で確かめられるように. 12/06 の報告:
+        # 古い書き出しが貼られた). 書き出しの中身には入らない (この行を作るのは書き出しのあと)
+        self.app.trace.add("debug", "不具合の書き出し", cid, t, hours=hours, day=day, brief=bool(brief), crc=crc, chars=len(block))
+        return {"block": block, "lines": text.count("\n") + 1, "chars": len(text), "crc": crc,
+                "at": datetime.fromtimestamp(t).strftime("%H:%M:%S"),
+                "name": "kurashi_debug_%s.txt" % datetime.fromtimestamp(t).strftime("%Y%m%d_%H%M")}
 
     # ------------------------------------------------------------------ 要点
     def _me(self, now):
