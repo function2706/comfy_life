@@ -5270,6 +5270,24 @@
   ],
   "more.host.no": [
    "……ごめん。……今日は、そろそろ"
+  ],
+  "home.host_out_ok": [
+   "……いってらっしゃい。早めに"
+  ],
+  "home.host_out_no": [
+   "……やだ。泊まるなら、ここにいて"
+  ],
+  "home.host_out_leave": [
+   "……出かけるなら、帰ったら"
+  ],
+  "home.host_wait_back": [
+   "……おかえり"
+  ],
+  "home.host_wait_back_long": [
+   "……遅かった"
+  ],
+  "home.host_wait_gone": [
+   "……戻ってこなかった"
   ]
  }
 }

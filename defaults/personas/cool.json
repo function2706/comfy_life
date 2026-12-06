@@ -5259,6 +5259,24 @@
   ],
   "more.host.no": [
    "今日はそろそろね"
+  ],
+  "home.host_out_ok": [
+   "いってらっしゃい。鍵は開けとく"
+  ],
+  "home.host_out_no": [
+   "……今？ 泊まるんでしょ。あとでいい"
+  ],
+  "home.host_out_leave": [
+   "出かけるなら、今日は帰れば"
+  ],
+  "home.host_wait_back": [
+   "おかえり"
+  ],
+  "home.host_wait_back_long": [
+   "……遅い。待ってた"
+  ],
+  "home.host_wait_gone": [
+   "戻ってこなかった。泊まるって言ってたのに"
   ]
  }
 }
