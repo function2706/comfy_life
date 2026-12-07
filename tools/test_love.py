@@ -200,21 +200,43 @@ def main():
         assert love.score(char, st, now, rand=False) == s0 + L.HELD_BONUS
         print("相手からの告白: OK | 言い出しやすさ %s" % ws)
 
-        # ---- 7. 相手からの一緒に住もう: 付き合ってからの日数では区切らない (値しだい). 受けると越してくる予定
+        # ---- 7. 相手からの一緒に住もう: 一律の日数で区切らず, 付き合いの短さは恋心の線に連続で足す (性格で速さが違う).
+        #         非現実に短くも長くもならない: どの性格でも恋心 100 で 3 週間より前は無く, 恋心 70 なら 2 か月〜1 年半の間. 受けると越してくる予定
         love.rec(st).clear()
         love.begin(cid, now - DAY, "test")
         st["params"].update(affection=85, trust=70)
         app.regard.rec(char, st)["v"] = 70
-        love.rec(st)["r"] = 50.0
-        assert not love.live_want(char, st, now)          # 恋心が線に届かない
+        love.rec(st)["r"] = 100.0
+        assert not love.live_want(char, st, now)          # 付き合って 1 日: 恋心がいっぱいでも言わない
+        def first_day(r):
+            for d in range(0, 2000):
+                ps["bonds"][cid]["lover"] = now - d * DAY
+                if love.live_line(char, st, now) <= r:
+                    return d
+        spans = {}
+        tr0, fa0 = app.traits, app.attach.factor
+        try:
+            for cau in (-12, -6, 0, 4, 8):
+                for dep in (-0.8, 0.0, 0.8):
+                    app.traits = lambda c, _c=cau: dict(tr0(c), caution=_c)
+                    app.attach.factor = lambda c, s, k, _d=dep: _d if k == "dependence" else fa0(c, s, k)
+                    spans[(cau, dep)] = (first_day(100), first_day(70), first_day(60))
+        finally:
+            app.traits, app.attach.factor = tr0, fa0
+        assert min(s[0] for s in spans.values()) >= 21, spans
+        assert all(60 <= s[1] <= 550 for s in spans.values()), spans
+        assert max(s[2] for s in spans.values()) <= 1000, spans
+        assert spans[(8, 0.8)][1] < spans[(-12, -0.8)][1], spans      # 大胆で依存度の高い人ほど早い
+        ps["bonds"][cid]["lover"] = now - 400 * DAY
         love.rec(st)["r"] = 70.0
-        assert love.live_want(char, st, now)              # 付き合って 1 日でも, 値がそろえば言い出しうる
+        assert love.live_want(char, st, now)
         st.pop("approach", None)
         app.presence.fire(char, st, now, app.context(char, st, datetime.now()), force="love_live")
         app.presence.answer(char, st, "accept", now)
         assert (st.get("home") or {}).get("plan", {}).get("to") == "me", st.get("home")
         st["home"]["plan"] = None
-        print("一緒に住もう: OK")
+        print("一緒に住もう: OK | 言い出せる日 (恋心 100 / 70 / 60) 最も速い %s・最も遅い %s"
+              % (spans[(8, 0.8)], spans[(-12, -0.8)]))
 
         # ---- 8. 別れ話 (同居なら出ていく予定. 段階は家に行ける仲までしか下げない: 離れていくかは値で. A84)
         app.bonds.end(go_home=False) if app.bonds.with_rec() else None

@@ -64,7 +64,12 @@ JEAL_K, JEAL_SPAN = 16.0, 10 * DAY  # 嫉妬に気づいた新しさ (10 日で 
 LONE_K = 0.25                       # 離れているときの寂しさ (30 を超えた分) × (1 + 0.5 依存度) × この点
 WOBBLE = 4.0                        # 日ごとの揺らぎ (± この点. キャラと日で決まる. 共有の乱数は使わない)
 WANT_R = 50.0                       # 相手から告白したくなる恋心の線
-LIVE_R = 55.0                       # 一緒に住みたくなる恋心の線
+LIVE_R = 55.0                       # 一緒に住みたくなる恋心の線 (付き合いが十分に長いとき)
+# 付き合いの短さ (A82 の見直し. 12/07): 線に LIVE_K × e^(−d/τ) を足す. d = 付き合ってからの日数 + 付き合う前に知っていた日数 × LIVE_KNOWN.
+# τ (日) は性格から連続値で: 大胆 (caution +) ・依存度が高いほど短い. 一律の日数で区切らない (メタの線にしない).
+# 目安 (τ 120 日 = caution 0・依存度ふつう): 恋心 70 → 6 か月, 80 → 4 か月, 60 → 11 か月. 性格の端どうしで, 恋心 70 は 3 か月〜1 年 4 か月,
+# 恋心 100 でもいちばん速い人で 3 週間あまり (tools/test_love.py の 7)
+LIVE_K, LIVE_TAU, LIVE_KNOWN = 70.0, 120.0, 0.25
 COLD_R = 28.0                       # 付き合っていて恋心がこれより低い日は冷えた日
 CRUSH_R = 40.0                      # 付き合っていなくて恋心がこれ以上 = 片思い寄り (circle.crush)
 GLOW_HEART, GLOW_SHY = 0.10, 0.06   # そばにいるとき, ドキドキ・照れの落ち着く先に 恋心 × これ を足す (表情ににじむ)
@@ -334,13 +339,27 @@ class Love:
     def live_want(self, char, st, now):
         cid = char["id"]
         p = st["params"]
-        # 付き合ってからの日数では区切らない (メタの線にしない). 恋心・好感度・信頼・見立ての育ちと, 言い出しやすさ (性格) で時期が決まる
         if self.app.bonds.stage(cid) != "visit":
             return False
         if now - float(self.rec(st).get("you_no_live") or 0) < YOU_NO_SPAN:
             return False
-        return self.r(char, st) >= LIVE_R and p.get("affection", 0) >= 70 and p.get("trust", 0) >= 60 \
-            and self.app.regard.get(char, st) >= 55
+        return self.r(char, st) >= self.live_line(char, st, now) and p.get("affection", 0) >= 70 \
+            and p.get("trust", 0) >= 60 and self.app.regard.get(char, st) >= 55
+
+    def live_tau(self, char, st):
+        """付き合いの短さが薄れていく速さ (日). 大胆な性格 (caution +)・依存度が高いほど短い (おおよそ 50〜330 日)."""
+        cau = float(self.app.traits(char).get("caution", 0))
+        dep = self.app.attach.factor(char, st, "dependence")
+        return LIVE_TAU * math.exp(-cau / 15.0) * (1 - 0.25 * dep)
+
+    def live_line(self, char, st, now):
+        """一緒に住みたくなる恋心の線: 付き合いが短いほど高い (始めは 100 を超え, 長くなると LIVE_R へ寄る)."""
+        cid = char["id"]
+        t0 = self.since(cid) or now
+        hist = ((self.ps()["bonds"].get(cid)) or {}).get("hist") or {}
+        known = max(0.0, t0 - float(hist.get("contact") or t0))
+        d = (max(0.0, now - t0) + LIVE_KNOWN * known) / DAY
+        return LIVE_R + LIVE_K * math.exp(-d / self.live_tau(char, st))
 
     def ask_w(self, char, st):
         """言い出しやすさ (働きかけの重みの倍率. 0.15〜2.5): 性格の approach・caution・依存度・見立ての確かさ."""
