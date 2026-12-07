@@ -4028,27 +4028,14 @@ class App:
     # ------------------------------------------------------------------ generation
     PART_KEYS = ("src", "pos", "neg", "key", "pose", "items")
 
-    def snapshot(self, cid=None, pos=None, neg=None, seed=None, entry_id=None, parts=None, src_id=None):
-        """手動生成. entry_id 指定ならその記録で再生成, 無ければ現在の様子を新規記録.
-        src_id (🧩 の「新しい記録として生成」): その記録の人・場面のまま新しい記録に (離れている相手の写メなどでも描ける).
-        parts (🧩 で直した層): 記録の層も書き換える (開き直したとき, 描いた文の層が出るように)."""
+    def snapshot(self, cid=None, pos=None, neg=None, seed=None, entry_id=None, parts=None):
+        """手動生成. entry_id 指定ならその記録で描き直して置き換える (離れている相手の写メでも. 前の絵は記録に残る),
+        無ければ現在の様子を新規記録. parts (🧩 で直した層): 記録の層も書き換える (開き直したとき, 描いた文の層が出るように)."""
         with self.lock:
-            src = None
-            if src_id:
-                cid, src = self.log_entry(src_id, cid)
-                if not src:
-                    raise KeyError("記録が見つかりません")
             if entry_id:
                 cid, e = self.log_entry(entry_id, cid)
                 if not e:
                     raise KeyError("記録が見つかりません")
-            elif src:
-                now = time.time()
-                e = {k: copy.deepcopy(src.get(k)) for k in ("action", "action_name", "icon", "scene", "location", "phase", "pos", "neg", "parts")}
-                e.update(id=uuid.uuid4().hex[:12], t=now, text="", deltas={}, images=[], image=None, seed=None)
-                if src.get("apart"):
-                    e["apart"] = True
-                self.log(cid).append(e)
             else:
                 cid = self.target(cid)
                 if not cid:
@@ -5549,7 +5536,7 @@ class App:
             if not e:
                 raise KeyError("記録が見つかりません")
             return {"entry": e["id"], "cid": cid, "pos": e.get("pos", ""), "neg": e.get("neg", ""),
-                    "parts": promptedit_mod.blocks(self, e.get("parts") or [], cid, e.get("action"))}
+                    "parts": promptedit_mod.blocks(self, e.get("parts") or [], cid, e.get("action"), e.get("t"))}
 
     def save_prompt_blocks(self, cid, items):
         return promptedit_mod.save(self, cid, items)

@@ -2209,6 +2209,11 @@ async function pollJobsOnce() {
           && !S.view.log.some((x) => x.id !== le.id && x.t > le.t && x.t <= c.t && onStage(x) && (x.image || x.job));
         if (le && onStage(le) && (!S.current || S.current.t <= le.t || follows(S.current))) setImage(j.image);
       }
+      // 同じ記録の絵を描き直した: 開いている拡大表示とトークの写メも新しい絵に (12/07「メッセージ上の画像置き換わってない」)
+      if (S.lb && S.lb.e.id === j.entry && $('#lightbox').open) {
+        openLightbox(S.lb.e, { path: j.image, seed: j.seed, pos: j.pos, neg: j.neg, t: Date.now() / 1000 }, S.lb.opt);
+      }
+      if (S.chatDlg && S.chatDlg.open && j.entry) drawChat(true);
       refresh();
     } else if (['error', 'unknown', 'cancelled'].includes(j.status)) {
       S.jobs.delete(jid);
@@ -2792,9 +2797,17 @@ async function drawChat(auto) {
     void lastMine;
   }
   dlg.classList.toggle('thread-open', !!th || !!(S.calOn && S.cal));
-  const pdEl = S.pdInChat && $('#prompt-drawer');       // 🧩 をスマホの上に出している間は, 描き直しても残す (外す前に掴む)
-  dlg.replaceChildren(h('div', { class: 'chat-wrap' }, listEl, threadEl));
-  if (pdEl) dlg.append(pdEl);
+  // 🧩 をスマホの上に出している間は, 描き直しても残す. 一度外して付け直すとブラウザがスクロール位置を 0 に戻すので,
+  // 引き出しは外さずに, それ以外だけを入れ替える (12/07「まだスクロール戻る」: トークの描き直しのたびに引き出しが先頭へ戻っていた)
+  const pdEl = S.pdInChat && $('#prompt-drawer');
+  const wrap = h('div', { class: 'chat-wrap' }, listEl, threadEl);
+  if (pdEl && pdEl.parentNode === dlg) {
+    [...dlg.childNodes].forEach((n) => { if (n !== pdEl) n.remove(); });
+    dlg.insertBefore(wrap, pdEl);
+  } else {
+    dlg.replaceChildren(wrap);
+    if (pdEl) dlg.append(pdEl);
+  }
   // 開いたとき・新しく届いた/送ったときは一番下へ (読み返している途中で何も増えていなければ, その位置のまま)
   const lastT = th && th.items.length ? th.items[th.items.length - 1].t : 0;
   const fresh = th && (S.chatSeen || {})[th.id] !== lastT;
@@ -5048,7 +5061,6 @@ async function fillPromptDrawer(e, opt) {
   $('#pd-seed-same').hidden = sameSeed == null;
   $('#pd-seed-same').textContent = `元の画像の Seed（${sameSeed}）`;
   $('#pd-seed-same').onclick = () => { $('#pd-seed').value = sameSeed; };
-  $('#pd-regen').disabled = !e;
   let r = { pos: e ? e.pos : '', neg: e ? e.neg : '', parts: e ? e.parts : [], cid: null };
   if (e && e.id) { try { r = await api('/api/prompt/blocks?entry=' + encodeURIComponent(e.id)); } catch (err) { toast(err.message, 'err'); } }
   // 同じ記録でも描き直しで画像ごとにプロンプトが違うことがある: 合成後はその画像のものを元にする (層の差分はそこへ当てる)
@@ -5180,7 +5192,9 @@ function trialProgress(j) {
     $('#pd-trial-st').textContent = '🧪 試し描き: ' + (j.status === 'cancelled' ? '取り消しました' : '失敗 ' + (j.error || ''));
   } else $('#pd-trial-st').textContent = '🧪 試し描き: ' + jobText(j);
 }
-async function genFromDrawer(useEntry) {
+// 生成は 1 つ (12/07 ユーザー「片方で良くない？つまり既存の表示を置き換えよね？」): 記録から開いていれば, その記録の絵を描き直して置き換える
+// (舞台・トークの写メ・拡大表示も). 「今の状態から組み立て」なら新しい記録 (そばにいる人の今の様子)
+async function genFromDrawer() {
   const seed = $('#pd-seed').value;
   // 保存できる層を直したまま描くと, この 1 枚にしか効かず次の絵で元に戻る: 先に保存するかを聞く
   const keep = dirtyParts().filter((p) => p.ref);
@@ -5189,13 +5203,12 @@ async function genFromDrawer(useEntry) {
   try {
     const src = S.pdEntry && S.pdEntry.id;
     const r = await api('/api/generate', {
-      entry: useEntry && src ? src : null,
-      from: !useEntry && src ? src : null,           // 開いている記録の人・場面のまま新しい記録に (離れている相手の写メでも)
+      entry: src || null,
       pos: $('#pd-pos').value, neg: $('#pd-neg').value, seed: seed === '' ? null : Number(seed),
       parts: ((S.pd || {}).parts || []).map((p) => ({ src: p.src, pos: p.pos, neg: p.neg, key: p.key, pose: p.pose, items: p.items })),
     });
     trackJob(r.job);
-    if (!useEntry) { showEntry(r.entry, false); }
+    if (!src) { showEntry(r.entry, false); }
     await refresh();
   } catch (e) { toast(e.message, 'err'); }
 }
@@ -5313,6 +5326,7 @@ async function drawGallery() {
 }
 
 function openLightbox(e, im, opt) {
+  S.lb = { e, opt };
   const fromChat = !!(opt && opt.chat);         // トークの自撮りから: 舞台に出すとスマホの画面に隠れるので, 出さない
   $('#lb-stage').hidden = fromChat;
   $('#lb-prompt-edit').hidden = !e.id;     // どの画像にも出す (トークの自撮りは, スマホを閉じてから開く)
@@ -7605,8 +7619,7 @@ function bind() {
     $('#pd-pos').value = S.pd.basePos; $('#pd-neg').value = S.pd.baseNeg;
   });
   $('#pd-trial').addEventListener('click', trialFromDrawer);
-  $('#pd-regen').addEventListener('click', () => genFromDrawer(true));
-  $('#pd-new').addEventListener('click', () => genFromDrawer(false));
+  $('#pd-regen').addEventListener('click', () => genFromDrawer());
   $('#btn-regen').addEventListener('click', async () => {
     if (!S.current || !S.current.pos) return toast('再生成できる記録がありません');
     try { const r = await api('/api/generate', { entry: S.current.id }); trackJob(r.job); } catch (e) { toast(e.message, 'err'); }

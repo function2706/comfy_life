@@ -182,11 +182,20 @@ def main():
         got = app.find_entry(cid, e_p["id"])
         assert got["pos"] == "posX" and next(p for p in got["parts"] if p["src"] == "行動: 写メ")["pos"] == "selfie, looking at viewer, smile", got["parts"]
         assert all(set(p) <= set(app.PART_KEYS) for p in got["parts"]), got["parts"]
-        # 新しい記録として生成: 離れている相手の写メからでも (そばにいなくても) 描ける. 人・場面は元の記録のまま
+        # 描き終えたら, その記録の絵が置き換わり, トークの写メ (同じ時刻の返事に付く絵) も新しい絵になる. 記録は増えない
         n0 = len(app.log(cid))
-        r = app.snapshot(None, "posY", "negY", None, None, parts, e_p["id"])
-        assert len(app.log(cid)) == n0 + 1 and r["entry"]["action"] == "_photo" and r["entry"]["apart"] and r["entry"]["pos"] == "posY", r["entry"]
-        print("写メ: 写メ・ポーズ・ポーズなしの層を書き戻せる・別のポーズにも効く・生成し直しで層も残る・離れていても新しい記録: OK")
+        app.chat.add(cid, "her", "見て\n（📷 写真が添えられていた）", kind="her_photo", t=got["t"], selfie=True, entry=got["id"])
+        got["selfie"] = True
+        rel = "%s/new.png" % cid
+
+        def put(e2):
+            e2["image"] = rel
+            e2.setdefault("images", []).append({"path": rel, "seed": 7, "pos": "posX", "neg": "negX", "t": time.time()})
+        app._job_entry({"cid": cid, "entry": got["id"]}, put)
+        th = app.chat.thread(cid)
+        ph = next(it["photo"] for it in th["items"] if it.get("photo") and it["photo"]["entry"]["id"] == got["id"])
+        assert ph["im"]["path"] == rel and len(app.log(cid)) == n0, ph
+        print("写メ: 写メ・ポーズ・ポーズなしの層を書き戻せる・別のポーズにも効く・この内容で生成で層も残り絵が置き換わる（トークの写メも）: OK")
 
         # 以前の記録 (組み込みの文がコードにあったころ. 層に base): いまの定義か既定の文と同じなら, そのキーへ
         old_part = {"src": "行動: 話している", "pos": "smile, talking, looking at viewer", "neg": "", "base": {"pos": "smile, talking, looking at viewer", "neg": ""}}
@@ -202,6 +211,14 @@ def main():
         old_pose = [{"src": "行動: 写メ", "pos": "selfie, holding smartphone, looking at viewer, " + other["pos"], "neg": other["neg"]}]
         sp = promptedit.blocks(app, old_pose, cid, "_photo")
         assert [(x["ref"] or {}).get("id") for x in sp] == ["photo", other["id"]], sp
+        # 以前の記録で, 出かけていた場面 (大学など) に誤って付いた「足元（家の中）」は外して出す. 家にいた時刻なら残す (12/07)
+        feet = [{"src": "場面: 大学で講義中", "pos": "classroom", "neg": ""}, {"src": "足元（家の中）", "pos": "barefoot", "neg": "shoes"}]
+        sched = app.scheduled_scene
+        for away, want in ((True, ""), (False, "barefoot")):
+            app.scheduled_scene = lambda c, d, _a=away: dict(sched(c, d), away=_a, outing=False)    # noqa: E731
+            fb = promptedit.blocks(app, feet, cid, "_photo", time.time())[1]
+            assert fb["pos"] == want and (fb.get("rec") or {}).get("pos", "barefoot") == "barefoot", (away, fb)
+        app.scheduled_scene = sched
         print("以前の記録: 文の合うキーへ・写メ (層が分かれていない) は試しだけ: OK")
 
         # 以前の上書きの表 (settings の act_prompts. 12/07 の実機と同じ形) を一度だけ移す

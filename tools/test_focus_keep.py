@@ -9,6 +9,7 @@
   持ち物のタブ・トークの約束の欄 (出ている欄はすべて)
 - 設定の「表示」の知らせの音の欄 (A33)
 - 設定の検索バー・組み込みの絵のプロンプトの絞り込みと文の欄・長い一覧と検索結果のスクロール位置・節で保存しても位置が残る (12/07)
+- トークの自撮りから開いた 🧩 の引き出しが, トークの描き直しで先頭へ戻らない (12/07)
 - 家の様子の音楽・香りのプルダウン (S61)
 - 誰かと → ゲームの「罰ゲーム・勝負の形を選んで遊ぶ」の欄 (A12. 家に来てもらっている形にして. 脱ぐ段階の名前・タグの欄も. S29)
 - 誰かと → お願いの服の棚の名前で探す欄・系統のプルダウン (S37. 以前は「部品で合わせる」のプルダウン)
@@ -360,6 +361,20 @@ f.onload = () => setTimeout(async () => {
       w.openChat(cid); await sleep(1500);
       await keepAll(async () => { closeModal(S.chatDlg); S.apForm = S.apForm || {}; S.chatTab = 'invite'; await w.drawChat(); }, 'dialog[open]', 'chat');
       if (out[out.length - 1] === 'chat:NONE') out.push('chatdbg:' + (S.chatDlg.innerText || '').replace(/\s+/g, '_').slice(-120));
+      // 5b. トークの自撮りから開いた 🧩 (引き出しはトークの画面の中へ移る): トークの描き直しで引き出しが先頭へ戻らない (12/07)
+      {
+        const pd = d.getElementById('prompt-drawer');
+        S.pdInChat = true; S.chatDlg.append(pd); pd.hidden = false;
+        const db = pd.querySelector('.drawer-body');
+        const filler = d.createElement('div'); filler.style.height = '2000px'; db.append(filler);     // 必ずスクロールできるように
+        db.style.maxHeight = '200px'; db.style.overflowY = 'auto';      // 画面なしのブラウザでは引き出しの高さが決まらず, スクロールしなかった
+        db.scrollTop = 300;
+        const want = db.scrollTop;
+        await w.drawChat(true); await w.refresh(); await w.drawChat(true);
+        const now = d.getElementById('prompt-drawer').querySelector('.drawer-body').scrollTop;
+        out.push('scroll-pd-chat' + (want > 0 && Math.abs(now - want) <= 1 && S.chatDlg.contains(pd) ? ':OK' : ':NG(' + now + '/' + want + ')'));
+        filler.remove(); db.style.maxHeight = ''; db.style.overflowY = ''; pd.hidden = true; w.pdToBody();
+      }
       // 6. トーク: スタンプなどの選択欄のスクロール位置 (F9. 描き直しで先頭に戻らない). 欄を低くして, 必ずスクロールできるようにする
       const st = d.createElement('style');
       st.textContent = '.chat-pick-list{max-height:26px!important;overflow:auto!important}';
@@ -427,7 +442,7 @@ def main():
                 try:                              # Edge の版によっては画面なしの起動が返らない: 次のブラウザへ
                     out = run_browser([br, "--headless", "--disable-gpu", "--no-first-run",
                                           "--user-data-dir=" + os.path.join(tmp, "prof%d_%d" % (k, again)),
-                                          "--virtual-time-budget=60000", "--dump-dom", url], timeout=300)
+                                          "--virtual-time-budget=60000", "--dump-dom", url], timeout=600)   # 画面の中の確かめは 12/07 で 300 秒を越えた
                 except subprocess.TimeoutExpired:
                     out = ""
                 if "LOST (" not in out:
@@ -448,7 +463,7 @@ def main():
     print("focus keep:", res)
     items = res.split()
     bad = [x for x in items if not (x.endswith(":OK") or x.endswith(":NONE"))]
-    assert items and not bad and {"map-select:OK", "map-time:OK", "map-top:OK", "resume:OK", "gal-who:OK"} <= set(items) and all(any(x.startswith("plan-" + m) and x.endswith(":OK") for x in items) for m in ("add", "fallback", "auto"))         and any(x.startswith("chat") and x.endswith(":OK") for x in items)         and sum(1 for x in items if x.startswith("scroll-") and x.endswith(":OK")) >= 5 and {"scroll-plan0:OK", "scroll-plan1:OK"} <= set(items)         and {"quiz-apology:OK", "quiz-thanks:OK"} <= set(items) and "sound0:OK" in items         and {"owned:OK", "shop-tabs:OK", "sell-colors:OK", "outfit-shoes:OK", "outfit-deco:OK", "outfit-group:OK", "coord-swatch:OK", "scroll-save:OK", "shoes-in:OK", "guest-coord:OK", "narrow-shop:OK", "narrow-dress:OK"} <= set(items)         and sum(1 for x in items if x.startswith("forfeit") and x.endswith(":OK")) >= 5         and sum(1 for x in items if x.startswith("table") and x.endswith(":OK")) >= 2, res
+    assert items and not bad and {"map-select:OK", "map-time:OK", "map-top:OK", "resume:OK", "gal-who:OK"} <= set(items) and all(any(x.startswith("plan-" + m) and x.endswith(":OK") for x in items) for m in ("add", "fallback", "auto"))         and any(x.startswith("chat") and x.endswith(":OK") for x in items)         and sum(1 for x in items if x.startswith("scroll-") and x.endswith(":OK")) >= 5 and {"scroll-plan0:OK", "scroll-plan1:OK"} <= set(items)         and {"quiz-apology:OK", "quiz-thanks:OK"} <= set(items) and "sound0:OK" in items         and {"owned:OK", "shop-tabs:OK", "sell-colors:OK", "outfit-shoes:OK", "outfit-deco:OK", "outfit-group:OK", "coord-swatch:OK", "scroll-save:OK", "scroll-pd-chat:OK", "shoes-in:OK", "guest-coord:OK", "narrow-shop:OK", "narrow-dress:OK"} <= set(items)         and sum(1 for x in items if x.startswith("forfeit") and x.endswith(":OK")) >= 5         and sum(1 for x in items if x.startswith("table") and x.endswith(":OK")) >= 2, res
     print("ALL OK")
 
 

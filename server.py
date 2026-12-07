@@ -484,7 +484,7 @@ def route(method, path, q, body):
         if path == "/api/visit":
             return {"result": a.visit(cid)}
         if path == "/api/generate":
-            return a.snapshot(cid, b.get("pos"), b.get("neg"), b.get("seed"), b.get("entry"), b.get("parts"), b.get("from"))
+            return a.snapshot(cid, b.get("pos"), b.get("neg"), b.get("seed"), b.get("entry"), b.get("parts"))
         if path == "/api/job/cancel":
             return a.cancel_job(b.get("id"), bool(b.get("all")))
         if path == "/api/settings":

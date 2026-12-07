@@ -190,10 +190,30 @@ def _split_legacy_photo(app, p, aid):
     return [p]
 
 
-def blocks(app, parts, cid, aid):
-    """記録の層に, 書き戻し先・説明・条件を付ける. 定義の文が記録と違えば, いまの文を出し記録の文を rec に."""
+STALE_FEET = "この記録のときは出かけている場面なので、足元は付けません（以前の記録で付いていたものを外しています）"
+
+
+def _away_at(app, cid, t):
+    """記録の時刻に, 本人の予定で出かけていたか (以前の記録の「足元（家の中）」が誤って付いていたかを見る)."""
+    c = app.chars.get(cid) if cid else None
+    if not c or not t:
+        return False
+    from datetime import datetime
+    sc = app.scheduled_scene(c, datetime.fromtimestamp(float(t)))
+    return bool(sc.get("away") or sc.get("outing"))
+
+
+def blocks(app, parts, cid, aid, t=None):
+    """記録の層に, 書き戻し先・説明・条件を付ける. 定義の文が記録と違えば, いまの文を出し記録の文を rec に.
+    t (記録の時刻): 出かけていた場面の記録に付いている「足元（家の中）」は, 外した形で出す (以前の判定の誤り. 12/07)."""
     out = []
+    away = None
     for p in [x for q in parts or [] for x in _split_legacy_photo(app, q, aid)]:
+        if (p.get("src") or "").startswith("足元") and (p.get("pos") or p.get("neg")):
+            away = _away_at(app, cid, t) if away is None else away
+            if away:
+                out.append(dict(p, pos="", neg="", rec=_pn(p), ref=None, note=STALE_FEET, cond=""))
+                continue
         ref, note, cur = resolve(app, p, cid, aid)
         d = dict(p, ref=ref, note=note, cond=cond_of(app, p, aid))
         d.pop("base", None)
