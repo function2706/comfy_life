@@ -86,6 +86,7 @@ def main():
         I.add("beef", 1)
         assert next(x for x in B.dishes() if x["id"] == "curry")["ok"]
         B.cook_at("curry", time.time())
+        B.meal_tick(time.time() + 4 * 3600)
         assert I.count("beef") == 0 and I.count("rice") == 0 and I.count("onion") == 0, I.ps()["items"]
         # 腕前が足りないほど崩れやすい (栄養の入り方が落ちる). 調べながら作ったことが書かれる
         def trial(skill, did, n=60):
@@ -97,6 +98,7 @@ def main():
                 b["satiety"] = 20.0
                 fill(did)
                 r = B.cook_at(did, time.time())
+                B.meal_tick(time.time() + 4 * 3600)          # 食べ終えて, お腹・栄養に入る
                 got.append((sum(b["nutri"].values()) - 60.0, r["text"]))
             return got
         low, high = trial(5, "nabe"), trial(70, "nabe")
@@ -113,11 +115,12 @@ def main():
         texts = []
         def cooked(did):
             """作り始めて, 時間を進めて出来上がらせる (S74). 出来上がりの文を返す.
-            食べたあとは食事中 (core/body.py の meal_begin) なので, 作り始める前に前の食事を終えておく."""
-            app.presence.rec().pop("meal", None)
+            食べたあとは食事中 (core/body.py の meal_begin). お腹・栄養は食べ終えたときに入るので, 食べ終えるまで進める."""
+            B.meal_tick(time.time() + 4 * 3600)
             B.cook(did)
             r = app.solo.cook_tick(time.time() + 4 * 3600)
             assert r and r.get("ended") and not app.solo.cooking(), r
+            B.meal_tick(time.time() + 4 * 3600)
             return r["text"]
         for _ in range(3):
             fill("curry")
@@ -163,8 +166,7 @@ def main():
         print("自炊:", r, "| 腕前が足りない鍋 %.1f / 足りる鍋 %.1f" % (avg(low), avg(high)))
 
         # ---- 3. 外食: 行き先のメニュー. 払ったお金は家計簿の元の記録にも
-        assert B.eating(), "自炊で食べたあとは食事中"
-        B.eat("end", "")
+        assert not B.eating(), "自炊のあとは食べ終えるまで進めてある (食事中になることは test_cook_time / test_mealhold で確かめる)"
         app.solo.start("out", place="ramen")
         m = B.view()["menu"]
         assert m and m[0]["name"] == "ラーメン", m

@@ -99,12 +99,13 @@ def main():
         assert S.cook_tick(t0 + need * 60 - 5) is None and len(b["meals"]) == n_meals, "まだ出来上がらない"
         r = S.cook_tick(t0 + need * 60 + 5)
         assert r and "親子丼" in r["text"], r
-        assert abs(b["meals"][-1]["t"] - (t0 + need * 60)) < 1 and b["satiety"] > 30, "食べた時刻は出来上がりの時刻"
+        assert abs(b["meals"][-1]["t"] - (t0 + need * 60)) < 1 and b["satiety"] == 30, "食べた時刻は出来上がりの時刻 (お腹は食べ終えてから)"
         m = B.eating(t0 + need * 60 + 5)
+        assert m and m.get("gain"), m
         assert not S.cooking() and P.rec()["mode"] == "none" and m and abs(m["t"] - (t0 + need * 60)) < 1, (P.rec(), m)
         assert "食事" in app.blocked("solo"), app.blocked("solo")
         assert not B.meal_tick(m["until"] - 5)
-        assert B.meal_tick(m["until"] + 5)["ended"] and app.blocked("solo") is None
+        assert B.meal_tick(m["until"] + 5)["ended"] and app.blocked("solo") is None and b["satiety"] > 30, "食べ終えてお腹に入る"
         assert P.rec()["beat"] >= t0, "心拍の時刻は戻さない"
         print("自炊:", r)
 
@@ -173,7 +174,8 @@ def main():
         text, ok = B.routine_meal({"do": "meal", "how": "cook"}, t)
         name = b["meals"][-1]["label"]
         mins = next(d for d in body_mod.DISHES if d[1] == name)[5]
-        assert ok and mins * 60 * 0.5 < b["meals"][-1]["t"] - t < mins * 60 * 1.6, (text, b["meals"][-1]["t"] - t)
+        # 作る時間は 献立の分 × 初めて最大 1.3 × 散らばり 0.7〜1.8 (cook_minutes): 上は 2.34 倍まで
+        assert ok and mins * 60 * 0.5 < b["meals"][-1]["t"] - t < mins * 60 * 2.4, (text, b["meals"][-1]["t"] - t)
         print("閉じていた間: OK", g["text"])
 
         # ---- 6. 作ってあげる: 待つ → 時間がたって反応 / 途中でやめれば何も起きない / 相手がいなければ作っただけ

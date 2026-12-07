@@ -189,7 +189,9 @@ def main():
         b["satiety"] = 20.0
         dishes0 = app.home.rec().get("dishes", 0) if hasattr(app.home, "rec") else None
         r = B.eat("stock", e["sid"])
-        assert "作り置きの肉じゃが" in r["text"] and b["satiety"] > 20 and e["n"] == 1 and b["meals"][-1]["how"] == "stock", r
+        assert "作り置きの肉じゃが" in r["text"] and b["satiety"] == 20 and e["n"] == 1 and b["meals"][-1]["how"] == "stock", r
+        B.meal_tick(B.eating()["until"] + 1)
+        assert b["satiety"] > 20, "食べ終えてお腹に入る"
         B.eat("stock", e["sid"])
         assert not b["stock"], "無くなれば消える"
         raises(lambda: B.eat("stock", e["sid"]), "もうありません")

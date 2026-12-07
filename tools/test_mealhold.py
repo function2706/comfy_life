@@ -76,16 +76,16 @@ def main():
         now = time.time()
         r = B.eat("stock", e["sid"], now)
         m = B.eating(now)
-        assert "作り置きのカレー" in r["text"] and b["satiety"] > 20 and e["n"] == 1, r
+        assert "作り置きのカレー" in r["text"] and b["satiety"] == 20 and e["n"] == 1, ("食べ終えるまでお腹は変わらない", r, b["satiety"])
         assert m and m["t"] == round(now, 1) and lo * 60 - 1 <= m["until"] - now <= hi * 60 + 1, m
         assert P.rec()["mode"] == "none", P.rec()
         d = app.doing_now()
         assert d["kind"] == "meal" and d["label"] == "食事" and d["stop"] == "食事を終える", d
         assert "食事" in (app.blocked("solo") or "") and app.blocked("social") is None, (app.blocked("solo"), app.blocked("social"))
         assert B.meal_view(now)["label"] == m["label"]
-        assert not B.meal_tick(m["until"] - 30) and B.eating(m["until"] - 30), "食べ終える前は食事中のまま"
+        assert not B.meal_tick(m["until"] - 30) and B.eating(m["until"] - 30) and b["satiety"] == 20, "食べ終える前は食事中のまま"
         out = B.meal_tick(m["until"] + 1)
-        assert out and out["ended"] and not B.eating(), out
+        assert out and out["ended"] and not B.eating() and b["satiety"] > 20, (out, b["satiety"])
         print("作り置き: 食事中 %.1f 分 → 終わる: OK |" % ((m["until"] - now) / 60), r["text"])
 
         # ---- 2. 食事中にもう一つ: 延びない
@@ -94,18 +94,24 @@ def main():
         now = time.time()
         B.eat("stock", e["sid"], now)
         m = dict(B.eating())
+        one = m["gain"]["full"]
         B.eat("stock", e["sid"], now + 120)
-        assert B.eating() == m and not b["stock"], (B.eating(), m)
-        print("食事中にもう一つ: 延びない: OK")
+        m2 = B.eating()
+        assert (m2["t"], m2["until"]) == (m["t"], m["until"]) and not b["stock"] and b["satiety"] == 20, (m2, m)
+        assert abs(m2["gain"]["full"] - 2 * one) < 0.05, ("二つ目の分も食べ終えたときに入る", m2)
+        print("食事中にもう一つ: 延びない（二つ分を食べ終えたときに）: OK")
 
         # ---- 3. 買ってきたもの → 食事を終える
         reset()
         I.add("cup_noodle", 1)
-        r = B.eat("item", "cup_noodle")
-        full = b["satiety"]
-        assert B.eating()["label"] == "カップ麺" and I.count("cup_noodle") == 0, (B.eating(), r)
-        res = B.eat("end", "")
-        assert not B.eating() and b["satiety"] == full and res["text"] == "食べ終えた", res
+        now = time.time()
+        r = B.eat("item", "cup_noodle", now)
+        m = B.eating()
+        assert m["label"] == "カップ麺" and I.count("cup_noodle") == 0 and b["satiety"] == 20, (m, r)
+        half = m["t"] + (m["until"] - m["t"]) / 2
+        res = B.meal_end(half)
+        assert not B.eating() and res["text"] == "食べ終えた", res
+        assert abs((b["satiety"] - 20) - m["gain"]["full"] / 2) < 0.1, ("半分で切り上げたら半分", b["satiety"], m["gain"])
         raises(lambda: B.eat("end", ""), "食事中ではありません")
         print("カップ麺: 食事中 → 食事を終える: OK |", r["text"])
 
@@ -137,6 +143,22 @@ def main():
         B, I, S, P, BD = app.body, app.items, app.solo, app.presence, app.bonds
         b = B.rec()
         print("閉じて開き直す: 食事中が残り, 時刻で終わる: OK")
+
+        # ---- 6b. 閉じていた間に食べ終えた: 時間の経過のうちにお腹に入り, 二重に入らない
+        reset()
+        B.eat("stock", curry(1)["sid"])
+        m = B.eating()
+        B.step(m["until"] - 60, 0.0, "here")
+        assert b["satiety"] == 20 and B.eating(), "食べ終える前の経過では入らない"
+        B.step(m["until"] + 60, 0.0, "here")
+        got = b["satiety"]
+        assert got > 20 and "gain" not in P.rec()["meal"], (got, P.rec().get("meal"))
+        assert B.meal_tick(m["until"] + 61)["ended"] and b["satiety"] == got, "二重に入らない"
+        # 閉じていた間の食事 (終わる時刻も過去): その場で入る
+        reset()
+        r = B.eat("stock", curry(1)["sid"], time.time() - 3 * 3600)
+        assert not B.eating() and b["satiety"] > 20, (r, b["satiety"])
+        print("閉じていた間に食べ終えた: 時刻で入る・二重に入らない: OK")
 
         # ---- 7. 自炊: 出来上がりで料理の枠が終わり, そこから食事中
         reset()

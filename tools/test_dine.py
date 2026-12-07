@@ -210,7 +210,8 @@ def main():
         P.rec()["beat"] = beat
         res = app.outdoor.check_gap(beat + 6 * 3600)
         assert not D.rec(), "閉じていたのに店に残っている"
-        assert len(b["meals"]) == n0, "食べる前に閉じたのに食べている"
+        out_ate = [x for x in b["meals"][n0:] if x["how"] == "out"]     # 閉じていた間の別の時刻の食事 (店を出たあと) は数えない
+        assert not out_ate, ("食べる前に閉じたのに店で食べている", out_ate, d)
         print("閉じていた間: OK |", (res or {}).get("text", "")[:80].replace("\n", " "))
 
         # ---- 7. カフェも同じ流れ (あなたも口にする)

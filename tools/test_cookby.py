@@ -171,6 +171,7 @@ def main():
         later = float(cb["until"]) + 1
         assert K.tick(char, st, later)
         assert "cook_by" not in st and len(b["meals"]) == meals0 + 1 and b["meals"][-1]["how"] == "made", b["meals"][-1]
+        B.meal_tick(later + 4 * 3600)                    # あなたのお腹は食べ終えたときに入る
         assert "ひなの作った" in b["meals"][-1]["label"] and b["satiety"] > 20 and st["params"]["satiety"] > 20
         assert any(f["what"] == "cook" for f in st.get("favors") or []), st.get("favors")
         assert not K.tick(char, st, later + 10) and len(b["meals"]) == meals0 + 1, "二重に食べた"

@@ -101,10 +101,12 @@ def main():
         assert sl and sl["for"] == "hina" and sl["dish"] == "oyakodon" and sl["koi"] == 1 and sl["kara"] == -1, sl
         after = I.visible()
         assert all(before[i] - after.get(i, 0) == 2 for i in ("rice", "chicken", "eggs")), (before, after)
-        assert sl["need"] > B.cook_minutes("oyakodon", rand=False) * 0.9, "二人ぶんは少しのびる"
+        one, two = B.cook_minutes("oyakodon", rand=False), B.cook_minutes("oyakodon", two=True, rand=False)
+        assert two > one * 1.15 and sl["need"] >= two * 0.5, ("二人ぶんは少しのびる (見込み同士で比べる. 実際は散らばり 0.7〜1.8 倍)", one, two, sl["need"])
         r = S.cook_tick(sl["t"] + sl["need"] * 60 + 5)
         e = r["act"]["entry"]
         assert e["action"] == "cook" and "二人で食べた" in e["text"], e
+        B.meal_tick(sl["t"] + sl["need"] * 60 + 4 * 3600)      # あなたのお腹は食べ終えたときに入る
         assert len(b["meals"]) == meals0 + 1 and b["satiety"] > 20 and st["params"]["satiety"] > sat0, "あなたも相手も食べた"
         assert I.visible() == after, "出来上がりで食材を二重に使わない"
         print("作ってあげた:", e["text"].replace("\n", " "))
