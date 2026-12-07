@@ -64,6 +64,7 @@
 | S103 スマホ（Tailscale の入り口）から全部を操作できる | A91 | 重 | 要（入り口の形・家の画面との排他・在席の扱い・狭い幅の画面の直し方をユーザーに聞く） | 前提なし。S96（ヘルプボタン）・F30（`test_focus_keep` のスクロール）と同じ画面を触るので、同時に進めない | `server.py`（`gate`・`PHONE_CLIENT`・`APP.via.phone`）・`static/app.js`（`PHONE`・`init`・`refresh`・`topModal`・各画面）・`static/style.css`（`@media`・`.phone-only`）・`core/presence.py`（在席・心拍）・`engine.from_phone`・`core/remote.py`・`tools/test_focus_keep.py`（狭い幅の節） |
 | S96 機能ごとのヘルプボタン | A86 | 中 | 不要（ボタンを付ける欄の一覧は着手時に洗い出す） | 前提なし。新しい欄を足すまとまりとは順不同（あとから足す欄には、その作業でボタンを付ける） | `static/app.js`（`openManual`・`showSection` の 📖）・`static/manual.html`（見出しの `id`）・`static/style.css` |
 | S113 同じ種類の処理が場面ごとに別の道になっている所を洗い出して統一する | F32 | 重（段に分ける） | 要（洗い出しの一覧を項目に書くのが段 1） | 前提なし。ただし統一する道しだいでほかの群と干渉しうる（S98 と同じく単独で進める）。統一は見つかった種類ごとに 1 セッション | 段 1 は読むだけ（`core/` 全体・`static/app.js`）。段 2 以降は種類ごとに決まる |
+| S116 日数・回数で区切るメタ判定をなくす | F34 | 中〜重 | 要（候補ごとに「キャラの気持ちの線か / 作りの都合の線か」を分け、置き換え方を項目に書く） | 前提なし。`core/regard.py`・`core/appoint.py` を触るので、S26・S60 と同時に進めない | `core/love.py`・`core/regard.py`・`core/appoint.py`・`core/moving.py`・`core/manners.py`・`core/parting.py`・`core/peers.py`・`core/shoesin.py`・`core/rivalview.py`・`core/stance.py`・`core/asktalk.py`・`core/cookby.py`・`defaults/actions.json` / `approaches.json`（`cooldown`） |
 | S115 買うものリストに持ち物の状況を出す | F33 | 軽 | 不要 | 前提なし。S114（献立の画面）と同じ「持ち物の状況」の言葉（数・回分・傷み具合）を使うので、先にやったほうの出し方にそろえる | `static/app.js`（`slRow`・`drawShopList`）・`core/items.py`（`view` の `items`・`away_home`・`food_word`）・`tools/test_focus_keep.py` |
 
 ### 群 6 画像の生成と表示
@@ -196,6 +197,21 @@
 - やること: 行ごとに「家に N・カバンに N」（0 も出す。外でも家の分を出す。あなたは自分の家の中身を覚えている扱い）と、食材なら傷み具合の言葉を、値段と分けて目に入る形で出す。リスト・店ごと・種類ごとの 3 つの見方とも同じ行（`slRow`）なので 1 か所で済む。
 - 遡及: しない（表示だけ）。
 - テスト: 家にいる / 外にいる（カバンあり・なし）× 持っている / 0 × 傷みの段で、出る数と言葉が `items` の中身と一致する。`test_focus_keep`（リストのウィンドウは描き直しのあともスクロール位置が戻らないこと）。
+
+### F34 キャラの行動を日数・回数の一律の線で決めているメタ判定をなくす — 中〜重
+
+- 状態: 未着手・追加 12/07（ユーザー「こういうメタ的な判定は厳禁」「この話に限らず」。同居の持ちかけの「付き合って 30 日から」（`love.LIVE_AFTER`）を受けて。そこは 12/07 に外し済み）。まとまり S116（群 5）。
+- 考え方: 言い出す・受ける・やめるかどうかは、そのときの値（恋心・好感度・信頼・機嫌など）と性格の連続値で決める。経った時間を考えに入れるなら、薄れていく記憶のような連続値の一項（性格で重みが変わる）にし、「○日たつまで言わない」のような一律のしきい値にしない。
+- 候補（12/07 に定数を拾っただけ。中身は未確認。データの保存期間などメタでないものも混じる）:
+  - `core/love.py`: `YOU_NO_SPAN`（断られたら 30 日は言わない）・`HELD_SPAN`（保留 14 日で「もういい」）・`NO_SPAN`・`FB_SPAN`（30 日で忘れる窓）・`FW_WAIT`（5 日でメッセージで伝える）・`COLD_DAYS`（冷えた日 5 日で別れのくじ）
+  - `core/regard.py`: `PROBE_GAP`・`ASK_GAP`・`TEST_GAP`・`FREE_ASK_GAP`・`FREE_ASK_TOLD`・`ODD_KEEP`
+  - `core/moving.py`: `GAP`（越してから 365 日は越さない）・`TELL_SPAN`・`ASK_SPAN`
+  - 回数を数える窓: `core/appoint.py`（`MOVE_SPAN`・`LATE_SPAN`・`HER_SPAN`）・`core/manners.py`（`SINGLE_SPAN`）・`core/parting.py`（`CUT_SPAN`）・`core/peers.py`（`JEALOUS_SPAN`）・`core/rivalview.py`（`ASK_SPAN`）・`core/stance.py`（`RUN_SPAN`）・`core/shoesin.py`（`ASK_WIN`）
+  - `core/asktalk.py`（`REPAY_ASK_SPAN`・`SELF_REPAY_AFTER`）・`core/cookby.py`（`NIBBLE_FORGET`）
+  - 働きかけの `cooldown_h`（`defaults/approaches.json`）。キャラから言い出す間隔なので同じ問題になりうる。
+- 段 1: 候補を読み、メタの線か（キャラの気持ちから出ていない一律の線）を分けて一覧をここに書く。段 2: 置き換える（連続値・性格の重み）。
+- 遡及: 候補ごとに判断（記録の形を変えるなら一度だけ移す）。
+- テスト: 置き換えた判定ごとに、性格・値で時期がばらつく（一律の日に固まらない）ことを確かめる。
 
 ## 機能追加
 

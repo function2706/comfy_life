@@ -4,7 +4,7 @@
 コマンドの出る条件 (段階 × 付き合っているか: 好きだと伝える・一緒に住まない？・別れ話) /
 あなたの告白の答えが値と性格・個体差で分かれ, 一方向に張り付かない・断られるたびに通りにくい /
 告白をして (受ける・保留・断る) → 保留は日締めで返事 / 相手からの告白 (出る条件・性格で言い出しやすさが違う・受ける / 保留 / 断る / 流す) /
-相手からの一緒に住もう (付き合って 30 日から・受けると越してくる予定) / 別れ話 (同居なら出ていく予定) / 冷えた付き合いは相手から別れる /
+相手からの一緒に住もう (日数で区切らず値しだい・受けると越してくる予定) / 別れ話 (同居なら出ていく予定) / 冷えた付き合いは相手から別れる /
 自覚 (付き合っている = aware・片思い寄り = crush)・嫉妬の重さ / ふれあいの出やすさ・受けやすさ / 付き合った記念日 / セリフのキー.
 一時データで.
 
@@ -200,15 +200,15 @@ def main():
         assert love.score(char, st, now, rand=False) == s0 + L.HELD_BONUS
         print("相手からの告白: OK | 言い出しやすさ %s" % ws)
 
-        # ---- 7. 相手からの一緒に住もう: 付き合って 30 日から. 受けると越してくる予定
+        # ---- 7. 相手からの一緒に住もう: 付き合ってからの日数では区切らない (値しだい). 受けると越してくる予定
         love.rec(st).clear()
-        love.begin(cid, now - 10 * DAY, "test")
+        love.begin(cid, now - DAY, "test")
         st["params"].update(affection=85, trust=70)
         app.regard.rec(char, st)["v"] = 70
+        love.rec(st)["r"] = 50.0
+        assert not love.live_want(char, st, now)          # 恋心が線に届かない
         love.rec(st)["r"] = 70.0
-        assert not love.live_want(char, st, now)
-        ps["bonds"][cid]["lover"] = now - 40 * DAY
-        assert love.live_want(char, st, now)
+        assert love.live_want(char, st, now)              # 付き合って 1 日でも, 値がそろえば言い出しうる
         st.pop("approach", None)
         app.presence.fire(char, st, now, app.context(char, st, datetime.now()), force="love_live")
         app.presence.answer(char, st, "accept", now)

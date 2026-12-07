@@ -47,7 +47,6 @@ NO_STEP = 12.0
 HELD_BONUS = 15.0                   # 相手が告白して, あなたが保留している (14 日以内): あなたからの告白は受けやすい
 HELD_SPAN = 14 * DAY
 YOU_NO_SPAN = 30 * DAY              # あなたに断られたあと, 相手から言い出さない間
-LIVE_AFTER = 30 * DAY               # 付き合い始めてから, 相手から「一緒に住もう」と言い出すまで
 COLD_DAYS, SPLIT_P = 5, 0.06        # 冷えた日がこれだけ続くと, 1 日あたりこの見込みで相手から切り出す
 TOUCH_W = {"lover": 1.5, "crush": 1.0, "none": 0.7}
 BOLD_BONUS = 10.0                   # 大胆な服・ポーズ・見せて・ふれあいの受け入れ (wardrobe.accept) に足す点 (家に行ける仲 8・同居 15 と同じ尺度)
@@ -335,7 +334,8 @@ class Love:
     def live_want(self, char, st, now):
         cid = char["id"]
         p = st["params"]
-        if self.app.bonds.stage(cid) != "visit" or now - self.since(cid) < LIVE_AFTER:
+        # 付き合ってからの日数では区切らない (メタの線にしない). 恋心・好感度・信頼・見立ての育ちと, 言い出しやすさ (性格) で時期が決まる
+        if self.app.bonds.stage(cid) != "visit":
             return False
         if now - float(self.rec(st).get("you_no_live") or 0) < YOU_NO_SPAN:
             return False
