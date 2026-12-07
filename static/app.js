@@ -5042,7 +5042,12 @@ async function fillPromptDrawer(e, opt) {
   const im = opt.im;
   const my = (S.pdSeq = (S.pdSeq || 0) + 1);
   $('#pd-src').textContent = e ? `${fmtTime(im && im.t || e.t)} ${e.action_name}${opt.pin ? '（ギャラリーから）' : ''}` : '今の状態';
-  $('#pd-seed').value = im && im.seed != null ? im.seed : '';
+  // Seed は空 (毎回ランダム) が既定. 元の画像の Seed を入れると, 文が同じなら ComfyUI は描かずに同じ画像を返す (12/07「got prompt としか出ない」)
+  $('#pd-seed').value = '';
+  const sameSeed = im && im.seed != null ? im.seed : (e && e.seed != null ? e.seed : null);
+  $('#pd-seed-same').hidden = sameSeed == null;
+  $('#pd-seed-same').textContent = `元の画像の Seed（${sameSeed}）`;
+  $('#pd-seed-same').onclick = () => { $('#pd-seed').value = sameSeed; };
   $('#pd-regen').disabled = !e;
   let r = { pos: e ? e.pos : '', neg: e ? e.neg : '', parts: e ? e.parts : [], cid: null };
   if (e && e.id) { try { r = await api('/api/prompt/blocks?entry=' + encodeURIComponent(e.id)); } catch (err) { toast(err.message, 'err'); } }
@@ -5377,6 +5382,7 @@ async function openSettings(sec) {
   };
   $('#settings-dlg').showModal();
   $('#snav-q').value = '';
+  $('#sbody').replaceChildren();            // 開き直したときは先頭から (同じ節でも)
   showSection(sec || SE.sec || 'char');
 }
 // 編集するキャラの id. 「p:」で始まるのは出会ったまだ登録していない人 (people.json). 保存先もそちら
@@ -5398,6 +5404,9 @@ function charHead(cur) {
     h('div', { class: 'seg char-tabs' }, CHAR_SECS.map(([id, label]) => h('button', { class: id === cur ? 'on' : '', onclick: () => showSection(id) }, label))));
 }
 function showSection(sec) {
+  // 同じ節の描き直し (保存のあとの読み直し・節の中の操作) は, 読んでいた位置のまま. 別の節へ移ったときだけ先頭から (12/07「スクロール戻るのも鬱陶しい」)
+  const body0 = $('#sbody'), same = SE.sec === sec && body0.childElementCount > 0 && !body0.dataset.find, top0 = body0.scrollTop;
+  delete body0.dataset.find;
   SE.sec = sec;
   hideTip();
   const navSec = CHAR_SECS.some(([id]) => id === sec) ? 'char' : sec;
@@ -5406,7 +5415,7 @@ function showSection(sec) {
   body.replaceChildren(...[SEC[sec]()].flat().filter((x) => x != null && x !== false));
   const head = $('.sbar h3', body);
   if (head) head.after(h('button', { class: 'btn ghost', title: 'この画面の説明（説明書）', onclick: () => openManual('sec-' + sec) }, '📖'));
-  body.scrollTop = 0;
+  body.scrollTop = same ? top0 : 0;
 }
 async function reloadAll(sec) {
   await loadBoot();
@@ -7136,6 +7145,7 @@ function settingsFind(q) {
   const xs = settingsIndex().filter((x) => (x.name + ' ' + x.text).toLowerCase().includes(l));
   xs.sort((a, b) => (b.name.toLowerCase().includes(l) - a.name.toLowerCase().includes(l)));
   $$('#snav button').forEach((b) => b.classList.remove('on'));
+  $('#sbody').dataset.find = '1';                 // 検索結果を出している (節へ戻るときは先頭から)
   $('#sbody').replaceChildren(h('div', { class: 'sbar' }, h('h3', {}, `「${q}」の検索結果（${xs.length}）`)),
     xs.length ? h('div', { class: 'sfind' }, xs.slice(0, 80).map((x) => h('button', { onclick: () => settingsJump(x, q) },
       h('span', { class: 'sec' }, secNameOf(x.sec)), h('b', {}, x.name), h('small', {}, x.text))))
