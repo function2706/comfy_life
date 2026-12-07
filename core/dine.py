@@ -280,6 +280,16 @@ class Dine:
         d["eat_min"] = self._eat_min(d)
         d["next"] = t + d["eat_min"] * 60
         self._stage_ov(d, t)
+        # 食べている間に, 二人ともお腹に少しずつ入る (家の食事と同じ記録. 店を出たら, そこまでの分. _close)
+        if d.get("me"):
+            m = d["me"]
+            app.body.fill_start(t, d["next"], {"full": m["full"], "nutri": dict(m["nutri"])}, "dine")
+        cid = d.get("with")
+        if cid and d.get("her") and cid in app.chars:
+            g = {"satiety": round(d["her"]["full"] * 0.75, 1)}
+            if "hydration" in d.get("her_eff", {}):
+                g["hydration"] = float(d["her_eff"]["hydration"])
+            app.her_fill(app.state(cid), g, t, d["next"], "dine")
         names = [x["name"] for x in (d.get("me"), d.get("her")) if x]
         cid = d.get("with")
         if not cid:
@@ -324,11 +334,12 @@ class Dine:
         lab = app.places.label(d["place"])
         lines = []
         # あなたの食事
+        app.body.digest(t, "dine", cut=True)          # 食べた分までは食べている間に入っている. 途中で出たら, 残りは入らない
         if ate and d.get("me"):
             m = d["me"]
             f = 1.0 if frac >= 1.0 else frac
-            r = app.body._eat(t, "out", m["name"], {k: v * f for k, v in m["nutri"].items()}, m["full"] * f, 0, d["place"],
-                              "" if f >= 1.0 else "途中で切り上げた", hold=False)     # 食べている時間は店の流れの中 (例外)
+            r = app.body._eat(t, "out", m["name"], {}, 0, 0, d["place"],
+                              "" if f >= 1.0 else "途中で切り上げた", hold=False, fill=False)     # 食べている時間は店の流れの中 (例外)
             if cid:
                 r["text"] = "%sと%s" % (app.chars[cid].get("name", ""), r["text"])
             app.solo.note("meal", r["text"], t, id="e%d" % int(t * 1000), icon="🍽", name="外食")
@@ -365,12 +376,11 @@ class Dine:
         if cid and cid in app.chars:
             char, st = app.chars[cid], app.state(cid)
             her = d.get("her")
+            if st.get("fill"):                        # 相手のお腹も, 食べた分までは食べている間に入っている
+                body_mod.digest(st["fill"], t, lambda g, part: app._eat_in(st, g, part), "dine", cut=True)
             hf = (1.0 if frac >= 1.0 else frac) if (ate or (left and frac >= EAT_PART)) else 0.0
             eff = {}
             if hf > 0 and her:
-                eff["satiety"] = round(her["full"] * 0.75 * hf, 1)
-                if "hydration" in d.get("her_eff", {}):
-                    eff["hydration"] = d["her_eff"]["hydration"] * hf
                 good = taste_mod.prefs(char)["genre"].get(her["genre"], 0.0) + random.gauss(0.0, 0.3) > 0.25
                 if not left:
                     eff["mood"] = 3 if good else 1

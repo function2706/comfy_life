@@ -101,7 +101,8 @@ def main():
         assert r and "親子丼" in r["text"], r
         assert abs(b["meals"][-1]["t"] - (t0 + need * 60)) < 1 and b["satiety"] == 30, "食べた時刻は出来上がりの時刻 (お腹は食べ終えてから)"
         m = B.eating(t0 + need * 60 + 5)
-        assert m and m.get("gain"), m
+        fl = b.get("fill") or []
+        assert m and len(fl) == 1 and fl[0]["until"] == m["until"] and fl[0]["gain"]["full"] > 0, (m, fl)      # 食べている間に少しずつ入る
         assert not S.cooking() and P.rec()["mode"] == "none" and m and abs(m["t"] - (t0 + need * 60)) < 1, (P.rec(), m)
         assert "食事" in app.blocked("solo"), app.blocked("solo")
         assert not B.meal_tick(m["until"] - 5)
@@ -190,7 +191,10 @@ def main():
         assert S.cook_tick(t0 + 30) is None
         r = S.cook_tick(t0 + sl["need"] * 60 + 5)
         assert r and r["act"]["entry"]["action"] == "cook" and not S.cooking(), r
-        assert I.count("cabbage") == 2 and st["params"]["satiety"] > sat0, "出来上がって食べてもらった"
+        fl = st.get("fill") or []
+        assert I.count("cabbage") == 2 and len(fl) == 1 and fl[0]["gain"]["satiety"] > 0, ("出来上がって食べてもらった (お腹は食べている間に)", fl)
+        body_mod.digest(fl, fl[0]["until"], lambda g, part: app._eat_in(st, g, part))
+        assert st["params"]["satiety"] > sat0 and not fl, "食べ終えたら入っている"
         # 手伝いを申し出るのは, 好意 (と献身度・世話焼き) が高いほど. 低ければまず言わない
         helps = {}
         for aff in (95.0, 5.0):

@@ -171,8 +171,11 @@ def main():
         later = float(cb["until"]) + 1
         assert K.tick(char, st, later)
         assert "cook_by" not in st and len(b["meals"]) == meals0 + 1 and b["meals"][-1]["how"] == "made", b["meals"][-1]
-        B.meal_tick(later + 4 * 3600)                    # あなたのお腹は食べ終えたときに入る
-        assert "ひなの作った" in b["meals"][-1]["label"] and b["satiety"] > 20 and st["params"]["satiety"] > 20
+        fl = st.get("fill") or []
+        assert st["params"]["satiety"] == 20.0 and len(fl) == 1 and fl[0]["until"] == B.eating()["until"],             ("相手のお腹も食べ始めには入らず, あなたの食事中に合わせて少しずつ", st["params"]["satiety"], fl)
+        B.meal_tick(later + 4 * 3600)                    # あなたのお腹は食べている間に入る
+        app._step(char, st, datetime.fromtimestamp(later + 4 * 3600), 300 / 3600.0)      # 相手の分も (5 分ごとの経過で)
+        assert "ひなの作った" in b["meals"][-1]["label"] and b["satiety"] > 20 and st["params"]["satiety"] > 20 and not st["fill"]
         assert any(f["what"] == "cook" for f in st.get("favors") or []), st.get("favors")
         assert not K.tick(char, st, later + 10) and len(b["meals"]) == meals0 + 1, "二重に食べた"
         print("できた: OK | %s・お腹 %.0f → %.0f" % (b["meals"][-1]["label"], 20, b["satiety"]))

@@ -318,14 +318,14 @@ class CookBy:
         if here:
             r = self._fed(char, st, t, did, cb["src"], cb.get("used"), q, fail, lots=cb.get("lots"))
             app.solo.note("meal", r["text"], t, id="e%d" % int(t * 1000), icon="🍳", name="ご飯")
-            d = app.apply_effects(st, app.trait_effects(char, fx))
+            d = app.apply_effects(st, app.trait_effects(char, fx), t)     # お腹は食べ始め (出来上がり) から少しずつ
             self._say(char, st, now, "done_" + level, "", "\n（%s）" % r["text"], {"dish": _dish(did)[1]}, d)
         else:                                       # あなたがいなくなっていた: 一人で食べる
             if not cb.get("alone"):
                 fx["mood"] = fx.get("mood", 0) - 3
                 app.life.add_reason(st, "player", "bad", "ご飯を作っていたのに、%sがいなくなった" % app.pronouns(char)[2], now,
                                     told=False, delta=-3, action="_cookby_left")
-            app.apply_effects(st, app.trait_effects(char, fx))
+            app.apply_effects(st, app.trait_effects(char, fx), t)
         app.trace.add("cookby", "できた: %s → %s" % (_dish(did)[1], level), cid, now, q=round(q, 2), fail=fail, here=here,
                       skill=round(self.skill(char, st), 1))
         app.save_state(cid)
@@ -414,7 +414,7 @@ class CookBy:
         te = t + self.minutes(char, st, did) * 60
         q, fail, level, fx = self._cooked(char, st, did, te, lots)
         r = self._fed(char, st, te, did, "mine", used, q, fail, lots=lots)
-        app.apply_effects(st, app.trait_effects(char, fx))
+        app.apply_effects(st, app.trait_effects(char, fx), te)
         app.attach.give(char, st, "her", 1, "家事: 夕飯の支度")
         app.trace.add("cookby", "閉じていた間の分担の夕飯: %s → %s" % (_dish(did)[1], level), cid, t)
         app.save_state(cid)
@@ -430,5 +430,5 @@ class CookBy:
         did = self.pick(char, st, "hers") or "miso"
         q, fail, level, fx = self._cooked(char, st, did, t)
         r = self.app.body.eat_made(t, "%sの作った%s" % (char.get("name", ""), _dish(did)[1]), did, q, fail)
-        self.app.apply_effects(st, self.app.trait_effects(char, fx))
+        self.app.apply_effects(st, self.app.trait_effects(char, fx), t)
         return r["text"]

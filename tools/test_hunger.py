@@ -34,6 +34,7 @@ def main():
         # ---- 1. あなた: 1 食で 5〜7 時間ほど
         b["satiety"] = 25.0
         B._eat(time.time(), "cook", "親子丼", {"staple": 13, "protein": 13, "veg": 6}, 55)
+        B.meal_tick(time.time() + 3600)          # お腹は食べている間に入る (食べ終えるまで進める)
         full = b["satiety"]
         hours = (full - 30) / body_mod.SATIETY_PER_H
         assert 4.5 <= hours <= 7.5, (full, hours)

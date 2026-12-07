@@ -79,8 +79,13 @@ def main():
         t = run_to("eat", t)
         assert len(b["meals"]) == n0 and L.player_state()["money"] == m0
         d = D.rec()
+        s_a = b["satiety"]
+        B.step(d["t"] + d["eat_min"] * 30, 0.0, "here")
+        s_mid = b["satiety"]
+        assert s_a < s_mid and len(b["meals"]) == n0, ("食べている間に少しずつお腹に入る", s_a, s_mid)
         D.tick(d["next"] + 1)
         assert not D.rec() and len(b["meals"]) == n0 + 1 and b["meals"][-1]["label"] == "野菜たっぷりタンメン", b["meals"][-1]
+        assert b["satiety"] > s_mid and not b.get("fill"), (s_mid, b["satiety"], b.get("fill"))
         assert b["satiety"] > 50 and L.player_state()["money"] < m0, (b["satiety"], L.player_state()["money"])
         assert any(x["c"] == "eatout" for x in app.kakeibo.rec()["raw"])
         assert app.doing_now() is None, "食べ終えたら, ほかのことができる"
@@ -178,6 +183,7 @@ def main():
         assert "eating" in st["override"]["pos"], st["override"]["pos"]
         d = D.rec()
         money0, her0 = L.player_state()["money"], L.her_money(st)["a"]
+        assert [f["src"] for f in st.get("fill") or []] == ["dine"] and st["fill"][0]["until"] == round(d["next"], 1), st.get("fill")
         D.tick(d["next"] + 1)
         e = app.log(cid)[-1]
         assert not D.rec()

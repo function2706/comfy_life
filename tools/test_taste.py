@@ -19,6 +19,7 @@ import statistics
 import sys
 import tempfile
 import time
+from datetime import datetime
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from core import body as body_mod, engine, store, taste as taste_mod  # noqa: E402
@@ -106,8 +107,11 @@ def main():
         r = S.cook_tick(sl["t"] + sl["need"] * 60 + 5)
         e = r["act"]["entry"]
         assert e["action"] == "cook" and "二人で食べた" in e["text"], e
-        B.meal_tick(sl["t"] + sl["need"] * 60 + 4 * 3600)      # あなたのお腹は食べ終えたときに入る
-        assert len(b["meals"]) == meals0 + 1 and b["satiety"] > 20 and st["params"]["satiety"] > sat0, "あなたも相手も食べた"
+        fl = st.get("fill") or []
+        assert len(fl) == 1 and fl[0]["until"] == B.eating()["until"], ("相手のお腹は, あなたの食事中に合わせて少しずつ", fl)
+        B.meal_tick(sl["t"] + sl["need"] * 60 + 4 * 3600)      # あなたのお腹は食べている間に入る
+        app._step(char, st, datetime.fromtimestamp(sl["t"] + sl["need"] * 60 + 4 * 3600), 300 / 3600.0)      # 相手の分も
+        assert not st["fill"] and len(b["meals"]) == meals0 + 1 and b["satiety"] > 20 and st["params"]["satiety"] > sat0, "あなたも相手も食べた"
         assert I.visible() == after, "出来上がりで食材を二重に使わない"
         print("作ってあげた:", e["text"].replace("\n", " "))
         # 手をつける前にやめれば, 二人ぶんの食材が戻る

@@ -240,6 +240,48 @@ def fill(prof, fail):
     return (30 + 10 * sum(prof.values())) * (0.6 if fail else 1.0)
 
 
+def _scale(g, k):
+    return {x: _scale(v, k) if isinstance(v, dict) else round(float(v) * k, 3) for x, v in g.items()}
+
+
+def _sum(a, b):
+    return {x: _sum(a.get(x, {}), b[x]) if isinstance(b[x], dict) else round(float(a.get(x, 0)) + float(b[x]), 3) for x in b}
+
+
+def fill_add(fills, t, until, gain, src="meal"):
+    """食べた分を, 食べている間 (t〜until) に少しずつお腹に入る記録に足す (あなたも相手も同じ形. digest で入る).
+    同じ食事 (src と終わりが同じ) の途中で足した分は, 残りの時間に割って入る. 記録を足したら True (終わりが過ぎていれば False: その場で入れる)."""
+    if until <= t + 1:
+        return False
+    for f in fills:
+        if f.get("src") == src and abs(f["until"] - until) < 1:
+            f["gain"] = _sum(f["gain"], gain)
+            return True
+    fills.append({"t": round(t, 1), "until": round(until, 1), "gain": gain, "done": 0.0, "src": src})
+    return True
+
+
+def digest(fills, t, put, src=None, cut=False):
+    """少しずつお腹に入る記録のうち, 時刻 t までに食べた分を put(gain, part) で入れ, 入れた分を記録から引く.
+    食べ終えたもの (と cut=True で切り上げたもの. src で絞る) は記録から消える."""
+    keep = []
+    for f in fills:
+        mine = src is None or f.get("src") == src
+        if mine:
+            span = max(1.0, f["until"] - f["t"])
+            p = 1.0 if t >= f["until"] - 1 else max(0.0, min(1.0, (t - f["t"]) / span))      # 時刻の丸めで残らないように
+            done = float(f.get("done", 0.0))
+            if p > done:
+                part = (p - done) / max(1e-6, 1.0 - done)          # 残りのうち, いま入る割合
+                put(f["gain"], part)
+                f["gain"] = _scale(f["gain"], 1.0 - part)
+                f["done"] = round(p, 4)
+            if p >= 1.0 or cut:
+                continue
+        keep.append(f)
+    fills[:] = keep
+
+
 def _meal_label(t):
     h = datetime.fromtimestamp(t).hour
     return "朝ご飯" if 4 <= h < 10 else "昼ご飯" if 10 <= h < 15 else "夕ご飯" if 15 <= h < 22 else "夜食"
@@ -276,9 +318,10 @@ class Body:
     def step(self, t, h, mode):
         b = self.rec()
         m = self.app.presence.rec().get("meal")
-        if m and m.get("gain") and m["until"] <= t:          # 閉じていた間に食べ終えた: その時刻のうちにお腹に入る (知らせは meal_tick)
-            self._fill(m.pop("gain"))
+        if m and m.get("gain"):          # 以前の形 (食べ終えたときにまとめて入る) で食事中だったセーブ: 少しずつ入る記録に移す (一度だけ)
+            self.step_meal_gain(m)
             self.app.presence.save()
+        self.digest(t)                    # 食べている間: 食べた時間の分ずつお腹・栄養に入る (閉じていた間も時刻で)
         sleeping = mode == "sleep" or (mode == "gone" and datetime.fromtimestamp(t).hour < 7)
         b["satiety"] = max(0.0, b["satiety"] - (SATIETY_PER_H_SLEEP if sleeping else SATIETY_PER_H) * h)
         for k in NUTRI:
@@ -555,22 +598,26 @@ class Body:
         return {"text": "%s（%s円）" % (text, format(paid, ",")), "money": -paid}
 
     # ------------------------------------------------------------------ 食べる
-    def _eat(self, t, how, label, nutri, full, price=0, where="", note="", hold=True):
+    def _eat(self, t, how, label, nutri, full, price=0, where="", note="", hold=True, fill=True):
         """食べた (お腹・栄養・食事の記録). 食べる道はすべてここを通り, ここで食事中が始まる (meal_begin).
-        hold=False は, 食べている時間をほかで持っている所だけ (店の外食: 待つ・注文・食べる・会計の流れ. core/dine.py)."""
+        お腹・栄養は, 食べている間 (食事中の終わりまで) に少しずつ入る (fill_add → digest. 相手と同じ形).
+        hold=False は, 食べている時間をほかで持っている所だけ (店の外食: 待つ・注文・食べる・会計の流れ. core/dine.py).
+        fill=False: お腹・栄養はもう入れてある (外食は食べる段のあいだに入る. dine._served)."""
         b = self.rec()
         b["meals"].append({"t": t, "how": how, "label": label, "where": where, "price": price})
         del b["meals"][:-60]
         gain = {"full": round(float(full), 2), "nutri": {k: round(float(nutri.get(k, 0)), 2) for k in NUTRI}}
-        if not (hold and self.meal_begin(label, t, gain)):       # 食事中にならない (閉じていた間の食事など): その場で食べ終えた
-            self._fill(gain)
+        if fill:
+            m = self.eating() if hold and self.meal_begin(label, t) else None
+            if not (m and self.fill_start(t, m["until"], gain)):      # 食事中にならない (閉じていた間の食事など): その場で食べ終えた
+                self._fill(gain)
         self.app.life.save_player()
         text = "%s%sを食べた%s" % (_meal_label(t) + "に" if how != "snack" else "", label,
                                  "（%s円）" % format(price, ",") if price else "") + (note and "。" + note)
         return {"text": text, "satiety": round(b["satiety"]), "how": how}
 
     def _fill(self, gain, part=1.0):
-        """お腹と栄養に入る (食べ終えたとき. 途中で切り上げたら食べた割合 part だけ)."""
+        """お腹と栄養に入る (食べた分 gain のうち part. 食べている間は digest から少しずつ)."""
         b = self.rec()
         before = b["satiety"]
         f = max(0.3, 1.0 - max(0.0, before - 60) / 60.0)        # お腹いっぱいのときは, あまり入らない
@@ -578,22 +625,25 @@ class Body:
         for k in NUTRI:
             b["nutri"][k] = min(100.0, b["nutri"][k] + float(gain["nutri"].get(k, 0)) * part * NUTRI_GAIN * (0.5 + 0.5 * f))
 
+    def fill_start(self, t, until, gain, src="meal"):
+        """食べた分を, t〜until の間に少しずつ入るようにする (終わりが過ぎていれば False. 入るのは 5 分ごとの経過 step と食べ終えたとき)."""
+        return fill_add(self.rec().setdefault("fill", []), t, until, gain, src)
+
+    def digest(self, t, src=None, cut=False):
+        """食べている間: 時刻 t までに食べた分をお腹・栄養に入れる (cut=True: そこで切り上げ, 残りは入らない)."""
+        fl = self.rec().get("fill")
+        if fl:
+            digest(fl, t, self._fill, src, cut)
+            self.app.life.save_player()
+
     # ------------------------------------------------------------------ 食事中 (場所によらない 1 つの記録. presence の meal)
-    def meal_begin(self, label, t, gain=None):
-        """食べ始めた (t): 食べ終えるまで食事中 (EAT_MIN: 一人 / そばに誰か). 家・相手の家・出先のどこでも同じ.
-        お腹・栄養 (gain) は食べ終えたときに入る (meal_tick / meal_end). 食事中になったら True.
+    def meal_begin(self, label, t):
+        """食べ始めた (t): 食べ終えるまで食事中 (EAT_MIN: 一人 / そばに誰か). 家・相手の家・出先のどこでも同じ. 食事中になったら True.
         閉じていた間の食事は終わる時刻も過去なので, 何も止めない. 休んでいる途中なら, 休むは先に終える.
-        例外: 食事中にもう一つ食べても延びない (その分も食べ終えたときに入る). 家事・内職など別のことの途中なら食事中にしない (その場で食べ終えた扱い. そちらが続く)."""
+        例外: 食事中にもう一つ食べても延びない (その分は残りの時間に割って入る). 家事・内職など別のことの途中なら食事中にしない (その場で食べ終えた扱い. そちらが続く)."""
         app = self.app
         until = t + random.uniform(*EAT_MIN[bool(app.bonds.company(t))]) * 60
-        cur = self.eating()
-        if cur:
-            if gain:
-                g = cur.setdefault("gain", {"full": 0.0, "nutri": {k: 0.0 for k in NUTRI}})
-                g["full"] = round(g["full"] + gain["full"], 2)
-                for k in NUTRI:
-                    g["nutri"][k] = round(g["nutri"].get(k, 0.0) + gain["nutri"].get(k, 0.0), 2)
-                app.presence.save()
+        if self.eating():
             return True
         if until <= time.time():
             return False
@@ -602,10 +652,7 @@ class Body:
             app.come_back(quiet=True)
         elif d and d["kind"] not in ("cook", "call"):      # 料理の出来上がり (料理の枠を終える直前)・ながら電話は食事中に
             return False
-        m = {"label": label, "t": round(t, 1), "until": round(until, 1)}
-        if gain:
-            m["gain"] = gain
-        app.presence.rec()["meal"] = m
+        app.presence.rec()["meal"] = {"label": label, "t": round(t, 1), "until": round(until, 1)}
         app.presence.save()
         return True
 
@@ -621,22 +668,27 @@ class Body:
         if not m or m["until"] > (now or time.time()):
             return None
         p.pop("meal")
-        if m.get("gain"):                     # 食べ終えて, お腹・栄養に入る
-            self._fill(m["gain"])
-            self.app.life.save_player()
+        self.step_meal_gain(m)
+        self.digest(m["until"], "meal")        # 食べ終えた: 残りがあれば入る (5 分ごとの経過を待たずに)
         self.app.presence.save()
         return {"ended": True, "label": m["label"]}
 
+    def step_meal_gain(self, m):
+        """以前の形 (食事中の記録に食べた分) のまま残っていたら, 少しずつ入る記録に移す."""
+        if m.get("gain"):
+            g = m.pop("gain")
+            if not fill_add(self.rec().setdefault("fill", []), m["t"], m["until"], g):
+                self._fill(g)
+
     def meal_end(self, now=None):
-        """「食事を終える」: 食べ終える前に切り上げる (食べた時間の割合だけお腹・栄養に入る)."""
+        """「食事を終える」: 食べ終える前に切り上げる (食べた時間の分までが入っていて, 残りは入らない)."""
         now = now or time.time()
         m = self.eating(now)
         if not m:
             raise ValueError("いまは食事中ではありません")
         self.app.presence.rec().pop("meal")
-        if m.get("gain"):
-            self._fill(m["gain"], max(0.0, min(1.0, (now - m["t"]) / max(1.0, m["until"] - m["t"]))))
-            self.app.life.save_player()
+        self.step_meal_gain(m)
+        self.digest(now, "meal", cut=True)
         self.app.presence.save()
         return {"text": "食べ終えた"}
 

@@ -1302,6 +1302,8 @@ class App:
                 room = v - floor
                 d = 0.0 if room <= 0 else max(-room, d * min(1.0, room / 15.0))
             vals[pid] = self._clamp(p, v + d)
+        if st.get("fill"):             # 食べている間: 食べた時間の分ずつお腹・水分に入る (her_fill)
+            body_mod.digest(st["fill"], t + h * 1800, lambda g, part: self._eat_in(st, g, part))
 
     def from_phone(self):
         """この呼び出しが, スマホ用の入り口 (/phone. 外から開く画面) からか. そこからの操作は在席 (心拍・操作の時刻) を動かさない:
@@ -1670,9 +1672,34 @@ class App:
     # 照れ・ドキドキは, 短い間に何度も揺さぶられると慣れる (秒, 1 回あたりの鈍り). 褒める・見つめるを続けても, 赤くなり続けはしない
     HABITUATE = {"shyness": (1800, 0.35), "heart": (1800, 0.35)}
 
-    def apply_effects(self, st, effects, now=None):
+    def her_fill(self, st, gain, now, until=None, src="meal"):
+        """相手が食べた分 (お腹・水分) を, 食べている間に少しずつ入るようにする (あなたの食事と同じ形. body.fill_add / digest).
+        あなたと一緒に食べているなら, あなたの食事中の終わりに合わせる. そうでなければ, 一人 / 二人の食べる時間 (body.EAT_MIN)."""
+        if until is None:
+            cid = next((c for c, s in self.states.items() if s is st), None)
+            near = bool(cid) and self.bonds.together(cid, now)
+            m = self.body.eating(now) if near else None
+            until = m["until"] if m and m["until"] > now + 60 else now + random.uniform(*body_mod.EAT_MIN[near]) * 60
+        if not body_mod.fill_add(st.setdefault("fill", []), now, until, gain, src):
+            self._eat_in(st, gain, 1.0)
+
+    def _eat_in(self, st, gain, part):
+        for pid, v in gain.items():
+            p = self.param_def(pid)
+            if p:
+                st["params"][pid] = self._clamp(p, st["params"][pid] + float(v) * part)
+
+    def apply_effects(self, st, effects, now=None, fill=True):
+        """効き目を値に入れる. お腹 (と一緒の水分) が増える効き目は食べたこと: その場では入らず, 食べている間に少しずつ (her_fill).
+        fill=False: お腹もその場で入れる (食べる時間をほかで持っている所)."""
         deltas = {}
         now = now or time.time()
+        if fill and float(effects.get("satiety", 0) or 0) > 0:
+            effects = dict(effects)
+            g = {"satiety": float(effects.pop("satiety"))}
+            if float(effects.get("hydration", 0) or 0) > 0:
+                g["hydration"] = float(effects.pop("hydration"))
+            self.her_fill(st, g, now)
         for pid, dv in effects.items():
             p = self.param_def(pid)
             if not p:
