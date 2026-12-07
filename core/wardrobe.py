@@ -846,6 +846,15 @@ class Wardrobe:
                             owned_from="player" if all(o.get("owned_from") == "player" for o in own) else "default"))
         return out
 
+    @staticmethod
+    def as_dress(o, now):
+        """本人が選んだ 1 着 (self_pick の結果) を, 着せている服 st.dress の形に. 表せなければ None."""
+        if not o:
+            return None
+        if o.get("coord"):
+            return {"coord": dict(o["coord"]), "t": now, "by": "her"}
+        return {"id": o["key"], "t": now, "by": "her"} if o.get("key") else None
+
     def worn(self, char, st, outing=False):
         """いま着せている服 (st.dress. 一式なら持っている 1 着, コーデなら coord_view). 無ければ None."""
         d = st.get("dress") or {}
@@ -1065,10 +1074,11 @@ class Wardrobe:
             c = 2
         return c
 
-    def self_pick(self, char, st, dt, outing=False):
-        """頼まれていないときに本人が選ぶ服 (無ければ予定どおりの服). その日・場面ごとに決まり, 見るたびには変わらない."""
+    def self_pick(self, char, st, dt, outing=False, usual=True):
+        """頼まれていないときに本人が選ぶ服 (無ければ予定どおりの服). その日・場面ごとに決まり, 見るたびには変わらない.
+        usual=False: 会う約束のために選ぶ (「今日はいつもの服」にしない. 候補が無ければ None)."""
         rng = random.Random("%s|%s|%s" % (char["id"], dt.date().isoformat(), "out" if outing else "home"))
-        if rng.random() < 0.45:           # 今日はいつもの服
+        if rng.random() < 0.45 and usual:           # 今日はいつもの服
             return None
         season = self.season(dt)
         rain = outdoor_mod.weather(dt)["id"] in ("rain", "snow")

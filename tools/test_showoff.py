@@ -177,12 +177,33 @@ def main():
         so.photo_live(ch2, st2, now + showoff.PHOTO_WAIT + 1)
         assert st2["pose_offer"] is None and so.level(ch2, st2, now + showoff.PHOTO_WAIT + 1) < v0 + 0.05
         assert float(st2["showy"].get("slow_until", 0)) > now
-        # 会う約束の前: 今日の服
-        st2["pose_offer"] = None
-        e = so.send_photo(ch2, st2, now, "date", {"id": "x1"}, random)
-        assert "今日" in e["text"] and st2["photo_date"] == "x1"
+        # 会う約束の前: 「今日これで行く」で写した服を, 会うときにも着ている (12/07 ユーザー「送られた衣装と実際の衣装が違う」)
+        def items(e):
+            return next(x for x in e["parts"] if x["src"].startswith("服装")).get("items") or []
+        for place in ("home:me", "home:" + c2, "cafe"):
+            for seed in range(6):
+                st2["pose_offer"], st2["dress"] = None, None
+                appt = {"id": "x%s%d" % (place, seed), "t": now + 2 * H + seed * 600, "place": place}
+                e = so.send_photo(ch2, st2, now, "date", appt, random.Random(seed))
+                assert e and "今日" in e["text"] and st2["photo_date"] == appt["id"]
+                assert st2["dress"] and st2["dress"]["by"] == "her", "写した服を着ておく"
+                later = app.scene_at(ch2, st2, datetime.fromtimestamp(appt["t"]))
+                assert items(e) and items(e) == later.get("dress_items"), (place, items(e), later.get("dress_items"))
+                app.answer_approach("later", c2)
+        # あなたが着せた服があれば, それを写して, そのまま行く
+        mine = next(o for o in app.wardrobe.owned(ch2) if o.get("outing_ok") and o["bold"] == 0)
+        st2["pose_offer"], st2["dress"] = None, {"id": mine["key"], "t": now}
+        e = so.send_photo(ch2, st2, now, "date", {"id": "y1", "t": now + H, "place": "cafe"}, random)
+        assert st2["dress"]["id"] == mine["key"] and "by" not in st2["dress"]
         app.answer_approach("later", c2)
-        print("写メの返事・返事なし・約束の前: ok")
+        # 服の決まった場面 (制服など) では, 会う服を写せないので送らない
+        st2["pose_offer"], st2["dress"] = None, None
+        keep = app.scene_at
+        app.scene_at = lambda *a, **k: dict(keep(*a, **k), fixed_outfit=True)
+        assert so.send_photo(ch2, st2, now, "date", {"id": "y2", "t": now + H, "place": "cafe"}, random) is None
+        assert st2["pose_offer"] is None and not st2.get("dress") and st2.get("photo_date") != "y2"
+        app.scene_at = keep
+        print("写メの返事・返事なし・約束の前 (写した服 = 会うときの服): ok")
 
         # ---- 6. 大人だけ
         age = ch2.get("age")

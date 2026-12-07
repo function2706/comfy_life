@@ -180,6 +180,8 @@ class Showoff:
                 st["dress"] = {"id": item["key"], "t": now, "by": "her"}      # 着てみた (寝るまで. engine の着替えと同じ)
                 itype, key = "outfit", "photo.new"
         if not item and why == "date":
+            if not self.date_dress(char, st, now, date):
+                return None
             itype, key = "wear", "photo.date"
             st["photo_date"] = date["id"]
         if not item and not itype:
@@ -212,6 +214,22 @@ class Showoff:
         app.trace.add("showoff", "写メ: %s %s" % (itype, name), cid, now, why=why)
         app.save_log(cid)
         return e
+
+    def date_dress(self, char, st, now, date):
+        """「今日これで行く」の服を, 会うときまで着ておく (写した服と会ったときの服を同じに. 12/07 ユーザー).
+        着せている服があればそのまま. 無ければ会う日・会う場所に合わせて本人が選んで着る (寝るまで. engine の着替えと同じ).
+        いま服の決まった場面 (制服など) で写せない・選べる服が無いときは False (写メを送らない)."""
+        app = self.app
+        if app.scene_at(char, st, datetime.fromtimestamp(now)).get("fixed_outfit"):
+            return False
+        if st.get("dress"):
+            return True
+        outing = date.get("place") != "home:" + char["id"]       # 自分の家で会うのでなければ, 出かける服
+        d = app.wardrobe.as_dress(app.wardrobe.self_pick(char, st, datetime.fromtimestamp(float(date["t"])), outing=outing, usual=False), now)
+        if not d:
+            return False
+        st["dress"] = d
+        return True
 
     def pref_key(self, off):
         """返事で覚える好みの鍵."""
