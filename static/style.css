@@ -42,6 +42,10 @@ input[type=text], input[type=number], input[type=time], input[type=password], in
   background: var(--bg); border: 1px solid var(--line); border-radius: 9px; padding: 7px 9px; width: 100%; outline: none; }
 textarea { resize: vertical; line-height: 1.5; font-family: ui-monospace, "Cascadia Mono", Consolas, var(--font); font-size: 12.5px; }
 input:focus, select:focus, textarea:focus { border-color: var(--accent-d); }
+/* 検索・絞り込みの欄は 1 つの見た目 (docs/DESIGN.md「画面の部品の決まり」. 説明書の検索欄 static/manual.html の .search input と同じ値) */
+input.search-box { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px;
+  font: inherit; font-size: 13.5px; line-height: 1.5; width: 100%; min-width: 0; outline: none; }
+input.search-box:focus { border-color: var(--accent); }
 .bad { border-color: var(--bad) !important; background: #2a1519 !important; }
 .chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 99px; background: var(--panel3); font-size: 12px; white-space: nowrap; }
 
@@ -246,6 +250,7 @@ button.swatch.off { opacity: .25; }
 .cz-filters .cz-q { flex: 1 1 9em; min-width: 0; }
 .cz-filters .cz-style { width: auto; flex: 0 1 auto; max-width: 100%; }
 .cz-filters .cz-q { width: auto; }
+.sec-q { margin: 4px 0 8px; }
 .cz-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 5px; }
 .cz-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; padding: 6px 8px; background: var(--panel2);
   border: 1px solid var(--line); border-radius: 9px; cursor: pointer; text-align: left; color: inherit; font: inherit; }
@@ -671,7 +676,7 @@ dialog { color: var(--text); }
 .snav button { text-align: left; background: none; border: none; padding: 9px 12px; border-radius: 9px; cursor: pointer; color: var(--muted); }
 .snav button:hover { background: var(--panel2); color: var(--text); }
 .snav button.on { background: var(--panel3); color: var(--text); }
-.snav-q { margin: 0 0 6px; padding: 7px 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); min-width: 0; }
+.snav-q { margin: 0 0 6px; width: auto; }
 .sfind { display: flex; flex-direction: column; gap: 4px; }
 .sfind button { text-align: left; display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; min-width: 0; max-width: 100%; background: var(--panel2); border: 1px solid var(--line); border-radius: 9px; padding: 8px 12px; cursor: pointer; color: var(--text); }
 .sfind button small { flex: 1 1 14em; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }

@@ -54,7 +54,7 @@ f.onload = () => setTimeout(async () => {
       : ':NG(' + el.tagName + '.' + (el.className || el.type || '') + (el.title ? '/' + el.title : '') + (el.parentNode ? '<' + (el.parentNode.textContent || '').slice(0, 20) : '') + ')'));
   };
   // 場所 (root) にある欄をすべて (プルダウン・時刻・日付・数字・文字). 描き直しで作り直されるので, 毎回探し直す
-  const FIELDS = 'select, input[type=time], input[type=date], input[type=number], input[type=text], input:not([type]), textarea';
+  const FIELDS = 'select, input[type=time], input[type=date], input[type=number], input[type=text], input[type=search], input:not([type]), textarea';
   const keepAll = async (setup, rootSel, name) => {
     await setup();
     const n = d.querySelectorAll(rootSel + ' :is(' + FIELDS + ')').length;

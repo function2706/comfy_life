@@ -1655,7 +1655,7 @@ function closet(key, list, opts = {}) {
   const chip = (on, label, fn) => h('button', { type: 'button', class: 'btn small' + (on ? ' primary' : ' ghost'), onclick: fn }, label);
   const filters = h('div', { class: 'cz-filters' });
   const drawFilters = () => filters.replaceChildren(
-    h('input', { type: 'text', class: 'cz-q', value: st.q, placeholder: '名前で探す', oninput: (ev) => { st.q = ev.target.value; paint(); } }),
+    h('input', { type: 'search', class: 'cz-q search-box', value: st.q, placeholder: '🔍 名前で探す', oninput: (ev) => { st.q = ev.target.value; paint(); } }),
     opts.owned ? chip(st.own, '持っている服だけ', () => { st.own = !st.own; drawFilters(); paint(); }) : '',
     season ? chip(st.season, `いまの季節（${(O.seasons || {})[season] || season}）`, () => { st.season = !st.season; drawFilters(); paint(); }) : '',
     h('select', { class: 'cz-style', onchange: (ev) => { st.style = ev.target.value; paint(); } },
@@ -6303,7 +6303,7 @@ SEC.personas = () => {
     const { persona: p, keys } = SE.personaData;
     p.lines = p.lines || {};
     const list = h('div');
-    const search = h('input', { placeholder: 'キー・場面・セリフで絞り込み（例: hug, 野球拳, 断る）' });
+    const search = h('input', { type: 'search', class: 'search-box sec-q', placeholder: '🔍 キー・場面・セリフで探す（例: hug, 野球拳, 断る）' });
     const draw = () => {
       const q = search.value.trim().toLowerCase();
       const rows = Object.entries(keys).filter(([k, v]) => !q || (k + v.scene + v.text + (p.lines[k] || []).join('')).toLowerCase().includes(q));
@@ -7113,7 +7113,7 @@ SEC.builtin = () => {
   return [
     saveBar('組み込みの絵のプロンプト', async () => { await api('/api/prompts', { items }); SE.builtin = null; await reloadAll('builtin'); }),
     h('p', { class: 'lead' }, 'コマンドの一覧に無い、アプリが組み立てる行動の絵（写メ・返信の自撮り・会って話している間の表情・電話のあと など）の文です（全ワールド共通）。🧩 で直した層もここに書き戻されます。写メは「写メ（自撮り）」の文のあとに、ポーズの一覧のポーズ（無ければ「写メ（ポーズなし）」）が付きます。ポーズそのものは 設定 → ポーズ・見せて で直します。'),
-    h('input', { type: 'search', class: 'cz-q', id: 'builtin-q', placeholder: '名前・使う場所・文で探す', value: st.q, oninput: (ev) => { st.q = ev.target.value; draw(); } }),
+    h('input', { type: 'search', class: 'search-box sec-q', id: 'builtin-q', placeholder: '🔍 名前・使う場所・文で探す（例: 写メ）', value: st.q, oninput: (ev) => { st.q = ev.target.value; draw(); } }),
     list,
   ];
 };
