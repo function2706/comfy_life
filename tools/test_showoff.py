@@ -150,7 +150,10 @@ def main():
         sent, pose_caps = 0, []
         st2["photo_check"] = now
         cap = so.cap(ch2, st2)
-        for i in range(1, 6 * 24 * 3):
+        # 1 回 (10 分) あたり約 1%. 種に頼らず, 3 枚来るまで回す (14 日で 1 枚も来ない見込みは 1e-8 ほど)
+        for i in range(1, 6 * 24 * 14):
+            if sent >= 3:
+                break
             tt = now + i * 600
             e = so.photo_live(ch2, st2, tt)
             if e:
@@ -164,7 +167,7 @@ def main():
                 its = app.chat.load(c2)["items"]
                 kinds = collections.Counter((x.get("kind"), x["who"]) for x in its)
                 assert kinds[("her_photo", "her")] == sent and kinds[("photo_react", "her")] == sent, kinds
-        print("写メ: 3 日で %d 枚 / 写したものの大胆さ %s (上限 %d - 1)" % (sent, collections.Counter(pose_caps), cap))
+        print("写メ: %.1f 日で %d 枚 / 写したものの大胆さ %s (上限 %d - 1)" % (i * 600 / 86400.0, sent, collections.Counter(pose_caps), cap))
         assert sent > 0
         assert all(b <= cap - 1 for b in pose_caps), "写メは形に残るので, 大胆さを 1 段下げる"
         # 返事がない: 待ちが切れたら気持ちが下がり, 戻りが遅い

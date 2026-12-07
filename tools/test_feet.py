@@ -2,7 +2,7 @@
 - 靴の指定が無いと Illustrious は靴を履かせがちなので, 家の中で全身 (full body / feet) なら:
   ソックス・タイツの部品 (や服の文の靴下) が無ければ barefoot を足し, 靴は neg に. 服の文に混ざった靴の語は描かない
 - スリッパを履いていれば, そのまま (裸足にも, 靴の neg にもしない)
-- 外 (お出かけ・屋外の場面) は今までどおり. 全身でない絵には何も足さない
+- 外 (お出かけ・本人の予定で出かけている場面・屋外の場面) は今までどおり. 全身でない絵には何も足さない
 - 「全身を眺める」を家でしたときの絵に barefoot が入る
 
     python tools/test_feet.py
@@ -47,6 +47,7 @@ def main():
             (home, "upper body, smile", None, None),
             (home, "portrait, white socks", None, None),
             (out, "full body, standing", None, None),
+            ({"outing": False, "away": True}, "full body, classroom, sitting at desk", None, None),   # 本人の予定で出かけている (大学など)
             (home, "full body, outdoors, street", None, None),
             (home, "full body, barefoot", "", True),
         ]

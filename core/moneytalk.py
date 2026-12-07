@@ -66,7 +66,7 @@ class MoneyTalk:
         app = self.app
         dt = datetime.fromtimestamp(t)
         scene = app.scene_at(char, st, dt)
-        act = {"id": "_money_talk", "name": "お金のこと", "icon": "💴", "pos": "", "neg": ""}
+        act = {"id": "_money_talk", "name": "お金のこと", "icon": "💴", "pkey": "money_talk"}
         pos, neg, parts = app.build_prompt(char, st, dt, act)
         e = app._new_entry(char["id"], t, act, text, deltas, scene, dt, pos, neg, parts)
         e["money_talk"] = key

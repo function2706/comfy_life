@@ -671,6 +671,13 @@ dialog { color: var(--text); }
 .snav button { text-align: left; background: none; border: none; padding: 9px 12px; border-radius: 9px; cursor: pointer; color: var(--muted); }
 .snav button:hover { background: var(--panel2); color: var(--text); }
 .snav button.on { background: var(--panel3); color: var(--text); }
+.snav-q { margin: 0 0 6px; padding: 7px 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); min-width: 0; }
+.sfind { display: flex; flex-direction: column; gap: 4px; }
+.sfind button { text-align: left; display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; min-width: 0; max-width: 100%; background: var(--panel2); border: 1px solid var(--line); border-radius: 9px; padding: 8px 12px; cursor: pointer; color: var(--text); }
+.sfind button small { flex: 1 1 14em; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.sfind button b { white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.sfind .sec { flex: none; font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 0 6px; }
+.find-hit { outline: 2px solid var(--accent, #e8a33d); outline-offset: 2px; }
 .snav-group { font-size: 11px; color: var(--muted); opacity: .75; padding: 10px 12px 2px; letter-spacing: .05em; }
 .char-head { display: flex; flex-direction: column; gap: 8px; margin: 0 0 12px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
 .char-tabs { display: flex; gap: 4px; flex-wrap: wrap; background: var(--panel2); padding: 3px; border-radius: 10px; align-self: flex-start; }
@@ -752,6 +759,7 @@ dialog { color: var(--text); }
   .settings { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
   .snav { flex-direction: row; overflow-x: auto; border-right: none; border-bottom: 1px solid var(--line); }
   .snav button { white-space: nowrap; }
+  .snav-q { flex: none; width: 11em; margin: 0 6px 0 0; }
   .snav-group { white-space: nowrap; align-self: center; padding: 0 4px 0 10px; border-left: 1px solid var(--line); }
   .ed { grid-template-columns: 1fr; }
   .ed-list { max-height: 180px; }

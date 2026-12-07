@@ -1,16 +1,18 @@
 """🧩 プロンプトの層 (ブロック) ごとの編集.
 
-記録に残っている層 (parts: 共通 / キャラクター / 服装 / 場面 / 時間帯 / 状態 / 行動 / 反応 …) を, いまの定義と突き合わせ,
-文がそのまま一致する定義があれば「書き戻せる層」(ref 付き) にする. 書き戻すと, その定義 (設定の共通プロンプト・
-キャラの外見・時間帯・状態タグ・行動・反応・あなたの見た目) が変わり, この先の絵すべてに効く.
+記録に残っている層 (parts: 共通 / キャラクター / 服装 / 場面 / 時間帯 / 状態 / 行動 / ポーズ / 反応 …) を, いまの定義と突き合わせ,
+書き戻し先 (ref) を付ける. 書き戻すと, その定義 (設定の共通プロンプト・キャラの外見・時間帯・状態タグ・行動・反応・
+あなたの見た目・組み込みの絵のプロンプト・ポーズの一覧) が変わり, この先の絵すべてに効く.
+定義の場所がキー (層の key / pose・行動の id・時間帯や状態タグの名前) で分かる層は, 記録のあとで定義を直していても
+いまの定義の文を出す (cur. 記録の文は rec) ので, 開き直しても直した文が見え, 続けて直せる.
+反応は文の一致でしか引けないので, 文が変わっていれば書き戻さない.
 服装・場面・部屋・足元などは複数の定義から組み立てているので書き戻さない (試し描きでだけ変えられる).
-記録に ref は持たせない: 開くたびに突き合わせるので, 以前の記録にも効き, 定義があとで変わっていれば書き戻さない.
+記録に ref は持たせない: 開くたびに突き合わせる.
 
-組み込みの行動 (返信の自撮り・話している・電話のあと・写メ・ゲームの段階など, コマンドの一覧に無くコードが文を決めるもの) は,
-設定の act_prompts に「行動の id と元の文 → 直した文」を持ち, 合成のときに置き換える (builtin_override). 元の文ごとに持つので,
-同じ id で文が場面ごとに違うもの (話している表情など) も別々に直せ, 元の文がコードやデータの側で変わったら当たらなくなる.
+組み込みの行動 (返信の自撮り・写メ・話している表情 …) の文は組み込みの絵のプロンプト (core/prompts.py) にあり, 層は key を持つ.
 """
 import copy
+import os
 
 from . import store
 
@@ -22,44 +24,26 @@ FIXED_NOTE = {
     "足元": "全身の絵の足元に自動で付きます（試しだけ）",
     "照れ": "照れの値で頬の赤さを決めた印です",
     "除外": "外したもの（ミニゲームの段階など）の印です",
+    "ポーズ（以前": "以前の記録で、どのポーズか分かりません（試しだけ。直すのは 設定 → ポーズ・見せて）",
 }
 CHANGED = "設定が、この記録のときから変わっています（試しだけ）"
+NEWER = "（この記録のあとで直してあります。いまの文を出しています）"
+
+# 以前 (組み込みの絵のプロンプトより前) の記録の, 組み込みの行動の層 → キーの候補
+LEGACY = {"_chat": ["chat_selfie"], "_say": ["say"], "_call_near": ["call_near"], "_encounter": ["encounter"],
+          "_anniv": ["anniv"], "_favor": ["favor_done"], "_dress_self": ["dress_self"], "_photo": ["photo"],
+          "_face": ["face.talk", "face.happy", "face.sulk", "face.quiet", "face.puzzled", "face.sleepy", "face.asleep"]}
+_DEF = {}
 
 
-def is_builtin(app, act):
-    """コマンドの一覧 (行動の設定) に無い行動: 文はコードが決めている."""
-    aid = (act or {}).get("id")
-    return bool(aid) and not any(x.get("id") == aid for x in app.actions)
+def _default_prompt(key):
+    if not _DEF:
+        _DEF.update({o.get("id"): o for o in store.load(os.path.join(store.DEFAULTS, "prompts.json"), []) or []})
+    return _DEF.get(key)
 
 
-def _ovs(app, aid):
-    return ((app.settings.get("act_prompts") or {}).get(aid)) or []
-
-
-def _find_ov(app, aid, base):
-    return next((o for o in _ovs(app, aid) if _same(o.get("from") or {}, base)), None)
-
-
-def builtin_override(app, act):
-    """組み込みの行動の, 直した文 {pos, neg}. 直していなければ None."""
-    if not is_builtin(app, act):
-        return None
-    o = _find_ov(app, act["id"], {"pos": act.get("pos", "") or "", "neg": act.get("neg", "") or ""})
-    return {"pos": o.get("pos", ""), "neg": o.get("neg", "")} if o else None
-
-
-def _builtin_ref(app, part, aid, name):
-    """組み込みの行動の層の書き戻し先. 記録の base (元の文) を鍵にする. base の無い以前の記録は,
-    直した文と一致すればその元の文, しなければ記録の文そのものを元の文とみなす."""
-    base = part.get("base")
-    if base is None:
-        o = next((o for o in _ovs(app, aid) if _same(o, part)), None)
-        base = dict(o["from"]) if o else {"pos": part.get("pos") or "", "neg": part.get("neg") or ""}
-    o = _find_ov(app, aid, base)
-    cur = o if o else base
-    if not _same(cur, part):
-        return None, CHANGED
-    return {"t": "builtin", "id": aid, "from": {"pos": base.get("pos") or "", "neg": base.get("neg") or ""}},         "組み込みの行動「%s」（全ワールド共通。この先の同じ絵すべてに効きます）" % name
+def _pn(d):
+    return {"pos": (d or {}).get("pos") or "", "neg": (d or {}).get("neg") or ""}
 
 
 def _same(d, p, neg=True):
@@ -70,52 +54,77 @@ def _one(found):
     return found[0] if len(found) == 1 else None
 
 
+def _prompt_ref(app, key):
+    it = app.prompts.item(key)
+    if not it:
+        return None, "組み込みの絵のプロンプト「%s」が見つかりません（試しだけ）" % key, None
+    return {"t": "prompt", "id": key}, "組み込みの絵「%s」（全ワールド共通。設定 → 組み込みの絵のプロンプト でも直せます）" % it["label"], _pn(it)
+
+
+def _legacy_key(app, part, aid):
+    """以前の記録の組み込みの行動の層: 文 (直す前の元の文 base も) が, いまの定義か既定の文と同じキー."""
+    texts = [_pn(part)] + ([_pn(part["base"])] if part.get("base") else [])
+    for k in LEGACY.get(aid) or []:
+        cands = [_pn(app.prompts.item(k)), _pn(_default_prompt(k))]
+        if any(_same(c, t) for c in cands for t in texts):
+            return k
+    return None
+
+
 def resolve(app, part, cid, aid):
-    """層 1 つの書き戻し先. (ref, 説明). ref が None なら書き戻せない."""
+    """層 1 つの書き戻し先. (ref, 説明, いまの定義の文 {pos, neg} か None). ref が None なら書き戻せない."""
     src = part.get("src") or ""
     head = src.split(":", 1)[0].strip()
     rest = src.split(":", 1)[1].strip() if ":" in src else ""
+    if part.get("key"):
+        return _prompt_ref(app, part["key"])
+    if part.get("pose"):
+        o = app.posing.get(part["pose"])
+        if not o:
+            return None, "ポーズの一覧から消えています（試しだけ）", None
+        return {"t": "pose", "id": o["id"]}, "ポーズ「%s」（全員共通。設定 → ポーズ・見せて でも直せます）" % o["name"], _pn(o)
     if head == "共通":
         pr = app.settings.get("prompt") or {}
-        d = {"pos": pr.get("prefix_pos", ""), "neg": pr.get("prefix_neg", "")}
-        return ({"t": "prefix"}, "設定 → 共通プロンプト") if _same(d, part) else (None, CHANGED)
+        return {"t": "prefix"}, "設定 → 共通プロンプト", {"pos": pr.get("prefix_pos", ""), "neg": pr.get("prefix_neg", "")}
     if head == "キャラクター":
         c = store.all_characters().get(cid) or {}
-        return ({"t": "char", "id": cid}, "%sの外見（全ワールド共通・履歴に残ります）" % c.get("name", "")) \
-            if c and _same(c, part) else (None, CHANGED)
+        if not c:
+            return None, CHANGED, None
+        return {"t": "char", "id": cid}, "%sの外見（全ワールド共通・履歴に残ります）" % c.get("name", ""), _pn(c)
     if head == "あなた":
         looks = (app.player_profile().get("looks") or "").strip()
-        return ({"t": "looks"}, "あなたの見た目（Negative はありません）") if looks == (part.get("pos") or "") else (None, CHANGED)
+        return {"t": "looks"}, "あなたの見た目（Negative はありません）", {"pos": looks, "neg": part.get("neg") or ""}
     if head == "時間帯":
-        found = [{"t": "phase", "i": i} for i, p in enumerate(app.world.get("phases") or [])
-                 if (p.get("label") or "") == rest and _same(p, part)]
+        found = [(i, p) for i, p in enumerate(app.world.get("phases") or []) if (p.get("label") or "") == rest]
         r = _one(found)
-        return (r, "時間帯「%s」（このワールド）" % rest) if r else (None, CHANGED)
+        return ({"t": "phase", "i": r[0]}, "時間帯「%s」（このワールド）" % rest, _pn(r[1])) if r else (None, CHANGED, None)
     if head == "状態":
-        found = [{"t": "tag", "p": p["id"], "i": i} for p in app.params for i, tg in enumerate(p.get("tags") or [])
-                 if (tg.get("label") or p.get("name", p["id"])) == rest and _same(tg, part)]
-        r = _one(found)
-        return (r, "状態タグ「%s」（このワールド）" % rest) if r else (None, CHANGED)
+        found = [(p["id"], i, tg) for p in app.params for i, tg in enumerate(p.get("tags") or [])
+                 if (tg.get("label") or p.get("name", p["id"])) == rest]
+        same = [x for x in found if _same(x[2], part)]
+        r = _one(same) or _one(found)
+        return ({"t": "tag", "p": r[0], "i": r[1]}, "状態タグ「%s」（このワールド）" % rest, _pn(r[2])) if r else (None, CHANGED, None)
     if head == "行動":
         if "（断られたので描かない）" in rest:
-            return None, "断られたので行動の絵を描いていません（試しだけ）"
+            return None, "断られたので行動の絵を描いていません（試しだけ）", None
         a = next((x for x in app.actions if x.get("id") == aid), None)
-        if a and a.get("name", "") == rest and _same(a, part):
-            return {"t": "act", "id": aid}, "行動「%s」（このワールド）" % rest
         if a:
-            return None, CHANGED
-        if aid:
-            return _builtin_ref(app, part, aid, rest)
-        return None, "どの行動の層か分かりません（試しだけ）"
+            return {"t": "act", "id": aid}, "行動「%s」（このワールド）" % a.get("name", ""), _pn(a)
+        k = _legacy_key(app, part, aid) if aid else None
+        if k:
+            return _prompt_ref(app, k)
+        if aid in LEGACY:
+            return None, "以前の記録で、層が分かれていません（試しだけ。直すのは 設定 → 組み込みの絵のプロンプト）", None
+        return None, "どの行動の層か分かりません（試しだけ）", None
     if head == "反応":
         a = next((x for x in app.actions if x.get("id") == aid), None)
         found = [{"t": "react", "id": aid, "i": i} for i, r in enumerate((a or {}).get("reactions") or []) if _same(r, part)]
         r = _one(found)
-        return (r, "行動「%s」の反応 %d（このワールド）" % (a.get("name", ""), r["i"] + 1)) if r else (None, CHANGED)
+        return (r, "行動「%s」の反応 %d（このワールド）" % (a.get("name", ""), r["i"] + 1), None) if r else (None, CHANGED, None)
     for k, note in FIXED_NOTE.items():
         if head.startswith(k):
-            return None, note
-    return None, "自動で付く層です（試しだけ）"
+            return None, note, None
+    return None, "自動で付く層です（試しだけ）", None
 
 
 def cond_of(app, part, aid):
@@ -123,6 +132,10 @@ def cond_of(app, part, aid):
     src = part.get("src") or ""
     head = src.split(":", 1)[0].strip()
     rest = src.split(":", 1)[1].strip() if ":" in src else ""
+    if part.get("key"):
+        return (app.prompts.item(part["key"]) or {}).get("where") or ""
+    if part.get("pose"):
+        return "このポーズのとき"
     if head in ("共通", "キャラクター"):
         return "いつも"
     if head == "あなた":
@@ -153,11 +166,40 @@ def cond_of(app, part, aid):
     return ""
 
 
+def _split_legacy_photo(app, p, aid):
+    """以前の写メの記録 (写メの文とポーズの文が 1 つの行動の層だった) を, 写メの層 + ポーズなし / ポーズの層に分ける.
+    分けられなければそのまま (試しだけ)."""
+    if aid != "_photo" or p.get("key") or not (p.get("src") or "").startswith("行動"):
+        return [p]
+    tags = _tags((p.get("base") or p).get("pos"))
+    low = [t.lower() for t in tags]
+    for head in (_pn(app.prompts.item("photo")), _pn(_default_prompt("photo"))):
+        ht = [t.lower() for t in _tags(head["pos"])]
+        if not ht or low[:len(ht)] != ht:
+            continue
+        first = {"src": p["src"], "key": "photo", "pos": ", ".join(tags[:len(ht)]), "neg": ""}
+        rest = tags[len(ht):]
+        rl = [t.lower() for t in rest]
+        for full in (_pn(app.prompts.item("photo_full")), _pn(_default_prompt("photo_full"))):
+            if rl == [t.lower() for t in _tags(full["pos"])]:
+                return [first, {"src": "写メ: ポーズなし", "key": "photo_full", "pos": ", ".join(rest), "neg": ""}]
+        pose = next((o for o in app.posing.all() if [t.lower() for t in _tags(o.get("pos"))] == rl), None)
+        if pose:
+            return [first, {"src": "ポーズ: " + pose["name"], "pose": pose["id"], "pos": ", ".join(rest), "neg": (p.get("base") or p).get("neg") or ""}]
+        return [first, {"src": "ポーズ（以前の記録）", "pos": ", ".join(rest), "neg": (p.get("base") or p).get("neg") or ""}]
+    return [p]
+
+
 def blocks(app, parts, cid, aid):
+    """記録の層に, 書き戻し先・説明・条件を付ける. 定義の文が記録と違えば, いまの文を出し記録の文を rec に."""
     out = []
-    for p in parts or []:
-        ref, note = resolve(app, p, cid, aid)
-        out.append(dict(p, ref=ref, note=note, cond=cond_of(app, p, aid)))
+    for p in [x for q in parts or [] for x in _split_legacy_photo(app, q, aid)]:
+        ref, note, cur = resolve(app, p, cid, aid)
+        d = dict(p, ref=ref, note=note, cond=cond_of(app, p, aid))
+        d.pop("base", None)
+        if ref and cur is not None and not _same(cur, p):
+            d.update(pos=cur["pos"], neg=cur["neg"], rec=_pn(p), note=note + NEWER)
+        out.append(d)
     return out
 
 
@@ -165,8 +207,9 @@ def save(app, cid, items):
     """書き戻す. items: [{ref, was: {pos, neg}, pos, neg}]. 開いたあとで定義が変わっていたら, 何も書かずに断る."""
     with app.lock:
         acts, params, world = copy.deepcopy(app.actions), copy.deepcopy(app.params), copy.deepcopy(app.world)
+        prompts, poses = [dict(x) for x in app.prompts.all()], [dict(x) for x in app.posing.all()]
         sets, char = {}, None
-        touched, builtin = set(), {}
+        touched = set()
         for it in items:
             ref, was = it.get("ref") or {}, it.get("was") or {}
             pos, neg = (it.get("pos") or "").strip(), (it.get("neg") or "").strip()
@@ -208,21 +251,15 @@ def save(app, cid, items):
                 _check(d, was)
                 d["pos"], d["neg"] = pos, neg
                 touched.add("actions")
-            elif t == "builtin":
-                aid, base = ref.get("id"), ref.get("from") or {}
-                if not aid:
-                    raise ValueError("書き戻せない層です")
-                ovs = builtin.setdefault(aid, copy.deepcopy(_ovs(app, aid)))
-                o = next((o for o in ovs if _same(o.get("from") or {}, base)), None)
-                _check(o if o else base, was)
-                ovs[:] = [x for x in ovs if x is not o]
-                if not _same({"pos": pos, "neg": neg}, base):    # 元の文と同じに戻したら, 直したものを外す
-                    ovs.append({"from": {"pos": base.get("pos") or "", "neg": base.get("neg") or ""}, "pos": pos, "neg": neg})
+            elif t in ("prompt", "pose"):
+                lst = prompts if t == "prompt" else poses
+                d = next((x for x in lst if x.get("id") == ref.get("id")), None)
+                _check(d, was)
+                d["pos"], d["neg"] = pos, neg
+                touched.add(t)
             else:
                 raise ValueError("書き戻せない層です")
         # ここまでで全部確かめた. 書くのはここから (途中で断って一部だけ書かれることがないように)
-        if builtin:
-            sets["act_prompts"] = builtin          # 行動ごとのリストを丸ごと差し替える (deep_merge はリストを置き換える)
         if sets:
             app.save_settings(sets)
         if char:
@@ -233,7 +270,57 @@ def save(app, cid, items):
             app.save_params(params)
         if "actions" in touched:
             app.save_actions(acts)
+        if "prompt" in touched:
+            app.prompts.save_all(prompts)
+        if "pose" in touched:
+            app.posing.save_all(poses)
         return {"ok": True, "saved": len(items)}
+
+
+def _tags(s):
+    return [t.strip() for t in (s or "").split(",") if t.strip()]
+
+
+def migrate_act_prompts(app):
+    """以前の上書きの表 (settings.json の act_prompts: 行動の id → [{from: 元の文, pos, neg}]) を,
+    組み込みの絵のプロンプト・ポーズの一覧へ一度だけ移して消す (表が無くなるので二度は当たらない).
+    元の文から外したタグ・足したタグを, その文を作っていたキー (写メなら写メとポーズなし) に当てる."""
+    mine = store.load(store.dpath("settings.json"), {}) or {}
+    ovs = mine.get("act_prompts")
+    if not isinstance(ovs, dict):
+        return 0
+    prompts, poses = [dict(x) for x in app.prompts.all()], [dict(x) for x in app.posing.all()]
+    keys = dict(LEGACY, _photo=["photo", "photo_full"])
+    n, posed = 0, False
+    for aid, lst in ovs.items():
+        for o in lst or []:
+            fr = _pn(o.get("from"))
+            if aid == "_pose_self":           # ポーズそのものの文だった
+                p = next((x for x in poses if _same(x, fr)), None)
+                if p:
+                    p["pos"], p["neg"] = o.get("pos") or "", o.get("neg") or ""
+                    n, posed = n + 1, True
+                continue
+            cands = [x for x in prompts if x["id"] in (keys.get(aid) or []) and x.get("pos")
+                     and set(map(str.lower, _tags(x["pos"]))) <= set(map(str.lower, _tags(fr["pos"])))]
+            if not cands:
+                continue
+            for k in ("pos", "neg"):
+                old, to = _tags(fr[k]), _tags(o.get(k))
+                gone = {t.lower() for t in old} - {t.lower() for t in to}
+                add = [t for t in to if t.lower() not in {x.lower() for x in old}]
+                for i, x in enumerate(cands):
+                    tags = [t for t in _tags(x[k]) if t.lower() not in gone] + (add if i == 0 else [])
+                    x[k] = ", ".join(dict.fromkeys(tags))
+            n += 1
+    if n:
+        app.prompts.save_all(prompts)
+    if posed:
+        app.posing.save_all(poses)
+    del mine["act_prompts"]
+    store.save(store.dpath("settings.json"), mine)
+    app.settings.pop("act_prompts", None)
+    return n
 
 
 def _check(d, was, neg=True):

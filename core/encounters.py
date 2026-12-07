@@ -115,7 +115,7 @@ class Encounters:
         from datetime import datetime
         dt = datetime.fromtimestamp(now)
         scene = app.scene_at(char, st, dt)
-        act = {"id": "_encounter", "name": name, "icon": icon, "pos": "looking at viewer, surprised, smile, outdoors", "neg": ""}
+        act = {"id": "_encounter", "name": name, "icon": icon, "pkey": "encounter"}
         pos, neg, parts = app.build_prompt(char, st, dt, act)
         e = app._new_entry(cid, now, act, text, deltas, scene, dt, pos, neg, parts)
         app.save_log(cid)

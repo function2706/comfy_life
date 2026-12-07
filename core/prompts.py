@@ -1,0 +1,55 @@
+"""組み込みの絵のプロンプト (コードが組み立てる行動の絵: 写メ・返信の自撮り・対面の表情・電話のあと …).
+
+一覧は data/prompts.json (既定は defaults/prompts.json. 全体で 1 つ. 服・ポーズと同じく既定に増えたものは一度だけ足す):
+[{id, label, where, pos, neg}]. コードは id で引くだけ (App.prompt). 文はコードに書かない.
+🧩 の層は id (key) を持ち, ここへ書き戻す. 設定 → 組み込みの絵のプロンプト でも直せる.
+"""
+from . import store
+
+FILE = "prompts.json"
+
+
+class Prompts:
+    def __init__(self):
+        self.items = None
+
+    def load(self):
+        self.items = [self._norm(o) for o in store.sync_list_defaults(FILE)]
+        return self.items
+
+    def all(self):
+        return self.items if self.items is not None else self.load()
+
+    def get(self, key):
+        """{pos, neg}. 無い id は KeyError (コードと定義の食い違いを黙って描かない)."""
+        o = next((x for x in self.all() if x.get("id") == key), None)
+        if o is None:
+            raise KeyError("組み込みの絵のプロンプトが見つかりません: %s" % key)
+        return {"pos": o["pos"], "neg": o["neg"]}
+
+    def item(self, key):
+        return next((x for x in self.all() if x.get("id") == key), None)
+
+    def set(self, key, pos, neg):
+        items = [dict(x) for x in self.all()]
+        o = next((x for x in items if x.get("id") == key), None)
+        if o is None:
+            raise KeyError("組み込みの絵のプロンプトが見つかりません: %s" % key)
+        o["pos"], o["neg"] = pos, neg
+        return self.save_all(items)
+
+    def save_all(self, items):
+        out = [self._norm(o) for o in items]
+        ids = [o["id"] for o in out]
+        if not all(ids) or len(ids) != len(set(ids)):
+            raise ValueError("組み込みの絵のプロンプトの id が空か、重なっています")
+        store.save(store.dpath(FILE), out)
+        self.items = out
+        return out
+
+    @staticmethod
+    def _norm(o):
+        o = dict(o)
+        for k in ("id", "label", "where", "pos", "neg"):
+            o[k] = (o.get(k) or "").strip() if k in ("pos", "neg") else (o.get(k) or "")
+        return o

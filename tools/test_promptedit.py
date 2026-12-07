@@ -1,8 +1,11 @@
 """🧩 プロンプトの層ごとの編集・試し描き・ギャラリーのまとめて削除 (一時データ. 数秒).
 
 1. 記録の層をいまの定義と突き合わせ, 共通 / キャラクター / 時間帯 / 状態 / 行動 / 反応 は書き戻せる (ref),
-   服装・場面は書き戻せない (試しだけ). 定義があとで変わった層は書き戻せない.
+   服装・場面は書き戻せない (試しだけ).
 2. 書き戻すと定義が変わる (キャラは外見の履歴にも残る). 開いたあとでほかで変わっていた層が 1 つでもあれば, 何も書かない.
+   書き戻したあと古い記録を開き直すと, 定義の場所が分かる層はいまの文で出て続けて直せる (反応は文でしか引けないので試しだけ).
+   組み込みの行動 (返信の自撮り・写メとそのポーズ・表情 …) は組み込みの絵のプロンプト / ポーズの一覧へ.
+   生成し直しで層も記録に残る・離れている相手の記録から新しい記録を作れる・以前の act_prompts を一度だけ移す・直書きが無い.
 3. まとめて削除: ファイル・索引・記録から消え, 記録の表示中の画像は残った画像へ. 消せないパスが混じれば何も消さない.
 4. (--comfy-port N のときだけ) 試し描き: 描けて, 画像ファイル・索引・記録は増えない. メモリの画像は取り出せる.
 
@@ -111,53 +114,126 @@ def main():
         a2 = next(x for x in app2.actions if x["id"] == a["id"])
         assert a2["pos"] == "edited action"
         assert sum(1 for x in a2["reactions"] if x.get("pos") == "edited reaction") == 1
-        # 書き戻したあと, 古い記録の層は「変わっています」で書き戻せない
+        # 書き戻したあと, 古い記録を開き直すと: 定義の場所が分かる層は, いまの文を出して書き戻せる (rec = 記録の文).
+        # 反応は文でしか引けないので書き戻せない
         b2 = app.prompt_blocks(e["id"])
-        assert all(p["ref"] is None for p in b2["parts"] if p["src"].split(":")[0] in ("共通", "キャラクター", "行動", "反応")), b2["parts"]
-        # 今の状態から組み立て直せば, また書き戻せる
+        by2 = {p["src"].split(":")[0].strip(): p for p in b2["parts"]}
+        for k, want in (("共通", "edited prefix"), ("キャラクター", "1girl, edited look"), ("状態", "edited mark"), ("行動", "edited action")):
+            assert by2[k]["ref"] and by2[k]["pos"] == want and by2[k]["rec"]["pos"] == by[k]["pos"], (k, by2[k])
+        assert by2["反応"]["ref"] is None, by2["反応"]
+        # 開き直した画面 (いまの文) から, 続けて直せる (12/07: 開き直すと元の文に戻り, 保存ボタンが押せなかった)
+        app.save_prompt_blocks(cid, [{"ref": by2["行動"]["ref"], "was": {"pos": by2["行動"]["pos"], "neg": by2["行動"]["neg"]},
+                                      "pos": "edited action 2", "neg": ""}])
+        assert next(x for x in engine.App().actions if x["id"] == a["id"])["pos"] == "edited action 2"
+        a2 = next(x for x in app.actions if x["id"] == a["id"])
+        # 今の状態から組み立て直せば, 記録の文 = いまの文
         p3 = promptedit.blocks(app, app.build_prompt(app.chars[cid], app.state(cid), dt, a2, next(x for x in a2["reactions"] if x.get("pos") == "edited reaction"))[2], cid, a["id"])
-        assert all(p["ref"] for p in p3 if p["src"].split(":")[0] in ("共通", "キャラクター", "行動", "反応")), p3
-        print("書き戻し (共通・外見と履歴・状態タグ・行動・反応), 古い層では何も書かない: OK")
+        assert all(p["ref"] and "rec" not in p for p in p3 if p["src"].split(":")[0] in ("共通", "キャラクター", "行動", "反応")), p3
+        print("書き戻し (共通・外見と履歴・状態タグ・行動・反応), 古い層では何も書かない, 開き直すといまの文で続けて直せる: OK")
 
-        # 2b. 組み込みの行動 (コマンドの一覧に無く, コードが文を決める. 例: 返信の自撮り). 直すと, この先の同じ絵に効く
-        sel = {"id": "_chat", "name": "返信", "icon": "📱", "pos": "selfie, holding smartphone, looking at viewer, upper body, smile", "neg": ""}
-        other = dict(sel, pos="")                 # 同じ id で文の違うもの (自撮りでない返信) は別に扱う
-
-        def entry_of(act):
+        # 2b. 組み込みの行動 (コマンドの一覧に無い. 文は組み込みの絵のプロンプト core/prompts.py からキーで引く)
+        def entry_of(act, apart=False):
             ps, ng, pt = app.build_prompt(app.chars[cid], app.state(cid), dt, act)
             ent = app._new_entry(cid, time.time(), act, "て", {}, app.scene_at(app.chars[cid], app.state(cid), dt), dt, ps, ng, pt)
+            if apart:
+                ent["apart"] = True
             app.save_log(cid)
-            return ent, next(p for p in app.prompt_blocks(ent["id"])["parts"] if p["src"].startswith("行動"))
+            return ent, {p["src"]: p for p in app.prompt_blocks(ent["id"])["parts"]}
 
-        e_b, pb = entry_of(sel)
-        assert (pb["ref"] or {}).get("t") == "builtin" and pb["ref"]["from"]["pos"] == sel["pos"], pb
-        app.save_prompt_blocks(cid, [{"ref": pb["ref"], "was": {"pos": pb["pos"], "neg": pb["neg"]},
-                                      "pos": "selfie, holding smartphone, peace sign", "neg": "bad hands"}])
-        assert engine.App().settings["act_prompts"]["_chat"][0]["pos"] == "selfie, holding smartphone, peace sign"   # 設定に残る
-        e_c, pc = entry_of(sel)
-        assert pc["pos"] == "selfie, holding smartphone, peace sign" and pc["neg"] == "bad hands", pc
-        assert "peace sign" in e_c["pos"] and "bad hands" in e_c["neg"] and " smile" not in e_c["pos"], e_c["pos"]
-        assert (pc["ref"] or {}).get("t") == "builtin", pc           # 直したあとの記録からも, また直せる
-        ps_o, ng_o, _ = app.build_prompt(app.chars[cid], app.state(cid), dt, other)
-        assert "peace sign" not in ps_o and "bad hands" not in ng_o, ps_o   # 同じ id の別の文には効かない
-        # 直す前の記録は「変わっています」. 古い画面 (直す前の文) からの保存は断る
-        assert next(p for p in app.prompt_blocks(e_b["id"])["parts"] if p["src"].startswith("行動"))["ref"] is None
-        try:
-            app.save_prompt_blocks(cid, [{"ref": pb["ref"], "was": {"pos": pb["pos"], "neg": pb["neg"]}, "pos": "x", "neg": ""}])
-            raise AssertionError("古い画面から組み込みの行動を上書きできてしまった")
+        def put(p, pos, neg=None):
+            return {"ref": p["ref"], "was": {"pos": p["pos"], "neg": p["neg"]}, "pos": pos, "neg": p["neg"] if neg is None else neg}
+
+        chat = {"id": "_chat", "name": "返信", "icon": "📱", "pkey": "chat_selfie"}
+        e_b, pb = entry_of(chat)
+        pb = pb["行動: 返信"]
+        assert pb["ref"] == {"t": "prompt", "id": "chat_selfie"} and pb["pos"] == app.prompts.get("chat_selfie")["pos"], pb
+        app.save_prompt_blocks(cid, [put(pb, "selfie, peace sign", "bad hands")])
+        assert engine.App().prompts.get("chat_selfie") == {"pos": "selfie, peace sign", "neg": "bad hands"}   # data/prompts.json に残る
+        e_c, pc = entry_of(chat)
+        assert "peace sign" in e_c["pos"] and "bad hands" in e_c["neg"] and "holding smartphone" not in e_c["pos"], e_c["pos"]
+        # 直す前の記録を開き直しても, いまの文で出て直せる
+        pb2 = next(p for p in app.prompt_blocks(e_b["id"])["parts"] if p["src"].startswith("行動"))
+        assert pb2["pos"] == "selfie, peace sign" and pb2["ref"] and "holding smartphone" in pb2["rec"]["pos"], pb2
+        try:          # 開いたあとでほかで変わった (古い画面) なら断る
+            app.save_prompt_blocks(cid, [put(pb, "x")])
+            raise AssertionError("古い画面から組み込みの絵を上書きできてしまった")
         except ValueError:
             pass
-        # base の無い以前の記録: 直した文と一致すれば, その元の文で引ける
-        old = dict(pc)
-        old.pop("base", None)
-        ref, _ = promptedit.resolve(app, old, cid, "_chat")
-        assert ref and ref["from"]["pos"] == sel["pos"], ref
-        # 元の文に戻すと, 直したものは外れる
-        app.save_prompt_blocks(cid, [{"ref": pc["ref"], "was": {"pos": pc["pos"], "neg": pc["neg"]}, "pos": sel["pos"], "neg": ""}])
-        assert engine.App().settings["act_prompts"]["_chat"] == []
-        _, pd2 = entry_of(sel)
-        assert pd2["pos"] == sel["pos"] and (pd2["ref"] or {}).get("t") == "builtin", pd2
-        print("組み込みの行動 (返信の自撮り): 書き戻し・読み直して効く・同じ id の別の文は別・古い画面は断る・元に戻すと外れる: OK")
+        print("組み込みの行動 (返信の自撮り): キーで引く・書き戻すと次の絵に効く・開き直してもいまの文・古い画面は断る: OK")
+
+        # 写メ: 写メの層 + ポーズの層 (ポーズの一覧へ) / ポーズなしの層
+        pose = next(o for o in app.posing.all("pose") if o.get("pos"))
+        photo = {"id": "_photo", "name": "写メ", "icon": "📷", "pkey": "photo", "more": app.posing.layers(pose)}
+        e_p, pp = entry_of(photo, apart=True)
+        lp, lpose = pp["行動: 写メ"], pp["ポーズ: " + pose["name"]]
+        assert lp["ref"] == {"t": "prompt", "id": "photo"} and lpose["ref"] == {"t": "pose", "id": pose["id"]}, (lp, lpose)
+        app.save_prompt_blocks(cid, [put(lp, "selfie, looking at viewer"), put(lpose, pose["pos"] + ", wink")])
+        app3 = engine.App()
+        assert app3.prompts.get("photo")["pos"] == "selfie, looking at viewer" and app3.posing.get(pose["id"])["pos"].endswith(", wink")
+        other = next(o for o in app.posing.all("pose") if o.get("pos") and o["id"] != pose["id"])
+        e_o, po = entry_of(dict(photo, more=app.posing.layers(other)))         # 別のポーズの写メにも, 直した写メの文が効く
+        assert "holding smartphone" not in e_o["pos"] and po["行動: 写メ"]["pos"] == "selfie, looking at viewer", e_o["pos"]
+        e_f, pf = entry_of(dict(photo, more=[{"src": "写メ: ポーズなし", "key": "photo_full"}]))
+        assert pf["写メ: ポーズなし"]["ref"] == {"t": "prompt", "id": "photo_full"} and "full body" in e_f["pos"], pf
+        # 生成し直し (この記録で): 層も記録に残る → 開き直しても描いた文の層
+        parts = [dict(p, pos=("selfie, looking at viewer, smile" if p["src"] == "行動: 写メ" else p["pos"])) for p in app.prompt_blocks(e_p["id"])["parts"]]
+        app.save_settings({"comfy": {"port": 1}})          # つながらない先でもジョブは積まれる
+        app.snapshot(cid, "posX", "negX", None, e_p["id"], parts)
+        got = app.find_entry(cid, e_p["id"])
+        assert got["pos"] == "posX" and next(p for p in got["parts"] if p["src"] == "行動: 写メ")["pos"] == "selfie, looking at viewer, smile", got["parts"]
+        assert all(set(p) <= set(app.PART_KEYS) for p in got["parts"]), got["parts"]
+        # 新しい記録として生成: 離れている相手の写メからでも (そばにいなくても) 描ける. 人・場面は元の記録のまま
+        n0 = len(app.log(cid))
+        r = app.snapshot(None, "posY", "negY", None, None, parts, e_p["id"])
+        assert len(app.log(cid)) == n0 + 1 and r["entry"]["action"] == "_photo" and r["entry"]["apart"] and r["entry"]["pos"] == "posY", r["entry"]
+        print("写メ: 写メ・ポーズ・ポーズなしの層を書き戻せる・別のポーズにも効く・生成し直しで層も残る・離れていても新しい記録: OK")
+
+        # 以前の記録 (組み込みの文がコードにあったころ. 層に base): いまの定義か既定の文と同じなら, そのキーへ
+        old_part = {"src": "行動: 話している", "pos": "smile, talking, looking at viewer", "neg": "", "base": {"pos": "smile, talking, looking at viewer", "neg": ""}}
+        ref, _, _ = promptedit.resolve(app, old_part, cid, "_face")
+        assert ref == {"t": "prompt", "id": "face.happy"}, ref
+        ref, note, _ = promptedit.resolve(app, {"src": "行動: 写メ", "pos": "selfie, holding smartphone, looking at viewer, full body", "neg": ""}, cid, "_photo")
+        assert ref is None and "以前の記録" in note, note
+        # 以前の写メの記録は, 開くと写メの層 + ポーズなし / ポーズの層に分かれ, それぞれ直せる (12/07 の実機の記録と同じ形)
+        old_photo = [{"src": "行動: 写メ", "pos": "selfie, holding smartphone, looking at viewer, full body", "neg": "",
+                      "base": {"pos": "selfie, holding smartphone, looking at viewer, full body", "neg": ""}}]
+        sp = promptedit.blocks(app, old_photo, cid, "_photo")
+        assert [(x["src"], (x["ref"] or {}).get("id")) for x in sp] == [("行動: 写メ", "photo"), ("写メ: ポーズなし", "photo_full")], sp
+        old_pose = [{"src": "行動: 写メ", "pos": "selfie, holding smartphone, looking at viewer, " + other["pos"], "neg": other["neg"]}]
+        sp = promptedit.blocks(app, old_pose, cid, "_photo")
+        assert [(x["ref"] or {}).get("id") for x in sp] == ["photo", other["id"]], sp
+        print("以前の記録: 文の合うキーへ・写メ (層が分かれていない) は試しだけ: OK")
+
+        # 以前の上書きの表 (settings の act_prompts. 12/07 の実機と同じ形) を一度だけ移す
+        store.save(store.dpath("prompts.json"), store.load(os.path.join(store.DEFAULTS, "prompts.json")))
+        mine = store.load(store.dpath("settings.json"), {})
+        mine["act_prompts"] = {
+            "_chat": [{"from": {"pos": "selfie, holding smartphone, looking at viewer, upper body, smile", "neg": ""},
+                       "pos": "selfie, looking at viewer, upper body, smile", "neg": ""}],
+            "_photo": [{"from": {"pos": "selfie, holding smartphone, looking at viewer, full body", "neg": ""},
+                        "pos": "selfie, looking at viewer, full body", "neg": ""}]}
+        store.save(store.dpath("settings.json"), mine)
+        app4 = engine.App()
+        assert app4.prompts.get("chat_selfie")["pos"] == "selfie, looking at viewer, upper body, smile", app4.prompts.get("chat_selfie")
+        assert app4.prompts.get("photo")["pos"] == "selfie, looking at viewer" and app4.prompts.get("photo_full")["pos"] == "full body"
+        assert "act_prompts" not in store.load(store.dpath("settings.json"), {}) and "act_prompts" not in app4.settings
+        app4.prompts.set("photo", "selfie, edited later", "")
+        assert engine.App().prompts.get("photo")["pos"] == "selfie, edited later", "二度目に移し直した"
+        print("以前の上書きの表 (act_prompts) を一度だけ移す: OK")
+
+        # コードが使うキーが全部定義にある / 組み込みの行動の dict に文を直書きしていない (12/05 ユーザー「直書きすべきではない」)
+        import re
+        from core import facetalk
+        core_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "core")
+        src_all = "".join(open(os.path.join(core_dir, f), encoding="utf-8").read() for f in os.listdir(core_dir) if f.endswith(".py"))
+        keys = {k for k in re.findall(r'"pkey": "([\w.]+)"', src_all) if not k.endswith(".")}
+        keys |= set(re.findall(r'"src": "[^"]*", "key": "([\w.]+)"', src_all)) | {"favor_done"}
+        keys |= {"face." + k for k in facetalk.LOOK}
+        ids = {o["id"] for o in store.load(os.path.join(store.DEFAULTS, "prompts.json"))}
+        assert keys <= ids, keys - ids
+        bad = re.findall(r'\{"id": "_\w+"[^}\n]*"pos": "[a-z(]', src_all)
+        assert not bad, bad
+        print("キーが全部定義にある (%d) / 組み込みの行動に文の直書きが無い: OK" % len(keys))
 
         # 3. まとめて削除
         idir = store.dpath("images", cid)

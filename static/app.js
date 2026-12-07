@@ -5051,8 +5051,11 @@ async function fillPromptDrawer(e, opt) {
   if (my === S.pdSeq) setBlocks(r);          // 開き直しが重なったら, あとのものだけ
 }
 function setBlocks(r) {
-  S.pd = { cid: r.cid || null, basePos: r.pos || '', baseNeg: r.neg || '',
-    parts: (r.parts || []).map((p) => Object.assign({}, p, { pos: p.pos || '', neg: p.neg || '', pos0: p.pos || '', neg0: p.neg || '' })) };
+  // 記録のあとで定義を直した層 (rec = 記録の文) は, いまの文を出し, 合成結果にもその違いを当てておく (試し描き・生成し直しがいまの文で描く)
+  const parts = (r.parts || []).map((p) => Object.assign({}, p, { pos: p.pos || '', neg: p.neg || '',
+    pos0: p.rec ? p.rec.pos : (p.pos || ''), neg0: p.rec ? p.rec.neg : (p.neg || '') }));
+  S.pd = { cid: r.cid || null, basePos: remerge(r.pos || '', parts, 'pos'), baseNeg: remerge(r.neg || '', parts, 'neg'), parts };
+  parts.forEach((p) => { p.pos0 = p.pos; p.neg0 = p.neg; });
   $('#pd-pos').value = S.pd.basePos; $('#pd-neg').value = S.pd.baseNeg;
   renderParts();
 }
@@ -5179,9 +5182,12 @@ async function genFromDrawer(useEntry) {
   if (keep.length && confirm('直した層を保存してから描きますか？\n\nOK: 保存して描く（この先の絵にも効きます）\nキャンセル: 保存せず、この 1 枚だけ\n\n'
     + keep.map((p) => '・' + partNote(p)).join('\n')) && !(await saveBlocks(true))) return;
   try {
+    const src = S.pdEntry && S.pdEntry.id;
     const r = await api('/api/generate', {
-      entry: useEntry && S.pdEntry ? S.pdEntry.id : null,
+      entry: useEntry && src ? src : null,
+      from: !useEntry && src ? src : null,           // 開いている記録の人・場面のまま新しい記録に (離れている相手の写メでも)
       pos: $('#pd-pos').value, neg: $('#pd-neg').value, seed: seed === '' ? null : Number(seed),
+      parts: ((S.pd || {}).parts || []).map((p) => ({ src: p.src, pos: p.pos, neg: p.neg, key: p.key, pose: p.pose, items: p.items })),
     });
     trackJob(r.job);
     if (!useEntry) { showEntry(r.entry, false); }
@@ -5370,6 +5376,7 @@ async function openSettings(sec) {
     params: clone(S.boot.params), world: clone(S.boot.world), selAction: SE.selAction || 0,
   };
   $('#settings-dlg').showModal();
+  $('#snav-q').value = '';
   showSection(sec || SE.sec || 'char');
 }
 // 編集するキャラの id. 「p:」で始まるのは出会ったまだ登録していない人 (people.json). 保存先もそちら
@@ -7076,6 +7083,85 @@ SEC.prompt = () => {
   ];
 };
 
+/* ---- 組み込みの絵のプロンプト (core/prompts.py. 全体で 1 つ): 写メ・返信の自撮り・会話の表情 … */
+SEC.builtin = () => {
+  const items = SE.builtin = SE.builtin || clone(S.boot.prompts || []);
+  const st = SE.builtinQ = SE.builtinQ || { q: '' };
+  const list = h('div');
+  const hit = (o) => { const q = st.q.trim().toLowerCase();
+    return !q || [o.label, o.where, o.id, o.pos, o.neg].some((x) => (x || '').toLowerCase().includes(q)); };
+  const draw = () => {
+    const xs = items.filter(hit);
+    list.replaceChildren(...(xs.length ? xs.map((o) => h('div', { class: 'card' },
+      h('div', { class: 'card-head', style: 'flex-wrap:wrap' }, h('b', {}, o.label || o.id), h('code', { class: 'muted small' }, o.id)),
+      o.where ? h('p', { class: 'muted small', style: 'margin:2px 0 6px' }, o.where) : '',
+      h('div', { class: 'grid4' },
+        fld('Positive', inp(o, 'pos', { type: 'textarea', rows: 2 }), null, 'span2'),
+        fld('Negative', inp(o, 'neg', { type: 'textarea', rows: 2 }), null, 'span2'))))
+      : [h('p', { class: 'muted' }, '当てはまるものがありません')]));
+  };
+  draw();
+  return [
+    saveBar('組み込みの絵のプロンプト', async () => { await api('/api/prompts', { items }); SE.builtin = null; await reloadAll('builtin'); }),
+    h('p', { class: 'lead' }, 'コマンドの一覧に無い、アプリが組み立てる行動の絵（写メ・返信の自撮り・会って話している間の表情・電話のあと など）の文です（全ワールド共通）。🧩 で直した層もここに書き戻されます。写メは「写メ（自撮り）」の文のあとに、ポーズの一覧のポーズ（無ければ「写メ（ポーズなし）」）が付きます。ポーズそのものは 設定 → ポーズ・見せて で直します。'),
+    h('input', { type: 'search', class: 'cz-q', id: 'builtin-q', placeholder: '名前・使う場所・文で探す', value: st.q, oninput: (ev) => { st.q = ev.target.value; draw(); } }),
+    list,
+  ];
+};
+
+/* ---- 設定を探す (左の一覧の上の検索バー): 節の名前と, 一覧の項目の名前・文から. 押すとその節を開き, その項目まで動かす */
+function secNameOf(sec) { const b = $(`#snav button[data-sec="${sec}"]`); return b ? b.textContent.trim() : sec; }
+function settingsIndex() {
+  const B = S.boot || {}, out = [];
+  const add = (sec, name, ...texts) => { const x = { sec, name: name || '', text: texts.filter(Boolean).join(' / ') }; out.push(x); return x; };
+  $$('#snav button').forEach((b) => add(b.dataset.sec, b.textContent.trim(), b.title));
+  (B.prompts || []).forEach((o) => add('builtin', o.label, o.where, o.pos, o.neg));
+  ((B.poses || {}).items || []).forEach((o) => add('poses', o.name, o.pos, o.neg));
+  ((B.outfits || {}).items || []).forEach((o) => { add('outfits', o.name, o.pos).id = o.id; });
+  (B.actions || []).forEach((o) => { add('actions', o.name, o.pos, o.selfie_pos, ...(o.reactions || []).map((r) => r.pos)).id = o.id; });
+  (B.minigames || []).forEach((o) => add('minigames', o.name, o.pos));
+  (B.events || []).forEach((o) => add('events', o.name || o.label || o.id));
+  (B.approaches || []).forEach((o) => add('approaches', o.name || o.label || o.id));
+  (B.params || []).forEach((p) => { add('params', p.name, p.id); (p.tags || []).forEach((t) => add('params', (p.name || p.id) + ': ' + (t.label || ''), t.pos, t.neg)); });
+  ((B.world || {}).phases || []).forEach((o) => add('worldnums', '時間帯: ' + (o.label || ''), o.pos, o.neg));
+  const pr = (B.settings || {}).prompt || {};
+  add('prompt', '共通 Positive / Negative', pr.prefix_pos, pr.prefix_neg);
+  (B.personas || []).forEach((o) => add('personas', o.name, o.desc));
+  return out;
+}
+function settingsFind(q) {
+  q = (q || '').trim();
+  if (!q) { showSection(SE.sec || 'char'); return; }
+  const l = q.toLowerCase();
+  const xs = settingsIndex().filter((x) => (x.name + ' ' + x.text).toLowerCase().includes(l));
+  xs.sort((a, b) => (b.name.toLowerCase().includes(l) - a.name.toLowerCase().includes(l)));
+  $$('#snav button').forEach((b) => b.classList.remove('on'));
+  $('#sbody').replaceChildren(h('div', { class: 'sbar' }, h('h3', {}, `「${q}」の検索結果（${xs.length}）`)),
+    xs.length ? h('div', { class: 'sfind' }, xs.slice(0, 80).map((x) => h('button', { onclick: () => settingsJump(x, q) },
+      h('span', { class: 'sec' }, secNameOf(x.sec)), h('b', {}, x.name), h('small', {}, x.text))))
+      : h('p', { class: 'muted' }, '見つかりませんでした'));
+  $('#sbody').scrollTop = 0;
+}
+function settingsJump(x, q) {
+  if (x.sec === 'builtin') SE.builtinQ = { q: x.name === secNameOf('builtin') ? '' : x.name };
+  if (x.sec === 'actions' && x.id) SE.selAction = Math.max(0, SE.actions.findIndex((a) => a.id === x.id));      // 選んだ 1 件だけ編集欄が出る
+  if (x.sec === 'outfits' && x.id) {             // 服の棚で選んだ 1 着だけ編集欄が出る: その服の区分のタブで選んでおく
+    const o = ((S.boot.outfits || {}).items || []).find((it) => it.id === x.id);
+    S.cz = S.cz || {};
+    S.cz.olist = Object.assign(S.cz.olist || { own: false, season: false }, { q: '', style: '', tab: o ? clothTab(o) : undefined, sel: x.id, selRef: null });
+  }
+  showSection(x.sec);
+  const l = (x.name || q).toLowerCase(), lq = q.toLowerCase();
+  const els = $$('#sbody .card-head b, #sbody h4, #sbody input, #sbody textarea');
+  const val = (el) => (['INPUT', 'TEXTAREA'].includes(el.tagName) ? el.value : el.textContent || '').toLowerCase();
+  const el = els.find((e) => e.id !== 'builtin-q' && l && val(e).includes(l)) || els.find((e) => e.id !== 'builtin-q' && val(e).includes(lq));
+  if (!el) return;
+  const box = el.closest('.card') || el;
+  box.scrollIntoView({ block: box.offsetHeight > $('#sbody').clientHeight * 0.8 ? 'start' : 'center' });     // 高いカード (服) は頭を見せる
+  box.classList.add('find-hit');
+  setTimeout(() => box.classList.remove('find-hit'), 2500);
+}
+
 /* ---- 時間帯・数値 (このワールドの決まり) */
 SEC.worldnums = () => {
   const w = SE.world;
@@ -7457,7 +7543,8 @@ function bind() {
   for (const t of ['mouseout', 'focusout']) document.addEventListener(t, (ev) => { if (ev.target.closest?.('.tip')) hideTip(); });
   // ⓘ は label の中にあるので, 押してもチェックや入力欄が反応しないようにする
   document.addEventListener('click', (ev) => { if (ev.target.closest?.('.tip')) ev.preventDefault(); }, true);
-  $$('#snav button').forEach((b) => b.addEventListener('click', () => showSection(b.dataset.sec)));
+  $$('#snav button').forEach((b) => b.addEventListener('click', () => { $('#snav-q').value = ''; showSection(b.dataset.sec); }));
+  $('#snav-q').addEventListener('input', (ev) => settingsFind(ev.target.value));
   $$('[data-close]').forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
   $('#settings-dlg').addEventListener('close', () => refresh());
   $('#btn-dlg').addEventListener('click', () => setDlgHidden(!S.dlgHidden));

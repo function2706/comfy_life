@@ -1137,7 +1137,7 @@ class Circle:
         if not hasattr(app, "_new_entry"):
             return None
         dt = datetime.fromtimestamp(t)
-        act = {"id": "_circle", "name": "メッセージ", "icon": "📱", "pos": "", "neg": ""}
+        act = {"id": "_circle", "name": "メッセージ", "icon": "📱", "pkey": "circle_msg"}
         scene = app.scene_at(char, st, dt)
         pos, neg, parts = app.build_prompt(char, st, dt, act)
         e = app._new_entry(char["id"], t, act, self.line(char, key), {}, scene, dt, pos, neg, parts)

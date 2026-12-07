@@ -196,8 +196,9 @@ class Showoff:
         dt = datetime.fromtimestamp(now)
         scene = app.scene_at(char, st, dt)
         text = app.format_text(text, char, scene, dt)
-        pos = "selfie, holding smartphone, looking at viewer" + ((", " + item["pos"]) if itype in ("pose", "show") and item.get("pos") else ", full body")
-        act = {"id": "_photo", "name": "写メ", "icon": "📷", "pos": pos, "neg": (item or {}).get("neg", "") if itype in ("pose", "show") else ""}
+        # 写メ (自撮り) の層 + ポーズの層 (ポーズの一覧から. 無ければ「写メ（ポーズなし）」の全身). 文は組み込みの絵のプロンプト
+        more = app.posing.layers(item) if itype in ("pose", "show") else [{"src": "写メ: ポーズなし", "key": "photo_full"}]
+        act = {"id": "_photo", "name": "写メ", "icon": "📷", "pkey": "photo", "more": more}
         ppos, pneg, parts = app.build_prompt(char, st, dt, act)
         e = app._new_entry(cid, now, act, text + "\n（📷 写真が添えられていた）", {}, scene, dt, ppos, pneg, parts)
         e["selfie"] = True

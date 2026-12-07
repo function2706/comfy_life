@@ -8,6 +8,7 @@
 - 予定の画面 (挿入する・置き換える・未指定時コマンド・自動の応答のタブの欄すべて. 左右の欄のスクロール位置も)・一人でタブのほかの欄・お金・ログ・関係性・
   持ち物のタブ・トークの約束の欄 (出ている欄はすべて)
 - 設定の「表示」の知らせの音の欄 (A33)
+- 設定の検索バー・組み込みの絵のプロンプトの絞り込みと文の欄・長い一覧と検索結果のスクロール位置 (12/07)
 - 家の様子の音楽・香りのプルダウン (S61)
 - 誰かと → ゲームの「罰ゲーム・勝負の形を選んで遊ぶ」の欄 (A12. 家に来てもらっている形にして. 脱ぐ段階の名前・タグの欄も. S29)
 - 誰かと → お願いの服の棚の名前で探す欄・系統のプルダウン (S37. 以前は「部品で合わせる」のプルダウン)
@@ -174,7 +175,13 @@ f.onload = () => setTimeout(async () => {
         const on = d.querySelector('#tab-dress .cz-tile.on');
         out.push('owned' + (on && on.querySelector('.cz-name').textContent === nm && d.querySelector('#tab-dress .cz-tile .swatch') ? ':OK' : ':NG'));
       }
-      const add = [...d.querySelectorAll('#tab-dress .cz-det button')].find((b) => b.textContent.includes('コーデに'));
+      // 選んだ服が一式 (コーデに入れられない) だと「コーデに入れる」が無い: 部品の服が出るまでタブ・タイルを順に見る (並びは季節・持ち物しだい)
+      const addBtn = () => [...d.querySelectorAll('#tab-dress .cz-det button')].find((b) => b.textContent.includes('コーデに'));
+      for (let ti = 0; !addBtn() && ti < d.querySelectorAll('#tab-dress .slot-tabs button').length; ti++) {
+        d.querySelectorAll('#tab-dress .slot-tabs button')[ti].click();
+        for (let k = 0; !addBtn() && k < Math.min(4, tiles().length); k++) tiles()[k].click();
+      }
+      const add = addBtn();
       if (!add) out.push('coord-swatch:NONE');
       else {
         const what = (d.querySelector('#tab-dress .cz-det b') || {}).textContent || '', lab = add.textContent;
@@ -308,6 +315,30 @@ f.onload = () => setTimeout(async () => {
     closeModal();
     // 4c. 設定の「表示」: 知らせの音の欄 (A33. 種類ごとの音のプルダウン)
     await keepAll(async () => { closeModal(); await w.openSettings('display'); }, '#sbody .sound-table', 'sound');
+    closeModal();
+    // 4c2. 設定の検索バー・組み込みの絵のプロンプト (12/07): 欄のフォーカスと, 長い一覧・検索結果のスクロール位置
+    closeModal(); await w.openSettings('builtin');
+    await keep(d.getElementById('snav-q'), 'settings-find');
+    await keep(d.getElementById('builtin-q'), 'builtin-q');
+    {
+      const ta = d.querySelector('#sbody .card textarea');
+      if (!ta) out.push('builtin-text:NONE'); else await keep(ta, 'builtin-text');
+      if (d.activeElement && d.activeElement.blur) d.activeElement.blur();
+      const keepScroll = async (name) => {
+        const sb = d.getElementById('sbody');
+        sb.scrollTop = 200;
+        const want = sb.scrollTop;
+        await w.refresh(); await w.refresh();
+        const now = d.getElementById('sbody').scrollTop;
+        out.push(name + (want > 0 && Math.abs(now - want) <= 1 ? ':OK' : ':NG(' + now + '/' + want + ')'));
+      };
+      await keepScroll('scroll-builtin');
+      const q = d.getElementById('snav-q');
+      q.value = 'a'; q.dispatchEvent(new w.Event('input'));
+      await keepScroll('scroll-find');
+      out.push('find-kept' + (d.querySelectorAll('#sbody .sfind button').length > 10 ? ':OK' : ':NG'));
+      q.value = ''; q.dispatchEvent(new w.Event('input'));
+    }
     closeModal();
     // 5. トーク: 約束の欄 (日時・行き先)
     const cid = ((S.view.people || [])[0] || {}).id;

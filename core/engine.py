@@ -52,6 +52,7 @@ from . import ring as ring_mod
 from . import replyspeed as replyspeed_mod
 from . import saveedit as saveedit_mod
 from . import promptedit as promptedit_mod
+from . import prompts as prompts_mod
 from . import charmake as charmake_mod
 from . import askhelp as askhelp_mod
 from . import forfeit as forfeit_mod
@@ -325,6 +326,10 @@ class App:
             self.posing = posing_mod.Posing(self)
             self.showoff = showoff_mod.Showoff(self)       # 見せたくなる場面 (A44 段 2)
         self.posing.load()                     # ポーズ・見せての一覧 (全体で 1 つ)
+        if not hasattr(self, "prompts"):
+            self.prompts = prompts_mod.Prompts()       # 組み込みの絵のプロンプト (写メ・返信の自撮り … 全体で 1 つ)
+        self.prompts.load()
+        promptedit_mod.migrate_act_prompts(self)       # 以前の上書きの表 (settings の act_prompts) を一覧へ (一度だけ)
         self.wardrobe.migrate()                # 以前のキャラごとの wardrobe を一覧へ (済んでいれば何もしない)
         self.wardrobe.migrate_presets()        # 上下の部品で表せる一式を組み合わせのプリセットへ (S62 段 2. 一度だけ)
         # 既定に増えた項目 (economy など) も使えるよう, 既定の上に data を重ねる
@@ -1413,12 +1418,21 @@ class App:
             # 断った (反応の override. taken = 受け取りはした, を除く): 受け取る・飲む・食べる・お金を持つ … の行動の絵は描かない. 反応の絵だけ
             refused = bool(reaction and reaction.get("override") and not reaction.get("taken"))
             ap, an = act.get("pos", ""), act.get("neg", "")
-            ov = promptedit_mod.builtin_override(self, act)       # 組み込みの行動 (返信の自撮りなど) の文を 🧩 で直したもの
-            part = {"src": "行動: " + act.get("name", "") + ("（断られたので描かない）" if refused else ""),
-                    "pos": "" if refused else (ov or {}).get("pos", ap), "neg": (ov or {}).get("neg", an)}
-            if promptedit_mod.is_builtin(self, act):
-                part["base"] = {"pos": ap or "", "neg": an or ""}  # 書き戻すときの鍵 (コードの元の文)
+            part = {"src": "行動: " + act.get("name", "") + ("（断られたので描かない）" if refused else "")}
+            if act.get("pkey"):          # 組み込みの行動: 文は組み込みの絵のプロンプト (core/prompts.py) からキーで引く
+                pr = self.prompts.get(act["pkey"])
+                ap, an, part["key"] = pr["pos"], pr["neg"], act["pkey"]
+            if act.get("pose"):          # ポーズの一覧の 1 つそのもの (🧩 でそこへ書き戻す)
+                part["pose"] = act["pose"]
+            part.update(pos="" if refused else ap, neg=an)
             parts.append(part)
+            for x in act.get("more") or []:      # 行動に添える層 (写メのポーズなど). key があれば組み込みの絵のプロンプトから
+                x = dict(x)
+                if x.get("key"):
+                    x.update(self.prompts.get(x["key"]))
+                if refused:
+                    x["pos"] = ""
+                parts.append(x)
         if reaction and (reaction.get("pos") or reaction.get("neg")):
             parts.append({"src": "反応", "pos": reaction.get("pos", ""), "neg": reaction.get("neg", "")})
         feet = self._feet_part(scene, join_tags(p["pos"] for p in parts))
@@ -1442,12 +1456,13 @@ class App:
     FEET_NEG = "shoes, sneakers, boots, high heels, loafers"
 
     def _feet_part(self, scene, pos):
-        """家の中 (外出でない・屋外の場面でない) で全身が写るなら, 足元の部品: 靴は描かず (neg), 脚に何も無ければ裸足.
+        """家の中 (外出でない・本人の予定で出かけていない・屋外の場面でない) で全身が写るなら, 足元の部品: 靴は描かず (neg), 脚に何も無ければ裸足.
         外にいるときは今までどおり (靴の部品・一式の靴を描く). 当たらなければ None."""
         tags = split_tags(pos)
         if scene.get("shoes_in"):                 # 家の中でも靴を履いてもらっている (S68): 靴をそのまま描く
             return None
-        if scene.get("outing") or not any(self.FEET_RE.search(t) for t in tags) or any(t.lower() in ("outdoors", "street") for t in tags):
+        # 本人の予定で出かけている場面 (away: 大学・職場など. 12/07 教室の写メに裸足が付いた) も家の中ではない
+        if scene.get("outing") or scene.get("away") or not any(self.FEET_RE.search(t) for t in tags)                 or any(t.lower() in ("outdoors", "street") for t in tags):
             return None
         slip = any(self.SLIPPER_RE.search(t) for t in tags)
         bare = not slip and not any(self.LEGWEAR_RE.search(t) for t in tags)
@@ -2473,9 +2488,9 @@ class App:
                 # 離れている相手の画像は出さない. ただしメッセージには, テンションしだいで自撮りが添えられる
                 selfie = bool(a.get("selfie")) and not r.get("override") and random.random() < self.bonds.selfie_chance(ctx) * self.bonds.selfie_damp(cid, now)
                 gen_ok = selfie
-            pa = dict(a, pos=a.get("selfie_pos") or "selfie, holding smartphone, looking at viewer, upper body") if selfie else a
-            if pose and not r.get("override"):        # 受けてくれたら, そのポーズ・部位で
-                pa = dict(pa, pos=pose["pos"], neg=pose["neg"])
+            pa = (dict(a, pos=a["selfie_pos"]) if a.get("selfie_pos") else dict(a, pkey="cmd_selfie")) if selfie else a
+            if pose and not r.get("override"):        # 受けてくれたら, そのポーズ・部位で (部位ごとの層. ポーズの一覧へ書き戻せる)
+                pa = dict(pa, pos="", neg="", pkey=None, more=self.posing.layers(pose))
             if departing:                             # 絵は移動の様子 (場面の区間: 歩いている・電車の中 など)
                 pos, neg, parts = self.build_prompt(char, st, datetime.fromtimestamp(now), dict(a, pos="", neg=""), None)
             else:
@@ -3348,8 +3363,7 @@ class App:
                 self.chat.add(cid, "sys", "🚪 %sへ行くことになった（%sごろ着く見込み。「出かける」から向かう）" % (extra["place"], extra["when"]),
                               kind="promise", t=now + 0.001)
             scene = self.scene_at(char, st, dt)
-            act = {"id": "_chat", "name": "返信", "icon": "📱",
-                   "pos": "selfie, holding smartphone, looking at viewer, upper body, smile" if selfie else "", "neg": ""}
+            act = {"id": "_chat", "name": "返信", "icon": "📱", "pkey": "chat_selfie"} if selfie else                 {"id": "_chat", "name": "返信", "icon": "📱", "pos": "", "neg": ""}
             pos, neg, parts = self.build_prompt(char, st, dt, act)
             e = self._new_entry(cid, now, act, text + ("\n（📷 自撮りが添えられていた）" if selfie else ""), deltas, scene, dt, pos, neg, parts)
             e["reply"] = True
@@ -3368,7 +3382,7 @@ class App:
         st = self.state(cid)
         dt = datetime.fromtimestamp(now)
         scene = self.scene_at(char, st, dt)
-        act = {"id": "_say", "name": name, "icon": icon, "pos": "talking, looking at viewer", "neg": ""}
+        act = {"id": "_say", "name": name, "icon": icon, "pkey": "say"}
         pos, neg, parts = self.build_prompt(char, st, dt, act)
         e = self._new_entry(cid, now, act, text, {}, scene, dt, pos, neg, parts)
         self.save_log(cid)
@@ -4012,13 +4026,29 @@ class App:
         return self.act("_return", char["id"])
 
     # ------------------------------------------------------------------ generation
-    def snapshot(self, cid=None, pos=None, neg=None, seed=None, entry_id=None):
-        """手動生成. entry_id 指定ならその記録で再生成, 無ければ現在の様子を新規記録."""
+    PART_KEYS = ("src", "pos", "neg", "key", "pose", "items")
+
+    def snapshot(self, cid=None, pos=None, neg=None, seed=None, entry_id=None, parts=None, src_id=None):
+        """手動生成. entry_id 指定ならその記録で再生成, 無ければ現在の様子を新規記録.
+        src_id (🧩 の「新しい記録として生成」): その記録の人・場面のまま新しい記録に (離れている相手の写メなどでも描ける).
+        parts (🧩 で直した層): 記録の層も書き換える (開き直したとき, 描いた文の層が出るように)."""
         with self.lock:
+            src = None
+            if src_id:
+                cid, src = self.log_entry(src_id, cid)
+                if not src:
+                    raise KeyError("記録が見つかりません")
             if entry_id:
                 cid, e = self.log_entry(entry_id, cid)
                 if not e:
                     raise KeyError("記録が見つかりません")
+            elif src:
+                now = time.time()
+                e = {k: copy.deepcopy(src.get(k)) for k in ("action", "action_name", "icon", "scene", "location", "phase", "pos", "neg", "parts")}
+                e.update(id=uuid.uuid4().hex[:12], t=now, text="", deltas={}, images=[], image=None, seed=None)
+                if src.get("apart"):
+                    e["apart"] = True
+                self.log(cid).append(e)
             else:
                 cid = self.target(cid)
                 if not cid:
@@ -4041,6 +4071,8 @@ class App:
                 e["pos"] = pos
             if neg is not None:
                 e["neg"] = neg
+            if isinstance(parts, list):
+                e["parts"] = [{k: p[k] for k in self.PART_KEYS if k in p} for p in parts if isinstance(p, dict) and p.get("src")]
             job = self.enqueue(cid, e["id"], e["pos"], e["neg"], seed)
             e["job"] = job
             self.save_log(cid)
@@ -5080,8 +5112,9 @@ class App:
             st["override"] = None
         dt = datetime.fromtimestamp(now)
         scene = self.scene_at(char, st, dt)
-        act = {"id": "_favor", "name": f.get("label", "頼まれごと"), "icon": "🤝",
-               "pos": "" if start else "smile, grateful, relieved, indoors", "neg": ""}      # 手伝っている場面は上書きの pos で
+        act = {"id": "_favor", "name": f.get("label", "頼まれごと"), "icon": "🤝", "pos": "", "neg": ""}   # 手伝っている場面は上書きの pos で
+        if not start:
+            act["pkey"] = "favor_done"
         pos_, neg_, parts = self.build_prompt(char, st, dt, act)
         e = self._new_entry(cid, now, act, text, deltas or {}, scene, dt, pos_, neg_, parts)
         e.pop("apart", None)            # 離れているのではなく, 相手の家で一緒にいる
@@ -5536,7 +5569,7 @@ class App:
 
     def boot_view(self):
         return {"settings": self.settings, "params": self.params, "worlds": self.worlds_view(), "relations": self.relations,
-                "others": self.others_list(), "defs": self.defs_list(), "people": self.street.unregistered(), "catalog": items_mod.Items.catalog(), "outfits": self.wardrobe.catalog_view(), "poses": self.posing.catalog_view(), "puzzles": puzzles.catalog(), "persona_likes": items_mod.PERSONA_LIKES,
+                "others": self.others_list(), "defs": self.defs_list(), "people": self.street.unregistered(), "catalog": items_mod.Items.catalog(), "outfits": self.wardrobe.catalog_view(), "poses": self.posing.catalog_view(), "prompts": self.prompts.all(), "puzzles": puzzles.catalog(), "persona_likes": items_mod.PERSONA_LIKES,
                 "routine": {"days": self.offline.cfg()["days"], "labels": offline_mod.DO_LABEL, "meal_how": offline_mod.MEAL_HOW, "meal_places": offline_mod.MEAL_PLACES}, "actions": self.actions, "world": self.world,
                 "characters": [{"id": c["id"], "name": c.get("name", "")} for c in self.chars.values()],
                 "character": self.char(), "placeholders": list(comfy.PLACEHOLDERS),

@@ -1497,7 +1497,7 @@ class PhoneTalk:
         text = self.line(och, key, other=pname)
         dt = datetime.fromtimestamp(t)
         scene = app.scene_at(och, ost, dt)
-        act = {"id": "_call_near", "name": "電話のあと", "icon": "📞", "pos": "looking at viewer", "neg": ""}
+        act = {"id": "_call_near", "name": "電話のあと", "icon": "📞", "pkey": "call_near"}
         pos, neg, parts = app.build_prompt(och, ost, dt, act)
         app._new_entry(oid, t, act, text, eff, scene, dt, pos, neg, parts)
         app.save_log(oid)

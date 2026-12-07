@@ -1,0 +1,163 @@
+[
+ {
+  "id": "photo",
+  "label": "写メ（自撮り）",
+  "where": "離れている相手が送ってくる写メ。ポーズの層（ポーズの一覧）がこのあとに付く",
+  "pos": "selfie, holding smartphone, looking at viewer",
+  "neg": ""
+ },
+ {
+  "id": "photo_full",
+  "label": "写メ（ポーズなし）",
+  "where": "写メで、新しい服・デートの服を見せるとき（ポーズが無い）",
+  "pos": "full body",
+  "neg": ""
+ },
+ {
+  "id": "chat_selfie",
+  "label": "返信の自撮り",
+  "where": "トークの返信に添えてくる自撮り",
+  "pos": "selfie, holding smartphone, looking at viewer, upper body, smile",
+  "neg": ""
+ },
+ {
+  "id": "cmd_selfie",
+  "label": "コマンドへの返事の自撮り",
+  "where": "離れている相手にコマンドを送ったとき、返事に添えてくる自撮り（コマンドに selfie_pos があればそちら）",
+  "pos": "selfie, holding smartphone, looking at viewer, upper body",
+  "neg": ""
+ },
+ {
+  "id": "say",
+  "label": "話しかけてきた",
+  "where": "そばにいる相手が話しかけてきた一言（頼まれごとを対面で など）",
+  "pos": "talking, looking at viewer",
+  "neg": ""
+ },
+ {
+  "id": "face.talk",
+  "label": "対面の会話: 話している",
+  "where": "会って話している間の表情",
+  "pos": "talking, looking at viewer, open mouth",
+  "neg": ""
+ },
+ {
+  "id": "face.happy",
+  "label": "対面の会話: うれしそう",
+  "where": "会って話している間の表情",
+  "pos": "smile, talking, looking at viewer",
+  "neg": ""
+ },
+ {
+  "id": "face.sulk",
+  "label": "対面の会話: すねている",
+  "where": "会って話している間の表情",
+  "pos": "pout, looking away",
+  "neg": ""
+ },
+ {
+  "id": "face.quiet",
+  "label": "対面の会話: 黙っている",
+  "where": "会って話している間の表情",
+  "pos": "closed mouth, looking down",
+  "neg": ""
+ },
+ {
+  "id": "face.puzzled",
+  "label": "対面の会話: 首をかしげる",
+  "where": "会って話している間の表情",
+  "pos": "head tilt, looking at viewer, closed mouth",
+  "neg": ""
+ },
+ {
+  "id": "face.sleepy",
+  "label": "対面の会話: 眠そう",
+  "where": "会って話している間の表情",
+  "pos": "sleepy, half-closed eyes, drowsy",
+  "neg": ""
+ },
+ {
+  "id": "face.asleep",
+  "label": "対面の会話: 寝ている",
+  "where": "会って話している間の表情",
+  "pos": "sleeping, closed eyes",
+  "neg": ""
+ },
+ {
+  "id": "call_near",
+  "label": "電話のあと",
+  "where": "そばにいて電話を終えたあと",
+  "pos": "looking at viewer",
+  "neg": ""
+ },
+ {
+  "id": "encounter",
+  "label": "出会い",
+  "where": "出先で人と出会ったとき",
+  "pos": "looking at viewer, surprised, smile, outdoors",
+  "neg": ""
+ },
+ {
+  "id": "anniv",
+  "label": "誕生日・記念日",
+  "where": "誕生日・記念日を祝ったとき",
+  "pos": "smile, looking at viewer",
+  "neg": ""
+ },
+ {
+  "id": "favor_done",
+  "label": "頼まれごと（終えたとき）",
+  "where": "頼まれごとを手伝い終えたとき（手伝っている間は場面の文）",
+  "pos": "smile, grateful, relieved, indoors",
+  "neg": ""
+ },
+ {
+  "id": "dress_self",
+  "label": "着替えて見せる",
+  "where": "自分から着替えて見せに来たとき",
+  "pos": "standing, looking at viewer, full body",
+  "neg": ""
+ },
+ {
+  "id": "chores",
+  "label": "家事",
+  "where": "家事の記録（いまは文なし。場面の文で描く）",
+  "pos": "",
+  "neg": ""
+ },
+ {
+  "id": "circle_msg",
+  "label": "知り合いからのメッセージ",
+  "where": "知り合いの輪のメッセージ（いまは文なし）",
+  "pos": "",
+  "neg": ""
+ },
+ {
+  "id": "clean",
+  "label": "清潔",
+  "where": "お風呂・着替えなど清潔の記録（いまは文なし）",
+  "pos": "",
+  "neg": ""
+ },
+ {
+  "id": "money_talk",
+  "label": "お金のこと",
+  "where": "お金の話をしたとき（いまは文なし）",
+  "pos": "",
+  "neg": ""
+ },
+ {
+  "id": "fight",
+  "label": "言い合い",
+  "where": "言い合いになったとき（いまは文なし）",
+  "pos": "",
+  "neg": ""
+ },
+ {
+  "id": "shop_talk",
+  "label": "店で",
+  "where": "店でのやりとり（いまは文なし）",
+  "pos": "",
+  "neg": ""
+ }
+]

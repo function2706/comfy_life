@@ -91,7 +91,7 @@
 | S111 料理の 9 通り（誰が作るか × 誰の分か）と、相手の台所で自分の分を作る・つまみ食い | A99 | 中〜重 | 要（9 通りのうちどれを足すか・一緒に作る形・つまみ食いの見込み） | S99（相手の家の冷蔵庫）のあとが望ましい（相手の台所で作るときの食材がそこで決まる）。S99・S100・S112 と同じ所を触るので、同時に進めない | `core/engine.py`（`_cook_for`）・`core/cookby.py`・`core/taste.py`（`borrow`・`menu`）・`core/solo.py`（`cook`）・`core/body.py`・`defaults/actions.json`（`cook`）・性格プリセット（セリフ） |
 | S112 デザート（別腹） | A100 | 中 | 要（品の一覧・別腹の量の出し方・出す場面） | 前提なし。S111 と同じ所（`body`・`taste`）を触るので、同時に進めない | `core/body.py`（`DISHES`・満腹）・`core/items.py`（`FOODS`）・`core/taste.py`（好み）・`core/cookby.py`・店（コンビニ・カフェ）・性格プリセット（セリフ） |
 | S114 献立を「核 + 役割」にして代用・省略できるように（と、献立の画面の作り直し） | A102 | 中〜重 | 済（項目に書いた。主役を代えたときの名前の扱いは着手前に聞く） | 前提なし。S99・S111・S112 と同じ所（`body.DISHES`・`can_make`・`take`・`cookby`）を触るので、同時に進めない。S112（デザート）より先が望ましい（デザートの献立を新しい形で足せる） | `core/body.py`（`DISHES`・`_opts`・`_slot_label`・`_assign`・`dishes`・`_servings`・`can_make`・`take`・`kitchen_need`・`quality`）・`core/items.py`（`FOODS` に役割）・`core/cookby.py`（`pick`）・`core/taste.py`（`menu`）・`core/solo.py`・`static/app.js`（`openMeal` の献立の一覧） |
-| S98 プロンプトの直書きをなくす（クレジット 5% まで） | A88 | 中〜重 | 済（項目に書いた） | ほかの群と干渉しうる（`core/` の 21 ファイルの文を触る）。単独で進める | `defaults/prompts.json`（新規）・`core/promptedit.py`・`core/engine.py`・`core/lifetype.py`・`core/encounters.py`・`core/forfeit.py`・`core/posing.py`・`core/facetalk.py` ほか・設定画面 |
+| S98 プロンプトの直書きをなくす（クレジット 5% まで。土台と組み込みの行動は 12/07 済・残りは場面など） | A88 | 中 | 済（項目に書いた） | ほかの群と干渉しうる（`core/` の 21 ファイルの文を触る）。単独で進める | `defaults/prompts.json`（新規）・`core/promptedit.py`・`core/engine.py`・`core/lifetype.py`・`core/encounters.py`・`core/forfeit.py`・`core/posing.py`・`core/facetalk.py` ほか・設定画面 |
 
 ### 群 10 NSFW モード
 
@@ -108,13 +108,14 @@
 
 **使ってよいクレジットは 5% まで**（12/05 ユーザー）。着手する前に、5% で全部を仕上げられる道を考えて決める（途中で止めない）。たとえば: 直書きの洗い出しと定義ファイルへの書き出しは手で 1 か所ずつ直さず、文字列を拾って置き換える道具で一度に行う／読むのは直書きの箇所の前後だけ／テストは触ったモジュールの分に絞り、決まりの 4 本は最後に一度だけ。
 
+**12/07 に済んだこと**（写メの不具合の直しで、土台を先に作った）: 全体の一覧 `defaults/prompts.json`（組み込みの絵のプロンプト。`core/prompts.py`・`App.prompts`。`data/prompts.json` で上書き・既定の増分は一度だけ・書き出しの種類 `prompts`）、設定 → 組み込みの絵のプロンプト（絞り込みつき）と設定全体の 🔍、`build_prompt` の行動の `pkey`（行動の層）・`more`（添える層: `key` / `pose`）、🧩 の書き戻し先 `prompt` / `pose` と「いまの文を出す」（`rec`）、`act_prompts` の撤去と一度だけの移し替え、再発防止のテスト（`test_promptedit` の末尾: 組み込みの行動の dict に文が無い・キーが全部定義にある）。組み込みの行動 13 種の文はもう移した。**残り**は下の「いまも」の場面・部屋・足元・出会いの見た目・罰ゲームのポーズ・顔アイコンなど: 同じ `prompts.json` にキーを足し、層に `key` を持たせる（`more` か、場面の層なら `parts` を作る所で `key` を付ける）だけでよい。再発防止のテストは「`core/` にタグらしい英語の文字列が無い」まで広げる。
+
 12/05 ユーザー「そもそもプロンプトなんかは直書きすべきではない。すべてソフトコーディングにしておけば、こんなチグハグなことは起こらなかった」。返信の自撮りの文がコードに直書きで 🧩 から保存できず、設定の上書きの表 `act_prompts`（元の文 → 直した文。差分ダンプの種類にも足した）で覆ったのは誤り。いまも、コードが組み立てる場面（`lifetype` の暮らしの型・お風呂・寝込み・相手の家・お泊りなど）・部屋・足元（`FEET_NEG`）・出会いの見た目・罰ゲームの決め打ちのポーズ・顔アイコン（`ICON_POS`）は 🧩 で直せない（🧪）。直書きは 21 ファイル・約 120 か所（多い順に lifetype 25・engine 20・encounters 15・forfeit 11・posing 10・facetalk 7）＋ 1 語だけの文。
 
 設計:
 - `defaults/prompts.json`（全体の一覧。服・ポーズと同じく `data/prompts.json` で上書き、既定に増えた項目は一度だけ足す）: `[{id, label, where, pos, neg}]`。コードはキーで引くだけ（`app.prompt(key)`）。名前・大胆さ・場所を持つ表は形を残して文だけキーに。同じ概念のデータファイルが既にあるもの（ポーズの種類と `poses.json` など）はそちらへまとめる。
 - 🧩: 合成の層にキーを持たせ、その定義へ書き戻す（場面・部屋・足元も、定義 1 つから来る層は ✎ に）。設定画面に「組み込みの絵のプロンプト」（使う場所ごと・名前で探す）。
-- 差分ダンプ・既定への追従は全体の一覧の仕組み（`defaults_sync.GLOBAL_LISTS`）に乗せる。`act_prompts` の仕組み（`promptedit.builtin_override`・`build_prompt` の `base`・書き出しの種類 `act_prompts`・`pull_edits` / `build_default_history` の分・テストの節）は消す。12/05 の画面の直し（生成前に保存を聞く・トークの自撮りから 🧩）は残す。
-- 遡及: 実機の設定に `act_prompts` があれば、一度だけ該当するキーの `data/prompts.json` に移して消す（二重にしない）。文が同じなので、ほかの絵の見た目は変わらない。
+- 差分ダンプ・既定への追従・`act_prompts` の撤去と移し替えは 12/07 に済んだ。
 - 再発を防ぐ: `core/` にタグらしい英語の文字列があれば落ちるテスト。
 - テスト: `test_promptedit`・`test_pull_edits`、触ったモジュールのテスト（posing・forfeit・encounters・lifetype・games など）、engine を触る決まりの 4 本。
 

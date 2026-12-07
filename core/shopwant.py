@@ -62,7 +62,7 @@ class ShopWant:
         app = self.app
         dt = datetime.fromtimestamp(t)
         scene = app.scene_at(char, st, dt)
-        act = {"id": "_shop_talk", "name": "店で", "icon": "🛍", "pos": "", "neg": ""}
+        act = {"id": "_shop_talk", "name": "店で", "icon": "🛍", "pkey": "shop_talk"}
         pos, neg, parts = app.build_prompt(char, st, dt, act)
         e = app._new_entry(char["id"], t, act, app.format_text(text, char, scene, dt), {}, scene, dt, pos, neg, parts)
         e["shop_talk"] = key

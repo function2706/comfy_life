@@ -144,27 +144,6 @@ def apply(e):
         t = _read(p)
         s, en, _ = object_members(t, t.index("{"))["prompt"]
         _write(p, t[:s] + fmt(val, t[s:en], t, s) + t[en:])
-    elif kind == "act_prompts":                         # settings.json の act_prompts の, その行動だけ
-        p = os.path.join(store.DEFAULTS, "settings.json")
-        t = _read(p)
-        top = object_members(t, t.index("{"))
-        if "act_prompts" in top:
-            s, en, obj = top["act_prompts"]
-            mem = object_members(t, s) if obj else {}
-            if e["id"] in mem:
-                s2, en2, _ = mem[e["id"]]
-                _write(p, t[:s2] + fmt(val, t[s2:en2], t, s2) + t[en2:])
-            elif mem:
-                _, en2, _ = max(mem.values(), key=lambda x: x[1])
-                pad = " " * _indent(t, max(mem.values(), key=lambda x: x[1])[0])
-                _write(p, t[:en2] + ",\n" + pad + json.dumps(e["id"]) + ": " + fmt(val, "\n", t, en2) + t[en2:])
-            else:
-                _write(p, t[:s] + fmt({e["id"]: val}, "\n", t, s) + t[en:])
-        else:                                           # まだ無い: 最後の欄の後ろに足す
-            _, en, _ = max(top.values(), key=lambda x: x[1])
-            ks = max(top.values(), key=lambda x: x[1])[0]
-            pad = " " * _indent(t, ks)
-            _write(p, t[:en] + ",\n" + pad + '"act_prompts": ' + fmt({e["id"]: val}, "\n", t, ks) + t[en:])
     elif kind == "personas":
         if ":" not in e["id"]:                          # 新しく作った性格 (丸ごと)
             p = os.path.join(store.DEFAULTS, "personas", e["id"] + ".json")

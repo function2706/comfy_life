@@ -86,9 +86,7 @@ OPENERS = tuple(k for k in PITCH if k != "confront")
 NARRATION = {"asleep": "（うとうとして、そのまま眠ってしまった）", "keep": "（起こさないように、そっとしておいた）",
              "cover": "（起こさないように、何か掛けてあげた）", "wake": "（肩を軽くたたいて、起こした）"}
 # 表情・姿勢 (絵の「行動」の部品). start は「話したい」の絵そのもの (talk / happy と同じ様子とみなす)
-LOOK = {"talk": "talking, looking at viewer, open mouth", "happy": "smile, talking, looking at viewer",
-        "sulk": "pout, looking away", "quiet": "closed mouth, looking down", "puzzled": "head tilt, looking at viewer, closed mouth",
-        "sleepy": "sleepy, half-closed eyes, drowsy", "asleep": "sleeping, closed eyes"}
+LOOK = ("talk", "happy", "sulk", "quiet", "puzzled", "sleepy", "asleep")      # 表情. 絵の文は組み込みの絵のプロンプトの face.<表情>
 START_SAME = ("start", "talk", "happy")
 SIG_SRC = ("服装", "場面", "状態")
 
@@ -214,7 +212,7 @@ class FaceTalk(PhoneTalk):
             app.trace.add("talk", "対面の会話: 様子が変わったが, 生成中なので前の絵のまま", char["id"], t, look=look)
             return None
         dt = datetime.fromtimestamp(t)
-        act = {"id": "_face", "name": "話している", "icon": "💬", "pos": LOOK.get(look, LOOK["talk"]), "neg": ""}
+        act = {"id": "_face", "name": "話している", "icon": "💬", "pkey": "face." + (look if look in LOOK else "talk")}
         pos, neg, parts = app.build_prompt(char, st, dt, act)
         scene = app.scene_at(char, st, dt)
         e = app._new_entry(char["id"], t, act, text, {}, scene, dt, pos, neg, parts)

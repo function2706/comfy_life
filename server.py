@@ -484,7 +484,7 @@ def route(method, path, q, body):
         if path == "/api/visit":
             return {"result": a.visit(cid)}
         if path == "/api/generate":
-            return a.snapshot(cid, b.get("pos"), b.get("neg"), b.get("seed"), b.get("entry"))
+            return a.snapshot(cid, b.get("pos"), b.get("neg"), b.get("seed"), b.get("entry"), b.get("parts"), b.get("from"))
         if path == "/api/job/cancel":
             return a.cancel_job(b.get("id"), bool(b.get("all")))
         if path == "/api/settings":
@@ -540,6 +540,9 @@ def route(method, path, q, body):
         if path == "/api/plan/auto":
             with a.lock:
                 return a.planner.set_auto(b.get("street"), b.get("reply"))
+        if path == "/api/prompts":              # 組み込みの絵のプロンプト (全体の一覧)
+            with a.lock:
+                return {"prompts": a.prompts.save_all(b["items"])}
         if path == "/api/poses":
             with a.lock:
                 return {"poses": a.posing.save_all(b["items"])}

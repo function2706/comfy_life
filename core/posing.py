@@ -192,6 +192,11 @@ class Posing:
         self.items = out
         return out
 
+    def layers(self, o):
+        """ポーズ (組み合わせなら部位ごと) の絵の層. pose に一覧の id を持ち, 🧩 でそこへ書き戻せる."""
+        return [{"src": "ポーズ: " + p.get("name", ""), "pos": p.get("pos", ""), "neg": p.get("neg", ""), "pose": p.get("id")}
+                for p in (o.get("parts") or [o])]
+
     def catalog_view(self):
         return {"items": self.all(), "types": TYPES, "slots": SLOTS, "groups": GROUPS, "silly": SILLY_LABEL}
 
@@ -394,8 +399,7 @@ class Posing:
         new = any(x["key"] == o["key"] for x in app.showoff.new_clothes(char, st, now))
         st["dress"] = {"id": o["key"], "t": now, "by": "her"}
         key = "dress.self.new" if new else "dress.self.costume"
-        act = {"id": "_dress_self", "name": "着替えて見せる（%s）" % o.get("name", ""), "icon": "👗",
-               "pos": "standing, looking at viewer, full body", "neg": ""}
+        act = {"id": "_dress_self", "name": "着替えて見せる（%s）" % o.get("name", ""), "icon": "👗", "pkey": "dress_self"}
         e = self._entry(char, st, now, key, dict(o, type="dress"), {}, image=True, act=act)
         st["pose_offer"] = {"kind": "dress", "item": o["key"], "name": o.get("name", ""), "t": now, "until": now + WAIT_SEC, "entry": e["id"]}
         app.showoff.shown(char, st, now, o["key"])
@@ -413,7 +417,7 @@ class Posing:
         scene = app.scene_at(char, st, d)
         text = app.format_text(text, char, scene, d)
         act = act or {"id": "_pose_self", "name": "%s（%s）" % (TYPES[o["type"]], o["name"]), "icon": o["icon"] or "📸",
-                      "pos": o["pos"] if image else "", "neg": o["neg"] if image else ""}
+                      "pos": "", "neg": "", "more": self.layers(o) if image else []}
         pos, neg, parts = app.build_prompt(char, st, d, act if image else None)
         e = app._new_entry(char["id"], now, act, text, {}, scene, d, pos, neg, parts)
         if image and app.settings.get("auto_generate"):
