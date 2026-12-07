@@ -52,7 +52,7 @@ def _face_pitch():
 
 
 # 返し方: (id, 文言, 印). 文言は意図が分かる「名詞 + する」の形に (S56)
-RETURNS = [("aizuchi", "相づちを打つ", "🙂"), ("dig", "質問する", "👂"), ("mine", "自分の話をする", "💬"),
+RETURNS = [("aizuchi", "相づちを打つ", "🙂"), ("dig", "質問する", "👂"), ("mine", "答える", "💬"),
            ("change", "話題を変える", "🔀"), ("bye", "そろそろ切る", "👋")]
 ASLEEP_RETURNS = [("hang", "そっと切る", "📵"), ("night", "小さく「おやすみ」と言って切る", "🌙"), ("keep", "つないだままにする", "📞")]
 # 相手が好き・苦手・意見を口にした切れ目 (言い分 stance のある切れ目) にだけ, 肯定・否定も並ぶ (core/stance.py. 相づちの前に)
@@ -62,7 +62,7 @@ STANCE_KIND = {"yes": stance_mod.YES, "no": stance_mod.NO}
 LOW_RETURNS = [("cheer", "励ます", "📣"), ("empathy", "共感する", "🫂")]
 LOW_KINDS = ("cheer", "empathy")
 RETURN_LABEL = dict((k, l) for k, l, _ in RETURNS + ASLEEP_RETURNS + STANCE_RETURNS + LOW_RETURNS)
-SAID = {"aizuchi": "相づちを打った", "dig": "質問した", "mine": "自分の話をした", "change": "話題を変えた", "bye": "そろそろ切ろうと言った",
+SAID = {"aizuchi": "相づちを打った", "dig": "質問した", "mine": "答えた", "change": "話題を変えた", "bye": "そろそろ切ろうと言った",
         "yes": "肯定した", "no": "否定した", "cheer": "励ました", "empathy": "「大変だったね」と共感した"}
 CAT = {"aizuchi": "cheerful", "dig": "expand", "mine": "cheerful", "change": "curt", "bye": "curt", "yes": "cheerful", "no": None,
        "cheer": "cheerful", "empathy": "worry"}     # 性格の好み (msgreply.TASTE) の読み替え. 否定は率直さ (stance.candor) で
