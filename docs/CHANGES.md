@@ -12,7 +12,11 @@
 
 ## 次の版（未確定）
 
-区分: 機能追加・修正（1.9.0beta）
+（まだ無し）
+
+## 1.9.0（2026-12-12）
+
+区分: 機能追加・修正（全テスト済み・265 本（状態の 2 本を分けて 273 件）。テストの時間の合計は約 617 分で、流した時間は約 3 時間 10 分（`tools/run_all.py` で並列 3。途中で電源を落とし `--resume` で続けた。`test_state_matrix` は最後に 1 状態ずつ並列 6〜8）。`test_state_keep` 6 組 8,484 秒・`test_state_matrix` 23 状態 7,314 秒と、1.8.0（445 秒 / 365 秒）から 20 倍ほど重くなっている（テストの高速化の検討へ）。`test_comfy_output` `test_reuse_dress` `test_swap_after_gen` `test_promptedit` は `tools/mock_comfy.py` を立てて。全テストのあとに直した `/phone` の止まり・泊まり先の地図は、関わる `test_narrow` `test_phone_entry` `test_stay_out` `test_places` と `test_state_matrix` 全状態で確かめた）
 
 - 服選びまわりを速くした（修正。12/11 全テストで、食事・服・お金のテストが 1 本 20 分を超えて打ち切られていた。結果は変えない）: (1) 相手が家にいるか・寝ているかを見るだけの所（`bonds.home_together`・`home`・`ambience`・`phonetalk`・`visit`）でも場面を丸ごと作り、毎回本人の服選び（`wardrobe.self_pick`）まで動いていた。服選びは居場所・寝ているかを変えないので、`App.scene_flags` で服を省く（持ち物を数えるたびに相手の居場所を見るので、ここがいちばん重かった） (2) `wardrobe.owned` が服ごとに一覧を頭から探し、`item` は 1 着欲しいだけでも持っている服を全部作っていた → 一覧を id で引き、当たった 1 着だけ作る (3) 人と部品で決まる色（`_color`）を覚えておく (4) 部品の索引（`_parts_index`）を、服の中身が変わらなければ作り直さない。直す前と後で、服選び・持ち物の色・`item` が全部同じことを 1,692 件で確かめた。`test_food` 265 → 27 秒・`test_purse` 1,500 秒超 → 116 秒・`test_stress` 1,438 秒超 → 67 秒・`test_cookby` 1,032 秒超 → 63 秒。遡及: 計算の速さだけなので要らない
 - テストまわり: テストの一覧 `docs/TESTS.md`（`tools/make_test_index.py`。全テストの組・重さつき）と全テストを流す `tools/run_all.py` を足した。`run_test.py` の経過時間を、テストが進める時計（`time.time`）でなく `time.monotonic` で測る（時計を進めるテストが 31 秒で「45,030 秒」と打ち切られていた）。全テストで落ちた 8 本を直した（どれもテストの前提が古い・経過時間に頼っていたもの。コードの不具合ではない）: `test_ambience`（5 分を越えると画面を閉じた扱い）・`test_clothes_shops`（当て直しの数を 100 着超で見ていた）・`test_fashion`（S70 で過去の既定のままの服は最新に揃う）・`test_health`（お粥も少しずつお腹に入る）・`test_manners_oldsave`（12/01 に消した起動時の当て直しの節）・`test_remote_live`（くじを全部当てると「話そう」が電話になる）・`test_realism`（A84: 家に行ける仲は日数でなく値で離れる）・`test_stamina_with`（上の経過時間）。2 回目の全テストで落ちた 9 本も直した（どれもテストの前提が古い・くじの当たり方に頼っていたもの。直す前のコードでも落ちる）: `test_free_learn`（平日の夜と全部の夜を比べていた）・`test_home_outing`（時間切れは「帰るね」→ 別れるの 2 段。A71）・`test_life` `test_pay_line`（店では会計のときに実際の値段を払う。S75）・`test_household`（嫉妬するのは自覚のある人だけ。S78）・`test_offline_fallback`（体調のくじを止め、急な用事で抜けた日は抜けたあとも仕事があるかで見る。残件 F5 の揺れ）・`test_routine`（残業のくじで夕方の買い物の枠が飛んでいた）・`test_game_layout`（スピードの場札は押した瞬間に出す。12/05）・`test_narrow`（切り分け中）

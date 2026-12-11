@@ -50,7 +50,9 @@ from core import offline as _off  # noqa: E402
 _off.open_state = P.open_state
 
 SKIP_CAT = ("system", "あなたの予定")      # あなたの予定 (作業する・出かける…) は「一人で」から (solo_probes で見る)
-INPUT_ONLY = ("読む本がない",)
+INPUT_ONLY = ("読む本がない",
+              "献立を選んで作ります",                    # 相手の家での料理: 画面では献立の窓 (cookPicker) で選ぶ
+              "誰と会うのかを選んでください", "誰のことを聞くのかを選んでください")   # 相手を選ぶ窓 (ほかに知り合いがいなければ, 窓にそう出る)
 FORCE = {}                                  # 相手の予定の上書き (寝ている・出かけている)
 
 
@@ -390,7 +392,8 @@ def rules(sname, probes):
             bad.append((sname, pid, name, "お出かけ先なのに家でのことが押せる", ""))
         if kind == "誰かと" and sname in MOVING and not (engine.App.moving_ok(a) or ui.get("move_on")):
             bad.append((sname, pid, name, "移動中なのに押せる", ""))
-        if kind == "一人で" and sname in OUTING + ("visit", "stay") and pid not in S.OUT_WITH_OK:
+        if kind == "一人で" and sname in OUTING + ("visit", "stay") and pid not in S.OUT_WITH_OK \
+                and not (sname == "stay" and pid in S.STEP_OUT_KINDS):     # 泊めてもらっている家からは, 声をかけて一人で出られる (ba42a42)
             bad.append((sname, pid, name, "誰かと出かけている途中なのに一人のことが押せる", ""))
         if kind == "ゲーム" and sname in APART:
             bad.append((sname, pid, name, "離れているのにゲームが押せる", ""))
