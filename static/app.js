@@ -3145,7 +3145,8 @@ async function callReply(kind) {
 }
 // 会って話している途中 (A23 段 4. core/facetalk.py): 電話と同じく, 相手のひとことに返し方を選んで返す. 返さずにいると「聞いてる？」,
 // それでも黙っていると上の空で話が終わる. ほかのコマンドを押せば, 話は自然に終わる. 絵は様子が変わったときだけ新しくなる (生成中は前の絵のまま)
-const FACE = { left: null, at: 0, entry: null, beat: null, menu: null, choices: null };
+// hold: 会話の中で振った記録. 相手の答えは考える間のあとに facePitch が出すので, faceSync はそれを先に出さない (F29)
+const FACE = { left: null, at: 0, entry: null, beat: null, menu: null, choices: null, hold: null };
 function facePanel() {
   const c = (S.view || {}).on_face;
   if (!c) return null;
@@ -3301,9 +3302,16 @@ async function facePitch(id, pick) {
     if (r.face_ended) { faceEnded(r.face_ended); if (S.view) S.view.on_face = null; }
     else if (r.face && S.view) S.view.on_face = r.face;
     redrawFace();
-    // 相手の答えは, 考える間のあとに (絵と台詞も, そのときに)
+    // 相手の答えは, 考える間のあとに (絵と台詞も, そのときに). それまで faceSync は, この記録を出さない
     const show = Object.assign({}, r, { face: null });
-    setTimeout(() => { handleActResult(show); faceSync(true); }, Math.round((r.think || 0) * 1000));
+    const hold = FACE.hold = (r.entry || {}).id || null;
+    setTimeout(() => {
+      if (FACE.hold === hold) FACE.hold = null;
+      handleActResult(show);
+      const c = (S.view || {}).on_face;
+      if (hold && c && c.entry === hold) FACE.entry = hold;      // もう出した: faceSync で出し直さない
+      faceSync(true);
+    }, Math.round((r.think || 0) * 1000));
   } catch (e) { toast(e.message, 'err'); }
   finally { S.busy = false; }
 }
@@ -3341,7 +3349,8 @@ async function faceSync(force) {
   if (c && c.entry && c.entry !== FACE.entry) {
     const first = FACE.entry == null;
     FACE.entry = c.entry;
-    if (!first || force) {
+    if (c.entry === FACE.hold) { /* 振った記録: 考える間のあとに facePitch が出す */ }
+    else if (!first || force) {
       await refresh();
       const e = (S.view.log || []).find((x) => x.id === FACE.entry);
       if (e) { showEntry(e, false); if (e.job) trackJob(e.job); }

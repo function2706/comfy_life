@@ -60,7 +60,7 @@
 |---|---|---|---|---|---|
 | S13 性格を足す | A14 | 中〜重 | 要（誰を足すか） | 性格の `traits` に `chrono`（−1 朝型〜+1 夜型）も書く。見立ての読み方（`regard.READING` に 1 行）も。わざと返事を遅らせる係数は `regard.TEST`（無ければ 0.25）。1 性格ずつ。セリフ 900 行超 / 性格 | 性格プリセット |
 | S87 あなた（プレイヤー）の引っ越し | A81 | 中〜重 | 要（物件の選び方・家賃と費用・同居相手の扱い・家の基準の場所の扱い） | 店を町の駅ごと・施設ごとのくじにする作業（12/02 に決めた店の拡充）のあとが望ましい（新しい家の近くに店がそろう）。前提ではない。新しいセリフは全性格ぶん（別コミット） | `core/geo.py`（`home:me` の点・`RULES` の家の基準）・`core/places.py`・`core/moving.py`（同居・家を知っているか）・`core/life.py`（家賃）・`core/transit.py`・`core/presence.py`・`core/keys.py`・性格プリセット |
-| S102 会話で振ったセリフの二重表示・🧩 の層の編集のスクロール | F29・F30（F31 は 12/12 に済） | 軽 2 つ | 不要 | 前提なし。F30 は 🧩 のドロワー（`fillPromptDrawer`）を触るので、S98（プロンプトの直書きをなくす。🧩 の層を作り直す）と同時に進めない。S98 が先なら、作り直した層の欄で確かめる | `static/app.js`（`facePitch`・`handleActResult`・`showEntry` の 🧩 の差し替え・`fillPromptDrawer`・`scrollMarks`）・`core/phonetalk.py`（`pitch_end`）・`tools/test_focus_keep.py` |
+| S102 🧩 の層の編集のスクロール | F30（F29・F31 は 12/12 に済） | 軽 | 不要 | 前提なし。F30 は 🧩 のドロワー（`fillPromptDrawer`）を触るので、S98（プロンプトの直書きをなくす。🧩 の層を作り直す）と同時に進めない。S98 が先なら、作り直した層の欄で確かめる | `static/app.js`（`showEntry` の 🧩 の差し替え・`fillPromptDrawer`・`scrollMarks`）・`tools/test_focus_keep.py` |
 | S96 機能ごとのヘルプボタン | A86 | 中 | 不要（ボタンを付ける欄の一覧は着手時に洗い出す） | 前提なし。新しい欄を足すまとまりとは順不同（あとから足す欄には、その作業でボタンを付ける） | `static/app.js`（`openManual`・`showSection` の 📖）・`static/manual.html`（見出しの `id`）・`static/style.css` |
 | S113 同じ種類の処理が場面ごとに別の道になっている所を洗い出して統一する | F32 | 重（段に分ける） | 要（洗い出しの一覧を項目に書くのが段 1） | 前提なし。ただし統一する道しだいでほかの群と干渉しうる（S98 と同じく単独で進める）。統一は見つかった種類ごとに 1 セッション | 段 1 は読むだけ（`core/` 全体・`static/app.js`）。段 2 以降は種類ごとに決まる |
 | S116 日数・回数で区切るメタ判定をなくす | F34 | 中〜重 | 要（候補ごとに「キャラの気持ちの線か / 作りの都合の線か」を分け、置き換え方を項目に書く） | 前提なし。`core/regard.py`・`core/appoint.py` を触るので、S26・S60 と同時に進めない | `core/love.py`・`core/regard.py`・`core/appoint.py`・`core/moving.py`・`core/manners.py`・`core/parting.py`・`core/peers.py`・`core/shoesin.py`・`core/rivalview.py`・`core/stance.py`・`core/asktalk.py`・`core/cookby.py`・`defaults/actions.json` / `approaches.json`（`cooldown`） |
@@ -149,15 +149,6 @@
 - 遡及: しない（判定だけ。セーブの形は変えない。`cut` の `at` は今のままで読める）。
 - テスト: 食事中（店の `food` / `eat`・一緒に食べる）× 切り上げ / そろそろ帰る？ / 時間切れ の総当たりで、ふつうの状態なら言い出さない・食べ終えたら言い出す・よっぽどのときは言い出す。閉じて開き直したあとも同じ。`test_parting` 系の関わる節と、`test_dine`。engine を触るなら決まりの 4 本。
 - セリフ: 例外のとき「食べている途中だけど」を踏まえた切り上げのひと言が要るなら、全性格ぶん（別コミット）。
-
-### F29 会話モードで、こちらから振ったときに相手のセリフが 2 回出る — 軽
-
-- 状態: 未着手・追加 12/06（ユーザー「会話モードでこちらから振ったときにセリフが2回表示される」）。まとまり S102（群 5）。
-- 着手前に確かめる（12/06 にコードで見た当たり）: 対面で振る `facePitch`（`static/app.js` 3261 行あたり）は、`/api/act`（`in_talk`）の結果を受けて、会話の欄（`S.view.on_face` → `redrawFace`）を描いたうえで、考える間（`r.think`）のあとに `handleActResult(show)` も呼ぶ。サーバの側では `phonetalk.pitch_end`（`core/phonetalk.py` 1068 行あたり。対面も同じ作り）が、外のコマンドの記録の文から相手のひとこと（`said_from(e)`）を会話のログに `now + 間` で入れている。そのため、同じひとことが「会話の欄のログ」と「`handleActResult` が出す記録の台詞（吹き出し / ログの記録）」の両方に出ている見込みが高い。ほかに、会話のログの中で 2 行になっていないか（`fn()` の側で会話のログにも書いていないか。`facetalk.hold` の効き方）、電話の `callPitch`・記念日 / 話題を振る（`/api/anniv/say`・`/api/topic/tell`）・聞く（`/api/ask/say`）の道でも同じかを確かめる。
-- やること: 会話の途中で振ったときは、相手のひとことを出す所を 1 つにする（会話の欄に出すなら、`handleActResult` の側では台詞を出さず、絵・数値の変化・記録の更新だけにする）。会話していないときの「話しかける」（`_talk_open`。言ったことが最初のひとことになる）も同じく 2 回にならないかを確かめる。
-- 遡及: しない（表示だけ）。
-- テスト: 振る道ごと（act・anniv・topic・ask・電話）に、振ったあとの画面で相手のひとことが 1 回だけ出ることを確かめる節を足す（`test_talk_pitch` か、画面を見るなら `test_focus_keep` と同じヘッドレスの作り）。engine / chat / presence を触るなら決まりの 4 本。
-- セリフ: 無し。
 
 ### F30 🧩 の層ごとのプロンプト編集で、しばらくするとスクロールが先頭に戻る — 軽
 
