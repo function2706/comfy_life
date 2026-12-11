@@ -8,6 +8,12 @@
 - 生成ジョブの欄の ✕ が画面の中 (以前は外に出て閉じられなかった)
 - 天気の札を押すと中身が知らせに出る (title はスマホで出ないため)
 - /phone (トークだけ) に「🏠 全部の画面」がある
+段 2 (S121): ミニゲームの盤・地図・🧩 の指での操作
+- 家に来てもらって, いま遊べるゲームを全部始め, 盤が横にはみ出さない
+- 絵の上の「⚠ 生成失敗」の札が 1 行で, 右の列のアイコンと重ならない (以前は 4 行に折れて切れていた)
+- 🧩 の層のタグの欄が幅いっぱい (以前は説明と横並びで 150px ほど) で, ドロワーの中の押すもの・欄が画面の中
+- 地図: 2 本の指でつまむと拡大し, 行き先は選ばれない. 指で少しずれて押しても行き先を選べる
+- 指で title のある物を長押しすると中身が知らせに出て, そのあとの「押した」は捨てる. 短い押しでは出さない
 
     python tools/test_narrow.py
 """
@@ -53,7 +59,75 @@ f.onload = () => setTimeout(async () => {
     const subs = [...d.querySelectorAll('#tab-with .subtabs button')];
     if (!subs.length) out.push('with-subs:NG(none)');
     for (const b of subs) { const n = b.textContent.trim(); b.click(); await sleep(400); check('with-' + n); }
-    await w.api('/api/save/del', { path: ['player', 'presence', 'with'] }); await w.refresh();
+    // ミニゲームの盤 (A91 段 2): 家に来てもらって, いま遊べるゲームを全部 375px で始めてみる
+    const now1 = Date.now() / 1000;
+    await w.api('/api/save/set', { path: ['player', 'with'], value: { cid: gcid, mode: 'guest', t: now1, until: now1 + 7200 } });
+    await w.api('/api/save/set', { path: ['state', gcid, 'override'], value: { activity: 'guest', label: 'あなたの家に遊びに来ている',
+      location: 'あなたの家', until: now1 + 7200, pos: 'indoors', neg: '' } });
+    await w.refresh(); closeModal();
+    const games = (S.view.games.list || []).filter((g) => g.ok).map((g) => g.id);
+    out.push('games:' + (games.length >= 8 ? 'OK' : 'NG(' + games.join(',') + ')'));
+    let started = 0;
+    for (const g of games) {
+      try { await w.gameAct('/api/game/start', { game: g }); } catch (e) { out.push('game-' + g + ':ERR(' + e.message + ')'); continue; }
+      await sleep(700);
+      if (!S.view.games.current) { out.push('game-' + g + ':NONE'); continue; }      // 相手が断った (気分しだい. 脱衣など)
+      check('game-' + g); started++;
+      try { await w.gameAct('/api/game/quit', {}); } catch (e) { /* 決着済み */ }
+      await sleep(200); closeModal();
+    }
+    out.push('games-started' + (started >= 8 ? ':OK' : ':NG(' + started + ')'));
+    for (const p of [['player', 'with'], ['state', gcid, 'override'], ['player', 'presence', 'with']])
+      try { await w.api('/api/save/del', { path: p }); } catch (e) { /* もう無い */ }
+    await w.refresh();
+    closeModal();
+    // 絵の上の札: 失敗の札が押しつぶされて折れず (1 行), 右の列のアイコンと重ならない (以前は 4 行に折れて右へはみ出し, 切れていた)
+    S.lastError = 'チェックポイントが未設定です (設定 → 画像生成)'; w.updateGenBadge();
+    const gb = d.querySelector('#gen-badge').getBoundingClientRect(), tl = d.querySelector('.stage-tools').getBoundingClientRect();
+    out.push('gen-badge' + (gb.height < 40 && gb.right <= tl.left && gb.left >= 0 ? ':OK' : ':NG(' + [gb.left, gb.right, gb.height, tl.left].map(Math.round) + ')'));
+    S.lastError = ''; w.updateGenBadge();
+    // 🧩 の層: タグの欄が幅いっぱい (以前は説明と横並びで 150px ほど). ドロワーの中の押すもの・欄が画面の中
+    w.showTab('solo'); await sleep(200);
+    const pzb = [...d.querySelectorAll('button')].find((x) => x.offsetParent && x.textContent.trim() === '🧩');
+    if (!pzb) out.push('drawer:NG(no button)');
+    else {
+      pzb.click(); await sleep(900);
+      const dr = d.querySelector('#prompt-drawer'), tas = [...dr.querySelectorAll('#pd-parts textarea')];
+      const narrowTa = tas.filter((t) => t.getBoundingClientRect().width < 250).length;
+      dr.querySelector('.drawer-body').scrollTop = 1e6; await sleep(200);
+      const outC = [...dr.querySelectorAll('button, input, select, textarea')].filter((e) => e.offsetParent)
+        .filter((e) => { const r = e.getBoundingClientRect(); return r.left < 0 || r.right > d.documentElement.clientWidth + 1; }).length;
+      out.push('drawer' + (tas.length && !narrowTa && !outC ? ':OK' : ':NG(' + tas.length + '/' + narrowTa + '/' + outC + ')'));
+      dr.hidden = true;
+    }
+    // 地図: 2 本の指でつまむと拡大, 指で少しずれて押しても行き先を選べる (作った押し. ポインタは捕まえられない)
+    await w.openMap(); await sleep(500);
+    { const svg = S.mapSvg, b = svg.getBoundingClientRect(), cx = b.left + b.width / 2, cy = b.top + b.height / 2;
+      const P = (tgt, type, id, x, y) => tgt.dispatchEvent(new w.PointerEvent(type, { pointerId: id, pointerType: 'touch', clientX: x, clientY: y, bubbles: true }));
+      const r0 = S.mapView.r;
+      P(svg, 'pointerdown', 1, cx - 20, cy); P(svg, 'pointerdown', 2, cx + 20, cy);
+      for (let k = 1; k <= 5; k++) { P(svg, 'pointermove', 1, cx - 20 - k * 10, cy); P(svg, 'pointermove', 2, cx + 20 + k * 10, cy); }
+      P(svg, 'pointerup', 2, cx + 70, cy); P(svg, 'pointermove', 1, cx - 40, cy); P(svg, 'pointerup', 1, cx - 40, cy);
+      const r1 = S.mapView.r;
+      out.push('map-pinch' + (r1 < r0 * 0.5 && S.mapSel == null ? ':OK' : ':NG(' + r0 + '->' + r1 + '/' + S.mapSel + ')'));
+      const t = svg.querySelector('[data-id]'), tr = t.getBoundingClientRect(), tx = tr.left + tr.width / 2, ty = tr.top + tr.height / 2;
+      P(t, 'pointerdown', 3, tx, ty); P(svg, 'pointermove', 3, tx + 6, ty + 3); P(svg, 'pointerup', 3, tx + 6, ty + 3);
+      out.push('map-tap' + (S.mapSel === t.getAttribute('data-id') ? ':OK' : ':NG(' + S.mapSel + ')'));
+    }
+    closeModal();
+    // 長押し: title の中身が知らせに出て, そのあとの「押した」は捨てる. 短い押しでは出さない
+    w.showTab('solo'); await sleep(300);
+    { const el = [...d.querySelectorAll('[title]')].find((e) => e.offsetParent && e.title.length > 8 && !e.closest('dialog'));
+      const toastTxt = () => [...d.querySelectorAll('.toast, #toasts *')].map((t) => t.textContent).join('|');
+      const r = el.getBoundingClientRect(), P = (type, id) => el.dispatchEvent(new w.PointerEvent(type, { pointerId: id, pointerType: 'touch', clientX: r.left + 3, clientY: r.top + 3, bubbles: true }));
+      P('pointerdown', 7); await sleep(650); const shown = toastTxt().includes(el.title.slice(0, 8)); P('pointerup', 7);
+      let clicked = false; const cl = () => { clicked = true; }; el.addEventListener('click', cl); el.click(); el.removeEventListener('click', cl);
+      out.push('longpress' + (shown && !clicked ? ':OK' : ':NG(' + shown + '/' + clicked + ')'));
+      await sleep(1600);
+      const cnt = () => toastTxt().split(el.title.slice(0, 8)).length;
+      const n0 = cnt(); P('pointerdown', 8); await sleep(100); P('pointerup', 8); await sleep(600);
+      out.push('shortpress' + (cnt() <= n0 ? ':OK' : ':NG'));
+    }
     for (const [n, fn] of [['meal', 'openMeal'], ['home', 'openHome'], ['diary', 'openDiary'], ['shoplist', 'openShopList'], ['chat', 'openChat'],
                            ['cal', 'openCal'], ['map', 'openMap'], ['plan', 'openPlan'], ['gallery', 'openGallery'], ['manual', 'openManual']]) {
       closeModal();
@@ -119,7 +193,7 @@ def main():
                 try:
                     out = run_browser([br, "--headless", "--disable-gpu", "--no-first-run",
                                        "--user-data-dir=" + os.path.join(tmp, "prof%d_%d" % (k, again)),
-                                       "--virtual-time-budget=60000", "--dump-dom", url], timeout=300)
+                                       "--virtual-time-budget=150000", "--dump-dom", url], timeout=300)
                 except subprocess.TimeoutExpired:
                     out = ""
                 if "LOST (" not in out:
@@ -140,7 +214,8 @@ def main():
     print("narrow:", res)
     items = res.split()
     bad = [x for x in items if not (x.endswith(":OK") or x.endswith(":NONE"))]
-    need = {"tab-solo:OK", "dlg-map:OK", "dlg-chat:OK", "set-data:OK", "snav-q:OK", "jobs-close:OK", "phone-full:OK"}
+    need = {"tab-solo:OK", "dlg-map:OK", "dlg-chat:OK", "set-data:OK", "snav-q:OK", "jobs-close:OK", "phone-full:OK", "games:OK", "games-started:OK",
+            "gen-badge:OK", "drawer:OK", "map-pinch:OK", "map-tap:OK", "longpress:OK", "shortpress:OK"}
     assert items and not bad and need <= set(items) and sum(1 for x in items if x.startswith("with-")) >= 3, res
     print("ALL OK")
 

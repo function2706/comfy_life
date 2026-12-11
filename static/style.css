@@ -780,6 +780,13 @@ dialog { color: var(--text); }
   .span2 { grid-column: auto; }
   .mini-row { grid-template-columns: 1fr; }
   .dtext { font-size: calc(var(--dlg-font, 17px) - 2px); }
+  /* 絵の上の札: 場面の札は折り返し, ジョブの札は押しつぶさずに次の行の左へ (右の列のアイコンと重ねない. 以前は 4 行に折れて右へはみ出し, 切れていた) */
+  .stage-top { flex-wrap: wrap; row-gap: 6px; right: 56px; }
+  .stage-top .chip.scene { white-space: normal; min-width: 0; }
+  .gen-badge { margin-left: 0; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  /* 🧩 の層: 説明の上にタグの欄を幅いっぱいで (横に並べるとタグの欄が 150px ほどで読めなかった) */
+  .part, .part.edit { grid-template-columns: 1fr; }
+  .part.edit textarea { min-height: 3.6em; }
 }
 
 /* ---------- 説明書・項目の説明 ---------- */

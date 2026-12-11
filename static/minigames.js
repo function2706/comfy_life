@@ -704,7 +704,7 @@ function mj4Opts() {
     toggle(!!S.mjNoCall, '鳴きなし', 'ポン・チー・カンを聞かずに見送る（ロンは聞く）', (v) => { S.mjNoCall = v; }),
     toggle(!!S.mjTsumogiri, 'ツモ切り', 'ツモった牌をそのまま切る（和了れるときは止まる）', (v) => { S.mjTsumogiri = v; S.mjRiichi = false; }),
     speedPick('捨てる間隔'),
-    h('span', { class: 'muted small' }, '右クリック: ツモ切り・鳴きの見送り'));
+    h('span', { class: 'muted small' }, (matchMedia('(hover: none)').matches ? '盤を長押し' : '右クリック') + ': ツモ切り・鳴きの見送り'));
 }
 
 /* ---- 盤面ゲーム */

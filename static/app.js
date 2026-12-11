@@ -4042,17 +4042,34 @@ function openMap() {
     S.mapZoom = zoom;
     const pt = (e) => { const b = svg.getBoundingClientRect(); return [(e.clientX - b.left) * MAP_W / b.width, (e.clientY - b.top) * MAP_H / b.height]; };
     svg.addEventListener('wheel', (e) => { e.preventDefault(); zoom(e.deltaY > 0 ? 1.25 : 0.8, pt(e)); }, { passive: false });
-    let drag = null;
+    // 1 本 (マウス・指) で動かす / 押して選ぶ. 2 本の指ではつまんで拡大・縮小 (A91 段 2)
+    let drag = null, pinch = null;
+    const fingers = new Map();               // pointerId → 画面上の点
+    const two = () => { const [a, b] = [...fingers.values()]; return { d: Math.hypot(a[0] - b[0], a[1] - b[1]), m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }; };
     svg.addEventListener('pointerdown', (e) => {
       const hit = e.target.closest && e.target.closest('[data-id]');           // 押した行き先 (離したときは, ポインタを捕まえているので分からない)
-      drag = { p: pt(e), moved: false, id: hit ? hit.getAttribute('data-id') : null };
-      svg.setPointerCapture(e.pointerId);
+      fingers.set(e.pointerId, pt(e));
+      try { svg.setPointerCapture(e.pointerId); } catch (_) { /* 作った押し (テスト) は捕まえられない */ }
+      if (fingers.size >= 2) { pinch = two(); drag = null; return; }
+      drag = { p: pt(e), c: [e.clientX, e.clientY], moved: false, id: hit ? hit.getAttribute('data-id') : null, slop: e.pointerType === 'touch' ? 10 : 4 };
       svg.style.cursor = 'grabbing';
     });
     svg.addEventListener('pointermove', (e) => {
+      if (fingers.has(e.pointerId)) fingers.set(e.pointerId, pt(e));
+      if (pinch && fingers.size >= 2) {
+        const now = two();
+        if (now.d > 0 && pinch.d > 0) {
+          S.mapZoom(pinch.d / now.d, now.m);
+          const u = MAP_H / (2 * S.mapView.r);
+          S.mapView.c = [S.mapView.c[0] - (now.m[0] - pinch.m[0]) / u, S.mapView.c[1] + (now.m[1] - pinch.m[1]) / u];
+          drawMap();
+        }
+        pinch = now;
+        return;
+      }
       if (!drag) return;
       const q = pt(e), dx = q[0] - drag.p[0], dy = q[1] - drag.p[1];
-      if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+      if (!drag.moved && Math.hypot(e.clientX - drag.c[0], e.clientY - drag.c[1]) < drag.slop) return;     // 画面の px で (指は少しずれる)
       drag.moved = true;
       if (S.mapView.all) S.mapView = { r: 7.5, c: [0, 0] };
       const u = MAP_H / (2 * S.mapView.r);
@@ -4062,6 +4079,12 @@ function openMap() {
       drawMap();
     });
     const up = (e) => {
+      fingers.delete(e.pointerId);
+      if (pinch) {                           // つまみ終わり: 残った指は, 選ばずに動かすだけ
+        if (fingers.size < 2) pinch = null;
+        if (fingers.size === 1) { const p = [...fingers.values()][0]; drag = { p, c: [e.clientX, e.clientY], moved: true, id: null, slop: 0 }; }
+        return;
+      }
       if (!drag) return;
       const was = drag;
       drag = null;
@@ -4071,7 +4094,7 @@ function openMap() {
       renderMap();
     };
     svg.addEventListener('pointerup', up);
-    svg.addEventListener('pointercancel', () => { drag = null; svg.style.cursor = 'grab'; });
+    svg.addEventListener('pointercancel', (e) => { fingers.delete(e.pointerId); if (fingers.size < 2) pinch = null; drag = null; svg.style.cursor = 'grab'; });
   }
   S.mapSel = null;
   clearInterval(S.mapTimer);
@@ -4378,7 +4401,7 @@ function renderMap() {
       h('button', { class: 'btn small', title: '縮小', onclick: () => S.mapZoom(1.4) }, '－'),
       h('button', { class: 'btn small', title: 'いまいる場所を真ん中に', onclick: () => { const m = mapMe(); if (m) { S.mapView = { r: S.mapView.all ? 1.5 : S.mapView.r, c: m.slice() }; renderMap(); } } }, '📍 いま')),
     S.mapSvg,
-    h('div', { class: 'muted small' }, 'ホイール・＋－で拡大と縮小、ドラッグで動かせます。行き先を押すと、行き方ごとの「行く」ボタンが上に出ます。赤い丸がいまいる場所です。'),
+    h('div', { class: 'muted small' }, 'ホイール・＋－・2 本の指でつまんで拡大と縮小、ドラッグで動かせます。行き先を押すと、行き方ごとの「行く」ボタンが上に出ます。赤い丸がいまいる場所です。'),
     h('div', { style: 'margin-top:8px' }, h('div', { class: 'small', style: 'margin-bottom:2px' }, '行き先（いまいる場所から近い順。目安はおまかせの行き方）'),
       ...Object.keys(G).filter((g) => by[g]).map((g) => h('div', { style: 'margin-bottom:4px' }, h('div', { class: 'muted small' }, G[g]),
         h('div', { style: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:2px 8px' },
@@ -5539,6 +5562,32 @@ function showTip(el) {
   S.tipBox = box;
 }
 function hideTip() { if (S.tipBox) { S.tipBox.remove(); S.tipBox = null; } }
+
+// 指 (タッチ) では title が出ない: title のある物を長押しすると, その中身を知らせに出す (A91 段 2. 技能の札・株の説明・
+// 押せないボタンの理由など). 短く押せば今までどおり. 出したあとの「押した」と長押しのメニュー (麻雀の右クリック) は捨てる
+function titleAt(t) {
+  for (let e = t; e && e.getAttribute; e = e.parentElement) { const s = (e.getAttribute('title') || '').trim(); if (s) return s; }
+  return '';
+}
+function touchTitles() {
+  let lp = null;
+  const end = () => { if (lp) { clearTimeout(lp.t); lp = null; } };
+  const show = (s) => { end(); S.lpShown = Date.now(); toast(s); };
+  document.addEventListener('pointerdown', (ev) => {
+    end();
+    const s = ev.pointerType === 'touch' && titleAt(ev.target);
+    if (s) lp = { x: ev.clientX, y: ev.clientY, s, t: setTimeout(() => show(s), 500) };
+  }, { passive: true, capture: true });
+  document.addEventListener('pointermove', (ev) => { if (lp && Math.hypot(ev.clientX - lp.x, ev.clientY - lp.y) > 10) end(); }, { passive: true, capture: true });
+  for (const t of ['pointerup', 'pointercancel']) document.addEventListener(t, end, { passive: true, capture: true });
+  document.addEventListener('contextmenu', (ev) => {        // 長押しのメニューが先に来たときも, 中身を出してメニューは出さない
+    if (lp) show(lp.s);
+    if (S.lpShown && Date.now() - S.lpShown < 1500) { ev.preventDefault(); ev.stopPropagation(); }
+  }, true);
+  document.addEventListener('click', (ev) => {
+    if (S.lpShown && Date.now() - S.lpShown < 1500) { S.lpShown = 0; ev.preventDefault(); ev.stopPropagation(); }
+  }, true);
+}
 
 function openManual(anchor) {
   const url = '/static/manual.html' + (anchor ? '#' + anchor : '');
@@ -7562,6 +7611,7 @@ function bind() {
   const seen = () => { S.lastInput = Date.now(); };
   for (const t of ['keydown', 'pointerdown', 'wheel', 'touchstart']) document.addEventListener(t, seen, { passive: true, capture: true });
   document.addEventListener('pointermove', () => { if (Date.now() - S.lastInput > 5000) seen(); }, { passive: true });
+  touchTitles();
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) refresh();
   });
