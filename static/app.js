@@ -2450,8 +2450,13 @@ async function discardFood(it) {
 async function readingBag(bag) {
   try { await api('/api/items/reading', { bag }); await refresh(); } catch (e) { toast(e.message, 'err'); }
 }
+// 買うものリスト・常備数を変える: 返ってくる持ち物の一覧 (items.view) で差し替えて, すぐ描き直す (画面全体の取り直しは待たない)
 async function shopListSet(path, id, qty) {
-  try { await api(path, { id, qty }); await refresh(); } catch (e) { toast(e.message, 'err'); }
+  try {
+    const iv = await api(path, { id, qty });
+    if (iv && iv.shop_list && S.view) S.view.items = iv;
+    renderItems();
+  } catch (e) { toast(e.message, 'err'); }
   if (S.slDlg && S.slDlg.open) drawShopList();
 }
 function slRow(it, iv, opts = {}) {
