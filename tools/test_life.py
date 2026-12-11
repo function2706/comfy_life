@@ -43,8 +43,13 @@ def main():
         assert me() > m0 and r["entry"]["money"]["p"] > 0
         print("work:", r["entry"]["money"], r["entry"]["text"])
         m0, h0 = me(), her()
-        app.act("allowance")
-        assert me() == m0 - 5000 and her() == h0 + 5000
+        # 受け取るかは, その場の受け止め (gift_feel. 機嫌・仲・くじで ±20) しだいで断ることもある (money_feel<45).
+        # ここは渡したお金の動きを見るので, 素直に受け取ることにする (断る側は tools/test_purse・test_realism)
+        feel0 = app.bonds.gift_feel
+        app.bonds.gift_feel = lambda *a, **k: 100.0
+        ra = app.act("allowance")
+        app.bonds.gift_feel = feel0
+        assert me() == m0 - 5000 and her() == h0 + 5000, (me() - m0, her() - h0, ra.get("refused"), (ra.get("entry") or {}).get("text"))
         m0, h0 = me(), her()
         r = app.act("borrow")
         print("borrow:", r["entry"]["text"], r["entry"].get("money"))
@@ -61,6 +66,7 @@ def main():
         L.her_money(st)["a"] = max(L.her_money(st)["a"], 50000)      # 苦しい (purse.tight) と, おごりが割り勘になる. それまでの揺れで境目に来ないように
         for pol in ("me", "split", "her"):
             char["pay_policy"] = pol
+            app.set_params({"mood": 50})        # 機嫌が上のほうだと上がり幅が小さく, 理由 (カフェに行った) に残らない. 後の「同じ理由はまとめる」のため
             m0, h0 = me(), her()
             free()
             st["cooldowns"] = {}

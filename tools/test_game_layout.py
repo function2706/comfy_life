@@ -117,12 +117,19 @@ f.onload = () => setTimeout(async () => {
       w.api = async (u, b) => { if (b && b.act === 'play') sent.push(b.i); return api0(u, b); };
       w.renderGames = (...a) => { renders++; return rg0(...a); };
       try {
-        const card = d.querySelector('.sp-mine');
+        // 出せる札 (光っている .can) を押す. 出せない札を押すと「出せない」で何も送らない (以前は先頭の札を押していて, 配りしだいで落ちた).
+        // 出せる札がまだ無ければ, 「スピード！」で台札が替わるのを待つ
+        let card = null;
+        for (let k = 0; k < 40 && !(card = d.querySelector('.sp-mine.can')); k++) await sleep(250);
         if (!card) out.push('speed-hold:NONE');
         else {
           const rc = card.getBoundingClientRect(), opt = { bubbles: true, clientX: rc.x + 5, clientY: rc.y + 5, pointerId: 1 };
           card.dispatchEvent(new w.PointerEvent('pointerdown', opt));
           const r0 = renders;
+          if (S.spSel) {                                  // どちらの台札にも出せる札は, 選んでから台札を押す
+            const pile = d.querySelector('.sp-pile.target');
+            if (pile) pile.dispatchEvent(new w.PointerEvent('pointerdown', opt));
+          }
           await sleep(1300);                              // 問い合わせが 4 回ほど入る
           // 12/05 から場札は押した瞬間に出す (離すのを待たない). 出せば盤が変わって描き直すのは正しい (以前の「押さえている間は描き直さない」は無くなった)
           ok('speed-hold', sent.length === 1, JSON.stringify(sent) + ' renders ' + (renders - r0));

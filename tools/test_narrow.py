@@ -77,7 +77,7 @@ f.onload = () => setTimeout(async () => {
     const findPb = () => [...pd.querySelectorAll('button')].find((b) => b.textContent.includes('全部の画面'));
     for (let i = 0; i < 30 && !findPb(); i++) await sleep(500);      // /phone の側の描き始め (init → openChat) を待つ
     const pb = findPb();
-    out.push('phone-full' + (pb && pb.getBoundingClientRect().right <= 376 ? ':OK' : ':NG(' + (pb ? Math.round(pb.getBoundingClientRect().right) : 'none/' + [...pd.querySelectorAll('button')].filter((x) => /カレンダー|通知|買うもの/.test(x.textContent)).map((x) => x.textContent.trim().slice(0, 5)).join(',')) + ')'));
+    out.push('phone-full' + (pb && pb.getBoundingClientRect().right <= 376 ? ':OK' : ':NG(' + (pb ? Math.round(pb.getBoundingClientRect().right) : 'none/' + [...pd.querySelectorAll('button')].filter((x) => /カレンダー|通知|買うもの/.test(x.textContent)).map((x) => x.textContent.trim().slice(0, 5)).join(',') + '/' + (pd.body ? pd.body.innerText : '').replace(/\s+/g, '_').slice(0, 80)) + ')'));
   } catch (e) { out.push('ERR:' + e.message); }
   document.getElementById('out').textContent = 'RESULT:' + out.join(' ');
 }, 5000);

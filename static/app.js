@@ -120,7 +120,8 @@ async function api(path, body) {
 
 // 別の画面で使われている: この画面は止める (「こちらで使う」で切り替え). 同じブラウザのタブには, すぐ知らせる
 const CLIENT_BC = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('comfy-life-client') : null;
-if (CLIENT_BC) CLIENT_BC.onmessage = (e) => { if (e.data && e.data.claim && e.data.claim !== CLIENT_ID) setInactive(true); };
+// スマホ用の入り口 (/phone) は排他の外 (サーバと同じ. 以前は同じブラウザで家の画面を開くと, こちらまで止まっていた)
+if (CLIENT_BC && !PHONE) CLIENT_BC.onmessage = (e) => { if (e.data && e.data.claim && e.data.claim !== CLIENT_ID) setInactive(true); };
 function setInactive(on) {
   S.inactive = on;
   let box = document.getElementById('inactive-overlay');
