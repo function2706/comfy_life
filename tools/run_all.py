@@ -1,6 +1,9 @@
 """全テスト (WORKFLOW 9 章) を組に分けて並列で流す.
 
-    python -u tools/run_all.py [--jobs 3] [--only A,C] [--log DIR] > ログ
+    python -u tools/run_all.py [--jobs 3] [--only A,C] [--log DIR] [--resume FILE] > ログ
+
+- --resume FILE: FILE に並んだ「通った件」(1 行 1 件. test_chat や test_state_keep#2) を飛ばして残りだけ流し,
+  通った件を FILE に書き足す (電源を落とすなどで途中で止まっても, 同じ FILE で続きから). FILE は消えない所に置く.
 
 - tools/test_*.py を全部. 組:
     A / B   ふつうのテストを半分ずつ (重いものを先に)
@@ -84,7 +87,7 @@ def _free(port):
 
 def main():
     args = sys.argv[1:]
-    n_jobs, only, logdir = 3, None, None
+    n_jobs, only, logdir, resume = 3, None, None, None
     while args:
         k = args.pop(0)
         if k == "--jobs":
@@ -93,12 +96,19 @@ def main():
             only = set(args.pop(0).split(","))
         elif k == "--log":
             logdir = args.pop(0)
+        elif k == "--resume":
+            resume = args.pop(0)
     for s in (sys.stdout, sys.stderr):
         s.reconfigure(encoding="utf-8", errors="replace")
     logdir = logdir or tempfile.mkdtemp(prefix="kurashi_all_")
     os.makedirs(logdir, exist_ok=True)
     port = next(p for p in range(8189, 8300) if _free(p))
-    todo = [j for j in jobs(port) if not only or j[0] in only]
+    passed = set()
+    if resume and os.path.exists(resume):
+        passed = {x.strip() for x in open(resume, encoding="utf-8") if x.strip()}
+    todo = [j for j in jobs(port) if (not only or j[0] in only) and j[2] not in passed]
+    if passed:
+        print("--resume: 通った %d 件を飛ばす" % len(passed), flush=True)
     print("ログ: %s  ComfyUI の代役: %d  %d 本  並列 %d" % (logdir, port, len(todo), n_jobs), flush=True)
     mock = None
     if any(j[1] in COMFY for j in todo):
@@ -149,6 +159,9 @@ def main():
                         print("    | " + x[:300], flush=True)
                 else:
                     print("[ok %ds] %s %s" % (sec, g, label), flush=True)
+                    if resume:
+                        with open(resume, "a", encoding="utf-8") as fh:
+                            fh.write(label + "\n")
                 if pg[1] == pg[0]:
                     names = [x for x in failed if any(x == j[2] and j[0] == g for j in todo)]
                     print("== 組 %s 終わり %d/%d 本 落ち %d%s %ds ==" % (g, pg[1] - pg[2], pg[0], pg[2],
