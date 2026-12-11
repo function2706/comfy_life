@@ -816,6 +816,8 @@ class App:
     def _apply_dress(self, char, st, s, dt=None):
         """着せ替え中なら, 服装固定でない場面の服装を差し替える (ミニゲームの服装が最優先).
         頼まれていなければ, 予定どおりの服 (普段着・お出かけ着) のところは本人が選んだ服のことがある (wardrobe.self_pick)."""
+        if getattr(self, "_skip_dress", 0):        # scene_flags: 居場所だけ見る (服は選ばない)
+            return s
         go = (st.get("game") or {}).get("outfit")
         if go:
             s["outfit"], s["outfit_neg"], s["dress"] = go.get("pos", ""), go.get("neg", ""), go.get("label") or None
@@ -1100,6 +1102,15 @@ class App:
         s["plain_outfit"] = not s["outfit"]       # 予定に服の指定が無い (普段着): 本人が選ぶことがある
         s["outfit"] = s["outfit"] or char.get("outfit_default", "") or wardrobe_mod.DEFAULT_OUTFIT
         return s
+
+    def scene_flags(self, char, st, dt):
+        """居場所・寝ている などを見るだけの場面 (服は選ばない: 服選びは away / asleep / busy を変えず, 何度も呼ぶと重い).
+        テストが scene_at を差し替えても効くように, 中では self.scene_at を呼ぶ."""
+        self._skip_dress = getattr(self, "_skip_dress", 0) + 1
+        try:
+            return self.scene_at(char, st, dt)
+        finally:
+            self._skip_dress -= 1
 
     def scene_at(self, char, st, dt):
         base = self.scheduled_scene(char, dt)

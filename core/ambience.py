@@ -141,7 +141,7 @@ class Reactor:
             return False
         if app.presence.at(now) not in ("here", "idle", "busy"):
             return False
-        return not app.scene_at(app.chars[cid], app.state(cid), datetime.fromtimestamp(now))["asleep"]
+        return not app.scene_flags(app.chars[cid], app.state(cid), datetime.fromtimestamp(now))["asleep"]
 
     # ------------------------------------------------------------------ 毎時
     def tick(self, char, st, now):
@@ -663,7 +663,7 @@ class Ambience:
         here = self.musicr.awake_home(cid, now)
         marks = st.setdefault("amb_t", {})
         live_asleep = app.bonds.living() == cid and app.bonds.home_together(cid, now) and not here and \
-            app.scene_at(char, st, datetime.fromtimestamp(now))["asleep"]
+            app.scene_flags(char, st, datetime.fromtimestamp(now))["asleep"]
         since = float(((app.bonds.with_rec() or {}).get("t") if self.musicr.guest(cid, now) else 0) or 0)
         g = self.playing(now)
         m = self.rec().get("music") or {}

@@ -196,6 +196,7 @@ def main():
         def reset():
             for k in ("mu_talk", "mu_day", "mu_check", "mu_self", "mu_note"):
                 st.pop(k, None)
+            app.presence.beat(time.time(), 0)   # 画面の心拍. テストが 5 分 (gone_minutes) を越えると「閉じた」扱いで, 家にいる条件が外れていた
             A.rec()["music"] = {"v": "rock", "t": time.time(), "by": "me"}
             st["mu_seen"] = A.rec()["music"]["t"]
             st["params"]["mood"] = 60
@@ -215,7 +216,10 @@ def main():
         app.bonds.set_stage(cid, "visit")
         app.bonds.wrec()["with"] = {"cid": cid, "mode": "guest", "t": time.time() - 60, "until": time.time() + 3600}
         st["override"] = app._guest_override("invite", time.time())
-        assert M.awake_home(cid, time.time()) and app.aircon.awake_home(cid, time.time())
+        app.presence.beat(time.time(), 0)
+        now = time.time()
+        assert M.awake_home(cid, now) and app.aircon.awake_home(cid, now), (
+            app.bonds.mode(cid, now), app.presence.at(now), app.scene_at(char, app.state(cid), __import__("datetime").datetime.fromtimestamp(now)))
         g = tally()
         assert g["self"] == 0 and g["say"] > 0 and g["endure"] > 0, g
         # 冷暖房も, 来ている相手は自分で変えない (S58 の反応を来客にも)
@@ -230,6 +234,7 @@ def main():
             for k in ("ac_talk", "ac_day", "ac_check", "ac_self"):
                 st.pop(k, None)
             app.home.set_mode("eco")
+            app.presence.beat(time.time(), 0)
             app.aircon.tick(char, st, time.time())
             ac["say" if st.get("ac_talk") else "self" if st.get("ac_self") else "none" if not st.get("ac_day") else "endure"] += 1
         assert ac["self"] == 0 and ac["say"] > 0 and app.home.ac_mode() == "eco", ac

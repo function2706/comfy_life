@@ -131,7 +131,10 @@ def main():
             assert got[k]["places"] == by[k]["places"], (k, got[k]["places"])
         assert got["p_tshirt"]["places"] == ["bookstore"] and got["p_jeans"]["places"] == ["mall", "shopping_street", "drugstore"]
         assert got["mine1"]["places"] == ["mall"]
-        assert json.load(open(store.dpath("outfits.json.shops")))["n"] > 100
+        # 当てた数 n は, 先に既定の取り込み (store.sync_list_defaults) が直した分を含まないので数では見ない. 結果で見る
+        assert json.load(open(store.dpath("outfits.json.shops")))["n"] > 0
+        left = [k for k, d in by.items() if k not in ("p_tshirt", "p_jeans") and got[k]["places"] != (d.get("places") or ["mall"])]
+        assert not left, ("以前の既定の店のまま", left[:5])
         assert "costume_shop" in items_mod.CATALOG["outfit:maid"]["places"], "店の品物にも"
         # 二度目は当てない
         items = store.load(store.dpath("outfits.json"))

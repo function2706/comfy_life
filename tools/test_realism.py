@@ -83,10 +83,13 @@ def main():
         app.tick(mio["id"])
         assert 25 <= sm["params"]["affection"] < 70 - 1.5 and sm["params"]["trust"] < 70, sm["params"]
         assert B.stage(mio["id"]) == "visit"
-        sm["last_touch"] = time.time() - 40 * 86400
-        sm["last_tick"] = time.time() - 86400
-        app.tick(mio["id"])
-        assert B.stage(mio["id"]) == "contact", "しばらく会わないと, 家に行ける仲から遠のく"
+        # 日数では決めない (A84): 冷めて値が下がり, 保つ気持ち (keep) が線を下回る日が KEEP_DAYS 続くと連絡先に戻る (日締め keep_daily)
+        app.set_params({"affection": 30, "trust": 30}, mio["id"])
+        assert B.keep(app.char(mio["id"]), sm) < B.KEEP_LINE
+        for d in range(B.KEEP_DAYS):
+            assert B.stage(mio["id"]) == "visit", ("線を下回って %d 日目" % d)
+            B.keep_daily(app.char(mio["id"]), sm, time.time())
+        assert B.stage(mio["id"]) == "contact", "冷めた値が続くと, 家に行ける仲から遠のく"
         assert any("距離" in r["tell"] for r in sm.get("reasons") or [])
         app.set_params({"affection": 40}, mio["id"])      # ほかの人と深い仲でない (嫉妬は別に確かめる. ここでは冷めるかだけ)
         st["last_touch"] = time.time() - 30 * 86400        # 同居相手は冷めない (在席の仕組みで別に扱う)

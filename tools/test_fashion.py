@@ -97,11 +97,14 @@ def main():
         raw = store.load(store.dpath("outfits.json"))
         for o in raw:
             o.pop("tags", None)
+            if o["id"] == "p_pleated":      # 自分で直した服 (過去の既定のままの服は S70 で最新の既定に揃うので, 直した服で見る)
+                o["name"] = "直したプリーツ"
         raw.append({"id": "my_own", "name": "自作", "pos": "{color} vest", "slot": "top"})
         store.save(store.dpath("outfits.json"), raw)
         W.load()
         assert "skirt" in W.get("p_pleated")["tags"] and W.get("my_own")["tags"] == [], "既定のタグで補う"
-        assert all("tags" not in o for o in store.load(store.dpath("outfits.json"))), "データは書き換えない"
+        raw2 = {o["id"]: o for o in store.load(store.dpath("outfits.json"))}
+        assert "tags" not in raw2["p_pleated"] and "tags" not in raw2["my_own"], "直した服・自作の服のデータは書き換えない"
         items = W.all()
         next(o for o in items if o["id"] == "my_own")["tags"] = ["girly", "nope", "mini"]
         W.save_all(items)

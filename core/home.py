@@ -430,7 +430,7 @@ class Home:
         if p.get("untold") != char["id"] or app.presence.at(t) not in ("busy", "out"):
             return 0.0
         w = app.bonds.with_rec()
-        here = (w and w.get("cid") == char["id"] and (w.get("mode") == "guest" or app.stay.host_stay(w))) or             (app.bonds.living() == char["id"] and not app.scene_at(char, st, datetime.fromtimestamp(t))["away"])
+        here = (w and w.get("cid") == char["id"] and (w.get("mode") == "guest" or app.stay.host_stay(w))) or             (app.bonds.living() == char["id"] and not app.scene_flags(char, st, datetime.fromtimestamp(t))["away"])
         if not here:
             return 0.0
         k = float(app.traits(char).get("absence", 1.0))
@@ -481,7 +481,7 @@ class Home:
         app.bonds.save()
         mins = max(0.0, (now - left) / 60.0)
         dt = datetime.fromtimestamp(now)
-        if app.scene_at(char, st, dt)["asleep"]:
+        if app.scene_flags(char, st, dt)["asleep"]:
             return None                                 # 寝ている: 出ていたことを知らない
         mood = self._wait_mood(char, mins, untold)
         host = bool(app.stay.host_stay(w))               # 泊めている側 (相手の家に戻った)

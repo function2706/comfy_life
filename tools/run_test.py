@@ -51,13 +51,13 @@ def main():
     sys.argv = [path] + args[1:]
     sys.path.insert(0, os.path.dirname(path))
     main_id = threading.get_ident()
-    start = time.time()
+    start = time.monotonic()     # テストが time.time を進める (時計を進めて確かめる) ので, 経過は monotonic で
     done = threading.Event()
 
     def beat():
         last, same = None, 0
         while not done.wait(every):
-            el = time.time() - start
+            el = time.monotonic() - start
             fr = sys._current_frames().get(main_id)
             w = _where(fr, path)
             same = same + 1 if w == last else 0
@@ -79,7 +79,7 @@ def main():
         traceback.print_exc(file=sys.stdout)
         code = 1
     done.set()
-    print("[done %ds exit=%d]" % (time.time() - start, code), flush=True)
+    print("[done %ds exit=%d]" % (time.monotonic() - start, code), flush=True)
     sys.stdout.flush()
     os._exit(code)
 

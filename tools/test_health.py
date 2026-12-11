@@ -114,7 +114,8 @@ def main():
         assert "顔色" in e["text"], e["text"]
         sat0 = b["satiety"] = 20.0
         r = app.answer_approach("accept", "hina")
-        assert b["health"].get("care_until", 0) > time.time() and b["satiety"] > sat0, r
+        B.digest(time.time() + 7200)        # お粥も食べている間に少しずつお腹に入る (12/07). 食べ終えたあとで見る
+        assert b["health"].get("care_until", 0) > time.time() and b["satiety"] > sat0, (b["health"], b["satiety"], sat0, {k: b.get(k) for k in ("eating", "meal", "digest")})
         print("看病:", r["entry"]["text"])
         b["health"] = {"level": 0}
         app.set_params({"energy": 80, "sleepiness": 0, "mood": 60, "affection": 60}, "hina")

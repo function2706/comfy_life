@@ -1389,7 +1389,7 @@ class PhoneTalk:
         if not dz or now < dz.get("due", 0):
             return False
         t = dz["due"]
-        if self.app.scene_at(char, st, datetime.fromtimestamp(min(now, t + 3 * 3600))).get("asleep") and now - t < 6 * 3600:
+        if self.app.scene_flags(char, st, datetime.fromtimestamp(min(now, t + 3 * 3600))).get("asleep") and now - t < 6 * 3600:
             return False
         st.pop("call_doze", None)
         self.app.chat.add(char["id"], "her", self.line(char, "phone.morning_" + dz["mood"]), kind="call_morning", t=min(now, t + 60))

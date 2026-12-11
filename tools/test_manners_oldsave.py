@@ -175,88 +175,9 @@ def main():
             app.deliver_due()
             last = [x for x in app.chat.thread(cid)["items"] if not x.get("kind", "").startswith("close_")][-1]   # 切り上げのひとことは除く
             assert last["kind"] == want, (out, last)
-        # すでに以前の判定で「え、何が？」と返っていたら: 起動したとき一度だけ当て直す (文面はそのまま)
-        for out, sign in (("quick", 1), ("refuse", -1)):
-            app, st = old_state(app, cid, now)
-            st["apology_last"] = {"t": now - 3600, "action": "_too_often", "out": out}
-            st["params"]["mood"] = 50
-            app.chat.add(cid, "me", "（お礼を言った）", kind="thanks", t=now - 1800)
-            app.chat.add(cid, "her", "📱『え、何がですか？』", kind="thanks_what", t=now - 1700)
-            app.save_state(cid)
-            app = engine.App()                   # 起動
-            st = app.state(cid)
-            m1 = st["params"]["mood"]
-            assert (m1 - 50) * sign > 0 and st["thanks_rejudged"], (out, m1)
-            its = app.chat.thread(cid)["items"]
-            assert [x for x in its if x.get("kind") == "thanks_what"][-1]["text"] == "📱『え、何がですか？』", "トークの文面は書き換えない"
-            assert its[-1]["kind"] == "rejudge" and "受け止め直した" in its[-1]["text"], its[-1]       # 当て直したことが分かる
-            app = engine.App()                   # もう一度起動しても二重に当てない
-            assert app.state(cid)["params"]["mood"] == m1
-        # 謝罪より前の「何が？」・1 日より後の「何が？」は当て直さない
-        app, st = old_state(app, cid, now)
-        st["apology_last"] = {"t": now - 3600, "action": "_too_often", "out": "quick"}
-        st["params"]["mood"] = 50
-        app.chat.add(cid, "her", "📱『え、何がですか？』", kind="thanks_what", t=now - 7200)
-        app.save_state(cid)
-        app = engine.App()
-        assert app.state(cid)["params"]["mood"] == 50
-        print("pull する前のお礼 (返事待ち・すでに「何が？」): OK")
+        # 起動したときの一度きりの当て直し (rejudge_thanks・連絡の数え直し) は 124075c で消した (実機で当たり済み). その節も外した
+        print("pull する前のお礼 (返事待ち): OK")
 
-        # ---- 10. 許してもらった直後のお礼に, 以前の判定で「謝ったばかりなのに」「連絡多くない？」が返っていた: 起動したとき当て直す
-        for kind, eff in (("too_often_again", -5), ("too_often", -2)):
-            app, st = old_state(app, cid, now)
-            t0 = now - 3600
-            st["apology_last"] = {"t": t0, "action": "_too_often", "out": "broken" if kind == "too_often_again" else "quick"}
-            st["params"]["mood"] = 50 + eff
-            st["contacts"] = [t0 + 600]
-            st["reasons"] = [{"kind": "player", "mood": "bad", "tell": "連絡", "t": t0 + 900, "told": True, "delta": -4.0,
-                              "action": "_too_often"}]
-            app.chat.add(cid, "her", "📱『……うん、もういいですよ』", kind="apology", t=t0)
-            app.chat.add(cid, "me", "（お礼を言った）", kind="thanks", t=t0 + 600)
-            app.chat.add(cid, "her", "📱『……謝ったばかりなのに』", kind=kind, t=t0 + 900)
-            app.save_state(cid)
-            app = engine.App()                   # 起動
-            st = app.state(cid)
-            m1 = st["params"]["mood"]
-            assert m1 > 50, (kind, m1)           # 下がった分が戻り, お礼として小さく効く
-            assert st["apology_last"]["out"] == "quick" and st["apology_last"].get("grace_used"), st["apology_last"]
-            assert all(r.get("resolved") for r in st["reasons"]) and not st["contacts"], (st["reasons"], st["contacts"])
-            its = app.chat.thread(cid)["items"]
-            assert [x for x in its if x.get("kind") == kind][-1]["text"] == "📱『……謝ったばかりなのに』", "トークの文面は書き換えない"
-            assert its[-1]["kind"] == "rejudge" and "機嫌 +" in its[-1]["text"], its[-1]
-            print("トークの知らせ:", its[-1]["text"])
-            app = engine.App()                   # もう一度起動しても二重に当てない (知らせも出ない)
-            assert app.state(cid)["params"]["mood"] == m1
-            assert sum(1 for x in app.chat.thread(cid)["items"] if x.get("kind") == "rejudge") == 1
-        # 「ごめんね」の返事を待っている間に「ありがとう」: 以前は謝罪が上書きされて「謝ったばかりなのに」になっていた. 起動したとき当て直す
-        app, st = old_state(app, cid, now)
-        t0 = now - 3600
-        st["apology_last"] = {"t": now - 20 * 3600, "action": "_too_often", "out": "broken"}     # 前の日の謝罪
-        st["params"]["mood"] = 45
-        app.chat.add(cid, "her", "📱『……うん、もういいですよ』", kind="apology", t=now - 20 * 3600)
-        app.chat.add(cid, "me", "（謝った）", kind="apology", t=t0)
-        app.chat.add(cid, "me", "（お礼を言った）", kind="thanks", t=t0 + 60)
-        app.chat.add(cid, "her", "📱『……謝ったばかりなのに』", kind="too_often_again", t=t0 + 900)
-        app.save_state(cid)
-        app = engine.App()
-        st = app.state(cid)
-        al = st["apology_last"]
-        assert abs(al["t"] - t0) < 1 and al["out"] != "broken" and al.get("grace_used"), al      # 謝罪は送った時刻のこととして判定
-        assert st["params"]["mood"] > 45, st["params"]["mood"]
-        assert app.chat.thread(cid)["items"][-1]["kind"] == "rejudge"
-        print("返事待ちの間の謝罪→お礼 (以前の判定):", al["out"], app.chat.thread(cid)["items"][-1]["text"])
-
-        # 知らせを出す前の版で当て直し済みだった: 起動したとき, 済んだことだけ一度知らせる
-        app, st = old_state(app, cid, now)
-        st["apology_last"] = {"t": now - 3600, "action": "_too_often", "out": "quick", "grace_used": True}
-        st["thanks_rejudged"] = [now - 1700]
-        app.save_state(cid)
-        app = engine.App()
-        its = app.chat.thread(cid)["items"]
-        assert its[-1]["kind"] == "rejudge" and "済み" in its[-1]["text"], its[-1]
-        app = engine.App()
-        assert sum(1 for x in app.chat.thread(cid)["items"] if x.get("kind") == "rejudge") == 1
-        print("pull する前のお礼 (すでに「連絡多い」): OK")
         print("ALL OK")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

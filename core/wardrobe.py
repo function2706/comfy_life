@@ -438,6 +438,9 @@ def colored(o):
     return "{color}" in (o.get("pos") or "")
 
 
+_COLOR_MEMO = {}      # (キャラ id, 部品 id, 売っている色) → 色 (Wardrobe._color. 答えはこの 3 つだけで決まる)
+
+
 def sell_colors(o):
     return (o.get("colors") or list(COLORS)) if colored(o) else []
 
@@ -486,6 +489,7 @@ class Wardrobe:
     def __init__(self, app):
         self.app = app
         self.items = None
+        self._pidx = None          # _parts_index の作り置き (見る欄, 索引)
 
     # ------------------------------------------------------------------ 服の一覧
     def path(self):
@@ -596,27 +600,43 @@ class Wardrobe:
 
     def owned(self, char):
         """その人が持っている服 (一覧の中身に, その人用の上書きを重ねたもの. 色違いの部品は色を付けて. key が鍵)."""
-        out = []
-        for x in char.get("clothes") or []:
-            o = next((o for o in self.all() if o["id"] == x.get("id")), None)
-            if not o:
-                continue
-            o = paint(o, x.get("color") or self._color(char, o))
-            o = dict(o, owned_from=x.get("from", "default"), owned_t=x.get("t") or 0, owned_out=bool(x.get("out")))
-            for k in ("pos", "neg"):
-                if (x.get(k) or "").strip():
-                    o[k] = x[k]
-            if o["slot"] == "set" and (x.get("pos") or "").strip():     # その人用の pos も靴の語は分ける (S54)
-                o["pos"], sh = split_shoes(o["pos"])
-                o["shoes"] = sh or o.get("shoes", "")
-                o["deco"] = []                   # その人用の pos は見た目のすべて (装飾は重ねない. S62)
-            out.append(o)
-        return out
+        idx = self._index()
+        return [self._own(char, x, idx[x.get("id")]) for x in char.get("clothes") or [] if x.get("id") in idx]
+
+    def _index(self):
+        """id → 一覧の 1 着 (同じ id は先のもの). 服ごとに一覧を頭から探さない (場面を作るたびに何十回も呼ばれる)."""
+        idx = {}
+        for o in self.all():
+            idx.setdefault(o["id"], o)
+        return idx
+
+    def _own(self, char, x, o):
+        """持っている 1 着 (char.clothes の x) を, 一覧の o に色とその人用の上書きを重ねて作る (owned の 1 行)."""
+        o = paint(o, x.get("color") or self._color(char, o))
+        o = dict(o, owned_from=x.get("from", "default"), owned_t=x.get("t") or 0, owned_out=bool(x.get("out")))
+        for k in ("pos", "neg"):
+            if (x.get(k) or "").strip():
+                o[k] = x[k]
+        if o["slot"] == "set" and (x.get("pos") or "").strip():     # その人用の pos も靴の語は分ける (S54)
+            o["pos"], sh = split_shoes(o["pos"])
+            o["shoes"] = sh or o.get("shoes", "")
+            o["deco"] = []                   # その人用の pos は見た目のすべて (装飾は重ねない. S62)
+        return o
+
+    def _own_key(self, char, x, o):
+        """owned の 1 着の鍵を, 作らずに出す (paint と同じ色の決め方)."""
+        if not colored(o):
+            return o["id"]
+        cs = sell_colors(o)
+        c = x.get("color") or self._color(char, o)
+        return key_of(o["id"], c if c in cs else cs[0])
 
     def item(self, char, key):
-        """持っている服 (鍵で. 色違いの部品で色の無い鍵なら, 持っている最初の色)."""
-        own = self.owned(char)
-        return next((o for o in own if o["key"] == key), None) or next((o for o in own if o["id"] == key), None)
+        """持っている服 (鍵で. 色違いの部品で色の無い鍵なら, 持っている最初の色). owned から探すのと同じ答えを, 当たった 1 着だけ作って返す."""
+        idx = self._index()
+        own = [(x, idx[x.get("id")]) for x in char.get("clothes") or [] if x.get("id") in idx]
+        hit = next(((x, o) for x, o in own if self._own_key(char, x, o) == key), None) or next(((x, o) for x, o in own if o["id"] == key), None)
+        return self._own(char, *hit) if hit else None
 
     def give_to(self, char, key, src, t=None):
         """持っている服に足す (定義は全体なので, 全ワールドで持っていることになる). key は鍵 (色違いの部品は "<id>:<色>")."""
@@ -655,6 +675,12 @@ class Wardrobe:
         cs = sell_colors(o)
         if not cs:
             return None
+        memo = rng is None and not near and not pref
+        if memo:                                 # キャラ id と部品だけで決まる色は覚えておく (毎回 md5 とくじを引き直さない)
+            mk = (char.get("id", ""), o["id"], tuple(cs))
+            got = _COLOR_MEMO.get(mk)
+            if got is not None:
+                return got
         if rng is None:
             h = int(hashlib.md5(("%s|%s" % (char.get("id", ""), o["id"])).encode("utf-8")).hexdigest()[:8], 16)
             rng = random.Random(h)
@@ -666,18 +692,28 @@ class Wardrobe:
             for b in near:
                 x *= Wardrobe._match(c, b)
             w.append(x)
-        return rng.choices(cs, w)[0]
+        got = rng.choices(cs, w)[0]
+        if memo:
+            if len(_COLOR_MEMO) > 20000:
+                _COLOR_MEMO.clear()
+            _COLOR_MEMO[mk] = got
+        return got
 
     def own_color(self, char, oid):
         """その人が持っているその部品の色 (最初に手に入れたもの). 持っていなければ None."""
         return next((x.get("color") for x in char.get("clothes") or [] if x.get("id") == oid and x.get("color")), None)
 
     def _parts_index(self):
+        """(語, 正規表現, 部品) を長い語から. 見るのは slot・pos・match だけなので, それと服そのものが同じなら作り直さない."""
+        sig = tuple((id(o), o["slot"], o["pos"], tuple(o.get("match") or ())) for o in self.all())
+        if self._pidx and self._pidx[0] == sig:
+            return self._pidx[1]
         out = []
         for o in self.all():
             for t in _base_tags(o):
                 out.append((t, re.compile(r"(?<![\w-])%s(?![\w-])" % re.escape(t), re.I), o))
         out.sort(key=lambda x: -len(x[0]))
+        self._pidx = (sig, out)
         return out
 
     def find_parts(self, text):

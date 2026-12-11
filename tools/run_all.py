@@ -8,6 +8,7 @@
     D       test_state_matrix を 6 状態ずつ
   test_comfy_output / test_reuse_dress / test_swap_after_gen / test_promptedit は tools/mock_comfy.py を立てて --comfy-port を付ける.
   test_focus_keep (ブラウザ) は B の先頭に 1 本.
+- 終わったら 1 本ごとの時間を tools/test_times.json に書き足す (python tools/make_test_index.py で docs/TESTS.md の重さに).
 - どれも tools/run_test.py を通す (打ち切り: ふつう 1500 秒・状態の組 2400 秒). 1 本ごとのログは --log のフォルダへ.
 - 出力 (見張りはこの行だけ拾えばよい):
     [ok 12s] A test_chat           1 本終わるごと (落ちたら [NG …] と, ログの末尾)
@@ -113,6 +114,7 @@ def main():
         per_group[j[0]][0] += 1
     t0 = time.time()
     done_n = [0]
+    secs = {}
     env = dict(os.environ, PYTHONIOENCODING="utf-8")
 
     def worker():
@@ -132,6 +134,8 @@ def main():
             sec = time.time() - st
             with lock:
                 running.pop(label, None)
+                if code in (0, 1):      # 打ち切り (124) は時間に数えない
+                    secs[label] = sec
                 done_n[0] += 1
                 pg = per_group[g]
                 pg[1] += 1
@@ -167,6 +171,8 @@ def main():
     stop.set()
     if mock:
         mock.terminate()
+    import make_test_index      # かかった時間を tools/test_times.json へ (docs/TESTS.md の重さ)
+    make_test_index.save_times(secs)
     print("== 全部終わり %d 本 落ち %d %ds%s ==" % (len(todo), len(failed), time.time() - t0,
           " (" + ", ".join(failed) + ")" if failed else ""), flush=True)
     return 1 if failed else 0

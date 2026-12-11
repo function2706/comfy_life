@@ -173,7 +173,7 @@ class Bonds:
         char = app.chars.get(cid)
         if not char:
             return False
-        return not app.scene_at(char, app.state(cid), _dt.datetime.fromtimestamp(t))["away"]
+        return not app.scene_flags(char, app.state(cid), _dt.datetime.fromtimestamp(t))["away"]
 
     def together(self, cid, t=None):
         return self.mode(cid, t) is not None

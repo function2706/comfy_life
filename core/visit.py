@@ -360,7 +360,7 @@ class Visit:
         if float(st["params"].get("hydration", 100)) >= DRINK_BELOW or now - float(w.get("drink_t", 0)) < DRINK_GAP:
             return None
         from datetime import datetime
-        if app.scene_at(char, st, datetime.fromtimestamp(now)).get("asleep"):
+        if app.scene_flags(char, st, datetime.fromtimestamp(now)).get("asleep"):
             return None
         w["drink_t"] = now
         app.bonds.save()

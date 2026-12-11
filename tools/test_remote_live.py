@@ -43,6 +43,7 @@ def main():
         sched = app.scheduled_scene
         app.scheduled_scene = lambda c, d: dict(sched(c, d), away=False, busy=False, asleep=False)
         R, C = app.remote, app.chat
+        app.ring.want_call = lambda *a: None         # 「話そう」を電話にするか (くじを全部当てると電話になる) は test_ring で見る. ここはメッセージ
         p = app.presence.rec()
         now = time.time()
         t0 = now - 3 * 3600                          # 3 時間前に家の画面を閉じた
