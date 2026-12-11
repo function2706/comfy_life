@@ -4350,6 +4350,8 @@ class App:
             cook_done = self.solo.cook_tick() if beat else None  # 料理が出来上がった・食べ終えた (S74)
             dine_done = self.dine.tick() if beat else []        # 店で: 席に着いた・料理が来た・食べ終えた・店を出た (S75)
             meal_done = self.body.meal_tick() if beat else None  # 食べ終えた (家・相手の家・出先のどこでも)
+            if beat:
+                self.body.gut_tick(now)                     # 傷んだものを食べて数時間: お腹を壊す
             workplace = self.knowsched.at_workplace() if beat else []   # 行き先で, 知り合いが店員として働いていた
             now = time.time()
             company = self.bonds.company(now)

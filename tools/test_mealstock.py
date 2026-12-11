@@ -2,7 +2,8 @@
 - まとめて作る: 回数ぶん食材が減る・時間は 1 回分ごとに +2 割・出来上がりで 1 回分を食べ, 残りが作り置き (一度だけ).
   向かない献立・上限を超える回数・食材が足りない回数は始められない. 始めてすぐやめれば, 残りの回数ぶんの食材も戻る
 - あとで食べる: 食事の記録とお腹が動く・数が減る・無くなれば消える. 洗い物が少し出る
-- 日持ち: 言葉はふだんの日持ちで (日数は出さない). 傷んだものは, 箸が進まない (半分) か, お腹を壊す (体調. 食材で重さが違う)
+- 日持ち: 言葉はふだんの日持ちで (日数は出さない). 傷んだものは, 箸が進まない (半分) か, お腹を壊す (体調. 食材で重さが違う.
+  食べた時点ではまだ壊さず, 数時間後 GUT_HOURS に壊す = gut_tick)
 - お弁当: 家でカバンに詰める (カバンの大きさに入る)・出先ではカバンのお弁当だけ食べられる・店の中では食べない
 - 行動パターン: 自炊の枠は作り置きを先に (食材を使わない)・お弁当の枠は出先ならカバンから, 無ければ食べない
 - 相手に出す: 時間はかからない. 2 つ以上なら二人で食べ, 1 つなら相手のぶんだけ. 受け止めは作ったご飯と同じ形
@@ -211,6 +212,7 @@ def main():
             b["stock"] = []
             b["health"] = {"level": 0, "since": None}
             b["today"] = {}
+            b.pop("gut", None)
             dish, used = ("saba_miso", ["rice", "saba", "negi"]) if i % 2 else ("miso", ["rice", "daikon"])
             e = B.stock_add(dish, now - 10 * 86400, 0.9, False, [used])
             r = B._eat_stock_at(e, now)
@@ -219,13 +221,25 @@ def main():
             outcome.setdefault(dish + "_sick", 0)
             outcome[dish + "_sick"] += 1 if r["sick"] else 0
             if r["sick"]:
+                g = b["gut"]
+                assert b["health"]["level"] == 0 and not b["today"].get("spoiled") and "壊" not in r["text"], "食べた時点ではまだ壊さない"
+                assert now + body_mod.GUT_HOURS[0] * 3600 <= g["at"] <= now + body_mod.GUT_HOURS[1] * 3600, g
+                assert not B.gut_tick(g["at"] - 60) and b["health"]["level"] == 0, "時刻の前は何も起きない"
+                assert B.gut_tick(g["at"] + 60) and "gut" not in b, "数時間たって壊す"
                 assert b["health"]["level"] >= 1 and b["today"].get("spoiled") and "spoiled" in B.risk(now)[1], b["health"]
+                assert b["health"]["since"] == g["at"]
+            else:
+                assert "gut" not in b
         assert outcome["sick"] and outcome["half"], outcome
         assert outcome["saba_miso_sick"] > outcome["miso_sick"], ("魚は野菜より壊しやすい", outcome)
         b["stock"] = []
         e = B.stock_add("miso", now - 3600, 0.9, False, [["rice", "daikon"]])
         r = B._eat_stock_at(e, now)
         assert not r["sick"] and "箸" not in r["text"], "傷む前なら何も起きない"
+        b["health"] = {"level": 0, "since": None}
+        b["gut"] = {"at": time.time() - 600, "level": 1}         # 閉じていた間に時刻が来た: 心拍で, その時刻に壊す
+        app.state_view(beat=True)
+        assert "gut" not in B.rec() and B.rec()["health"]["level"] == 1, "心拍で当たる"
         print("日持ち: OK |", outcome)
 
         # ---- 4. お弁当

@@ -183,6 +183,7 @@ BASIC = 5                 # この難しさまでの献立 (ご飯・卵かけ�
 STOCK_MAX = 6
 NO_STOCK = {"tkg", "toast", "toast_egg", "kake_udon", "zaru_soba", "niku_udon"}     # 作り置きに向かない (のびる・その場のもの)
 KEEP_CAT = {"fish": 1.5, "meat": 2.5, "egg": 2.0, "veg": 3.0, "staple": 3.0}     # 日持ちの日数 (冷蔵. 食材の分類ごと)
+GUT_HOURS = (1.5, 8.0)     # 傷んだものを食べてから, お腹を壊すまで (時間. 食中毒の出方に合わせて数時間後)
 HARM_CAT = {"fish": 0.5, "meat": 0.4, "egg": 0.4, "veg": 0.15, "staple": 0.15}   # 傷んだものでお腹を壊しやすさ
 STEW = {"curry", "nikujaga", "tonjiru", "potofu", "saba_miso", "nabe", "mapo"}     # 煮込み: 日持ちが半日長い
 KEEP_SPREAD = (0.7, 1.3)   # 実際の日持ちの前後 (作ったときに決まる)
@@ -862,20 +863,34 @@ class Body:
         return q * 0.85, part, ["少し味が落ちていた"], 0
 
     def _sick(self, t, sick, r):
-        """傷んだものでお腹を壊した (S83)."""
+        """傷んだものを食べた (S83): その場では何も起きず, 数時間後にお腹を壊す (gut_tick). 食べ始めた瞬間には壊さない."""
         if not sick:
             return r
         b = self.rec()
+        g = b.get("gut")
+        at = t + random.uniform(*GUT_HOURS) * 3600
+        if not g or int(g["level"]) < sick:
+            b["gut"] = {"at": round(min(at, g["at"]) if g else at, 1), "level": sick}
+        self.app.life.save_player()
+        return r
+
+    def gut_tick(self, now=None):
+        """傷んだものを食べてから数時間たった: お腹を壊す (心拍のたび. 閉じていた間も, その時刻で). 壊したら True."""
+        now = now or time.time()
+        b = self.rec()
+        g = b.get("gut")
+        if not g or g["at"] > now:
+            return False
+        b.pop("gut")
         hl = b["health"]
-        if int(hl["level"]) < sick:
+        if int(hl["level"]) < int(g["level"]):
             if not int(hl["level"]):
-                hl["since"] = t
-            hl["level"] = sick
+                hl["since"] = g["at"]
+            hl["level"] = int(g["level"])
         b["today"]["spoiled"] = 1
         self.app.life.save_player()
-        r["text"] += "。そのあと、お腹を壊してしまったみたいだ"
-        self.app.solo.note("health", "お腹を壊した（%s）" % HEALTH_WORD[int(hl["level"])], t)
-        return r
+        self.app.solo.note("health", "お腹を壊した（%s）" % HEALTH_WORD[int(hl["level"])], g["at"])
+        return True
 
     def cook(self, did, now=None, n=1, eat=True):
         """自炊を始める (S74: 献立ごとの時間がかかる. 出来上がったら食べる = solo.cook_tick). 持ち物の食材を使う. 家でだけ.
@@ -1108,17 +1123,7 @@ class Body:
         nutri = {k: 13.0 * w * q * (0.8 if fail else 1.0) * part for k, w in prof.items()}
         label = ("お弁当（%s）" if bag else "作り置きの%s") % d[1]
         r = self._eat(t, "stock", label, nutri, fill(prof, fail) * part, note="。".join(notes))
-        if sick:
-            b = self.rec()
-            hl = b["health"]
-            if int(hl["level"]) < sick:
-                if not int(hl["level"]):
-                    hl["since"] = t
-                hl["level"] = sick
-            b["today"]["spoiled"] = 1
-            self.app.life.save_player()
-            r["text"] += "。そのあと、お腹を壊してしまったみたいだ"
-            self.app.solo.note("health", "お腹を壊した（%s）" % HEALTH_WORD[int(hl["level"])], t)
+        self._sick(t, sick, r)
         return dict(r, sick=sick)
 
     def eat_stock(self, sid, now=None):
