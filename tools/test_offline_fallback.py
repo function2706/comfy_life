@@ -32,6 +32,10 @@ def main():
         app.save_settings({"auto_generate": False})
         app.create_world("取りこぼし")
         P, O, L, S = app.planner, app.offline, app.life, app.solo
+        # 体調のくじ (崩す・早退) で仕事の流れが変わらないように, 崩さないことにする (体調は tools/test_health.py で見る).
+        # 乱数の種だけでは, 流した日付・時刻で道筋が変わって, まれに早退していた (残件 F5)
+        app.body.risk = lambda t: (0.0, {})
+        app.body.rec()["health"].update(level=0, since=None)
         ps = L.player_state()
         now = time.time()
         today = datetime.fromtimestamp(now).replace(hour=0, minute=0, second=0, microsecond=0)
@@ -44,7 +48,7 @@ def main():
         m0 = ps["money"]
         rep = O.simulate(at(wd, "07:00"), at(wd, "20:00"))
         works = [x for x in rep["timeline"] if x["do"] == "work"]
-        assert works and rep["works"] and sum(w["pay"] for w in rep["works"]) > 0, [x["label"] for x in rep["timeline"]]
+        assert works and rep["works"] and sum(w["pay"] for w in rep["works"]) > 0, ([x["label"] for x in rep["timeline"]], rep["works"], works, app.body.rec().get("health"))
         assert any(x["n"] == "給料" for x in app.kakeibo.rec()["raw"]), [(x["n"], x["a"]) for x in app.kakeibo.rec()["raw"]]
         assert not any(x["do"] == "practice" for x in rep["timeline"]), "予定の無い日に未指定時コマンドで埋まった"
         print("予定を組んでいない日: OK |", " / ".join(x["text"][:20] for x in works))
@@ -60,6 +64,10 @@ def main():
         if sick:      # 体調のくじで早退した (以前はここで落ちていた: 残件 F5). そのあとは仕事にも研鑽にも行かず, 家で休む
             after = [x["do"] for x in rep["timeline"] if x["t"] >= sick["end"] and datetime.fromtimestamp(x["t"]).hour < 21]
             assert after and set(after) <= {"move", "rest"} and after.count("move") <= 1, dos
+        elif any("急な用事" in n for w in rep["works"] for n in w.get("notes") or []):
+            # 元気でもまれに (3%) 急な用事で抜ける (core/offline.py _work). その日の残りの勤めはふだんどおり: 抜けたあとも仕事がある
+            w0 = next(w for w in rep["works"] if any("急な用事" in n for n in w.get("notes") or []))
+            assert any(x["do"] == "work" and x["t"] > w0["end"] for x in rep["timeline"]), dos
         else:
             assert all(x["do"] == "work" for x in rep["timeline"] if 10 <= datetime.fromtimestamp(x["t"]).hour < 12), dos
         P.rec()["items"] = []

@@ -124,8 +124,9 @@ f.onload = () => setTimeout(async () => {
           card.dispatchEvent(new w.PointerEvent('pointerdown', opt));
           const r0 = renders;
           await sleep(1300);                              // 問い合わせが 4 回ほど入る
-          ok('speed-hold', renders === r0 && d.contains(card), renders - r0);
-          card.parentElement.dispatchEvent(new w.PointerEvent('pointerup', opt));
+          // 12/05 から場札は押した瞬間に出す (離すのを待たない). 出せば盤が変わって描き直すのは正しい (以前の「押さえている間は描き直さない」は無くなった)
+          ok('speed-hold', sent.length === 1, JSON.stringify(sent) + ' renders ' + (renders - r0));
+          (card.parentElement || d.body).dispatchEvent(new w.PointerEvent('pointerup', opt));
           await sleep(700);
           ok('speed-hold-sent', sent.length === 1, JSON.stringify(sent));
           S.spBusy = true; w.spSend({ act: 'play', i: 2 }); const q = !!S.spQueue; S.spBusy = false;

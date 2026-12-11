@@ -44,9 +44,11 @@ def main():
         # ---- 2. 閉じていた間を, 流れに沿って過ごす: 仕事の給料, 買い物で買うものリストの品を買う, 時系列のまとめ
         I.set_list("cabbage", 1)
         L.player_state()["work_log"] = {}
+        work0 = O._work                     # 残業のくじ (15%) で仕事が延び, 夕方の買い物の枠が飛ばないように (残業は tools/test_offline.py で見る).
+        O._work = lambda s, e, stamina, limit=None: work0(s, e, stamina, limit=e)      # くじは同じに引く
         rep = O.simulate(ts("2026-10-12 06:00"), ts("2026-10-12 22:00"))
         dos = [x["do"] for x in rep["timeline"]]
-        assert dos[:7] == ["sleep", "meal", "rest", "work", "meal", "work", "out"], dos
+        assert dos[:7] == ["sleep", "meal", "rest", "work", "meal", "work", "out"], [(datetime.fromtimestamp(x["t"]).strftime("%H:%M"), x["do"], (x.get("text") or "")[:50]) for x in rep["timeline"]]
         shop = next(x for x in rep["timeline"] if x["do"] == "out")
         assert shop["place"] == "supermarket" and "スーパー" in shop["label"], shop
         assert I.count("cabbage") >= 1 or "品切れ" in shop["text"] or shop["skipped"], shop     # キャベツは 1 個 4 回分 (夕食の自炊で使う)

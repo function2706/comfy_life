@@ -125,8 +125,11 @@ def main():
             for k in ("until", "arr", "leave", "start"):
                 if k in st["override"]:
                     st["override"][k] -= 6 * 3600
-            app.tick(cid)
-            assert B.mode(cid) is None and not B.with_rec(), (start, B.with_rec())
+            app.tick(cid)                       # 時間が来た: まず「じゃあ, 帰るね」(A71. tools/test_outing_timeup.py と同じ 2 段)
+            if B.mode(cid) is not None and st.get("override"):
+                st["override"]["until"] = time.time() - 1      # 返事がないまま待ちが過ぎた
+                app.tick(cid, time.time())
+            assert B.mode(cid) is None and not B.with_rec(), (start, B.mode(cid), B.with_rec())
             print("%s → カフェ → 時間切れ: OK | 別れた" % start)
 
         # ---- 5. 招いた相手と出かけたら, 来客のあとの散らかりは出かけるときに (一度だけ)

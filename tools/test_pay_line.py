@@ -55,6 +55,18 @@ def main():
             assert ("%s円はあなたが払った" % format(p, ",")) in text or ("あなたは%s円" % format(p, ",")) in text, text
             return text.splitlines()[-1]
 
+        def finish_dine(t=None):
+            """店では会計で払う (S75): 注文はおまかせで, 会計まで時刻を進め, 払いの一行の付いた記録を返す."""
+            t = t or time.time()
+            for _ in range(200):
+                d = app.dine.rec()
+                if not d:
+                    break
+                t = max(t + 60, (d.get("next") or t) + 1)
+                app.dine.tick(t)
+            assert not app.dine.rec(), app.dine.rec()
+            return next((x for x in reversed(app.log(cid)) if "円" in (x.get("text") or "").splitlines()[-1]), app.log(cid)[-1])
+
         def reset():
             st["override"], st["cooldowns"] = None, {}
             L.player_state()["money"] = 100000
@@ -70,7 +82,7 @@ def main():
             for _ in range(10):
                 reset()
                 r = app.act("cafe", cid)
-                e = app.log(cid)[-1]
+                e = finish_dine() if app.dine.rec() else app.log(cid)[-1]
                 if "（" in e["text"] and "円" in e["text"].splitlines()[-1]:
                     seen.add(check(e, "カフェに行く（%s）" % name))
                     break
@@ -83,16 +95,20 @@ def main():
         char["pay_policy"] = "me"
         reset()
         app.act("aquarium", cid)
+        def land(ov):
+            """行きの移動の時刻をずらして, いま着いたことにする (移動は電車・バスなどで時間がかかる)."""
+            ov["arr"] = time.time() - 1
+            for tr in ov.get("trips") or []:
+                if tr["dir"] == "go":
+                    d = tr["arr"] - time.time() + 1
+                    tr["t0"] -= d
+                    tr["arr"] -= d
+                    for lg in tr.get("legs") or []:
+                        lg["t0"] -= d
+                        lg["t1"] -= d
+
         ov = st["override"]
-        ov["arr"] = time.time() - 1
-        for tr in ov.get("trips") or []:
-            if tr["dir"] == "go":
-                d = tr["arr"] - time.time() + 1
-                tr["t0"] -= d
-                tr["arr"] -= d
-                for lg in tr.get("legs") or []:
-                    lg["t0"] -= d
-                    lg["t1"] -= d
+        land(ov)
         if ov.get("arrive"):
             app._outing_arrived(char, st, ov, time.time())
         ok = None
@@ -106,8 +122,13 @@ def main():
         ov = st["override"]
         assert ov.get("arrive") and (ov["arrive"].get("plan") or {}).get("payer") == "me", ov.get("arrive")
         n0 = len(L.player_state()["ledger"]["raw"])
-        e = app._outing_arrived(char, st, ov, time.time() + 3 * 3600)
-        assert len(L.player_state()["ledger"]["raw"]) == n0 + 1
+        n0 = len([x for x in L.player_state()["ledger"]["raw"] if x["c"] != "transport"])     # 移動の運賃は数えない
+        land(ov)
+        e = app._outing_arrived(char, st, ov, time.time())
+        if app.dine.rec():                  # 着いたら店に入り, 会計で払う (S75)
+            assert len([x for x in L.player_state()["ledger"]["raw"] if x["c"] != "transport"]) == n0, "入っただけでは払わない"
+            e = finish_dine()
+        assert len([x for x in L.player_state()["ledger"]["raw"] if x["c"] != "transport"]) == n0 + 1, (app.dine.rec(), e.get("text"), L.player_state()["ledger"]["raw"][-2:])
         print("着いてから払う: OK |", check(e, "カフェに行く（%s）" % name))
 
         # ---- 3. 「買い物に行く」は着いただけでは払わない

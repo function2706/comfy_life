@@ -66,8 +66,10 @@ def main():
         st["last_tick"] = now - 5 * 86400
         app.tick(cid, now)
         assert abs(st["params"]["affection"] - 10) < 0.01, "下限より下にいれば, 時間だけではそれ以上下がらない"
-        B.notice(char, st, cid, now)                     # 出来事 (嫉妬) ならさらに下がりうる
-        assert st["params"]["affection"] < 10
+        # はっきりした出来事なら, 下限より下でもさらに下がる. 以前は嫉妬 (B.notice) で見ていたが, 嫉妬するのは
+        # あなたとの関係に自覚のある人だけになった (S78. 好感度 10 の人は嫉妬しない) ので, 出来事の効き目そのもので見る
+        app.apply_effects(st, {"affection": -2}, now)
+        assert st["params"]["affection"] < 10, st["params"]["affection"]
 
         # ---- 3. 生活費は家ごと: 一人暮らしのあなたは半分だけ, 離れている相手は自分の分を自分で
         ps = L.player_state()

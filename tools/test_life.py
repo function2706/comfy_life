@@ -65,8 +65,18 @@ def main():
             free()
             st["cooldowns"] = {}
             r = app.act("cafe")
-            print("cafe (%s): あなた %+d / %s %+d | %s" % (pol, me() - m0, char["name"], her() - h0, r["entry"]["text"]))
-            assert {"me": (-2000, 0), "split": (-1000, -1000), "her": (0, -2000)}[pol] == (me() - m0, her() - h0)
+            t = time.time()                     # 店では入る → 注文 → 食べる → 会計で払う (S75). 会計まで進める (注文はおまかせ)
+            for _ in range(200):
+                d = app.dine.rec()
+                if not d:
+                    break
+                t = max(t + 60, (d.get("next") or t) + 1)
+                app.dine.tick(t)
+            assert not app.dine.rec(), app.dine.rec()
+            dm, dh = me() - m0, her() - h0
+            print("cafe (%s): あなた %+d / %s %+d | %s" % (pol, dm, char["name"], dh, r["entry"]["text"]))
+            ok = {"me": dm < 0 and dh == 0, "her": dm == 0 and dh < 0, "split": dm < 0 and dh < 0 and abs(dm - dh) <= 10}[pol]
+            assert ok, (pol, dm, dh)            # 実際の値段を, 支払い方針の割合で (S75)
         app.phase_at = phase_at
         L.player_state()["money"], L.her_money(st)["a"] = 100, 100
         free()

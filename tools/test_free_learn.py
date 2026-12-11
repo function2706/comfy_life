@@ -125,7 +125,7 @@ def main():
             (rg.free_w(char, st, wd_noon), rg.free_w(char, st, wd_night))
         after = invite_hours()
         n1 = sum(after.values())
-        assert after.get("w4", 0) / n1 > night0 * 2, (before, after)
+        assert after.get("w4", 0) / n1 > before.get("w4", 0) / n0 * 2, (before, after)     # 平日の夜どうしで比べる (night0 は休日の夜も含む)
         assert after.get("w2", 0) / n1 < noon0 * 0.8, (before, after)
         print("ok: 覚えたあとの誘い", after)
 
