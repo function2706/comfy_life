@@ -9,6 +9,7 @@
 
     python tools/test_state_matrix.py            # すべての状態
     python tools/test_state_matrix.py meet       # 名前に meet を含む状態だけ
+    python tools/test_state_matrix.py =alone,=meet   # = を付けると名前が一致する状態だけ (カンマで並べられる. 全テストで分けて流す用)
 
 食い違いがあれば一覧を出して落ちる. 入力の要るもの (謝る中身・行き先など) は, 画面と同じく 1 つ選んで押す.
 """
@@ -406,7 +407,7 @@ def main():
         snap0 = os.path.join(base, "snap0")
         shutil.copytree(store.DATA, snap0)
         for sname, fn in STATES:
-            if only and only not in sname:
+            if only and (sname not in only[1:].split(",") if only.startswith("=") else only not in sname):
                 continue
             FORCE.clear()
             CLK["dt"] = getattr(fn, "clock", None)
