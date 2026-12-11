@@ -42,6 +42,8 @@ def _lot_of(sl, iid):
     return None
 
 
+STEP_HOME_WHY = "泊めてもらっている間は、家へは行けません（ほかの行き先なら出かけられます）"      # 地図 (core/outdoor.py) でも同じ文
+
 KINDS = {
     "rest": {"label": "休む", "icon": "🛋", "mode": "busy", "doing": "休憩中", "go": "go_busy"},
     "chores": {"label": "家事をする", "icon": "🧹", "mode": "busy", "doing": "片付け中", "go": "go_busy"},
@@ -196,7 +198,7 @@ class Solo:
         if why and not ((kind in OUT_WITH_OK or step) and why == app.out_with()):
             raise ValueError(why)
         if step and places_mod.is_home(place or ""):
-            raise ValueError("泊めてもらっている間は、家へは行けません（ほかの行き先なら出かけられます）")
+            raise ValueError(STEP_HOME_WHY)
         if app.call_now():                  # 電話の途中: 手が空くこと (家事・休む・歩き / 電車) だけ, ながらでできる (core/phonetalk.py)
             why = app.phonetalk.nagara_why("out" if kind in LEGACY else kind, how)
             if why:

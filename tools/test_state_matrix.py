@@ -61,6 +61,11 @@ def opts_for(app, a, cid=None):
     if a.get("pick") and a.get("mood_action"):
         if a["pick"] in ("apology", "thanks") and cid:
             lst = memquiz.ask(app, cid, a["pick"], time.time())["choices"]
+        elif a["pick"] == "tell_plan" and cid:          # 誰と・何をしに (A75): 窓の 1 つめどうし
+            tp = app.rivalview.options(cid)
+            lst = [{"id": "%s|%s" % (tp["people"][0]["id"], tp["whats"][0]["id"])}] if tp["people"] and tp["whats"] else []
+        elif a["pick"] == "peer" and cid:               # 〇〇のことをどう思う？ (A76): 候補の 1 つめ
+            lst = app.peers.options(cid)
         else:
             lst = [{"id": k, "label": w} for k, w, _ in msgpick.CONSULT] if a["pick"] == "consult" else []
         if lst:
@@ -310,9 +315,10 @@ def solo_probes(app, cid):
     args = {"practice": ("talk", None), "out": (None, "park"), "jog": (None, "park"),
             "read": (gv["books"][0]["id"], None), "movie": (gv["movies"][0]["id"], None)}
     out = []
-    for k in list(S.KINDS) + ["kakeibo"]:
+    for kd in so["kinds"] + [{"id": "kakeibo"}]:     # 画面に出る種類 (料理は「食べる」・お世話から. S74 で一覧から外した)
+        k = kd["id"]
         sk, pl = args.get(k, (None, None))
-        ok, why = ui_ok()
+        ok, why = ui_ok(kd.get("out_ok"))          # 泊めてもらっている家からは, 声をかけて一人で出られる (ba42a42)
         out.append(("一人で", k, k, ok, why, lambda app2, k=k, sk=sk, pl=pl: app2.solo.start(k, sk, pl), {}, {}))
     for p in so["plain"]:
         ok, why = ui_ok(p.get("out_ok"), p["ok"])

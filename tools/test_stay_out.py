@@ -131,6 +131,8 @@ def main():
                 raise AssertionError("泊まっている間に家へ出かけられた: %s" % pl)
             except ValueError:
                 pass
+        wh = app.outdoor.view(time.time()).get("with_home") or {}      # 地図でも, 家は「行く」を押せない (以前は押せて, 押すと断られた)
+        assert "home:me" in wh and HOME in wh, wh
         assert B.with_rec() and B.with_rec().get("stay") and not B.with_rec().get("left_t")
         print("泊まっている: 外出の種類だけ OK | 通る %s" % sorted(k for k, v in ok.items() if v))
 

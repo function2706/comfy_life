@@ -96,6 +96,11 @@ class Outdoor:
                "choices": ch, "routine_choices": list(places_mod.ROUTINE_OUT), "near": pv.get("near", {}), "current": None}
         out["season"] = season_mod.season(dt)      # 服の棚の「いまの季節」(S37)
         out["with_home"] = {k: self.app.places.with_why(k) for k in ch["out"] if self.app.places.with_why(k)}     # 一緒にいる人の家 (F18)
+        if self.app.stay.can_step_out():       # 泊めてもらっている家から一人で出るとき, 家 (あなたの家も) へは行けない (core/solo.py start)
+            from .solo import STEP_HOME_WHY
+            for k in list(ch["out"]) + [places_mod.HOME_ME]:
+                if places_mod.is_home(k):
+                    out["with_home"].setdefault(k, STEP_HOME_WHY)
         if cur:
             pl = self.app.places.get(cur["place"]) or PLACES["town"]
             out["current"] = dict(cur, label=pl["label"], icon=pl["icon"],
