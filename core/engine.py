@@ -1557,8 +1557,11 @@ class App:
             .replace("{player_like}", random.choice(likes) if likes else "好きなもの") \
             .replace("{player_dislike}", random.choice(dislikes) if dislikes else "苦手なもの")
         fp, fp_st, call = self.pronouns(char)
+        loc = scene["location"]
+        if loc == places_mod.home_label(self, char) and not text.lstrip().startswith("（"):
+            loc = "家"                                  # 相手自身のセリフでは, 自分の家は「家」 (ナレーションは「〇〇の家」)
         for k, v in (("{fp_st}", fp_st), ("{fp}", fp), ("{call}", call), ("{player}", player), ("{name}", char.get("name", "")),
-                     ("{location}", scene["location"]), ("{activity_label}", scene["label"]),
+                     ("{location}", loc), ("{activity_label}", scene["label"]),
                      ("{time}", dt.strftime("%H:%M"))):
             text = text.replace(k, v)
         return text
@@ -5133,7 +5136,7 @@ class App:
         char, st = self.chars[cid], self.state(cid)
         pos = self.FAVOR_POS.get(f.get("kind"), "helping each other, indoors")
         if start:
-            st["override"] = {"activity": "favor", "label": self.favor_label(f.get("label", "")), "location": "自宅",
+            st["override"] = {"activity": "favor", "label": self.favor_label(f.get("label", "")), "location": places_mod.home_label(self, char),
                               "until": now + float(f.get("h", 1)) * 3600, "pos": pos, "neg": ""}
         elif (st.get("override") or {}).get("activity") == "favor":
             st["override"] = None

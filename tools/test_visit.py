@@ -73,10 +73,10 @@ def main():
         assert app.person_view(cid)["visit"]["favor"]["label"] == name
         for k in range(9):                      # 予定では出かける時刻でも, 来ているあいだは家にいる
             s0 = app.scene_at(char, st, datetime.fromtimestamp(now + k * 1800))
-            assert s0["location"] == "自宅" and not s0["away"] and not s0["asleep"], (k, s0["label"], B.with_rec(), now, st.get("override"))
+            assert s0["location"] == "%sの家" % char["name"] and not s0["away"] and not s0["asleep"], (k, s0["label"], B.with_rec(), now, st.get("override"))
         V.start(cid, now)
         sc = app.scene_at(char, st, datetime.fromtimestamp(now + 60))
-        assert sc["location"] == "自宅" and sc["label"].endswith("中"), sc
+        assert sc["location"] == "%sの家" % char["name"] and sc["label"].endswith("中"), sc
         assert app.outdoor.current(now + 60) is None, "職場にいることにならない"
         assert app.geo.where(now + 60) == "home:" + cid
         assert app.presence.rec()["mode"] == "none"

@@ -18,6 +18,7 @@ import time
 from datetime import datetime, timedelta
 
 from . import season as season_mod
+from . import places as places_mod
 
 ILL_PER_DAY = 0.006          # 何もないときの, 1 日に風邪をひく割合
 CARE_ITEMS = {               # 看病の品: 治りを早める時間 (時間)
@@ -203,7 +204,7 @@ class Care:
         if not il or base.get("asleep") or (base.get("activity") == "bath" and il["level"] < 2):
             return base                 # 軽い不調ならお風呂には入る. 寝込むほどなら休む (S67)
         lab = "寝込んでいる" if il["level"] == 2 else "具合が悪くて家で休んでいる"
-        return dict(base, activity="sick", label=lab, location="自宅", away=False, busy=False, asleep=False, outing=False,
+        return dict(base, activity="sick", label=lab, location=places_mod.home_label(self.app, char), away=False, busy=False, asleep=False, outing=False,
                     pos="sick, in bed, pajamas, under blanket, flushed face, fever", neg="smile")
 
     def view(self, cid, now=None):

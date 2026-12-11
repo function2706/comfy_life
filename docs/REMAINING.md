@@ -60,7 +60,7 @@
 |---|---|---|---|---|---|
 | S13 性格を足す | A14 | 中〜重 | 要（誰を足すか） | 性格の `traits` に `chrono`（−1 朝型〜+1 夜型）も書く。見立ての読み方（`regard.READING` に 1 行）も。わざと返事を遅らせる係数は `regard.TEST`（無ければ 0.25）。1 性格ずつ。セリフ 900 行超 / 性格 | 性格プリセット |
 | S87 あなた（プレイヤー）の引っ越し | A81 | 中〜重 | 要（物件の選び方・家賃と費用・同居相手の扱い・家の基準の場所の扱い） | 店を町の駅ごと・施設ごとのくじにする作業（12/02 に決めた店の拡充）のあとが望ましい（新しい家の近くに店がそろう）。前提ではない。新しいセリフは全性格ぶん（別コミット） | `core/geo.py`（`home:me` の点・`RULES` の家の基準）・`core/places.py`・`core/moving.py`（同居・家を知っているか）・`core/life.py`（家賃）・`core/transit.py`・`core/presence.py`・`core/keys.py`・性格プリセット |
-| S102 会話で振ったセリフの二重表示・🧩 の層の編集のスクロール・相手の家が「自宅」と出る | F29・F30・F31 | 軽〜中（軽 3 つ） | 不要 | 前提なし。F30 は 🧩 のドロワー（`fillPromptDrawer`）を触るので、S98（プロンプトの直書きをなくす。🧩 の層を作り直す）と同時に進めない。S98 が先なら、作り直した層の欄で確かめる | `static/app.js`（`facePitch`・`handleActResult`・`showEntry` の 🧩 の差し替え・`fillPromptDrawer`・`scrollMarks`）・`core/phonetalk.py`（`pitch_end`）・`tools/test_focus_keep.py`・F31 は `core/visit.py`・`core/stay.py`・`core/care.py`・`core/appoint.py`・`core/engine.py`（場面の `location`） |
+| S102 会話で振ったセリフの二重表示・🧩 の層の編集のスクロール | F29・F30（F31 は 12/12 に済） | 軽 2 つ | 不要 | 前提なし。F30 は 🧩 のドロワー（`fillPromptDrawer`）を触るので、S98（プロンプトの直書きをなくす。🧩 の層を作り直す）と同時に進めない。S98 が先なら、作り直した層の欄で確かめる | `static/app.js`（`facePitch`・`handleActResult`・`showEntry` の 🧩 の差し替え・`fillPromptDrawer`・`scrollMarks`）・`core/phonetalk.py`（`pitch_end`）・`tools/test_focus_keep.py` |
 | S96 機能ごとのヘルプボタン | A86 | 中 | 不要（ボタンを付ける欄の一覧は着手時に洗い出す） | 前提なし。新しい欄を足すまとまりとは順不同（あとから足す欄には、その作業でボタンを付ける） | `static/app.js`（`openManual`・`showSection` の 📖）・`static/manual.html`（見出しの `id`）・`static/style.css` |
 | S113 同じ種類の処理が場面ごとに別の道になっている所を洗い出して統一する | F32 | 重（段に分ける） | 要（洗い出しの一覧を項目に書くのが段 1） | 前提なし。ただし統一する道しだいでほかの群と干渉しうる（S98 と同じく単独で進める）。統一は見つかった種類ごとに 1 セッション | 段 1 は読むだけ（`core/` 全体・`static/app.js`）。段 2 以降は種類ごとに決まる |
 | S116 日数・回数で区切るメタ判定をなくす | F34 | 中〜重 | 要（候補ごとに「キャラの気持ちの線か / 作りの都合の線か」を分け、置き換え方を項目に書く） | 前提なし。`core/regard.py`・`core/appoint.py` を触るので、S26・S60 と同時に進めない | `core/love.py`・`core/regard.py`・`core/appoint.py`・`core/moving.py`・`core/manners.py`・`core/parting.py`・`core/peers.py`・`core/shoesin.py`・`core/rivalview.py`・`core/stance.py`・`core/asktalk.py`・`core/cookby.py`・`defaults/actions.json` / `approaches.json`（`cooldown`） |
@@ -167,16 +167,6 @@
 - **再発を防ぐ**: この種の不具合はよく起こる（F9 の右の欄・予定の画面など）。`tools/test_focus_keep.py` の「スクロール位置」の節（`keepScrollAll`）に 🧩 のドロワーを足す。あわせて、ほかにスクロールする欄（ダイアログ・ドロワー・ギャラリー・設定の一覧など）で、まだ節に入っていないものを洗い出して足す。決まりとして WORKFLOW 3 章にも書いた（スクロールする欄を足す・作り直すときは、描き直しでスクロール位置が戻らないことを必ず `test_focus_keep` で確かめる）。
 - 遡及: しない（表示だけ）。
 - テスト: `test_focus_keep`（ブラウザの画面なしの起動が返らないときは、内蔵ブラウザで欄を直接確かめる。4 章の測った重さの注）・`test_promptedit`。
-- セリフ: 無し。
-
-### F31 キャラの家にいるのに、場所が「自宅」と出る（謝るなどの記録の場所も）— 軽
-
-- 状態: 未着手・追加 12/06（ユーザー「キャラの家にいるのに『自宅』と表示されている。謝るなどの場所も『自宅』で表示されている可能性がある」）。まとまり S102（群 5）。
-- いま（12/06 にコードで見た）: 相手の場面の `location` に、相手から見た「自宅」を直書きしている所が 5 つある: `core/visit.py` 81 行（あなたが相手の家に来ている `host`）・`core/stay.py` 177 行（相手の家に泊まっている `visit`）・`core/care.py` 206 行（寝込み・看病）・`core/engine.py` 5070 行（頼まれごとを相手の家で手伝う `favor`）・`core/appoint.py` 433 行（家にいる）。画面の見る側はあなたなので、「自宅」はあなたの家と読める。いっぽう、あなたの家は「あなたの家」と書いている（`askhelp`・`engine` 4370 行・`stay`）。
-- 着手前に確かめる: 謝る・褒めるなどのコマンドの記録（ログの場所の表示・記録の文・絵のタグ）が、相手の場面の `location` をそのまま使っていないか。ほかに「自宅」を出す所（`static/app.js`・`defaults/personas/jimuteki.json` のセリフは相手の言葉なので対象外か見る）。
-- やること: 見る側（あなた）から見た言い方にそろえる（例: 「{名前}の家」/「相手の家」。名前を入れるか、地図・行き先の名前 `home:<cid>` の呼び名に合わせるかは、地図の表示とそろえて決める）。直書きをやめ、呼び名を 1 か所の関数から引く（`location` を組み立てる 5 か所はそこを使う）。記録の場所の表示も同じ関数で。
-- 遡及: 過去の記録に残った「自宅」は書き換えない（表示だけの違い。新しい記録から直る）。セーブの `override` に残っている「自宅」は、読み込むときに直るか、そのまま終わるのを待つ（数時間で切れる）。
-- テスト: 相手の家にいる各場面（訪問・お泊り・看病・頼まれごと・家にいる）で、場面の `location` と、そこで謝る・褒めるをしたときの記録の場所が「自宅」にならないことを確かめる節（`test_herhome`・`test_stay`・`test_visit_fam` の関わる節か、新しい小さなテスト）。engine を触るので決まりの 4 本。
 - セリフ: 無し。
 
 ### F35 振る舞いの出やすさを性格で決め打ちせず、個体差・状態・関係で散らす（既存の行動の見直し）— 重（段に分ける）

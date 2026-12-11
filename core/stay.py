@@ -29,6 +29,7 @@ import time
 from datetime import datetime, timedelta
 
 from . import love as love_mod
+from . import places as places_mod
 
 STAY_MORNING = 9.5
 SLEEP_AFF = 80
@@ -357,7 +358,7 @@ class Stay:
         w = self.rec(char.get("id"))
         if not w or not w.get("stay") or not (w.get("t", 0) - 60 <= t < w.get("until", 0)):
             return None
-        where = "自宅" if w["mode"] == "visit" else "あなたの家"
+        where = places_mod.home_label(self.app, char) if w["mode"] == "visit" else "あなたの家"
         if base.get("activity") == "bath" and not self._you_bathing(t):      # いつもの入浴の時間: 泊まっていても入りに行く
             return dict(base, label="お風呂を借りている" if w["mode"] == "guest" else base.get("label") or "入浴中", location="浴室")
         if base.get("asleep"):

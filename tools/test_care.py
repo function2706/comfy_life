@@ -52,7 +52,7 @@ def main():
         st["ill"] = {"level": 2, "t0": now, "until": now + 2 * 86400}
         app.tick(cid, now + 60)
         sc = app.scene_at(char, st, datetime.fromtimestamp(now + 120))
-        assert sc["location"] == "自宅" and "寝込んで" in sc["label"] and not sc["away"] and st["params"]["health"] <= 25, sc
+        assert sc["location"] == "%sの家" % char["name"] and "寝込んで" in sc["label"] and not sc["away"] and st["params"]["health"] <= 25, sc
         print("寝込んでいる:", sc["label"], "健康", st["params"]["health"])
 
         # ---- 3. 看病に呼ぶか: 寝込むほど・仲がいいほど. 自分から来ない人・照れ屋は具合が悪いくらいでは呼ばない

@@ -88,7 +88,7 @@ def main():
         assert B.mode(cid) == "visit" and app.presence.rec()["mode"] == "sleep", "寝ても別れない"
         app.presence.declare("none", night)
         s3 = app.athome.host_scene(char, {}, 0) or S.scene(char, {"asleep": True, "label": "就寝中"}, night + 4 * 3600)
-        assert s3["asleep"] and s3["location"] == "自宅", s3
+        assert s3["asleep"] and s3["location"] == "%sの家" % char["name"], s3
         print("泊まっている: 朝 %s まで・寝ても別れない・夜中の相手は %s" % (datetime.fromtimestamp(w["until"]).strftime("%H:%M"), s3["label"]))
 
         # ---- 4. 添い寝: 泊まっていて親密なときだけ

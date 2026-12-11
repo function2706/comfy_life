@@ -489,6 +489,12 @@ def is_home(pid):
     return isinstance(pid, str) and pid.startswith("home:")
 
 
+def home_label(app, char):
+    """相手が自分の家にいる場面の場所 (見る側 = あなたから見た呼び名. 地図の相手の家と同じ). 同居していれば, あなたの家.
+    (以前は「自宅」と書いていて, あなたの家と読めた. F31)"""
+    return "あなたの家" if app.bonds.living() == char.get("id") else "%sの家" % char.get("name", "")
+
+
 def home_of(pid):
     """家の行き先の持ち主 ("me" か キャラの id). 家でなければ None."""
     return pid.split(":", 1)[1] if is_home(pid) else None

@@ -20,6 +20,8 @@ import random
 import re
 import time
 
+from . import places as places_mod
+
 FAM_HALF_DAYS = 30.0
 FAM_GAIN = 0.22           # 上がった 1 回の増え方 (残りに対して)
 FAM_REFUSED = 0.12        # 約束なしに訪ねて断られた
@@ -78,7 +80,7 @@ class Visit:
         w = self.rec(char.get("id"))
         if not w or not (w.get("t", 0) - 60 <= t < w.get("until", 0)):       # (時刻を日時にすると丸まるので, 少し余裕)
             return base
-        return dict(base, activity="host", label="家で一緒に過ごしている", location="自宅", away=False, busy=False, asleep=False,
+        return dict(base, activity="host", label="家で一緒に過ごしている", location=places_mod.home_label(self.app, char), away=False, busy=False, asleep=False,
                     outing=False, pos="indoors, at home, relaxed", neg="")
 
     # ------------------------------------------------------------------ 慣れ
