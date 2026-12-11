@@ -2715,7 +2715,10 @@ async function drawChat(auto) {
         // 買うものリストもスマホで (外出中・仕事中も. 以前は持ち物タブからだけで, 外では離席の画面に隠れて触れなかった)
         h('button', { class: 'btn ghost small', title: '買うものリスト（店ごと・種類ごと）', onclick: () => openShopList() },
           `📝 買うもの${((S.view.items || {}).shop_list || []).length ? `（${S.view.items.shop_list.length}）` : ''}`),
-        PHONE ? h('button', { class: 'btn ghost small', title: 'この端末の通知・閉じている間の届き方', onclick: () => openPhoneSetup() }, '🔔 通知') : '')),
+        PHONE ? h('button', { class: 'btn ghost small', title: 'この端末の通知・閉じている間の届き方', onclick: () => openPhoneSetup() }, '🔔 通知') : '',
+        // A91: スマホからも家の画面 (/) をそのまま使う. 開くと画面を取り (PC は「別の画面で開いています」), 画面の前にいる扱いになる
+        PHONE ? h('button', { class: 'btn ghost small', title: '家の画面を全部この端末で使う（PC で開いている画面は使えなくなり、こちらが画面の前にいる扱いになります）',
+          onclick: () => { if (confirm('全部の画面をこの端末で使いますか？\nPC で開いている画面は「別の画面で開いています」になり、こちらが画面の前にいる扱いになります。')) location.href = '/'; } }, '🏠 全部の画面') : '')),
     list.length ? list.map((c) => h('div', { class: 'chat-row' + (c.id === S.chatCid ? ' on' : ''), onclick: () => { S.chatCid = c.id; S.calOn = false; S.apForm = null; drawChat(); } },
       avatar(c.face, c.name),
       h('div', { class: 'chat-row-main' },
@@ -7544,6 +7547,7 @@ function bind() {
   $$('#tabs button').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
   $$('#subtabs button').forEach((b) => b.addEventListener('click', () => showSub(b.dataset.sub)));
   $('#near-chip').addEventListener('click', () => showTab(T() ? 'with' : 'solo'));
+  $('#weather-chip').addEventListener('click', (ev) => { const c = ev.currentTarget; if (c.textContent) toast(c.textContent + (c.title ? '（' + c.title + '）' : '')); });   // スマホ幅では札が切れ, title も出ないので押して見る
   $('#dialogue').addEventListener('click', () => {
     if (S.typing) { clearInterval(S.typing); S.typing = null; $('#dtext').textContent = S.typingText; }
   });

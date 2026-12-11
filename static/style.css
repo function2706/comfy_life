@@ -760,11 +760,12 @@ dialog { color: var(--text); }
   .side { border-left: none; border-top: 1px solid var(--line); }
   .tab-body { overflow: visible; }
   .drawer { right: 8px; left: 8px; width: auto; }
+  .drawer-head { flex-wrap: wrap; row-gap: 6px; }      /* スマホ幅で ✕ が画面の外に出ないように */
   .topbar .lbl { display: none; }
   .settings { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
   .snav { flex-direction: row; overflow-x: auto; border-right: none; border-bottom: 1px solid var(--line); }
   .snav button { white-space: nowrap; }
-  .snav-q { flex: none; width: 11em; margin: 0 6px 0 0; }
+  input.snav-q { flex: none; width: 11em; margin: 0 6px 0 0; }      /* input.search-box の幅 100% に勝つように (狭い幅でほかの節が見えなくなっていた) */
   .snav-group { white-space: nowrap; align-self: center; padding: 0 4px 0 10px; border-left: 1px solid var(--line); }
   .ed { grid-template-columns: 1fr; }
   .ed-list { max-height: 180px; }
