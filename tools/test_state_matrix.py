@@ -56,6 +56,43 @@ INPUT_ONLY = ("読む本がない",
 FORCE = {}                                  # 相手の予定の上書き (寝ている・出かけている)
 
 
+class Snap:
+    """セーブの写し (メモリ). restore は, 前に書き戻してから変わったファイルだけを書き直し, 増えたファイルを消す.
+    (以前は押すたびに rmtree + copytree で 0.2 秒ほど. ファイルを開くのが 1 回 2ms ほどと重い)"""
+
+    def __init__(self, src):
+        self.mem = {}
+        for d, _, fs in os.walk(src):
+            for f in fs:
+                p = os.path.join(d, f)
+                with open(p, "rb") as fh:
+                    self.mem[os.path.relpath(p, src)] = fh.read()
+        self.stamp = {}                  # (書き戻した先, 相対パス) -> (更新時刻, 大きさ)
+
+    def restore(self, dst):
+        have = set()
+        for d, _, fs in os.walk(dst):
+            for f in fs:
+                p = os.path.join(d, f)
+                rel = os.path.relpath(p, dst)
+                if rel not in self.mem:
+                    os.remove(p)
+                else:
+                    have.add(rel)
+        for rel, data in self.mem.items():
+            p = os.path.join(dst, rel)
+            if rel in have:
+                st = os.stat(p)
+                if self.stamp.get((dst, rel)) == (st.st_mtime_ns, st.st_size):
+                    continue
+            else:
+                os.makedirs(os.path.dirname(p), exist_ok=True)
+            with open(p, "wb") as fh:
+                fh.write(data)
+            st = os.stat(p)
+            self.stamp[(dst, rel)] = (st.st_mtime_ns, st.st_size)
+
+
 def opts_for(app, a, cid=None):
     """画面で押すときに添えるもの (static/app.js の cmdButton と同じ): 謝る・お礼は記憶の問いの 1 つめ (A20), 相談は一覧の 1 つめ,
     行き先は開いているところの 1 つめ."""
@@ -361,8 +398,8 @@ def map_probes(app, cid):
 
         def run(app2, pid=pid):
             pres2 = app2.presence.rec()
-            od2 = app2.outdoor.view(time.time())
-            if od2.get("with_outing") and pid != "home:me":
+            # 地図の with_outing は outing_now があるときだけ (core/outdoor.py view). 地図ごと作ると, 全行き先の道順で 0.6 秒ほどかかる
+            if app2.outing_now(time.time())[0] and pid != "home:me":
                 return app2.outing_move(pid, None)
             if pid == "home:me" and pres2.get("mode") in ("out", "work"):
                 return app2.come_back()
@@ -429,12 +466,12 @@ def main():
             app.life.save_player()
             snap = os.path.join(base, "snap_" + sname)
             shutil.copytree(store.DATA, snap)
+            mem = Snap(snap)
             probes = person_probes(app, cid) + solo_probes(app, cid) + game_probes(app, cid) + map_probes(app, cid) + phone_probes(app, cid)
             bad += rules(sname, probes)
             counts = {}
             for kind, pid, name, ok, why, run, a, ui in probes:
-                shutil.rmtree(store.DATA)
-                shutil.copytree(snap, store.DATA)
+                mem.restore(store.DATA)
                 random.seed(2)
                 app2 = engine.App()
                 err = None

@@ -17,6 +17,7 @@ import time
 
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULTS = os.path.join(BASE, "defaults")
+_DEF_ROOT = os.path.abspath(DEFAULTS) + os.sep
 DATA = os.environ.get("KURASHI_DATA") or os.path.join(BASE, "data")
 WORLD = None          # いま開いているワールドの id
 DEF_FILES = ("params.json", "actions.json", "world.json", "minigames.json", "events.json", "approaches.json")
@@ -39,10 +40,36 @@ def _world_setting_key(k):
     return k in WORLD_SETTING_KEYS or k.startswith("seen_")
 
 
+_DEF_TEXT = {}          # 既定 (defaults/) の中身の文字列: パス -> ((更新時刻, 大きさ), 文字列)
+
+
+def _defaults_text(p):
+    """既定のファイルは, 更新時刻と大きさが同じなら前に読んだ文字列を使う (開くのが 1 回 2ms ほどと重く,
+    App を作るたびに 50 ほど開いていた). 読み解きは毎回するので, 返すものは呼ぶたびに別のオブジェクト."""
+    try:
+        ap = os.path.abspath(p)
+        if not ap.startswith(_DEF_ROOT):
+            return None
+        stt = os.stat(ap)
+    except OSError:
+        return None
+    key = (stt.st_mtime_ns, stt.st_size)
+    hit = _DEF_TEXT.get(ap)
+    if hit and hit[0] == key:
+        return hit[1]
+    with open(ap, encoding="utf-8-sig") as f:
+        text = f.read()
+    _DEF_TEXT[ap] = (key, text)
+    return text
+
+
 def load(p, default=None):
     # 同期ソフト (BOX など) やウイルス対策ソフトが書いた直後のファイルを一瞬つかんでいると開けないので, save と同じく待ってやり直す
     for i in range(10):
         try:
+            text = _defaults_text(p)
+            if text is not None:
+                return json.loads(text)
             with open(p, encoding="utf-8-sig") as f:   # メモ帳で保存した BOM 付きも読めるように
                 return json.load(f)
         except FileNotFoundError:

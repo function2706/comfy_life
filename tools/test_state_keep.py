@@ -311,6 +311,7 @@ def main():
             app.life.save_player()
             snap = os.path.join(base, "snap_" + sname)
             shutil.copytree(store.DATA, snap)
+            mem = M.Snap(snap)
             before = lasting(app, cid)
             probes = M.person_probes(app, cid) + M.solo_probes(app, cid) + M.game_probes(app, cid) + M.map_probes(app, cid) \
                 + M.phone_probes(app, cid)
@@ -324,8 +325,7 @@ def main():
             for kind, pid, name, ok, why, run, a, ui in probes:
                 if not ok:
                     continue
-                shutil.rmtree(store.DATA)
-                shutil.copytree(snap, store.DATA)
+                mem.restore(store.DATA)
                 random.seed(2)
                 app2 = engine.App()
                 try:
