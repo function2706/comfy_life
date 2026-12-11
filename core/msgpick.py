@@ -138,6 +138,10 @@ def near(a, b, app=None):
     return False
 
 
+# 送るときに受け取る欄 (サーバーの /api/chat/send はこれだけを通す. 欄を足したらここにも. 以前は late・who/what を落としていた)
+EXTRA_KEYS = ("reason", "consult", "stamp", "late", "free", "who", "what")
+
+
 def check_extra(app, kind, extra, cid=None):
     """選んだ理由・中身を確かめて, トークに残す要約 (said) を付ける (メッセージ・電話で共通). 違えば ValueError.
     謝る・お礼の理由は, 記憶の問い (core/memquiz.py) の札: 選んだ出来事に置きかえる (問いは捨てる)."""

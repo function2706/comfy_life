@@ -1,5 +1,6 @@
 """嫉妬の作り直し 段 2 (A75. core/rivalview.py): 間柄の見立て・事前のお伺い (中身で吟味)・伝えてあった / 隠していた / 嘘 の掛け目
 (一時データ, 画像生成なし).
+- 📱 で伝えるのは, 画面と同じサーバーの /api/chat/send を通す (以前は誰と・何をしにを落として「誰と会うのかを選んでください」で必ず断られていた)
 
     python tools/test_rivalview.py
 """
@@ -11,6 +12,7 @@ import tempfile
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import server  # noqa: E402
 from core import engine, store  # noqa: E402
 from core import rivalview as rv_mod  # noqa: E402
 from testclock import fix_noon  # noqa: E402
@@ -24,6 +26,7 @@ def main():
     store.DATA = tmp
     try:
         app = engine.App()
+        server.APP = app
         app.save_settings({"auto_generate": False})
         app.create_world("見立て")
         B, R = app.bonds, app.rivalview
@@ -195,7 +198,8 @@ def main():
         sa["override"] = {"activity": "relax", "label": "くつろぎ", "location": "部屋", "until": 9e12}
         B.set_stage(A, "contact")
         B.set_stage(A, "visit")
-        app.chat.send(A, "tell_plan", {"who": X, "what": "fun"})
+        res, code = server.call_api("POST", "/api/chat/send", {}, {"id": A, "kind": "tell_plan", "who": X, "what": "fun"})
+        assert code == 200, res
         pend = sa["msg_pending"]
         assert pend["meta"]["who"] == X and pend["meta"]["what"] == "fun", pend
         pend["due"], pend["reply"] = time.time() - 1, True

@@ -19,6 +19,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from core import comfy, defaults_sync, engine, llm, memquiz, patches, store, update  # noqa: E402
 from core import facetalk as facetalk_mod  # noqa: E402
+from core import msgpick as msgpick_mod  # noqa: E402
 from core.trace import brief_args  # noqa: E402
 
 STATIC = os.path.join(store.BASE, "static")
@@ -380,7 +381,7 @@ def route(method, path, q, body):
             with a.lock:
                 return memquiz.ask(a, b["id"], b["kind"], time.time())
         if path == "/api/chat/send":
-            return a.chat.send(b["id"], b["kind"], {k: b[k] for k in ("reason", "consult", "stamp", "late", "free") if b.get(k)} or None)
+            return a.chat.send(b["id"], b["kind"], {k: b[k] for k in msgpick_mod.EXTRA_KEYS if b.get(k)} or None)
         if path == "/api/chat/seen":
             return a.chat.mark_seen(b["id"])
         if path == "/api/tailnet":              # Tailscale で外から開けるようにする / やめる
