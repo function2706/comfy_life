@@ -305,10 +305,13 @@ def main():
             try:
                 lg = geo.leg(home, "aquarium", "transit", night)
                 said.append("%d:%02d %s %d分" % (hh, mm, lg["how"], lg["min"]))
+                if lg["how"] == "transit" and hh < 5 and (hh, mm) >= (0, 30):     # 走っていない時間 (0:30〜5:00): 始発を待って行く
+                    assert lg["min"] >= (5 * 60 - (hh * 60 + mm)), (hh, mm, lg["min"])
             except ValueError as e:
                 assert "走っていない" in str(e), (hh, mm, e)
                 said.append("%d:%02d 走っていない" % (hh, mm))
-        assert any("走っていない" in x for x in said), said
+        # 始発を待つか, 歩くより待つほうが遅ければ「走っていない」. どちらになるかは歩く速さ (天気・くじ) しだいなので,
+        # 「走っていない」が出ることまでは求めない (以前は求めていて, 流すたびに半分ほど落ちていた)
         print("夜中の電車: OK |", said)
         print("ALL OK")
     finally:

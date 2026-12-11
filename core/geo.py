@@ -476,6 +476,9 @@ class Geo:
         bike_here = side == "access" and not pair and self._vehicle_ok("bicycle", pid, t)
         car_here = side == "access" and self._vehicle_ok("car", pid, t)
         wx = self._weather(t)
+        if side == "egress":         # 駅に置いてある自転車・車 (駅ごとには変わらないので, 先に一度だけ)
+            bike_at = None if pair or self.app.items.count("bicycle") <= 0 else self.veh_at("bicycle", t)
+            car_at = self.veh_at("car", t) if self.app.items.count("car") > 0 and self.app.quals.has("drive") else None
         for sid, stn in net["stations"].items():
             if sid == pid:
                 out[sid] = (0.0, 0, "walk", None)
@@ -496,9 +499,9 @@ class Geo:
                 if car_here and km > 0.5:
                     c.append((CAR_ADD + self.drive(p, t), transit_mod.CAR_PARK, "car", "car"))
             else:                        # 駅に置いてある自転車・車で, 行き先まで
-                if not pair and self.veh_at("bicycle", t) == sid and self.app.items.count("bicycle") > 0 and km > 0.3:
+                if bike_at == sid and km > 0.3:
                     c.append((km / BIKE_KMH * 60 + cw, 0, "bike", "bicycle"))
-                if self.veh_at("car", t) == sid and self.app.items.count("car") > 0 and self.app.quals.has("drive") and km > 0.5:
+                if car_at == sid and km > 0.5:
                     c.append((CAR_ADD + self.drive(p, t), self.parking(pid), "car", "car"))
             if taxi and km > 0.8:
                 m, f = self._taxi(p, t)
