@@ -10,6 +10,7 @@
 - 設定の「表示」の知らせの音の欄 (A33)
 - 設定の検索バー・組み込みの絵のプロンプトの絞り込みと文の欄・長い一覧と検索結果のスクロール位置・節で保存しても位置が残る (12/07)
 - トークの自撮りから開いた 🧩 の引き出しが, トークの描き直しで先頭へ戻らない (12/07)
+- 誰かとタブ・ステージの 🧩 の引き出し (描き直し・開き直し・新しい記録で差し替わる)・買うものリスト (＋ / − で描き直す) のスクロール位置 (F30・12/12)
 - 家の様子の音楽・香りのプルダウン (S61)
 - 誰かと → ゲームの「罰ゲーム・勝負の形を選んで遊ぶ」の欄 (A12. 家に来てもらっている形にして. 脱ぐ段階の名前・タグの欄も. S29)
 - 誰かと → お願いの服の棚の名前で探す欄・系統のプルダウン (S37. 以前は「部品で合わせる」のプルダウン)
@@ -132,6 +133,43 @@ f.onload = () => setTimeout(async () => {
     try { await w.api('/api/save/set', { path: ['player', 'presence', 'with'], value: { cid: gcid, mode: 'guest', t: now0, until: now0 + 36000 } }); }
     catch (e) { out.push('gsetup:' + e.message); }
     await w.refresh();
+    // 4c3. スクロール位置 (F30・12/12): 誰かとタブ・ステージの 🧩 の引き出し・買うものリスト (＋ / − のたびに窓を描き直す)
+    {
+      const low2 = d.createElement('style');
+      low2.textContent = '.tab-body{max-height:140px!important;overflow:auto!important}';
+      d.head.append(low2);
+      await keepScrollAll(() => { closeModal(); w.showTab('with'); }, '#tab-with', 'scroll-with');
+      low2.remove(); closeModal();
+      // ステージの 🧩: 描き直し・同じ記録の開き直し・新しい記録が出て差し替わる のどれでも先頭へ戻らない
+      const pd = d.getElementById('prompt-drawer');
+      w.pdToBody(); pd.hidden = false;
+      await w.fillPromptDrawer(S.current || null);
+      const db = pd.querySelector('.drawer-body');
+      const filler = d.createElement('div'); filler.style.height = '2000px'; db.append(filler);
+      db.style.maxHeight = '200px'; db.style.overflowY = 'auto';
+      db.scrollTop = 300;
+      const want = db.scrollTop;
+      await w.refresh(); await w.refresh();
+      await w.fillPromptDrawer(S.current || null);
+      const other = (S.view.log || []).find((x) => !S.current || x.id !== S.current.id);
+      if (other) { S.pdEntry = null; await w.fillPromptDrawer(other); }
+      await sleep(300);
+      const now = db.scrollTop;
+      out.push('scroll-pd-stage' + (want > 0 && Math.abs(now - want) <= 1 ? ':OK' : ':NG(' + now + '/' + want + ')'));
+      filler.remove(); db.style.maxHeight = ''; db.style.overflowY = ''; pd.hidden = true;
+      // 買うものリスト: ＋ / − で窓を描き直しても, 読んでいた位置のまま
+      w.openShopList('kind');
+      const sl = S.slDlg;
+      sl.style.height = '200px';
+      sl.scrollTop = 150;
+      const want2 = sl.scrollTop;
+      const iid = (((S.boot.catalog || {}).items || [])[0] || {}).id;
+      await w.shopListSet('/api/items/list', iid, 1); await w.refresh();
+      await w.shopListSet('/api/items/list', iid, 0);
+      const now2 = sl.scrollTop;
+      out.push('scroll-shoplist' + (want2 > 0 && Math.abs(now2 - want2) <= 1 ? ':OK' : ':NG(' + now2 + '/' + want2 + ')'));
+      sl.style.height = ''; sl.close();
+    }
     await keepAll(() => {
       closeModal(); w.showTab('with'); w.showSub('games');
       S.ff = { connect4: { open: true, stagesOpen: true, pens: ['money', 'date', 'callname', 'ban', 'strip'], form: 'first', n: 3, opt: { money: '1000', date: '', call: '', ban: 'phone' } } };
@@ -463,7 +501,7 @@ def main():
     print("focus keep:", res)
     items = res.split()
     bad = [x for x in items if not (x.endswith(":OK") or x.endswith(":NONE"))]
-    assert items and not bad and {"map-select:OK", "map-time:OK", "map-top:OK", "resume:OK", "gal-who:OK"} <= set(items) and all(any(x.startswith("plan-" + m) and x.endswith(":OK") for x in items) for m in ("add", "fallback", "auto"))         and any(x.startswith("chat") and x.endswith(":OK") for x in items)         and sum(1 for x in items if x.startswith("scroll-") and x.endswith(":OK")) >= 5 and {"scroll-plan0:OK", "scroll-plan1:OK"} <= set(items)         and {"quiz-apology:OK", "quiz-thanks:OK"} <= set(items) and "sound0:OK" in items         and {"owned:OK", "shop-tabs:OK", "sell-colors:OK", "outfit-shoes:OK", "outfit-deco:OK", "outfit-group:OK", "coord-swatch:OK", "scroll-save:OK", "scroll-pd-chat:OK", "shoes-in:OK", "guest-coord:OK", "narrow-shop:OK", "narrow-dress:OK"} <= set(items)         and sum(1 for x in items if x.startswith("forfeit") and x.endswith(":OK")) >= 5         and sum(1 for x in items if x.startswith("table") and x.endswith(":OK")) >= 2, res
+    assert items and not bad and {"map-select:OK", "map-time:OK", "map-top:OK", "resume:OK", "gal-who:OK"} <= set(items) and all(any(x.startswith("plan-" + m) and x.endswith(":OK") for x in items) for m in ("add", "fallback", "auto"))         and any(x.startswith("chat") and x.endswith(":OK") for x in items)         and sum(1 for x in items if x.startswith("scroll-") and x.endswith(":OK")) >= 5 and {"scroll-plan0:OK", "scroll-plan1:OK"} <= set(items)         and {"quiz-apology:OK", "quiz-thanks:OK"} <= set(items) and "sound0:OK" in items         and {"owned:OK", "shop-tabs:OK", "sell-colors:OK", "outfit-shoes:OK", "outfit-deco:OK", "outfit-group:OK", "coord-swatch:OK", "scroll-save:OK", "scroll-pd-chat:OK", "scroll-pd-stage:OK", "scroll-shoplist:OK", "shoes-in:OK", "guest-coord:OK", "narrow-shop:OK", "narrow-dress:OK"} <= set(items)         and sum(1 for x in items if x.startswith("forfeit") and x.endswith(":OK")) >= 5         and sum(1 for x in items if x.startswith("table") and x.endswith(":OK")) >= 2, res
     print("ALL OK")
 
 
