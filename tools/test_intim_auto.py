@@ -275,22 +275,34 @@ def main():
         c["you"].update(bottom=True, under=True)
         assert "solo.you_rub" not in {x["id"] for x in S.options(char, st, c)["solo"]}
         # 相手から: 見せつける / 見せてと言う は迫る切れ目
-        got = set()
-        for _ in range(300):
+        #   選ばれうるか はくじの重みで確かめる (何百回も引いて待たない. 割合は並びしだいで少ない)
+        c = S.rec()
+        c["her"] = {k: False for k in c["her"]}
+        c["you"].update(top=False, bottom=False, under=False)
+        c["act"] = None
+        I.rec(char, st)["arousal"] = 100                      # 高まるほど, 大胆な手 (ひとりで など) を選ぶ
+        import core.intimscene as M
+        cap, orig = {}, M.random.choices
+        M.random.choices = lambda pop, w: (cap.update(pop=pop, w=w), orig(pop, w))[1]
+        try:
+            S._her_pick(char, st, c, 20.0)
+        finally:
+            M.random.choices = orig
+        tot = sum(cap["w"])
+        share = {}
+        for (a, _ps, _f), w in zip(cap["pop"], cap["w"]):
+            if a.get("solo"):
+                share[a["who"]] = share.get(a["who"], 0.0) + w / tot
+        got = set(share)
+        assert got == {"her", "you"} and all(0 < x < 0.2 for x in share.values()), share
+        for who in ("her", "you"):                            # 選んだら, 迫る切れ目になる (すぐには始まらない)
+            a = next(x for x, _ps, _f in cap["pop"] if x.get("solo") and x["who"] == who)
             c = S.rec()
-            c["her"] = {k: False for k in c["her"]}
-            c["you"].update(top=False, bottom=False, under=False)
             c["act"] = None
-            I.rec(char, st)["arousal"] = 100                  # 高まるほど, 大胆な手 (ひとりで など) を選ぶ
-            p = S._her_pick(char, st, c, 20.0)
-            if p and p["act"].startswith("solo."):
-                got.add(acts[p["act"]]["who"])
-                S._new_beat(c, "go", time.time())
-                S._her_offer(char, st, c, p, time.time())
-                assert S.rec()["beat"]["kind"] == "offer" and S.rec()["act"] is None
-                if len(got) == 2:
-                    break
-        assert got == {"her", "you"}, got
+            S._new_beat(c, "go", time.time())
+            S._her_offer(char, st, c, {"kind": "act", "act": a["id"], "posture": a["postures"][0], "at": a.get("at")}, time.time())
+            assert S.rec()["beat"]["kind"] == "offer" and S.rec()["act"] is None
+        assert not any(x.get("like_only") and "pee" in x["tags"] for x, _ps, _f in cap["pop"]) or I.tagset(char).get("pee") == "like"
         print("自分が自分に: OK (コマンドは ひとりで の列・見せつける / 見せさせる・絵にあなたの体の層なし・服の上からはできない・相手からは迫る %s)" % sorted(got))
 
         # ---- 6. 状態の寄与 (心拍)

@@ -114,8 +114,8 @@ def main():
         for a in acts.values():
             if a.get("play"):
                 assert a["type"] in ("hit", "hold", "pour"), a["id"]           # 強引なプレイは型で決まる (叩く・押さえる・掛ける)
-            if a.get("like_only"):
-                assert a.get("tags") and a.get("play"), a["id"]
+            if a.get("like_only"):                 # 二人の組では強引なプレイ (軽く頬を叩く など). 自分が自分に (S125) はおしっこ
+                assert a.get("tags") and (a.get("play") or (a.get("solo") and "pee" in a["tags"])), a["id"]
             assert all(t in tags for t in a.get("tags") or []), a["id"]
         for p in list(S.body.places().values()) + cfg["body"]["pose_names"]:     # 体勢・場所のタグ (S124)
             assert all(t in tags for t in p.get("tags") or []), p["id"]
