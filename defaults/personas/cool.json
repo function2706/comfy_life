@@ -5598,6 +5598,66 @@
   ],
   "ap.intim_heard.ignore": [
    "（{name}は、それ以上は何も言わなかった）"
+  ],
+  "intim.s.k.touch": [
+   "……ん。……手、温かい。"
+  ],
+  "intim.s.k.lick": [
+   "……そこ、くすぐったい。"
+  ],
+  "intim.s.k.insert": [
+   "……ゆっくり。……慌てないで。"
+  ],
+  "intim.s.k.rub": [
+   "……ん……。それ、悪くない。"
+  ],
+  "intim.s.k.hit": [
+   "……っ。……いいよ、続けて。"
+  ],
+  "intim.s.k.hold": [
+   "……動けない。……別に、いいけど。"
+  ],
+  "intim.s.k.pour": [
+   "……もう。……あとで拭いて。"
+  ],
+  "intim.s.k.look": [
+   "……見すぎ。"
+  ],
+  "intim.s.k.smell": [
+   "……嗅がないで。"
+  ],
+  "intim.s.kh.touch": [
+   "……触るから。じっとしてて。"
+  ],
+  "intim.s.kh.lick": [
+   "……こういうのは、どう。"
+  ],
+  "intim.s.kh.insert": [
+   "……力を抜いて。ゆっくりする。"
+  ],
+  "intim.s.kh.sandwich": [
+   "……挟んでみた。"
+  ],
+  "intim.s.kh.rub": [
+   "……気持ちいいなら、そう言って。"
+  ],
+  "intim.s.kh.hit": [
+   "……いい音。"
+  ],
+  "intim.s.kh.hold": [
+   "……今は、{fp}が決める。"
+  ],
+  "intim.s.kh.pour": [
+   "……ごめん。止まらなかった。"
+  ],
+  "intim.s.kh.look": [
+   "……見せて。全部。"
+  ],
+  "intim.s.kh.smell": [
+   "……このにおい、好き。"
+  ],
+  "intim.s.kh.take": [
+   "……ん……。……全部、入った。"
   ]
  }
 }

@@ -5610,6 +5610,66 @@
   ],
   "ap.intim_heard.ignore": [
    "（{name}は、それ以上は何も言わなかった）"
+  ],
+  "intim.s.k.touch": [
+   "……ん。手が、温かいな。"
+  ],
+  "intim.s.k.lick": [
+   "……そこは、くすぐったい。"
+  ],
+  "intim.s.k.insert": [
+   "……ゆっくりでいい。急ぐな。"
+  ],
+  "intim.s.k.rub": [
+   "……ん……。それは、いいな。"
+  ],
+  "intim.s.k.hit": [
+   "……っ。……構わない。続けろ。"
+  ],
+  "intim.s.k.hold": [
+   "……動けないな。……たまには、悪くない。"
+  ],
+  "intim.s.k.pour": [
+   "……まったく。あとで拭いてくれ。"
+  ],
+  "intim.s.k.look": [
+   "……そんなに見るな。……照れるだろう。"
+  ],
+  "intim.s.k.smell": [
+   "……嗅ぐな。"
+  ],
+  "intim.s.kh.touch": [
+   "……触るぞ。"
+  ],
+  "intim.s.kh.lick": [
+   "……こうされるのは、どうだ。"
+  ],
+  "intim.s.kh.insert": [
+   "……力を抜け。ゆっくりする。"
+  ],
+  "intim.s.kh.sandwich": [
+   "……挟んでみた。……どうだ。"
+  ],
+  "intim.s.kh.rub": [
+   "……気持ちいいなら、そう言え。"
+  ],
+  "intim.s.kh.hit": [
+   "……いい音だ。"
+  ],
+  "intim.s.kh.hold": [
+   "……今は、{fp}に任せろ。"
+  ],
+  "intim.s.kh.pour": [
+   "……すまない。止められなかった。"
+  ],
+  "intim.s.kh.look": [
+   "……隠すな。見せてくれ。"
+  ],
+  "intim.s.kh.smell": [
+   "……お前のにおいは、落ち着く。"
+  ],
+  "intim.s.kh.take": [
+   "……ん……。……全部、入った。"
   ]
  }
 }
