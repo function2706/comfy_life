@@ -15,7 +15,12 @@ RETIRED = ("intim.you.half", "intim.you.naked")
 def retired(key):
     """既定から外した id か. intim.act.* と intim.fin.in / out: 大人の場面の行為を「〈媒体〉で〈部位〉を〈型〉」に作り直した
     (S123 = A103 段 1. 層は intim.n / intim.m / intim.t / intim.k / intim.gear / intim.fin.<部位>)."""
-    return key in RETIRED or key.startswith("intim.act.") or key in ("intim.fin.in", "intim.fin.out")
+    return key in RETIRED or key.startswith("intim.act.") or key in ("intim.fin.in", "intim.fin.out") or key in RETIRED_POSE
+
+
+# 体勢を「二人それぞれの姿勢の組」に作り直した (S124 = A103 段 2): 名前の無い体勢の層は intim.pose.her / you.<姿勢> へ.
+# 名前の付く組 (正常位など) と場所 (鏡の前・窓際・浴室) の層は同じ id のまま
+RETIRED_POSE = tuple("intim.posture." + x for x in ("sit", "lie", "her_back", "kneel", "you_back", "spoon", "all_fours"))
 
 
 class Prompts:

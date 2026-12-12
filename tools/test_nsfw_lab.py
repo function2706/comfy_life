@@ -20,6 +20,7 @@
 
     python tools/test_nsfw_lab.py
 """
+import datetime as _dt_mod
 import json
 import os
 import shutil
@@ -198,6 +199,14 @@ def main():
         app.intimscene.end()
         L.set_vals(oid, {"params": {"affection": 100, "trust": 100, "mood": 100, "energy": 100, "sleepiness": 0}, "rec": {"want": 100},
                          "mine": {"open": 9.0, "casual": 1.0}, "clear": True})
+        # ふだんの判定は相手の予定 (寝ている時間) も見るので, 流す時刻に頼らないよう, ラボの時計を次の昼 15 時へ進めてから誘う
+        # (12/13: 深夜に流すと「寝ている」で誘えずに落ちていた. 元のコードでも同じ)
+        now_dt = engine.datetime.now()
+        noon = now_dt.replace(hour=15, minute=0, second=0, microsecond=0)
+        if noon <= now_dt:
+            noon += _dt_mod.timedelta(days=1)
+        L.clock.off -= (noon - now_dt).total_seconds()
+        L.set_vals(oid, {"params": {"sleepiness": 0, "energy": 100}})
         r = L.start(oid, "invite")
         check("act" in r, "ふだんの判定で誘う: 本体の行動の結果が返る")
         j = app.lab.view(oid).get("judge")
@@ -248,7 +257,7 @@ def main():
         if not c.get("act"):
             opt = next((o for o in app.intimscene.options(app.chars[oid], app.state(oid), c).get("acts") or [] if not o.get("off")), None)
             c["act"] = ((opt or {}).get("id") or next(iter(app.intimscene.acts()))).split(":")[0]     # 入れる組は id の後ろに :cond / :raw
-        c["posture"] = c.get("posture") or next(iter(app.intimscene.postures()))
+        c["posture"] = c.get("posture") or "sit.sit"
         e = L.regen()
         check(bool(e.get("entry")), "絵の作り直し: 自動生成がオフでも作る")
         sv = L.view(oid)["scene"]
@@ -260,7 +269,7 @@ def main():
         check(L.edits() == [], "直す前: 持ち帰るものは無い (値を直しても・場面を進めても)")
         it = next(x for x in app.prompts.all() if x["id"] == "intim.pov")
         app.prompts.set("intim.pov", it["pos"] + ", lab_pov", it["neg"])
-        ref = {"t": "prompt", "id": "intim.posture." + next(iter(app.intimscene.postures()))}
+        ref = {"t": "prompt", "id": "intim.posture.missionary"}
         cur = app.prompts.item(ref["id"])
         promptedit.save(app, oid, [{"ref": ref, "was": {"pos": cur["pos"], "neg": cur["neg"]}, "pos": cur["pos"] + ", lab_posture", "neg": cur["neg"]}])
         chd = store.all_characters()[cid]

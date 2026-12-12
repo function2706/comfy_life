@@ -1177,149 +1177,233 @@
  },
  {
   "id": "intim.posture.window",
-  "label": "大人の場面の体勢: 窓際で",
-  "where": "大人の場面（NSFW モード）の体勢",
+  "label": "大人の場面の場所: 窓際で",
+  "where": "大人の場面（NSFW モード）の場所（体勢に添える）",
   "pos": "against window, window, curtains, night, city lights, standing, from behind",
-  "neg": ""
- },
- {
-  "id": "intim.posture.sit",
-  "label": "大人の場面の体勢: 並んで座って",
-  "where": "大人の場面（NSFW モード）の体勢",
-  "pos": "sitting, on bed",
-  "neg": ""
- },
- {
-  "id": "intim.posture.lie",
-  "label": "大人の場面の体勢: 横になって",
-  "where": "大人の場面（NSFW モード）の体勢",
-  "pos": "lying, on side, on bed",
-  "neg": ""
- },
- {
-  "id": "intim.posture.her_back",
-  "label": "大人の場面の体勢: 相手が仰向けで",
-  "where": "大人の場面（NSFW モード）の体勢",
-  "pos": "lying on back, on bed, from above",
-  "neg": ""
- },
- {
-  "id": "intim.posture.kneel",
-  "label": "大人の場面の体勢: 相手がひざまずいて",
-  "where": "大人の場面（NSFW モード）の体勢",
-  "pos": "kneeling, from above, looking up",
-  "neg": ""
- },
- {
-  "id": "intim.posture.you_back",
-  "label": "大人の場面の体勢: あなたが仰向けで",
-  "where": "大人の場面（NSFW モード）の体勢",
-  "pos": "from below, straddling, on top",
   "neg": ""
  },
  {
   "id": "intim.posture.sixtynine",
   "label": "大人の場面の体勢: 互い違いに",
-  "where": "大人の場面（NSFW モード）の体勢",
+  "where": "大人の場面（NSFW モード）の体勢（名前の付く組。二人の姿勢の層の代わり）",
   "pos": "69 position, from below",
   "neg": ""
  },
  {
   "id": "intim.posture.missionary",
   "label": "大人の場面の体勢: 正常位",
-  "where": "大人の場面（NSFW モード）の体勢",
+  "where": "大人の場面（NSFW モード）の体勢（名前の付く組。二人の姿勢の層の代わり）",
   "pos": "missionary, lying on back, spread legs, from above",
   "neg": ""
  },
  {
   "id": "intim.posture.mating_press",
   "label": "大人の場面の体勢: 屈曲位",
-  "where": "大人の場面（NSFW モード）の体勢",
+  "where": "大人の場面（NSFW モード）の体勢（名前の付く組。二人の姿勢の層の代わり）",
   "pos": "mating press, legs up, from above",
   "neg": ""
  },
  {
   "id": "intim.posture.cowgirl",
   "label": "大人の場面の体勢: 騎乗位",
-  "where": "大人の場面（NSFW モード）の体勢",
+  "where": "大人の場面（NSFW モード）の体勢（名前の付く組。二人の姿勢の層の代わり）",
   "pos": "cowgirl position, girl on top, straddling, from below",
   "neg": ""
  },
  {
   "id": "intim.posture.reverse_cowgirl",
   "label": "大人の場面の体勢: 背面騎乗位（近い構図で代用）",
-  "where": "大人の場面（NSFW モード）の体勢",
+  "where": "大人の場面（NSFW モード）の体勢（名前の付く組。二人の姿勢の層の代わり）",
   "pos": "reverse cowgirl position, girl on top, from behind, ass",
   "neg": ""
  },
  {
   "id": "intim.posture.doggy",
   "label": "大人の場面の体勢: 後背位",
-  "where": "大人の場面（NSFW モード）の体勢",
+  "where": "大人の場面（NSFW モード）の体勢（名前の付く組。二人の姿勢の層の代わり）",
   "pos": "doggystyle, from behind, all fours, ass, looking back",
   "neg": ""
  },
  {
   "id": "intim.posture.standing_back",
   "label": "大人の場面の体勢: 立ちバック",
-  "where": "大人の場面（NSFW モード）の体勢",
+  "where": "大人の場面（NSFW モード）の体勢（名前の付く組。二人の姿勢の層の代わり）",
   "pos": "standing sex, from behind, bent over, against wall, looking back",
   "neg": ""
  },
  {
   "id": "intim.posture.face_sit",
   "label": "大人の場面の体勢: 対面座位",
-  "where": "大人の場面（NSFW モード）の体勢",
+  "where": "大人の場面（NSFW モード）の体勢（名前の付く組。二人の姿勢の層の代わり）",
   "pos": "upright straddle, sitting, face-to-face, hug",
   "neg": ""
  },
  {
   "id": "intim.posture.back_sit",
   "label": "大人の場面の体勢: 背面座位（近い構図で代用）",
-  "where": "大人の場面（NSFW モード）の体勢",
+  "where": "大人の場面（NSFW モード）の体勢（名前の付く組。二人の姿勢の層の代わり）",
   "pos": "sitting on lap, reverse upright straddle, from behind",
-  "neg": ""
- },
- {
-  "id": "intim.posture.spoon",
-  "label": "大人の場面の体勢: 側位（近い構図で代用）",
-  "where": "大人の場面（NSFW モード）の体勢",
-  "pos": "spooning, lying on side, from behind",
   "neg": ""
  },
  {
   "id": "intim.posture.ekiben",
   "label": "大人の場面の体勢: 駅弁（近い構図で代用）",
-  "where": "大人の場面（NSFW モード）の体勢",
+  "where": "大人の場面（NSFW モード）の体勢（名前の付く組。二人の姿勢の層の代わり）",
   "pos": "suspended congress, carrying, legs around waist, face-to-face",
   "neg": ""
  },
  {
   "id": "intim.posture.back_ekiben",
   "label": "大人の場面の体勢: 背面駅弁（近い構図で代用）",
-  "where": "大人の場面（NSFW モード）の体勢",
+  "where": "大人の場面（NSFW モード）の体勢（名前の付く組。二人の姿勢の層の代わり）",
   "pos": "reverse suspended congress, carrying, from behind",
   "neg": ""
  },
  {
-  "id": "intim.posture.all_fours",
-  "label": "大人の場面の体勢: 相手が四つん這いで",
-  "where": "大人の場面（NSFW モード）の体勢",
-  "pos": "all fours, from behind, ass, looking back",
-  "neg": ""
- },
- {
   "id": "intim.posture.mirror",
-  "label": "大人の場面の体勢: 鏡の前で",
-  "where": "大人の場面（NSFW モード）の体勢",
+  "label": "大人の場面の場所: 鏡の前で",
+  "where": "大人の場面（NSFW モード）の場所（体勢に添える）",
   "pos": "mirror, reflection, from behind, standing, looking at mirror",
   "neg": ""
  },
  {
   "id": "intim.posture.bathroom",
-  "label": "大人の場面の体勢: 浴室で",
-  "where": "大人の場面（NSFW モード）の体勢",
+  "label": "大人の場面の場所: 浴室で",
+  "where": "大人の場面（NSFW モード）の場所（体勢に添える）",
   "pos": "bathroom, tiles, shower head, wet",
+  "neg": ""
+ },
+ {
+  "id": "intim.pose.her.stand",
+  "label": "大人の場面の相手の姿勢: 立って",
+  "where": "大人の場面（NSFW モード）の体勢（名前の付く組でないとき。相手の姿勢）",
+  "pos": "standing",
+  "neg": ""
+ },
+ {
+  "id": "intim.pose.her.sit",
+  "label": "大人の場面の相手の姿勢: 座って",
+  "where": "大人の場面（NSFW モード）の体勢（名前の付く組でないとき。相手の姿勢）",
+  "pos": "sitting, on bed",
+  "neg": ""
+ },
+ {
+  "id": "intim.pose.her.back",
+  "label": "大人の場面の相手の姿勢: 仰向けで",
+  "where": "大人の場面（NSFW モード）の体勢（名前の付く組でないとき。相手の姿勢）",
+  "pos": "lying on back, on bed",
+  "neg": ""
+ },
+ {
+  "id": "intim.pose.her.prone",
+  "label": "大人の場面の相手の姿勢: うつ伏せで",
+  "where": "大人の場面（NSFW モード）の体勢（名前の付く組でないとき。相手の姿勢）",
+  "pos": "lying on stomach, on bed, ass",
+  "neg": ""
+ },
+ {
+  "id": "intim.pose.her.fours",
+  "label": "大人の場面の相手の姿勢: 四つん這いで",
+  "where": "大人の場面（NSFW モード）の体勢（名前の付く組でないとき。相手の姿勢）",
+  "pos": "all fours, ass, looking back",
+  "neg": ""
+ },
+ {
+  "id": "intim.pose.her.kneel",
+  "label": "大人の場面の相手の姿勢: ひざまずいて",
+  "where": "大人の場面（NSFW モード）の体勢（名前の付く組でないとき。相手の姿勢）",
+  "pos": "kneeling, looking up",
+  "neg": ""
+ },
+ {
+  "id": "intim.pose.her.straddle",
+  "label": "大人の場面の相手の姿勢: またがって",
+  "where": "大人の場面（NSFW モード）の体勢（名前の付く組でないとき。相手の姿勢）",
+  "pos": "straddling, girl on top",
+  "neg": ""
+ },
+ {
+  "id": "intim.pose.you.stand",
+  "label": "大人の場面のあなたの姿勢: 立って（目線の向き）",
+  "where": "大人の場面（NSFW モード）の体勢（名前の付く組でないとき。あなたは映さないので目線の向きだけ）",
+  "pos": "",
+  "neg": ""
+ },
+ {
+  "id": "intim.pose.you.sit",
+  "label": "大人の場面のあなたの姿勢: 座って（目線の向き）",
+  "where": "大人の場面（NSFW モード）の体勢（名前の付く組でないとき。あなたは映さないので目線の向きだけ）",
+  "pos": "",
+  "neg": ""
+ },
+ {
+  "id": "intim.pose.you.back",
+  "label": "大人の場面のあなたの姿勢: 仰向けで（目線の向き）",
+  "where": "大人の場面（NSFW モード）の体勢（名前の付く組でないとき。あなたは映さないので目線の向きだけ）",
+  "pos": "from below",
+  "neg": ""
+ },
+ {
+  "id": "intim.pose.you.prone",
+  "label": "大人の場面のあなたの姿勢: うつ伏せで（目線の向き）",
+  "where": "大人の場面（NSFW モード）の体勢（名前の付く組でないとき。あなたは映さないので目線の向きだけ）",
+  "pos": "from below",
+  "neg": ""
+ },
+ {
+  "id": "intim.pose.you.fours",
+  "label": "大人の場面のあなたの姿勢: 四つん這いで（目線の向き）",
+  "where": "大人の場面（NSFW モード）の体勢（名前の付く組でないとき。あなたは映さないので目線の向きだけ）",
+  "pos": "from below",
+  "neg": ""
+ },
+ {
+  "id": "intim.pose.you.kneel",
+  "label": "大人の場面のあなたの姿勢: ひざまずいて（目線の向き）",
+  "where": "大人の場面（NSFW モード）の体勢（名前の付く組でないとき。あなたは映さないので目線の向きだけ）",
+  "pos": "from below",
+  "neg": ""
+ },
+ {
+  "id": "intim.pose.you.straddle",
+  "label": "大人の場面のあなたの姿勢: またがって（目線の向き）",
+  "where": "大人の場面（NSFW モード）の体勢（名前の付く組でないとき。あなたは映さないので目線の向きだけ）",
+  "pos": "from above",
+  "neg": ""
+ },
+ {
+  "id": "intim.pose.away",
+  "label": "大人の場面の体勢: 後ろから",
+  "where": "大人の場面（NSFW モード）の体勢（名前の付く組でないとき）",
+  "pos": "from behind, ass, looking back",
+  "neg": ""
+ },
+ {
+  "id": "intim.posture.standing",
+  "label": "大人の場面の体勢: 立位",
+  "where": "大人の場面（NSFW モード）の体勢（名前の付く組。二人の姿勢の層の代わり）",
+  "pos": "standing sex, face-to-face, hug, against wall",
+  "neg": ""
+ },
+ {
+  "id": "intim.posture.prone_bone",
+  "label": "大人の場面の体勢: 寝バック",
+  "where": "大人の場面（NSFW モード）の体勢（名前の付く組。二人の姿勢の層の代わり）",
+  "pos": "prone bone, lying on stomach, from behind, from above, ass",
+  "neg": ""
+ },
+ {
+  "id": "intim.posture.face_sitting",
+  "label": "大人の場面の体勢: 顔面騎乗",
+  "where": "大人の場面（NSFW モード）の体勢（名前の付く組。二人の姿勢の層の代わり）",
+  "pos": "facesitting, straddling, from below, thighs, pov",
+  "neg": ""
+ },
+ {
+  "id": "intim.posture.niou",
+  "label": "大人の場面の体勢: 仁王立ち",
+  "where": "大人の場面（NSFW モード）の体勢（名前の付く組。二人の姿勢の層の代わり）",
+  "pos": "kneeling, from above, looking up, pov",
   "neg": ""
  },
  {

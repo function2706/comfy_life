@@ -12,7 +12,7 @@ defaults/prompts.json の intim.*・actions の intim_tease・approaches の int
 日常のちょっかい: 出す条件 (映画の最中でも出る)・選ばないと押せない・邪魔の重さ・断られて頼んで折れても場面に入らない /
 相手からのちょっかい: 受けると高まる / 動くのは相手の値と, あなたの体力・清潔だけ / 妊娠に関わる値が無い.
 状態スロット (着ける道具. 塞がった部位は媒体にも対象にもならない・相手も使わない・口枷の合図は手で・外せば戻る・着けている間の高まり・部位が塞がれば行為は止まる・ペニバンは着けたときだけ相手の媒体) / 服の上から (覆われた部位は through の型だけ) / 達する所 (局部が関わる行為を数手続けてから・部位の一覧・中は入っている所だけ・聞く / 聞かずには膣だけ) / 相手の選び方 (両方の向き・壁の内側・NG を選ばない) /
-遡及 (前の形の場面は値を動かさず静かに終える・タグの名前はそのまま) / 開き直し (着けた道具ごと同じ切れ目で続く).
+体勢 (S124: 二人の姿勢の組・呼び名・場所・絵の層・押せない体勢は断られる) / 遡及 (前の形の場面は値を動かさず静かに終える・タグの名前はそのまま) / 開き直し (着けた道具ごと同じ切れ目で続く).
 一時データで. 見込み 1〜2 分.
 
     python tools/test_intim_scene.py
@@ -92,13 +92,14 @@ def main():
         cfg = I.cfg()
 
         # ---- 1. 定義 (行為の文法 S123: 〈媒体〉で〈部位〉を〈型〉. core/intimbody.py)
-        acts, pos = S.acts(), S.postures()
+        acts = S.acts()
         B = S.body
         P, K = B.parts(), B.types()
-        assert len(P) == 21 and len(K) == 11 and len(acts) >= 300 and len(pos) >= 17, (len(P), len(K), len(acts))
+        pos = set(p for a in acts.values() for p in a["postures"])
+        assert len(P) == 21 and len(K) == 11 and len(acts) >= 300 and len(B.poses()) == 7, (len(P), len(K), len(acts))
         for a in acts.values():
             assert all(t in cfg["tags"] for t in a.get("tags") or []), a["id"]      # タグは定義の一覧にあるものだけ (段 3)
-            assert a["postures"] and all(p in pos for p in a["postures"]), a["id"]
+            assert a["postures"] and all(S.pos_of(a, p) for p in a["postures"]), a["id"]       # 体勢は二人の姿勢の組 (S124)
             app.prompts.get("intim.n." + a["named"] if a.get("named") else "intim.k." + a["type"])
             tgt = "her" if a["who"] == "you" else "you"
             assert a["type"] in B.take(tgt, a["target"]), a["id"]                      # 対象が受けられる型
@@ -136,8 +137,18 @@ def main():
         for p in cfg["body"]["fin"]["outer"] + ["vagina", "anus", "mouth", "onahole", "condom"]:
             app.prompts.get("intim.fin." + p)
         assert not any(x["id"].startswith("intim.act.") for x in app.prompts.all()), "古い行為の層が残っている"
-        for p in pos:
-            app.prompts.get("intim.posture." + p)
+        for a in acts.values():                                 # 体勢の絵の層はどれも定義にある (名前の付く組・二人の姿勢・後ろから・場所)
+            for p in a["postures"]:
+                for at in [None] + list(B.places()):
+                    if B.place_ok(at, p):
+                        for k in S.pos_of(a, p, at)["pic"]:
+                            app.prompts.get(k)
+        for n in cfg["body"]["pose_names"]:                     # 名前の付く組は, どれかの行為で出る
+            assert any(B.pose_name(a, p) is n for a in acts.values() for p in a["postures"]), n["id"]
+        for k, _ in B.free():
+            assert S.pos_of(None, k)
+        from core import prompts as prompts_mod
+        assert not any(prompts_mod.retired(x["id"]) for x in app.prompts.all()), "外した体勢の層が残っている"
         for u in ("clothed", "bra", "bare"):
             for lo in ("clothed", "panties", "bare"):
                 if u != "clothed" or lo != "clothed":
@@ -228,6 +239,14 @@ def main():
                     except ValueError:
                         refused_err += 1
                 worn = set((c.get("gear") or {}).get("her", {}).values())
+                for bad in ("missionary", "sit", "@nowhere", c.get("posture"), "@" + str(c.get("at"))):   # 出ていない体勢・場所 (S124)
+                    if bad in [x["id"] for x in o["postures"]]:
+                        continue
+                    try:
+                        app.intim_move("posture", bad, b["id"])
+                        raise AssertionError("出ていない体勢ができた: %s" % bad)
+                    except ValueError:
+                        refused_err += 1
                 for bad in ("on:nothing:0", "off:whip", "on:vibe:5") + tuple("on:%s:0" % g for g in worn):
                     try:
                         app.intim_move("gear", bad, b["id"])
@@ -296,7 +315,7 @@ def main():
         for how in ("stop", "wait", "press") * 20:
             fresh(app, cid, char, st, open=9.5, cap=3)
             c = begin(app, char, st)
-            c["act"], c["posture"] = KISS, "sit"
+            c["act"], c["posture"] = KISS, "sit.sit"
             S._new_beat(c, "stop", time.time(), text="……やめて")
             if how == "stop":
                 r = app.intim_move("answer", "stop", c["beat"]["id"])
@@ -322,7 +341,7 @@ def main():
             fresh(app, cid, char, st, open=9.5, cap=3, dom=1.0)
             I.rec(char, st).update(want=100, arousal=90)
             c = begin(app, char, st)
-            c["act"], c["posture"] = KISS, "sit"
+            c["act"], c["posture"] = KISS, "sit.sit"
             r = app.intim_move("stop", None, c["beat"]["id"])
             if not r.get("ended"):
                 begs += 1
@@ -351,7 +370,7 @@ def main():
         for i in range(40):                           # 聞かずに中で: 止められる (外) か, 止められずに終わって重く響く (log・pushed)
             fresh(app, cid, char, st, open=9.5, cap=3, raw=0.1)
             c = begin(app, char, st)
-            c.update(act=SEX, posture="missionary", act_turns=3, cond="none", deep=True)
+            c.update(act=SEX, posture="back.kneel", act_turns=3, cond="none", deep=True)
             c["her"] = {k: False for k in c["her"]}
             c["you"].update(top=False, bottom=False, under=False)
             n_log = len(I.rec(char, st)["log"])
@@ -368,14 +387,14 @@ def main():
         # 避妊具の中は判定の外 (raw に関わらず)
         fresh(app, cid, char, st, open=9.5, cap=3, raw=0.0)
         c = begin(app, char, st)
-        c.update(act=SEX, posture="missionary", act_turns=3, cond="mine", deep=True)
+        c.update(act=SEX, posture="back.kneel", act_turns=3, cond="mine", deep=True)
         r = app.intim_move("finish", "condom", c["beat"]["id"])
         assert r["ended"]["why"] == "fin"
         # 中に出していいか: 断られたら外 / それでも頼む (折れなければ代償)
         fresh(app, cid, char, st, open=9.5, cap=3, raw=0.0)
         st["params"]["trust"] = 50
         c = begin(app, char, st)
-        c.update(act=SEX, posture="missionary", act_turns=3, cond="none", deep=True)
+        c.update(act=SEX, posture="back.kneel", act_turns=3, cond="none", deep=True)
         r = app.intim_move("finish", "ask", c["beat"]["id"])
         assert not r.get("ended") and S.rec()["beat"]["kind"] == "raw"
         r = app.intim_move("answer", "out", S.rec()["beat"]["id"])
@@ -389,7 +408,7 @@ def main():
         for why in ("other", "phone", "apart", "someone", "idle", "mode", "age", "double"):
             fresh(app, cid, char, st, open=9.5, cap=3)
             c = begin(app, char, st)
-            c["act"], c["posture"] = KISS, "sit"
+            c["act"], c["posture"] = KISS, "sit.sit"
             orig = app.bonds.company
             try:
                 if why == "other":
@@ -443,7 +462,7 @@ def main():
         for how in ("time", "out", "dress", "apart"):
             fresh(app, cid, char, st, open=9.5, cap=3)
             c = begin(app, char, st)
-            c["act"], c["posture"] = KISS, "sit"
+            c["act"], c["posture"] = KISS, "sit.sit"
             top = "dress" if "dress" in c["her"] else "top"
             c["her"][top] = False
             S._set_dress(char, st, c)
@@ -481,13 +500,13 @@ def main():
             c = begin(app, char, st)
             S._pic(char, st, c, time.time())
             assert not made                               # まだ何もしていない
-            c["act"], c["posture"] = KISS, "sit"
+            c["act"], c["posture"] = KISS, "sit.sit"
             S._pic(char, st, c, time.time())
             assert len(made) == 1
             S._pic(char, st, c, time.time())
             assert len(made) == 1                         # 同じ様子なら作らない
             app.jobs[c["job"]] = {"status": "running"}
-            c["posture"] = "lie"
+            c["posture"] = "back.back"
             S._pic(char, st, c, time.time())
             assert len(made) == 1                         # 生成中は前の絵のまま
             app.jobs[c["job"]] = {"status": "done"}
@@ -598,7 +617,7 @@ def main():
                 assert not (a["who"] == "her" and a["media"] in ("eyes", "mouth", "hand")) and not (a["who"] == "you" and a["target"] in ("eyes", "mouth", "hand")), a["id"]
         signs = 0
         for _ in range(200):                             # 口枷の合図は手で (言葉では言えない)
-            c["act"], c["posture"] = "you.hand.breast.touch", "sit"
+            c["act"], c["posture"] = "you.hand.breast.touch", "sit.sit"
             S._new_beat(c, "go", time.time())
             c["turns"] = 0
             st["params"]["energy"] = 90
@@ -694,7 +713,7 @@ def main():
         assert used <= seen_tags
         c = begin(app, char, st)
         S._apply(char, st, c, {"kind": "gear", "gear": "blindfold", "slot": 0}, time.time(), by="you")
-        c["act"], c["posture"] = KISS, "sit"
+        c["act"], c["posture"] = KISS, "sit.sit"
         app.presence.save()
         v1 = app.intim_view()
         app.save_state(cid)

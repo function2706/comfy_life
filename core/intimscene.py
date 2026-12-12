@@ -27,8 +27,12 @@
   部位ごとの状態: 服で覆われている (garments の covers. 服の上からできる型 through だけ) / 着けた道具で塞がっている (c["gear"] = {部位: 道具}.
   媒体にも対象にも使えない). 脱がせる = 覆いを外す. 着けた道具は「道具」の列で着ける / 外す (着けている間, 一手ごとに高まりが少し上がる).
   あなたが達する所は部位の一覧から選ぶ (中 = いま入っている所. 膣は避妊具の中か, 聞く / 聞かずに). 精液はコマンドにしない.
-  言葉・見せる / 見せさせる・してほしいと頼む向き (相手 → あなた の自律の応じる / 断る) は段 3, 体勢の作り直しは段 2.
-  古い形の場面 (段 1 より前に始めて, 途中のまま残ったもの) は静かに終える (値は動かさない).
+  言葉・見せる / 見せさせる・してほしいと頼む向き (相手 → あなた の自律の応じる / 断る) は段 3.
+- S124 (A103 段 2): 体勢 = 二人それぞれの姿勢の組 (c["posture"] = "<相手>.<あなた>[~]". core/intimbody.py) と場所 (c["at"] = 鏡の前・
+  窓際・浴室. 無ければベッド). 始まりは並んで座って. 行為の中身は変えず, 呼び名 (名前の付く組) と絵の層と判定の役だけが変わる.
+  いまの体勢で成り立たない行為を選んだら, いちばん移りやすい成り立つ体勢へ移ることも一緒に頼む (断られることもある).
+  「体勢」の列: 行為の最中はその行為で成り立つ組・場所, 行為の無いときは pose_free (押し倒す など).
+  古い形の場面 (この形より前に始めて, 途中のまま残ったもの) は静かに終える (値は動かさない).
 """
 import random
 import time
@@ -39,7 +43,7 @@ from . import nsfwlab as nsfwlab_mod
 from .intimbody import Body, tag_mark
 
 KEY = "intim"
-VER = 2                                    # 場面の記録の形 (2 = 部位・型・媒体. S123)
+VER = 3                                    # 場面の記録の形 (2 = 部位・型・媒体. S123 / 3 = 二人の姿勢の体勢. S124)
 LOG_MAX = 40
 OUT = "belly"                              # 「外で」終えるときに出す所 (中はだめと言われたとき・止められたとき)
 FIN_LABEL = {"condom": "避妊具の中で", "ask": "中に出していいか聞く", "raw": "聞かずに中で", "onahole": "おもちゃの中で"}
@@ -67,9 +71,10 @@ NOTE = {
     "her_undress_you": "（{name}が、こちらの{part}を脱がせた）",
     "undress": "（{name}の{part}を脱がせた）",
     "self": "（自分の{part}を脱いだ）",
-    "posture": "（{posture}になった）",
-    "her_posture": "（{name}が、{posture}に変えた）",
-    "ask_posture": "（{name}は、{posture}になりたそうだ）",
+    "posture": "（体勢を変えた: {posture}）",
+    "her_posture": "（{name}に合わせて、体勢を変えた: {posture}）",
+    "ask_posture": "（{name}は、体勢を変えたそうだ: {posture}）",
+    "ask_move": "（{posture}になってほしいと頼んだ）",
     "her_toy": "（{name}が、自分の{item}を出してきた）",
     "lube": "（ローションを使った）",
     "costume": "（{name}が、{item}に着替えた）",
@@ -120,8 +125,18 @@ class IntimScene:
     def acts(self):
         return self.body.catalog()
 
-    def postures(self):
-        return {p["id"]: p for p in self.I.cfg().get("postures") or []}
+    def pos_of(self, a, key, at=None):
+        """体勢の中身 (行為 a のとき. 呼び名は行為しだい). core/intimbody.py の posture."""
+        return self.body.posture(a, key, at)
+
+    def move_to(self, c, a):
+        """行為 a を始めるときの体勢と場所: いまの体勢で成り立てばそのまま, 無ければいちばん移りやすい組. 場所は行為が決めるか,
+        いまの場所にいられれば (相手の姿勢しだい) そのまま, 無ければベッド."""
+        ps = a.get("postures") or []
+        cur = c.get("posture")
+        p = cur if cur in ps else (self.body.near(ps, cur or "sit.sit") or [None])[0]
+        at = a.get("at") or (c.get("at") if self.body.place_ok(c.get("at"), p) else None)
+        return p, at
 
     def part_defs(self, who):
         """服 (覆う部品. 相手: 上の服・下の服 / 1 枚の服・靴下・ブラ・ショーツ. あなた: 上・下・下着)."""
@@ -267,7 +282,7 @@ class IntimScene:
 
     def _set_dress(self, char, st, c, until=None):
         d = self.dress_of(char, st, c)
-        if not self.cloth_key(c):
+        if not self.cloth_key(c) and not c.get("costume"):     # 衣装に着替えたら, 脱いでいなくても絵の服は衣装 (12/13 直し)
             st.pop("intim_dress", None)
             return
         d["until"] = until
@@ -302,7 +317,7 @@ class IntimScene:
         coord = app.wardrobe.current_coord(char, st, scene)
         v = self.I.vals(char)
         c = {"v": VER, "cid": char["id"], "name": char.get("name", ""), "t": now, "by": by, "feel": feel, "now": feel, "gave": bool(gave),
-             "act": None, "posture": None, "her": self._her_parts(coord), "you": {"top": True, "bottom": True, "under": True},
+             "act": None, "posture": "sit.sit", "at": None, "her": self._her_parts(coord), "you": {"top": True, "bottom": True, "under": True},
              "gear": {"her": {}, "you": {}},
              "cond": None, "carry": random.random() < v["carry"], "turns": 0, "act_turns": 0, "her_climax": 0, "fin": None,
              "reluctant": 1 if feel == "reluctant" else 0, "deep": False, "raw_in": False, "last_in": now, "log": [],
@@ -394,7 +409,7 @@ class IntimScene:
         """あなたの番で選べるもの (画面のボタン). 押せる = できる (服・着けた道具・持ち物・行為の流れで決まる).
         acts: あなたが媒体の組 [{id, m, t, k}] (画面は 媒体 → 部位 → 型 の順に選ぶ. 言葉は labels). 入れる組は初めてなら
         避妊具を着けるか (id の後ろに :cond / :raw). gear: 着ける / 外す. dress: 衣装を着てもらう. fin: 達する所."""
-        acts, pos = self.acts(), self.postures()
+        acts = self.acts()
         cur = acts.get(c.get("act") or "")
         out = {"acts": [], "labels": {"m": {}, "t": {}, "k": {}}, "postures": [], "undress": [], "self": [], "dress": [], "gear": [],
                "fin": [], "ask": not c.get("asked")}
@@ -443,14 +458,37 @@ class IntimScene:
                 if mk:
                     x["mark"] = mk
                 out["dress"].append(x)
+        out["postures"] = self.posture_opts(c, cur, seen)
         if cur:
-            out["postures"] = [dict({"id": p, "label": pos[p]["label"]}, **({"mark": tag_mark(seen, pos[p].get("tags"))}
-                                                                            if tag_mark(seen, pos[p].get("tags")) else {}))
-                               for p in cur.get("postures") or [] if p in pos and p != c.get("posture")]
             out["fin"] = self.fin_opts(c, cur)
         hd, yd = self.part_defs("her"), self.part_defs("you")
         out["undress"] = [{"id": p, "label": "%sを脱がせる" % hd[p]["label"]} for p in self.her_removable(c)]
         out["self"] = [{"id": p, "label": "自分の%sを脱ぐ" % yd[p]["label"]} for p in self.you_removable(c)]
+        return out
+
+    def posture_opts(self, c, cur, seen=None):
+        """「体勢」の列: 行為の最中はその行為で成り立つ組と場所, 行為の無いときは pose_free (押し倒す など). id は体勢の id か
+        "@<場所>" ("@" だけならベッドに戻る). 場所は, いまの相手の姿勢でいられる所だけ. 浴室でしかできない行為の最中は動かない."""
+        out = []
+        at = c.get("at")
+        fixed = bool(cur and cur.get("at"))
+        keys = [(k, None) for k in cur.get("postures") or []] if cur else self.body.free()
+        for k, cmd in keys:
+            if k == c.get("posture"):
+                continue
+            p = self.pos_of(cur, k, at if self.body.place_ok(at, k) else None)
+            if p:
+                out.append({"id": k, "label": cmd or p["label"]})
+        if not fixed:
+            for pid, pl in self.body.places().items():
+                if pid != at and self.body.place_ok(pid, c.get("posture") or "sit.sit"):
+                    x = {"id": "@" + pid, "label": pl.get("go", pl["label"]), "icon": "📍"}
+                    mk = tag_mark(seen or {}, pl.get("tags"))
+                    if mk:
+                        x["mark"] = mk
+                    out.append(x)
+            if at:
+                out.append({"id": "@", "label": "ベッドに戻る", "icon": "📍"})
         return out
 
     def fin_opts(self, c, cur):
@@ -539,7 +577,7 @@ class IntimScene:
         return {"intim": self.view(now)}
 
     def _your_move(self, char, st, c, kind, arg, now):
-        acts, pos = self.acts(), self.postures()
+        acts = self.acts()
         if kind == "lead":                            # 任せる: 相手の番
             return self._her_turn(char, st, c, now)
         if kind == "self":
@@ -568,10 +606,13 @@ class IntimScene:
                 raise ValueError("避妊具がありません")
             if not self.items_ok(char, st, c, a):
                 raise ValueError("道具がありません")
-            p = c.get("posture") if c.get("posture") in (a.get("postures") or []) else (a.get("postures") or [None])[0]
+            p, at = self.move_to(c, a)               # 成り立たない体勢なら, 移ることも一緒に頼む (断られることもある)
+            pd = self.pos_of(a, p, at) or {}
             cond = (c["cond"] in ("mine", "hers") if c.get("cond") else how == "cond") if a.get("insert") else None
-            req = {"kind": "act", "act": aid, "posture": p, "cond": cond,
-                   "bold": float(a["bold"]) + float(pos.get(p, {}).get("bold", 0)), "j": self._req(a, pos.get(p))}
+            req = {"kind": "act", "act": aid, "posture": p, "at": at, "cond": cond,
+                   "bold": float(a["bold"]) + float(pd.get("bold", 0)), "j": self._req(a, pd)}
+            if p != c.get("posture") or at != c.get("at"):
+                self._log(c, "me", NOTE["ask_move"].replace("{posture}", pd.get("label", "")), now)
         elif kind == "costume":                       # 衣装を着てもらう (服の列. 段 4)
             o = dict(self.costumes(char, c)).get(arg)
             if not o or arg == c.get("costume"):
@@ -590,12 +631,17 @@ class IntimScene:
                 return self._gear_off(char, st, c, g, now)
             gd = self.body.gear()[g]
             req = {"kind": "gear", "gear": g, "slot": int(rest[0]), "bold": float(gd.get("bold", 7)), "j": self.body.gear_req(g)}
-        elif kind == "posture":
+        elif kind == "posture":                       # 体勢を変える (押し倒すも) / 場所を変える ("@<場所>". "@" はベッドへ)
             a = acts.get(c.get("act") or "")
-            if not a or arg not in (a.get("postures") or []) or arg == c.get("posture"):
+            if arg not in [x["id"] for x in self.posture_opts(c, a)]:
                 raise ValueError("いまはできません")
-            req = {"kind": "posture", "posture": arg, "bold": float(a["bold"]) + float(pos[arg].get("bold", 0)),
-                   "j": self._req(a, pos[arg])}
+            if str(arg).startswith("@"):
+                p, at = c.get("posture") or "sit.sit", str(arg)[1:] or None
+            else:
+                p, at = arg, (c.get("at") if self.body.place_ok(c.get("at"), arg) else None)
+            pd = self.pos_of(a, p, at)
+            base = a or {"bold": 0.0, "lead": 0.0, "dom": 0.0, "tags": [], "play": False, "like_only": False}
+            req = {"kind": "posture", "posture": p, "at": at, "bold": float(base["bold"]) + float(pd["bold"]), "j": self._req(base, pd)}
         elif kind == "undress":
             if arg not in self.her_removable(c):
                 raise ValueError("いまは脱がせられません")
@@ -626,7 +672,7 @@ class IntimScene:
                 hard = s.get("hard")
                 c["req"] = dict(req, feel=feel, score=s["score"], need=s["need"], wall=bool(s["wall"] or hard))
                 key = "intim.s.refuse_angry" if feel == "angry" else "intim.s.refuse_ng" if hard in ("ng", "like_only") \
-                    else "intim.s.refuse_play" if hard == "play" else "intim.s.refuse"
+                    else "intim.s.refuse_play" if hard == "play"                     else "intim.s.pose_refuse" if req.get("kind") == "posture" else "intim.s.refuse"
                 text = self._say(char, c, key, now)
                 if hard == "ng":                      # はっきり断られて, NG だと知ることがある
                     for t in s.get("ng") or []:
@@ -643,6 +689,8 @@ class IntimScene:
         self._apply(char, st, c, req, now, by="you")
         if req.get("kind") == "act" and feel != "reluctant" and random.random() < 0.5:     # 型ごとのひと言 (あなたがした)
             text = self._say(char, c, "intim.s.k." + a_req["type"], now)
+        elif req.get("kind") == "posture" and feel != "reluctant" and random.random() < 0.6:     # 体勢を変えてと頼まれて受ける
+            text = self._say(char, c, "intim.s.pose_ok", now)
         else:
             text = self._say(char, c, "intim.s.ok_" + feel, now) if random.random() < 0.4 or feel == "reluctant" else None
         if feel == "eager":                           # 好きなことで乗ってきた: 好きだと知ることがある
@@ -665,7 +713,7 @@ class IntimScene:
 
     def _apply(self, char, st, c, req, now, by):
         """頼んだこと / 相手が決めたこと を場面に写す (行為・体勢・脱ぐ・避妊具)."""
-        acts, pos = self.acts(), self.postures()
+        acts = self.acts()
         k = req["kind"]
         if k == "act":
             a = acts[req["act"]]
@@ -683,7 +731,12 @@ class IntimScene:
                     self._note(char, c, "cond_none", now)
             if a.get("insert"):
                 c["deep"] = True
-            c["act"], c["posture"], c["act_turns"] = req["act"], req.get("posture"), 0
+            moved = req.get("posture") and (req["posture"] != c.get("posture") or req.get("at") != c.get("at"))
+            c["act"], c["act_turns"] = req["act"], 0
+            if req.get("posture"):
+                c["posture"], c["at"] = req["posture"], req.get("at")
+            if moved:
+                self._note(char, c, "posture" if by == "you" else "her_posture", now, posture=self.pos_of(a, c["posture"], c["at"])["label"])
             over = "服の上から、" if self.covered_now(c, a) else ""
             self._log(c, "me" if by == "you" else "note",
                       self._fmt(char, "（%s%s）" % (over, a["do"]) if by == "you" else "（%s）" % a["her_do"]), now)
@@ -700,8 +753,9 @@ class IntimScene:
             if c.get("act") and not self.needs_ok(c, self.acts()[c["act"]]):
                 c["act"], c["act_turns"] = None, 0    # いまの行為の部位が塞がった: 行為は止まる (着けた道具だけが続く)
         elif k == "posture":
-            c["posture"] = req["posture"]
-            self._note(char, c, "posture" if by == "you" else "her_posture", now, posture=pos[req["posture"]]["label"])
+            c["posture"], c["at"] = req["posture"], req.get("at", c.get("at"))
+            self._note(char, c, "posture" if by == "you" else "her_posture", now,
+                       posture=self.pos_of(acts.get(c.get("act") or ""), c["posture"], c["at"])["label"])
         elif k == "undress":
             c["her"][req["part"]] = False
             self._note(char, c, "undress" if by == "you" else "her_undress", now, part=self.part_defs("her")[req["part"]]["label"])
@@ -734,6 +788,7 @@ class IntimScene:
         app = self.app
         o = dict(self.costumes(char, c)).get(key) or {}
         c["costume"] = key
+        c["costume_name"] = o.get("name", key)
         c["her"] = {"dress": True, "bra": True, "panties": True}      # 着替えた: 衣装 1 枚 (と下着)
         c["base"] = {"pos": o.get("pos", ""), "neg": o.get("neg", ""), "coord": None}
         if c.get("hotel"):
@@ -766,7 +821,7 @@ class IntimScene:
         app = self.app
         v, r = self.I.vals(char), self.I.rec(char, st)
         act = self.acts().get(c.get("act") or "")
-        p = self.postures().get(c.get("posture") or "") or {}
+        p = self.pos_of(act, c.get("posture"), c.get("at")) or {}
         gd = self.body.gear()
         worn = list(dict.fromkeys((c.get("gear") or {}).get("her", {}).values()))     # 着けている道具 (状態スロット)
         c["turns"] += 1
@@ -857,7 +912,7 @@ class IntimScene:
     def _her_turn(self, char, st, c, t):
         """相手が選ぶ: 続ける / 行為を変える (自分で脱ぐ・こちらを脱がせることも) / 体勢を変えたいと言う / 自分で脱ぐ."""
         v, r = self.I.vals(char), self.I.rec(char, st)
-        acts, pos = self.acts(), self.postures()
+        acts = self.acts()
         lvl = v["open"] + r["fam"]
         cur = acts.get(c.get("act") or "")
         lead = float(self.sc("her_lead", 0.45)) * (1 + 0.6 * v["lead"])
@@ -884,14 +939,15 @@ class IntimScene:
                 return self._turn(char, st, c, t, said=self._say(char, c, key, t))     # 型ごとのひと言 (相手がした)
         if cur and random.random() < float(self.sc("her_posture_ask", 0.12)) * (2.5 if cur.get("insert") else 1.0):
             ts = self.I.tagset(char)
-            cands = [p for p in cur.get("postures") or [] if p != c.get("posture") and p in pos
-                     and float(cur["bold"]) + float(pos[p].get("bold", 0)) <= lvl
-                     and not any(ts.get(x) == "ng" for x in pos[p].get("tags") or [])]
+            at = c.get("at")
+            pd = {p: self.pos_of(cur, p, at if self.body.place_ok(at, p) else None) for p in cur.get("postures") or [] if p != c.get("posture")}
+            cands = [p for p, d in pd.items() if d and float(cur["bold"]) + float(d["bold"]) <= lvl
+                     and not any(ts.get(x) == "ng" for x in d.get("tags") or [])]
             if cands:
-                p = max(cands, key=lambda x: self.I.role_fit(char, *self.I.role_of(cur, pos[x])) + random.uniform(0, 0.6))
-                self._note(char, c, "ask_posture", t, posture=pos[p]["label"])
+                p = max(cands, key=lambda x: self.I.role_fit(char, *self.I.role_of(cur, pd[x])) + random.uniform(0, 0.6))
+                self._note(char, c, "ask_posture", t, posture=pd[p]["label"])
                 text = self._say(char, c, "intim.s.ask_posture", t)
-                self._new_beat(c, "ask", t, text=text, posture=p)
+                self._new_beat(c, "ask", t, text=text, posture=p, at=at if self.body.place_ok(at, p) else None)
                 return None
         if r["arousal"] > 30 and random.random() < float(self.sc("her_undress", 0.18)):
             hd = self.part_defs("her")
@@ -907,7 +963,7 @@ class IntimScene:
         候補は両方の向き (相手が媒体 = 自分からしてくる / あなたが媒体 = してほしいと導く). 着けた道具で塞がった部位は使わない.
         要る服は, 自分の服なら壁の内側の物だけ自分で脱ぐ, あなたの服は脱がせてくる (undress_for)."""
         v, r = self.I.vals(char), self.I.rec(char, st)
-        acts, pos = self.acts(), self.postures()
+        acts = self.acts()
         cur = acts.get(c.get("act") or "")
         target = (float(cur["bold"]) if cur else 2.0) + r["arousal"] / 40.0
         hd = self.part_defs("her")
@@ -927,13 +983,18 @@ class IntimScene:
             tags = a.get("tags") or []
             if any(ts.get(x) == "ng" for x in tags) or (a.get("like_only") and not all(ts.get(x) == "like" for x in tags)):
                 continue                              # NG のタグ (段 3) は自分からは選ばない
-            ps = [p for p in a.get("postures") or [] if p in pos and float(a["bold"]) + float(pos[p].get("bold", 0)) <= lvl
-                  and not any(ts.get(x) == "ng" for x in pos[p].get("tags") or [])]
+            at0 = a.get("at") or c.get("at")
+            pd = {p: self.pos_of(a, p, at0 if self.body.place_ok(at0, p) else None) for p in a.get("postures") or []}
+            ps = [p for p, d in pd.items() if d and float(a["bold"]) + float(d["bold"]) <= lvl
+                  and not any(ts.get(x) == "ng" for x in d.get("tags") or [])]
             if not ps:
                 continue
-            fits = {p: I.role_fit(char, *I.role_of(a, pos[p])) for p in ps}
-            if a.get("play") and (max(fits.values()) < float(I.P("play_match", 0.35)) or r["arousal"] < 35):
-                continue                              # 強引なプレイは, 好みが合い, 乗っているときだけ
+            fits = {p: I.role_fit(char, *I.role_of(a, pd[p])) for p in ps}
+            if a.get("play"):                         # 強引なプレイは, 好みが合い, 乗っているときだけ (役が合う体勢だけ)
+                ps = [p for p in ps if fits[p] >= float(I.P("play_match", 0.35))]
+                if not ps or r["arousal"] < 35:
+                    continue
+                fits = {p: fits[p] for p in ps}
             fit = max(fits.values())
             w = 2.718 ** (-((float(a["bold"]) - target) ** 2) / 2.0) * 2.718 ** (min(1.0, fit) - 1.0)                 * (2.0 if any(ts.get(x) == "like" for x in tags) else 1.0) * (nk if a.get("named") else 1.0) * random.uniform(0.5, 1.5)
             if cur and float(a["bold"]) < float(cur["bold"]) - 0.25:
@@ -943,8 +1004,9 @@ class IntimScene:
         if not cands:
             return None
         a, ps, fits = random.choices(cands, ws)[0]    # 重みのくじ (候補が多いので, いちばん重い 1 つに決め打ちしない)
-        p = max(ps, key=lambda x: fits[x] + random.uniform(0, 0.6))
-        return {"kind": "act", "act": a["id"], "posture": p, "cond": self._cond_have(c) if a.get("insert") else None}
+        p = c.get("posture") if c.get("posture") in ps else max(ps, key=lambda x: fits[x] + random.uniform(0, 0.6))
+        at0 = a.get("at") or c.get("at")                  # いまの体勢で成り立てば, 体勢はそのまま
+        return {"kind": "act", "act": a["id"], "posture": p, "at": at0 if self.body.place_ok(at0, p) else None, "cond": self._cond_have(c) if a.get("insert") else None}
 
     # ------------------------------------------------------------------ 答える
     def _answer(self, char, st, c, b, arg, now):
@@ -993,7 +1055,7 @@ class IntimScene:
     def _answer_ask(self, char, st, c, ans, t):
         b = c.get("beat") or {}
         if ans == "yes" and b.get("posture"):
-            self._apply(char, st, c, {"kind": "posture", "posture": b["posture"]}, t, by="her")
+            self._apply(char, st, c, {"kind": "posture", "posture": b["posture"], "at": b.get("at")}, t, by="her")
             c["now"] = "eager"
         else:
             self._log(c, "me", "（このままがいい、と伝えた）", t)
@@ -1226,7 +1288,7 @@ class IntimScene:
     def _sig(self, c):
         her = ",".join(sorted(p for p, on in c["her"].items() if not on))
         gear = ",".join(sorted("%s=%s" % kv for kv in ((c.get("gear") or {}).get("her") or {}).items()))
-        return "|".join(str(x) for x in (c.get("act"), c.get("posture"), her, gear, c.get("cond"), c.get("fin"), bool(c.get("climax_now"))))
+        return "|".join(str(x) for x in (c.get("act"), c.get("posture"), c.get("at"), c.get("costume"), her, gear, c.get("cond"), c.get("fin"), bool(c.get("climax_now"))))
 
     def _pic(self, char, st, c, t, force=False):
         """行為・体勢・服・達したところ が変わったら絵の記録を作る. 生成中なら作らず次に回す (前の絵のまま).
@@ -1274,8 +1336,10 @@ class IntimScene:
         for g in worn:
             if has("intim.gear." + g):
                 more.append({"src": "着けた道具: " + self.body.gear()[g]["label"], "key": "intim.gear." + g})
-        if c.get("posture"):
-            more.append({"src": "体勢: " + self.postures()[c["posture"]]["label"], "key": "intim.posture." + c["posture"]})
+        pd = self.pos_of(a, c.get("posture"), c.get("at")) if c.get("posture") else None
+        for k in (pd or {}).get("pic") or []:          # 体勢: 名前の付く組なら intim.posture.<id>, 無ければ二人の姿勢の層. 場所の層も
+            if has(k):
+                more.append({"src": "体勢: " + pd["label"], "key": k})
         more.append({"src": "一人称", "key": "intim.pov"})          # 絵は相手だけ: あなた (男) は映さない. あなたの服も絵には出ない
         if a and a.get("insert") and c.get("cond") in ("mine", "hers") and not c.get("fin"):
             more.append({"src": "避妊具", "key": "intim.condom"})
@@ -1298,11 +1362,12 @@ class IntimScene:
         char, st = app.char(c["cid"]), app.state(c["cid"])
         b = c.get("beat") or {}
         a = self.acts().get(c.get("act") or "")
-        p = self.postures().get(c.get("posture") or "")
+        p = self.pos_of(a, c.get("posture"), c.get("at")) if c.get("posture") else None
         hd, yd = self.part_defs("her"), self.part_defs("you")
         out = {"cid": c["cid"], "name": c.get("name", ""), "t": c["t"], "mins": int((now - c["t"]) // 60), "entry": c.get("entry"),
                "act": a["label"] if a else None, "posture": p["label"] if p else None,
-               "her_wear": [hd[x]["label"] for x, on in c["her"].items() if on and x in hd],
+               "her_wear": [(c.get("costume_name") or hd[x]["label"]) if x == "dress" and c.get("costume") else hd[x]["label"]
+                            for x, on in c["her"].items() if on and x in hd],
                "you_wear": [yd[x]["label"] for x, on in c["you"].items() if on],
                "her_gear": list(dict.fromkeys(self.body.gear()[g]["label"] for g in ((c.get("gear") or {}).get("her") or {}).values())),
                "cond": c.get("cond"), "log": c.get("log", [])[-10:], "known": self.I.known_words(st)}

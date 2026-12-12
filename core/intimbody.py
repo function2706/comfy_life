@@ -6,6 +6,10 @@
 - 体は男女で違う (膣は相手だけ・局部の出せる型 / 受けられる型が違う). あなたが男・相手が女 (いまのキャラは全員そう).
 - ここは場面の状態を見ない (どの組が成り立つか・その組の中身だけ). 服・着けた道具 (状態スロット)・持ち物で使えるかは core/intimscene.py.
 - 一覧 (catalog) は定義から一度だけ作る. 行為の id は "<who>.<媒体>.<部位>.<型>" (媒体は部位の id か道具の id).
+- 体勢 (S124 = A103 段 2) = 二人それぞれの姿勢の組. id は "<相手の姿勢>.<あなたの姿勢>" (後ろに ~ = 後ろから. 向き合っていない).
+  行為ごとに成り立つ組は pose_rules (先に合うもの) か, 部位の領域の表 pose_regions ("媒体の領域>対象の領域" → "媒体の持ち主の姿勢/対象の
+  持ち主の姿勢") で決まる. 行為の中身は変えず, 呼び名 (pose_names. 無ければ「相手が〜、あなたが〜」)・絵の層・判定の役だけを変える.
+  場所 (鏡の前・窓際・浴室. places) は体勢に添えるもの (相手の姿勢しだいで行ける. 浴室でしかできない行為は place_rules).
 """
 import math
 
@@ -44,6 +48,12 @@ class Body:
 
     def named(self):
         return {(n["who"], n["media"], n["target"], n["type"]): n for n in self.cfg.get("named") or []}
+
+    def poses(self):
+        return {p["id"]: p for p in self.cfg.get("poses") or []}
+
+    def places(self):
+        return {p["id"]: p for p in self.cfg.get("places") or []}
 
     def has_part(self, who, pid):
         p = self.parts().get(pid) or {}
@@ -164,7 +174,9 @@ class Body:
         a["items"] = [mid] if tool and tool.get("item", mid) else []
         a["use"] = [mid] if tool and tool.get("use") else []
         a["gear_media"] = md.get("gear") if m["kind"] == "gear" else None
-        a["postures"] = self._postures(who, mid, tid, k, tool)
+        a["postures"] = list(dict.fromkeys(p for p in self._postures(who, mid, tid, k, tool, a["insert"])
+                                           if self.place_ok(self.place_of(who, mid, tid, k), p)))
+        a["at"] = self.place_of(who, mid, tid, k)
         ml, tl, kl = self.m_label(mid), t["label"], kd["label"]
         a["m_label"], a["t_label"], a["k_label"] = ml, tl, kl
         a["icon"] = (tool or {}).get("icon") or kd.get("icon", "")
@@ -178,12 +190,106 @@ class Body:
             a["her_do"] = (nm or {}).get("her_do") or "{name}が、%sでこちらの%s%s%sきた" % (ml, tl, kd.get("pt", "を"), kd.get("te", kl))
         return a
 
-    def _postures(self, who, mid, tid, k, tool):
-        for r in self.cfg.get("post_rules") or []:
-            if _hit(r.get("who"), who) and _hit(r.get("media"), mid) and _hit(r.get("target"), tid) and _hit(r.get("type"), k):
-                return list(r["postures"])
+    @staticmethod
+    def pkey(her, you, away=False):
+        return "%s.%s%s" % (her, you, "~" if away else "")
+
+    @staticmethod
+    def psplit(key):
+        """体勢の id → (相手の姿勢, あなたの姿勢, 後ろからか)."""
+        k = str(key or "")
+        away = k.endswith("~")
+        her, _, you = k.rstrip("~").partition(".")
+        return her, you, away
+
+    def _mt(self, who, s):
+        """「媒体の持ち主の姿勢/対象の持ち主の姿勢」→ 体勢の id (相手.あなた)."""
+        away = s.endswith("~")
+        m, _, t = s.rstrip("~").partition("/")
+        return self.pkey(m, t, away) if who == "her" else self.pkey(t, m, away)
+
+    def _postures(self, who, mid, tid, k, tool, insert=False):
+        for r in self.cfg.get("pose_rules") or []:
+            if _hit(r.get("who"), who) and _hit(r.get("media"), mid) and _hit(r.get("target"), tid) and _hit(r.get("type"), k)                     and (r.get("insert") is None or bool(r["insert"]) == bool(insert)):
+                return [self._mt(who, x) for x in r["poses"]]
         key = "%s>%s" % (self.region(mid), self.parts()[tid].get("region", "upper"))
-        return list(((self.cfg.get("post_regions") or {}).get(who) or {}).get(key) or ["sit", "lie"])
+        return [self._mt(who, x) for x in ((self.cfg.get("pose_regions") or {}).get(key) or ["sit/sit"])]
+
+    def regs(self, a):
+        """行為の, 相手の側の領域とあなたの側の領域."""
+        m, t = self.region(a["media"]), self.parts()[a["target"]].get("region", "upper")
+        return (m, t) if a["who"] == "her" else (t, m)
+
+    def pose_name(self, a, key):
+        """名前の付く組 (無ければ None)."""
+        her, you, away = self.psplit(key)
+        hr, yr = self.regs(a) if a else (None, None)
+        for n in self.cfg.get("pose_names") or []:
+            if n["her"] != her or n["you"] != you or bool(n.get("away")) != away or not a:
+                continue
+            if not (_hit(n.get("who"), a["who"]) and _hit(n.get("media"), a["media"]) and _hit(n.get("target"), a["target"])
+                    and _hit(n.get("type"), a["type"]) and _hit(n.get("her_reg"), hr) and _hit(n.get("you_reg"), yr)):
+                continue
+            if n.get("insert") is not None and bool(n["insert"]) != bool(a.get("insert")):
+                continue
+            return n
+        return None
+
+    def free(self):
+        """行為の無いときに選べる組 [(id, コマンドの呼び名 or None)]."""
+        return [(x["pose"], x.get("cmd")) for x in self.cfg.get("pose_free") or []]
+
+    def pose_label(self, key):
+        her, you, away = self.psplit(key)
+        P = self.poses()
+        if her == you and her in ("sit", "stand", "back"):
+            base = {"sit": "並んで座って", "stand": "二人とも立って", "back": "並んで横になって"}[her]
+        else:
+            base = "相手が%s、あなたが%s" % (P[her]["her_l"], P[you]["you_l"])
+        return base + ("（%s）" % (self.cfg.get("away") or {}).get("label", "後ろから") if away else "")
+
+    def posture(self, a, key, at=None):
+        """体勢の中身 (行為 a のときの. a が None なら行為の無いとき): 呼び名・判定の役・体力・タグ・絵の層."""
+        her, you, away = self.psplit(key)
+        P = self.poses()
+        if her not in P or you not in P:
+            return None
+        n = self.pose_name(a, key)
+        hv, yv = P[her].get("her") or {}, P[you].get("you") or {}
+        out = {"id": key, "named": n["id"] if n else None, "label": n["label"] if n else self.pose_label(key), "tags": [], "pic": []}
+        for x in ("bold", "lead", "dom", "energy"):
+            v = float(hv.get(x, 0)) + float(yv.get(x, 0)) + (float((self.cfg.get("away") or {}).get(x, 0)) if away else 0.0)
+            out[x] = float(n[x]) if n and x in n else v
+        out["pic"] = ["intim.posture." + n["id"]] if n else ["intim.pose.her." + her, "intim.pose.you." + you] + (["intim.pose.away"] if away else [])
+        pl = self.places().get(at or "")
+        if pl:
+            for x in ("bold", "lead", "dom", "energy"):
+                out[x] += float(pl.get(x, 0))
+            out["tags"] = list(pl.get("tags") or [])
+            out["pic"].append("intim.posture." + pl["id"])
+            out["label"] = pl["label"] + "、" + out["label"]
+        out["lead"], out["dom"] = _clip(out["lead"], -1, 1), _clip(out["dom"], -1, 1)
+        return out
+
+    def place_ok(self, at, key):
+        """その場所に, この体勢でいられるか (相手の姿勢)."""
+        pl = self.places().get(at or "")
+        return not at or (bool(pl) and self.psplit(key)[0] in (pl.get("her") or []))
+
+    def place_of(self, who, mid, tid, k):
+        for r in self.cfg.get("place_rules") or []:
+            if _hit(r.get("who"), who) and _hit(r.get("media"), mid) and _hit(r.get("target"), tid) and _hit(r.get("type"), k):
+                return r["at"]
+        return None
+
+    def near(self, keys, cur):
+        """いまの体勢から移りやすい順 (変わる人の数・向き). 同じなら表の順."""
+        h0, y0, w0 = self.psplit(cur)
+
+        def d(k):
+            h, y, w = self.psplit(k)
+            return (h != h0) + (y != y0) + 0.5 * (w != w0)
+        return sorted(keys, key=lambda k: (d(k), keys.index(k)))
 
     # ------------------------------------------------------------------ 着ける道具
     def gear_req(self, gid):

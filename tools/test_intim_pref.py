@@ -82,7 +82,7 @@ def begin(app, char, st, naked=True):
             c["her"][p] = False
         for p in list(c["you"]):
             c["you"][p] = False
-    c["act"], c["posture"], c["act_turns"] = KISS, "lie", 1
+    c["act"], c["posture"], c["act_turns"] = KISS, "back.back", 1
     return c
 
 
@@ -102,7 +102,7 @@ def main():
         app.bonds.set_stage(cid, "visit")
         app.love.lover = lambda x: True
         cfg = I.cfg()
-        acts, pos = S.acts(), S.postures()
+        acts = S.acts()
 
         # ---- 1. 定義
         tags = cfg["tags"]
@@ -117,7 +117,7 @@ def main():
             if a.get("like_only"):
                 assert a.get("tags") and a.get("play"), a["id"]
             assert all(t in tags for t in a.get("tags") or []), a["id"]
-        for p in pos.values():
+        for p in list(S.body.places().values()) + cfg["body"]["pose_names"]:     # 体勢・場所のタグ (S124)
             assert all(t in tags for t in p.get("tags") or []), p["id"]
         assert sum(1 for a in acts.values() if a.get("play")) >= 20 and any(a.get("anal") and a.get("insert") for a in acts.values())
         ap = next(a for a in app.actions if a["id"] == "intim_pref")
@@ -168,7 +168,7 @@ def main():
         print("役: OK (好みの点ぴったりがいちばん・強い好みでも足しは同じ)")
 
         # ---- 4. NG は壁と同じ / 好きな人だけの行為
-        req_anal = I.req_of(acts[ANAL_FINGER], pos["all_fours"])
+        req_anal = I.req_of(acts[ANAL_FINGER], S.pos_of(acts[ANAL_FINGER], "fours.kneel"))
         fresh(app, cid, char, st, tags={"anal": "ng", "pain": "none"})
         bad = sum(1 for _ in range(300) if I.feel(char, st, ctx, 0, record=False, bold=9.3, extra=200, req=req_anal)["feel"] not in ("refuse", "angry"))
         assert bad == 0, bad
@@ -182,7 +182,7 @@ def main():
             out = S.move("answer", "press", beat=c["beat"]["id"])
             gave += "ended" not in out
         assert gave == 0, gave
-        req_slap = I.req_of(acts[SLAP], pos["her_back"])
+        req_slap = I.req_of(acts[SLAP], S.pos_of(acts[SLAP], "back.kneel"))
         fresh(app, cid, char, st, tags={"pain": "none"}, lead=-0.5, dom=-0.8, width=0.6)
         assert all(I.feel(char, st, ctx, 0, record=False, bold=9.8, extra=200, req=req_slap)["feel"] in ("refuse", "angry") for _ in range(100))
         fresh(app, cid, char, st, tags={"pain": "like"}, lead=-0.5, dom=-0.8, width=0.6)
@@ -190,7 +190,7 @@ def main():
         print("NG: OK (300 回とも断る・頼んで折れたのは 0/25・頬を叩くは痛みが好きな人だけ)")
 
         # ---- 5. 強引なプレイ
-        req_push = I.req_of(acts[PIN], pos["her_back"])
+        req_push = I.req_of(acts[PIN], S.pos_of(acts[PIN], "back.kneel"))
         fresh(app, cid, char, st, lead=0.9, dom=0.9, width=0.3)          # 好みが合わない (自分が主導したい人)
         assert all(I.feel(char, st, ctx, 0, record=False, bold=7.3, extra=300, req=req_push)["feel"] in ("refuse", "angry") for _ in range(200))
         fresh(app, cid, char, st, lead=-0.8, dom=-0.9, width=0.6)        # 好みが合う
@@ -219,7 +219,7 @@ def main():
             gave += "ended" not in out
             fresh(app, cid, char, st, lead=-0.8, dom=-0.9, width=0.6)
             c = begin(app, char, st)
-            c["act"], c["posture"] = PIN, "her_back"
+            c["act"], c["posture"] = PIN, "back.kneel"
             S._new_beat(c, "stop", time.time(), text="……")
             out = S.move("answer", "press", beat=c["beat"]["id"])
             gave_stop += "ended" not in out
@@ -319,16 +319,18 @@ def main():
             a = acts[pk["act"]]
             picks[pk["act"]] += 1
             assert not a.get("like_only") and "anal" not in (a.get("tags") or []) and "show" not in (a.get("tags") or []), pk
-            assert "show" not in (pos[pk["posture"]].get("tags") or []), pk
+            pd = S.pos_of(a, pk["posture"], pk.get("at"))
+            assert pk["posture"] in a["postures"] and S.body.place_ok(pk.get("at"), pk["posture"]), pk
+            assert "show" not in (pd.get("tags") or []), pk
             if a.get("play"):
-                assert rr["arousal"] >= 35 and I.role_fit(char, *I.role_of(a, pos[pk["posture"]])) >= float(I.P("play_match", 0.35)), pk
+                assert rr["arousal"] >= 35 and I.role_fit(char, *I.role_of(a, pd)) >= float(I.P("play_match", 0.35)), pk
         app.presence.rec().pop("intim", None)
         print("相手の選び方: OK (%d 種. NG・好きでない「好きな人だけ」は選ばない・強引なプレイは合うときだけ)" % len(picks))
 
         # ---- 10. 後ろで中に出しても妊娠の記録に残らない
         fresh(app, cid, char, st)
         c = begin(app, char, st)
-        c["act"], c["posture"], c["cond"] = ANAL_SEX, "doggy", "none"
+        c["act"], c["posture"], c["cond"] = ANAL_SEX, "fours.kneel", "none"
         n0 = len(I.rec(char, st).get("log") or [])
         S._fin_in(char, st, c, time.time(), asked=True)
         assert len(I.rec(char, st).get("log") or []) == n0

@@ -233,7 +233,7 @@
   "checkout_h": 10
  },
  "body": {
-  "_about": "行為の文法 (S123 = A103 段 1): 行為 = 〈媒体〉で〈部位〉を〈型〉する. 主導は媒体の持ち主 (who: you = あなたが媒体を持つ / her = 相手が). parts: 部位 21 (媒体にも対象にもなる). take / take_her / take_you = 受けられる型 (対象の性で違えば _her / _you), do / do_her / do_you = 媒体として出せる型. bold = 対象のときの大胆さ, bold_m = 媒体のときの足し, extra = 型ごとの足し, gain / gain_m = 相手の高まり (対象のとき / 相手が媒体のとき), zone = 感じやすい所 (pref.zones), only = 型ごとに使える媒体を絞る, inner = 体の内側 (服で覆われていれば, 服の上からできる型でも使えない), lube = ローションが要る型 (lube_free の媒体は要らない), risk = 合図の出やすさの足し, dom_t = 型ごとに媒体の側の支配の足し. types: 型 11 (through = 服の上からでもできる. play = 強引なプレイ). tools: 手で持つ道具 (item = 持ち物の品. 無ければ要らない. only = 使える部位). gear: 着ける道具 = 状態スロット (slots の部位を塞ぐ. bare = 服を脱いでから. gain = 着けている間の一手ごとの高まり. media = 着けた人の新しい媒体). garments: 服 (covers = 覆う部位. 覆われた部位は through の型だけ). named: 名前の付く組 (呼び名・地の文・絵の層 intim.n.<id>). tag_rules / like_only: 好み・NG のタグ (part = 媒体か対象のどちらか). post_rules / post_regions: 行為ごとに成り立つ体勢 (段 1 の仮. 段 2 で作り直す). fin: 達する所.",
+  "_about": "行為の文法 (S123 = A103 段 1): 行為 = 〈媒体〉で〈部位〉を〈型〉する. 主導は媒体の持ち主 (who: you = あなたが媒体を持つ / her = 相手が). parts: 部位 21 (媒体にも対象にもなる). take / take_her / take_you = 受けられる型 (対象の性で違えば _her / _you), do / do_her / do_you = 媒体として出せる型. bold = 対象のときの大胆さ, bold_m = 媒体のときの足し, extra = 型ごとの足し, gain / gain_m = 相手の高まり (対象のとき / 相手が媒体のとき), zone = 感じやすい所 (pref.zones), only = 型ごとに使える媒体を絞る, inner = 体の内側 (服で覆われていれば, 服の上からできる型でも使えない), lube = ローションが要る型 (lube_free の媒体は要らない), risk = 合図の出やすさの足し, dom_t = 型ごとに媒体の側の支配の足し. types: 型 11 (through = 服の上からでもできる. play = 強引なプレイ). tools: 手で持つ道具 (item = 持ち物の品. 無ければ要らない. only = 使える部位). gear: 着ける道具 = 状態スロット (slots の部位を塞ぐ. bare = 服を脱いでから. gain = 着けている間の一手ごとの高まり. media = 着けた人の新しい媒体). garments: 服 (covers = 覆う部位. 覆われた部位は through の型だけ). named: 名前の付く組 (呼び名・地の文・絵の層 intim.n.<id>). tag_rules / like_only: 好み・NG のタグ (part = 媒体か対象のどちらか). poses 以下: 体勢 (S124 = A103 段 2). 体勢 = 二人それぞれの姿勢の組 (id は \"<相手の姿勢>.<あなたの姿勢>\", 後ろに ~ が付けば後ろから = 向き合っていない). 行為の中身は変えず, 呼び名・絵・判定の役 (bold / lead / dom / energy / tags) だけを変える. 詳しくは poses_about. fin: 達する所.",
   "parts": [
    {
     "id": "hair",
@@ -1882,283 +1882,6 @@
     "target": "cheek"
    }
   ],
-  "post_rules": [
-   {
-    "media": "urethra",
-    "postures": [
-     "bathroom"
-    ]
-   },
-   {
-    "media": "enema",
-    "postures": [
-     "bathroom"
-    ]
-   },
-   {
-    "who": "you",
-    "media": "genital",
-    "target": "vagina",
-    "type": "insert",
-    "postures": [
-     "missionary",
-     "mating_press",
-     "cowgirl",
-     "reverse_cowgirl",
-     "doggy",
-     "standing_back",
-     "face_sit",
-     "back_sit",
-     "spoon",
-     "ekiben",
-     "back_ekiben",
-     "mirror",
-     "window"
-    ]
-   },
-   {
-    "who": "you",
-    "media": "genital",
-    "target": "anus",
-    "type": "insert",
-    "postures": [
-     "doggy",
-     "missionary",
-     "standing_back",
-     "spoon",
-     "cowgirl",
-     "mirror",
-     "window"
-    ]
-   },
-   {
-    "who": "her",
-    "media": "vagina",
-    "postures": [
-     "cowgirl",
-     "reverse_cowgirl",
-     "face_sit",
-     "back_sit"
-    ]
-   },
-   {
-    "who": "her",
-    "media": "anus",
-    "postures": [
-     "cowgirl",
-     "reverse_cowgirl",
-     "back_sit"
-    ]
-   },
-   {
-    "who": "her",
-    "media": "strapon",
-    "postures": [
-     "you_back",
-     "doggy"
-    ]
-   },
-   {
-    "target": "anus",
-    "postures": [
-     "all_fours",
-     "her_back"
-    ],
-    "who": "you"
-   },
-   {
-    "who": "you",
-    "media": "mouth",
-    "target": [
-     "mouth",
-     "neck",
-     "cheek",
-     "ears"
-    ],
-    "postures": [
-     "sit",
-     "lie"
-    ]
-   },
-   {
-    "who": "her",
-    "media": "mouth",
-    "target": [
-     "mouth",
-     "neck",
-     "cheek",
-     "ears"
-    ],
-    "postures": [
-     "sit",
-     "lie"
-    ]
-   },
-   {
-    "who": "you",
-    "media": "eyes",
-    "postures": [
-     "sit",
-     "lie",
-     "her_back"
-    ]
-   },
-   {
-    "who": "her",
-    "media": "eyes",
-    "postures": [
-     "sit",
-     "lie"
-    ]
-   }
-  ],
-  "post_regions": {
-   "you": {
-    "head>head": [
-     "sit",
-     "lie"
-    ],
-    "head>upper": [
-     "sit",
-     "lie",
-     "her_back"
-    ],
-    "head>lower": [
-     "her_back",
-     "sit"
-    ],
-    "head>feet": [
-     "sit",
-     "her_back"
-    ],
-    "upper>head": [
-     "sit",
-     "lie",
-     "her_back",
-     "kneel"
-    ],
-    "upper>upper": [
-     "sit",
-     "lie",
-     "her_back",
-     "window"
-    ],
-    "upper>lower": [
-     "sit",
-     "lie",
-     "her_back",
-     "all_fours",
-     "window"
-    ],
-    "upper>feet": [
-     "sit",
-     "her_back"
-    ],
-    "lower>head": [
-     "kneel",
-     "you_back"
-    ],
-    "lower>upper": [
-     "kneel",
-     "you_back",
-     "her_back"
-    ],
-    "lower>lower": [
-     "her_back",
-     "lie",
-     "all_fours"
-    ],
-    "lower>feet": [
-     "sit",
-     "her_back"
-    ],
-    "feet>head": [
-     "sit",
-     "kneel"
-    ],
-    "feet>upper": [
-     "sit",
-     "her_back"
-    ],
-    "feet>lower": [
-     "sit",
-     "her_back"
-    ],
-    "feet>feet": [
-     "sit",
-     "lie"
-    ]
-   },
-   "her": {
-    "head>head": [
-     "sit",
-     "lie"
-    ],
-    "head>upper": [
-     "sit",
-     "lie",
-     "you_back"
-    ],
-    "head>lower": [
-     "kneel",
-     "you_back"
-    ],
-    "head>feet": [
-     "kneel",
-     "you_back"
-    ],
-    "upper>head": [
-     "sit",
-     "lie"
-    ],
-    "upper>upper": [
-     "sit",
-     "lie",
-     "you_back"
-    ],
-    "upper>lower": [
-     "sit",
-     "lie",
-     "kneel",
-     "you_back"
-    ],
-    "upper>feet": [
-     "sit",
-     "you_back"
-    ],
-    "lower>head": [
-     "you_back"
-    ],
-    "lower>upper": [
-     "you_back",
-     "lie"
-    ],
-    "lower>lower": [
-     "you_back",
-     "lie",
-     "sixtynine"
-    ],
-    "lower>feet": [
-     "you_back"
-    ],
-    "feet>head": [
-     "you_back",
-     "sit"
-    ],
-    "feet>upper": [
-     "you_back",
-     "sit"
-    ],
-    "feet>lower": [
-     "sit",
-     "you_back"
-    ],
-    "feet>feet": [
-     "sit",
-     "lie"
-    ]
-   }
-  },
   "fin": {
    "_about": "あなたが達する所 (段 1). 局部が関わる行為を fin_turns 手より続けたら選べる. inner: いま局部が入っている所 (膣は避妊具の中か, 聞く / 聞かずに). outer: 外の部位の一覧.",
    "outer": [
@@ -2186,205 +1909,621 @@
    "tags": [
     "cosplay"
    ]
-  }
+  },
+  "poses_about": "体勢 (S124). poses: 姿勢 7 つ. her / you = その人がその姿勢のときの値 (キャラ側の役. + = キャラが動く / 力を持つ). her_l / you_l = 呼び名の部品. pose_regions: 部位の 4 領域 (頭・上半身・下半身・足先) の「媒体の領域>対象の領域」16 通りごとに成り立つ組. 書き方は \"<媒体の持ち主の姿勢>/<対象の持ち主の姿勢>\" (~ で後ろから). pose_rules: 領域の表より先に見る組 (who / media / target / type / insert で合うもの. 先に合ったもの). pose_free: 行為の無いときに選べる組 (cmd = コマンドの呼び名. 押し倒すはここ). pose_names: 名前の付く組 (her / you / away と, 合う行為 who / media / target / type / insert / her_reg / you_reg). 呼び名と絵の層 intim.posture.<id>. bold / lead / dom / energy を書けば, 姿勢の和の代わりに使う. away: 後ろからのときの足し. places: 場所 (鏡の前・窓際・浴室. her = 相手がこの姿勢のときだけ. 絵の層 intim.posture.<id>. tags は好み・NG). place_rules: その場所でしかできない行為.",
+  "poses": [
+   {
+    "id": "stand",
+    "label": "立つ",
+    "her_l": "立って",
+    "you_l": "立って",
+    "her": {
+     "bold": 0.3,
+     "lead": 0,
+     "dom": 0,
+     "energy": 0.1
+    },
+    "you": {
+     "bold": 0,
+     "lead": 0,
+     "dom": 0,
+     "energy": 0.1
+    }
+   },
+   {
+    "id": "sit",
+    "label": "座る",
+    "her_l": "座って",
+    "you_l": "座って",
+    "her": {
+     "bold": 0,
+     "lead": 0,
+     "dom": 0,
+     "energy": 0
+    },
+    "you": {
+     "bold": 0,
+     "lead": 0,
+     "dom": 0,
+     "energy": 0
+    }
+   },
+   {
+    "id": "back",
+    "label": "仰向け",
+    "her_l": "仰向けで",
+    "you_l": "仰向けで",
+    "her": {
+     "bold": 0.3,
+     "lead": -0.3,
+     "dom": -0.1,
+     "energy": 0
+    },
+    "you": {
+     "bold": 0.3,
+     "lead": 0.4,
+     "dom": 0.1,
+     "energy": 0
+    }
+   },
+   {
+    "id": "prone",
+    "label": "うつ伏せ",
+    "her_l": "うつ伏せで",
+    "you_l": "うつ伏せで",
+    "her": {
+     "bold": 0.8,
+     "lead": -0.4,
+     "dom": -0.2,
+     "energy": 0
+    },
+    "you": {
+     "bold": 0.5,
+     "lead": 0.2,
+     "dom": 0.2,
+     "energy": 0
+    }
+   },
+   {
+    "id": "fours",
+    "label": "四つん這い",
+    "her_l": "四つん這いで",
+    "you_l": "四つん這いで",
+    "her": {
+     "bold": 0.8,
+     "lead": -0.3,
+     "dom": -0.3,
+     "energy": 0
+    },
+    "you": {
+     "bold": 1.2,
+     "lead": 0.3,
+     "dom": 0.5,
+     "energy": 0
+    }
+   },
+   {
+    "id": "kneel",
+    "label": "ひざまずく",
+    "her_l": "ひざまずいて",
+    "you_l": "ひざまずいて",
+    "her": {
+     "bold": 0.5,
+     "lead": 0.1,
+     "dom": -0.3,
+     "energy": 0
+    },
+    "you": {
+     "bold": 0.3,
+     "lead": 0,
+     "dom": 0.2,
+     "energy": 0
+    }
+   },
+   {
+    "id": "straddle",
+    "label": "またがる",
+    "her_l": "またがって",
+    "you_l": "またがって",
+    "her": {
+     "bold": 1.0,
+     "lead": 0.6,
+     "dom": 0.3,
+     "energy": 0.2
+    },
+    "you": {
+     "bold": 0.5,
+     "lead": -0.3,
+     "dom": -0.3,
+     "energy": 0.1
+    }
+   }
+  ],
+  "away": {
+   "label": "後ろから",
+   "bold": 0.4
+  },
+  "pose_regions": {
+   "head>head": [
+    "sit/sit",
+    "stand/stand",
+    "prone/back",
+    "back/prone",
+    "straddle/back",
+    "back/straddle",
+    "straddle/sit",
+    "sit/straddle",
+    "back/back"
+   ],
+   "head>upper": [
+    "sit/sit",
+    "stand/stand",
+    "prone/back",
+    "straddle/back",
+    "back/straddle",
+    "sit/straddle",
+    "kneel/stand",
+    "kneel/sit",
+    "sit/prone",
+    "sit/sit~"
+   ],
+   "head>lower": [
+    "kneel/stand",
+    "kneel/sit",
+    "prone/back",
+    "back/straddle",
+    "back/straddle~",
+    "kneel/fours",
+    "kneel/stand~"
+   ],
+   "head>feet": [
+    "kneel/stand",
+    "kneel/sit",
+    "sit/back",
+    "fours/sit",
+    "sit/sit"
+   ],
+   "upper>head": [
+    "sit/sit",
+    "stand/stand",
+    "stand/kneel",
+    "sit/kneel",
+    "prone/back",
+    "straddle/back",
+    "back/straddle",
+    "sit/straddle",
+    "back/back"
+   ],
+   "upper>upper": [
+    "sit/sit",
+    "stand/stand",
+    "prone/back",
+    "straddle/back",
+    "back/straddle",
+    "sit/straddle",
+    "sit/sit~",
+    "stand/stand~",
+    "back/back"
+   ],
+   "upper>lower": [
+    "sit/sit",
+    "sit/sit~",
+    "stand/stand~",
+    "sit/back",
+    "kneel/back",
+    "kneel/fours",
+    "sit/prone",
+    "stand/fours",
+    "back/straddle",
+    "back/back"
+   ],
+   "upper>feet": [
+    "sit/sit",
+    "sit/back",
+    "kneel/stand",
+    "kneel/sit"
+   ],
+   "lower>head": [
+    "stand/kneel",
+    "sit/kneel",
+    "back/kneel",
+    "straddle/back",
+    "stand/sit"
+   ],
+   "lower>upper": [
+    "straddle/back",
+    "stand/kneel",
+    "sit/kneel",
+    "back/kneel",
+    "kneel/prone",
+    "kneel/fours"
+   ],
+   "lower>lower": [
+    "kneel/back",
+    "straddle/back",
+    "kneel/fours",
+    "stand/stand~",
+    "stand/stand",
+    "straddle/prone",
+    "back/straddle",
+    "back/straddle~",
+    "sit/straddle",
+    "sit/straddle~",
+    "stand/straddle",
+    "stand/straddle~",
+    "stand/back",
+    "stand/fours"
+   ],
+   "lower>feet": [
+    "sit/sit",
+    "kneel/back",
+    "stand/sit"
+   ],
+   "feet>head": [
+    "stand/back",
+    "sit/kneel",
+    "stand/kneel",
+    "sit/back"
+   ],
+   "feet>upper": [
+    "stand/back",
+    "sit/kneel",
+    "sit/sit"
+   ],
+   "feet>lower": [
+    "sit/sit",
+    "sit/back",
+    "stand/back",
+    "sit/kneel"
+   ],
+   "feet>feet": [
+    "sit/sit",
+    "stand/stand"
+   ]
+  },
+  "pose_rules": [
+   {
+    "who": "her",
+    "insert": true,
+    "poses": [
+     "straddle/back",
+     "straddle/back~",
+     "straddle/sit",
+     "straddle/sit~",
+     "straddle/stand",
+     "straddle/stand~"
+    ]
+   },
+   {
+    "who": "her",
+    "media": [
+     "genital",
+     "butt"
+    ],
+    "target": "genital",
+    "poses": [
+     "straddle/back",
+     "straddle/back~",
+     "straddle/sit",
+     "sit/sit~"
+    ]
+   },
+   {
+    "who": "her",
+    "media": "strapon",
+    "poses": [
+     "kneel/fours",
+     "kneel/back",
+     "stand/stand~",
+     "kneel/prone"
+    ]
+   },
+   {
+    "who": "you",
+    "media": "genital",
+    "target": "anus",
+    "type": "insert",
+    "poses": [
+     "kneel/fours",
+     "kneel/back",
+     "stand/stand~",
+     "straddle/prone",
+     "back/straddle",
+     "sit/straddle~"
+    ]
+   },
+   {
+    "who": "you",
+    "target": "anus",
+    "poses": [
+     "kneel/fours",
+     "sit/prone",
+     "kneel/back",
+     "prone/prone"
+    ]
+   },
+   {
+    "who": "her",
+    "target": "anus",
+    "poses": [
+     "kneel/fours",
+     "sit/prone",
+     "kneel/back"
+    ]
+   }
+  ],
+  "pose_free": [
+   {
+    "pose": "sit.sit"
+   },
+   {
+    "pose": "stand.stand"
+   },
+   {
+    "pose": "back.back"
+   },
+   {
+    "pose": "back.straddle",
+    "cmd": "押し倒す"
+   },
+   {
+    "pose": "straddle.back",
+    "cmd": "上に乗ってもらう"
+   },
+   {
+    "pose": "straddle.sit",
+    "cmd": "膝に乗ってもらう"
+   }
+  ],
+  "pose_names": [
+   {
+    "id": "missionary",
+    "label": "正常位",
+    "her": "back",
+    "you": "kneel",
+    "insert": true,
+    "bold": 0,
+    "lead": -0.3,
+    "dom": 0,
+    "energy": 0
+   },
+   {
+    "id": "mating_press",
+    "label": "屈曲位",
+    "her": "back",
+    "you": "straddle",
+    "insert": true,
+    "bold": 1.0,
+    "lead": -0.5,
+    "dom": -0.3,
+    "energy": 0.2
+   },
+   {
+    "id": "doggy",
+    "label": "後背位",
+    "her": "fours",
+    "you": "kneel",
+    "insert": true,
+    "bold": 1.0,
+    "lead": -0.5,
+    "dom": -0.3,
+    "energy": 0.1
+   },
+   {
+    "id": "standing_back",
+    "label": "立ちバック",
+    "her": "stand",
+    "you": "stand",
+    "away": true,
+    "insert": true,
+    "bold": 1.5,
+    "lead": -0.5,
+    "dom": -0.3,
+    "energy": 0.3
+   },
+   {
+    "id": "standing",
+    "label": "立位",
+    "her": "stand",
+    "you": "stand",
+    "insert": true,
+    "bold": 1.5,
+    "lead": -0.2,
+    "dom": -0.1,
+    "energy": 0.3
+   },
+   {
+    "id": "prone_bone",
+    "label": "寝バック",
+    "her": "prone",
+    "you": "straddle",
+    "insert": true,
+    "bold": 1.2,
+    "lead": -0.5,
+    "dom": -0.4,
+    "energy": 0.1
+   },
+   {
+    "id": "cowgirl",
+    "label": "騎乗位",
+    "her": "straddle",
+    "you": "back",
+    "insert": true,
+    "bold": 1.0,
+    "lead": 0.8,
+    "dom": 0.3,
+    "energy": 0.2
+   },
+   {
+    "id": "reverse_cowgirl",
+    "label": "背面騎乗位",
+    "her": "straddle",
+    "you": "back",
+    "away": true,
+    "insert": true,
+    "bold": 1.5,
+    "lead": 0.8,
+    "dom": 0.1,
+    "energy": 0.2
+   },
+   {
+    "id": "face_sit",
+    "label": "対面座位",
+    "her": "straddle",
+    "you": "sit",
+    "insert": true,
+    "bold": 0.5,
+    "lead": 0,
+    "dom": 0,
+    "energy": 0.1
+   },
+   {
+    "id": "back_sit",
+    "label": "背面座位",
+    "her": "straddle",
+    "you": "sit",
+    "away": true,
+    "insert": true,
+    "bold": 1.5,
+    "lead": -0.3,
+    "dom": -0.1,
+    "energy": 0.1
+   },
+   {
+    "id": "ekiben",
+    "label": "駅弁",
+    "her": "straddle",
+    "you": "stand",
+    "insert": true,
+    "bold": 2.0,
+    "lead": -0.4,
+    "dom": -0.3,
+    "energy": 0.6
+   },
+   {
+    "id": "back_ekiben",
+    "label": "背面駅弁",
+    "her": "straddle",
+    "you": "stand",
+    "away": true,
+    "insert": true,
+    "bold": 2.5,
+    "lead": -0.4,
+    "dom": -0.4,
+    "energy": 0.6
+   },
+   {
+    "id": "face_sitting",
+    "label": "顔面騎乗",
+    "her": "straddle",
+    "you": "back",
+    "her_reg": "lower",
+    "you_reg": "head",
+    "bold": 1.5,
+    "lead": 0.7,
+    "dom": 0.5,
+    "energy": 0.1
+   },
+   {
+    "id": "sixtynine",
+    "label": "シックスナイン",
+    "her": "straddle",
+    "you": "back",
+    "away": true,
+    "bold": 1.0,
+    "lead": 0.2,
+    "dom": 0,
+    "energy": 0.1,
+    "her_reg": "lower",
+    "you_reg": "head"
+   },
+   {
+    "id": "sixtynine",
+    "label": "シックスナイン",
+    "her": "back",
+    "you": "straddle",
+    "away": true,
+    "bold": 1.0,
+    "lead": 0.2,
+    "dom": 0,
+    "energy": 0.1,
+    "her_reg": "head",
+    "you_reg": "lower"
+   },
+   {
+    "id": "niou",
+    "label": "仁王立ち",
+    "her": "kneel",
+    "you": "stand",
+    "her_reg": "head",
+    "you_reg": "lower",
+    "bold": 0.8,
+    "lead": 0,
+    "dom": -0.4,
+    "energy": 0
+   }
+  ],
+  "places": [
+   {
+    "id": "mirror",
+    "label": "鏡の前で",
+    "go": "鏡の前へ",
+    "her": [
+     "stand",
+     "sit",
+     "kneel",
+     "fours"
+    ],
+    "bold": 1.5,
+    "lead": -0.3,
+    "dom": -0.2,
+    "energy": 0.1,
+    "tags": [
+     "show"
+    ]
+   },
+   {
+    "id": "window",
+    "label": "窓際で",
+    "go": "窓際へ",
+    "her": [
+     "stand"
+    ],
+    "bold": 2.0,
+    "lead": -0.2,
+    "dom": -0.2,
+    "energy": 0.2,
+    "tags": [
+     "exhibit"
+    ]
+   },
+   {
+    "id": "bathroom",
+    "label": "浴室で",
+    "go": "浴室へ",
+    "her": [
+     "stand",
+     "sit",
+     "kneel",
+     "fours",
+     "back"
+    ],
+    "bold": 0.5,
+    "lead": 0,
+    "dom": 0,
+    "energy": 0
+   }
+  ],
+  "place_rules": [
+   {
+    "media": [
+     "urethra",
+     "enema"
+    ],
+    "at": "bathroom"
+   }
+  ]
  },
- "postures": [
-  {
-   "id": "sit",
-   "label": "並んで座って",
-   "bold": 0,
-   "lead": 0,
-   "dom": 0,
-   "pov": true,
-   "energy": 0
-  },
-  {
-   "id": "lie",
-   "label": "横になって",
-   "bold": 0,
-   "lead": 0,
-   "dom": 0,
-   "pov": true,
-   "energy": 0
-  },
-  {
-   "id": "her_back",
-   "label": "相手が仰向けで",
-   "bold": 0.3,
-   "lead": -0.3,
-   "dom": -0.1,
-   "pov": true,
-   "energy": 0
-  },
-  {
-   "id": "kneel",
-   "label": "相手がひざまずいて",
-   "bold": 0.5,
-   "lead": 0.2,
-   "dom": -0.3,
-   "pov": true,
-   "energy": 0
-  },
-  {
-   "id": "you_back",
-   "label": "あなたが仰向けで",
-   "bold": 0.3,
-   "lead": 0.4,
-   "dom": 0.1,
-   "pov": true,
-   "energy": 0
-  },
-  {
-   "id": "sixtynine",
-   "label": "互い違いに",
-   "bold": 0.5,
-   "lead": 0,
-   "dom": 0,
-   "pov": true,
-   "energy": 0.1
-  },
-  {
-   "id": "missionary",
-   "label": "正常位",
-   "bold": 0,
-   "lead": -0.3,
-   "dom": 0,
-   "pov": true,
-   "energy": 0
-  },
-  {
-   "id": "mating_press",
-   "label": "屈曲位",
-   "bold": 1.0,
-   "lead": -0.5,
-   "dom": -0.3,
-   "pov": true,
-   "energy": 0.2
-  },
-  {
-   "id": "cowgirl",
-   "label": "騎乗位",
-   "bold": 1.0,
-   "lead": 0.8,
-   "dom": 0.3,
-   "pov": true,
-   "energy": 0.2
-  },
-  {
-   "id": "reverse_cowgirl",
-   "label": "背面騎乗位",
-   "bold": 1.5,
-   "lead": 0.8,
-   "dom": 0.1,
-   "pov": false,
-   "energy": 0.2
-  },
-  {
-   "id": "doggy",
-   "label": "後背位",
-   "bold": 1.0,
-   "lead": -0.5,
-   "dom": -0.3,
-   "pov": true,
-   "energy": 0.1
-  },
-  {
-   "id": "standing_back",
-   "label": "立ちバック",
-   "bold": 1.5,
-   "lead": -0.5,
-   "dom": -0.3,
-   "pov": true,
-   "energy": 0.3
-  },
-  {
-   "id": "face_sit",
-   "label": "対面座位",
-   "bold": 0.5,
-   "lead": 0,
-   "dom": 0,
-   "pov": true,
-   "energy": 0.1
-  },
-  {
-   "id": "back_sit",
-   "label": "背面座位",
-   "bold": 1.5,
-   "lead": -0.3,
-   "dom": -0.1,
-   "pov": false,
-   "energy": 0.1
-  },
-  {
-   "id": "spoon",
-   "label": "側位",
-   "bold": 0.5,
-   "lead": 0,
-   "dom": 0,
-   "pov": false,
-   "energy": 0
-  },
-  {
-   "id": "ekiben",
-   "label": "駅弁",
-   "bold": 2.0,
-   "lead": -0.4,
-   "dom": -0.3,
-   "pov": false,
-   "energy": 0.6
-  },
-  {
-   "id": "back_ekiben",
-   "label": "背面駅弁",
-   "bold": 2.5,
-   "lead": -0.4,
-   "dom": -0.4,
-   "pov": false,
-   "energy": 0.6
-  },
-  {
-   "id": "all_fours",
-   "label": "相手が四つん這いで",
-   "bold": 0.8,
-   "lead": -0.3,
-   "dom": -0.3,
-   "pov": true,
-   "energy": 0
-  },
-  {
-   "id": "mirror",
-   "label": "鏡の前で",
-   "bold": 1.5,
-   "lead": -0.3,
-   "dom": -0.2,
-   "pov": true,
-   "energy": 0.1,
-   "tags": [
-    "show"
-   ]
-  },
-  {
-   "id": "bathroom",
-   "label": "浴室で",
-   "bold": 0.5,
-   "lead": 0,
-   "dom": 0,
-   "pov": true,
-   "energy": 0
-  },
-  {
-   "id": "window",
-   "label": "窓際で",
-   "bold": 2.0,
-   "lead": -0.2,
-   "dom": -0.2,
-   "pov": true,
-   "energy": 0.2,
-   "tags": [
-    "exhibit"
-   ]
-  }
- ],
  "pref": {
   "_about": "段 3 (S118): 主導 / 支配の好みと倒錯のタグ (core/intimacy.py). role_k: 頼んだ行為 + 体勢の役 (lead / dom) とその人の好みの点のずれを, 幅 width + role_w で割って比べた合い方 (1 = ぴったり) に掛ける点. like_k: 好きなタグの足し. play_match / play_margin: 強引なプレイ (play) が始まる合い方と, 要る点を上回る幅 (渋々では始まらない. 迫っても折れない). learn_*: 知る見込み. ask_*: 「どういうのが好き？」に答える見込み (場面の中のほうが答えやすい). kink_sd: タグのくじの個人の散らばり. trait_*: 恥じらい・遊び心でくじを少し寄せる. zones: 感じやすい所 (行為の zone. 高まりの上がりに掛ける).",
   "role_k": 8,

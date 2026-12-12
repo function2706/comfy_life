@@ -5,7 +5,7 @@ core/items.py の大人の品・core/places.py の大人の場所・defaults/int
 入らない) / 段 4 で足したタグはタグごとの乱数で引く (前からのタグの好き / NG が入れ替わらない) /
 道具: 持ち物にあるときだけ選べる (押せる = できる)・相手の道具は相手の家で, 相手が出してきてから頼める・ローションは場面で一度だけ減る・
 浣腸は使うと減る・ローション無しの後ろは受けにくく合図が出やすい (点の内訳) / 口枷の合図は手で /
-コスプレ: 相手の家なら持っている衣装・あなたの家に来ているだけなら出ない・ホテルは貸し出し (代金) / 窓際の体勢 (exhibit) /
+コスプレ: 相手の家なら持っている衣装・あなたの家に来ているだけなら出ない・ホテルは貸し出し (代金) / 窓際の場所 (exhibit. 相手が立っているときだけ. S124) /
 ホテル: 外で会っているときだけ誘える・受けたら一緒に向かい, 着いたら部屋で誘える・場面が終わってもホテルのまま (別れない)・
 休憩は決まった時間・泊まりは翌朝まで・泊まりの夜は寝ても別れない・相手も寝る時間には寝る / 記念日の夜は受けやすい.
 一時データで. 見込み 1 分.
@@ -196,8 +196,10 @@ def main():
         c = begin(app, char, st)
         for p in ("bottom", "panties", "dress"):
             c["her"][p] = False
-        c["act"], c["posture"] = CARESS, "sit"
-        S._apply(char, st, c, {"kind": "act", "act": ENEMA, "posture": "bathroom"}, time.time(), by="you")
+        c["act"], c["posture"] = CARESS, "sit.sit"
+        assert acts[ENEMA]["at"] == "bathroom" and S.move_to(c, acts[ENEMA])[1] == "bathroom"      # 浣腸は浴室で (S124: 場所)
+        S._apply(char, st, c, {"kind": "act", "act": ENEMA, "posture": acts[ENEMA]["postures"][0], "at": "bathroom"}, time.time(), by="you")
+        assert c["at"] == "bathroom" and not any(x["id"].startswith("@") for x in S.posture_opts(c, acts[ENEMA]))
         assert app.items.count("enema") == n0 - 1
         S.interrupt(time.time(), "other")
         # 相手の道具: 相手の家で, 相手の番に出してくる → 次からは頼める. あなたの家に来ているだけなら出ない
@@ -207,9 +209,9 @@ def main():
         assert c["her_toys"] == ["rotor"] and c["closet"]
         assert ROTOR not in opt_ids(app) and "on:rotor:0" not in opt_ids(app, "gear"), "相手が出す前から, 相手の道具を頼めた"
         c["her"]["bottom"] = c["her"]["dress"] = False
-        S._apply(char, st, c, {"kind": "act", "act": ROTOR, "posture": "lie"}, time.time(), by="her")
+        S._apply(char, st, c, {"kind": "act", "act": ROTOR, "posture": acts[ROTOR]["postures"][0]}, time.time(), by="her")
         assert "rotor" in (I.rec(char, st).get("toys_seen") or []) and any("自分のローター" in x["text"] for x in c["log"])
-        S._apply(char, st, c, {"kind": "act", "act": CARESS, "posture": "lie"}, time.time(), by="you")
+        S._apply(char, st, c, {"kind": "act", "act": CARESS, "posture": "back.back"}, time.time(), by="you")
         assert ROTOR in opt_ids(app) and "on:rotor:0" in opt_ids(app, "gear"), "出してきたあとも頼めない"
         S.interrupt(time.time(), "other")
         fresh(app, cid, char, st, mode="guest", toys=["rotor"])
@@ -232,7 +234,7 @@ def main():
         fresh(app, cid, char, st, tags={t: "like" for t in cfg["tags"]})
         app.items.add("gag", 1)
         c = begin(app, char, st)
-        c["act"], c["posture"], c["now"] = CARESS, "her_back", "eager"
+        c["act"], c["posture"], c["now"] = CARESS, "back.kneel", "eager"
         c["gear"]["her"]["mouth"] = "gag"
         old = S.sc
         S.sc = lambda k, d=0.0: 1.0 if k == "stop_base" else old(k, d)
@@ -262,6 +264,11 @@ def main():
         c = S.rec()
         assert c and c.get("costume") and c["base"]["pos"] == (W.get(cos["id"]) or {}).get("pos", c["base"]["pos"])
         assert any("に着替えた" in x["text"] for x in c["log"])
+        # 脱いでいなくても, 絵の服は衣装 (12/13 の直し: 前は脱いだ所が無いと元の服のまま描いていた)・服の欄は衣装の名前・絵を作り直す
+        outfit = app.scene_at(char, st, _dt.datetime.now())["outfit"]
+        assert c["base"]["pos"] and c["base"]["pos"] in outfit, (outfit, c["base"]["pos"])
+        assert c["costume_name"] in (app.intim_view() or {}).get("her_wear", []), (app.intim_view() or {}).get("her_wear")
+        assert "|%s|" % c["costume"] in S._sig(c)
         S.interrupt(time.time(), "other")
         fresh(app, cid, char, st, mode="guest")
         begin(app, char, st)
@@ -270,7 +277,12 @@ def main():
         print("コスプレ: OK (相手の家で持っている衣装だけ・着替えると絵の服が衣装に・来ているだけなら出ない)")
 
         # ---- 6. 窓際 (exhibit)
-        assert "window" in acts[SEX]["postures"] and "exhibit" in S.postures()["window"]["tags"]
+        B = S.body                                             # 窓際は場所 (S124): 相手が立っているときだけ行ける. タグは exhibit
+        assert "exhibit" in B.places()["window"]["tags"] and any(B.place_ok("window", p) for p in acts[SEX]["postures"])
+        c0 = {"posture": "stand.stand~", "at": None}
+        assert "@window" in [x["id"] for x in S.posture_opts(c0, acts[SEX])]
+        assert "@window" not in [x["id"] for x in S.posture_opts(dict(c0, posture="back.kneel"), acts[SEX])]
+        assert "exhibit" in S._req(acts[SEX], S.pos_of(acts[SEX], "stand.stand~", "window"))["tags"]
         print("窓際: OK")
 
         # ---- 7. ホテル
