@@ -5455,6 +5455,39 @@
   ],
   "ap.intim_tease_her.ignore": [
    "（反応がないので、{name}はつまらなそうに手を離した）"
+  ],
+  "intim.s.refuse_ng": [
+   "それは無理。{fp}にも、譲れないものはあるの。"
+  ],
+  "intim.s.refuse_play": [
+   "……そういうのは、いまはいいわ。"
+  ],
+  "intim.s.play_top": [
+   "ほら、もっといい顔して。見ててあげるから。"
+  ],
+  "intim.s.play_sub": [
+   "……ん……。……たまには、こういうのも悪くないわね。"
+  ],
+  "intim.s.pref": [
+   "……{fp}の？ ……{ans}、よ。"
+  ],
+  "intim.s.pref_dodge": [
+   "……教えたら、面白くないでしょう。"
+  ],
+  "intim.s.pref_all": [
+   "……もう、だいたい知ってるはずよ。"
+  ],
+  "intim_pref.answer": [
+   "……そんなこと聞くの。……{ans}、よ。"
+  ],
+  "intim_pref.all": [
+   "……前に言ったので全部よ。覚えてないの？"
+  ],
+  "intim_pref.dodge": [
+   "……まだ教えてあげない。"
+  ],
+  "intim_pref.off": [
+   "……何、いきなり。そういう話は、いまはしないわ。"
   ]
  }
 }

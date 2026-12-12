@@ -5456,6 +5456,39 @@
   ],
   "ap.intim_tease_her.ignore": [
    "（反応がないので、{name}はつまらなそうに手を離した）"
+  ],
+  "intim.s.refuse_ng": [
+   "……ごめんね。それは、どうしても無理みたい。"
+  ],
+  "intim.s.refuse_play": [
+   "……そういうのは、いまの気分じゃないかな。"
+  ],
+  "intim.s.play_top": [
+   "……動かないで。{call}の顔、見ていたいから。"
+  ],
+  "intim.s.play_sub": [
+   "……ん……。……このままで、いいよ。"
+  ],
+  "intim.s.pref": [
+   "……{fp}の？ ……たぶん、{ans}。"
+  ],
+  "intim.s.pref_dodge": [
+   "……うーん、それは、まだ言葉にならないかな。"
+  ],
+  "intim.s.pref_all": [
+   "……もう、だいたい知ってると思うよ。"
+  ],
+  "intim_pref.answer": [
+   "……そういうの？ ……たぶん、{ans}。"
+  ],
+  "intim_pref.all": [
+   "……前に話したので、たぶん全部。"
+  ],
+  "intim_pref.dodge": [
+   "……それは、またいつかね。"
+  ],
+  "intim_pref.off": [
+   "……どうして、いまその話？ ……いまはやめとく。"
   ]
  }
 }

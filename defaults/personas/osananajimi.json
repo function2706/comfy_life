@@ -5793,6 +5793,39 @@
   ],
   "ap.intim_tease_her.ignore": [
    "（反応がないので、{name}はつまらなそうに手を離した）"
+  ],
+  "intim.s.refuse_ng": [
+   "……ごめん、それはほんとに無理。"
+  ],
+  "intim.s.refuse_play": [
+   "……そういうのは、いまはいいって。"
+  ],
+  "intim.s.play_top": [
+   "……ほら、ちゃんとこっち見て。"
+  ],
+  "intim.s.play_sub": [
+   "……ん……。……このまま、もうちょっと。"
+  ],
+  "intim.s.pref": [
+   "……{fp}の？ ……{ans}、だよ。"
+  ],
+  "intim.s.pref_dodge": [
+   "……いま言わせる？ それ。"
+  ],
+  "intim.s.pref_all": [
+   "……もう、だいたい知ってるでしょ。"
+  ],
+  "intim_pref.answer": [
+   "……なに急に。……{ans}、だよ。"
+  ],
+  "intim_pref.all": [
+   "……前に言ったので全部だってば。"
+  ],
+  "intim_pref.dodge": [
+   "……それは、まだ言わない。"
+  ],
+  "intim_pref.off": [
+   "……は？ いきなり何。いまはそういう話、しないから。"
   ]
  }
 }

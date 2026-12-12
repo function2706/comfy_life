@@ -5445,6 +5445,39 @@
   ],
   "ap.intim_tease_her.ignore": [
    "（反応がないので、{name}はつまらなそうに手を離した）"
+  ],
+  "intim.s.refuse_ng": [
+   "……ごめん、それだけはほんとに無理。"
+  ],
+  "intim.s.refuse_play": [
+   "……そういうのは、いまはパスかな。"
+  ],
+  "intim.s.play_top": [
+   "……ほら、どうしてほしいの？ 言ってみて。"
+  ],
+  "intim.s.play_sub": [
+   "……ん……。……もっと強くても、いいよ。"
+  ],
+  "intim.s.pref": [
+   "……{fp}の？ ……{ans}、かな。"
+  ],
+  "intim.s.pref_dodge": [
+   "……いや、それはいま言うのは恥ずかしいって。"
+  ],
+  "intim.s.pref_all": [
+   "……もうだいたい話したよ。"
+  ],
+  "intim_pref.answer": [
+   "……お、そういう話？ ……{ans}、かな。"
+  ],
+  "intim_pref.all": [
+   "……前に言ったので全部かな。"
+  ],
+  "intim_pref.dodge": [
+   "……それは、まあそのうちね。"
+  ],
+  "intim_pref.off": [
+   "……え、急にどしたの。いまはそういう話はいいや。"
   ]
  }
 }
