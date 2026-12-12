@@ -6,7 +6,11 @@
 始め方 6 種 (ふだんの判定・乗り気・照れ・渋々・相手から・迫って折れた): 離れていても二人きりにしてから始まる・受け方と誰からが場面に入る・
 迫って折れたは渋々の記録が残る・20 歳未満の相手は断る・場面の途中で始め直しても場面は 1 つ /
 値を直す: 記録・状態・間柄・付き合い・個人の値 (空で元のくじに戻る)・判定の記録を消す・タグの好き / NG (段 3)・知ったことを消す /
-待ちを飛ばす: 相手の番になる / 絵の作り直し: 行為が決まる前は断る・自動生成がオフでも作る / 見る: 見込みの割合の合計が 100 前後・
+待ちを飛ばす: 相手の番になる /
+相手の手を選ぶ (場面の「あなた / 相手」の切り替え): ラボのときだけ出る・出た行為は全部その行為で進む (向きは両方・要る服は外れる)・
+いまの行為は出さない・体勢を変えたいと言う → 答える切れ目 (そこでは選べない)・脱ぐ / 脱がせるは全部外れる・行為の前は達するを出さない・
+続ける / 達する / 合図 / 終えたい・一覧に無い手と古い切れ目は断る・/api/lab/her /
+絵の作り直し: 行為が決まる前は断る・自動生成がオフでも作る / 見る: 見込みの割合の合計が 100 前後・
 ゆらぎ 0 の内訳の合計が点と同じ・最後の判定が出る・いまの絵のプロンプトに体勢と一人称の層が入る /
 移動は一瞬: ラボの起動でだけ geo.INSTANT が立つ・仕事に出たらすぐ職場・写したセーブの移動の途中もすぐ着く・職場から帰るとすぐ家 /
 断らない: 既定はオン・壁で断る判定でも受けて本当の結果を残す・見込みは本当の判定のまま・オフなら断る /
@@ -264,6 +268,109 @@ def main():
         srcs = [p["src"] for p in (sv.get("prompt") or {}).get("parts") or []]
         check(any(x.startswith("体勢") for x in srcs) and "一人称" in srcs, "いまの絵のプロンプト: 体勢と一人称の層 (%s)" % srcs)
         check(bool(L.view(oid)["trace"]), "判断の記録が出る")
+
+        # ---------------------------------------------------------------- 相手の手を選ぶ (場面の「あなた / 相手」の切り替え. 12/13 ユーザー)
+        S_ = app.intimscene
+        ps_ = app.life.player_state()
+
+        def fresh(how="eager"):
+            ps_["stamina"] = 100.0                      # 一手ごとの疲れで「くたくた」で終わらないように
+            L.set_vals(oid, {"params": {"energy": 100}, "rec": {"arousal": 0}})
+            L.start(oid, how)
+            return S_.rec()
+
+        c = fresh()
+        ho = (S_.view() or {}).get("her_opts")
+        check(bool(ho) and ho["acts"] and ho["undress"] and ho["more"], "相手の手: あなたの番の view に相手の手が出る (ラボのときだけ)")
+        nsfwlab.LAB = False
+        check("her_opts" not in (S_.view() or {}) and "opts" in (S_.view() or {}), "相手の手: ラボでなければ出さない (あなたの手はそのまま)")
+        nsfwlab.LAB = True
+        try:
+            S_.her_move("act", "no.such.act", c["beat"]["id"])
+            check(False, "相手の手: 一覧に無い手は断る")
+        except ValueError:
+            check(True, "相手の手: 一覧に無い手は断る")
+        try:
+            S_.her_move("more", "keep", "old_beat")
+            check(False, "相手の手: 古い切れ目では断る (二重に押す)")
+        except ValueError:
+            check(True, "相手の手: 古い切れ目では断る (二重に押す)")
+        # 画面で押せる = 本当にできる: 出た行為を全部, その行為で進む (向きの両方. 要る服は脱ぐ / 脱がせる)
+        bad, dirs, n_act = [], set(), 0
+        t0 = time.time()
+        for x in ho["acts"]:
+            c = fresh()
+            hx = {y["id"] for y in S_.her_options(app.chars[oid], app.state(oid), c)["acts"]}
+            if x["id"] not in hx:
+                bad.append("%s: 始め直すと出ない" % x["id"])
+                continue
+            r = S_.her_move("act", x["id"], c["beat"]["id"])
+            c = S_.rec()
+            a = S_.acts()[x["id"]]
+            if r.get("ended") or not c or c.get("act") != x["id"] or not S_.needs_ok(c, a)                     or not any(e["text"] == S_._fmt(app.chars[oid], "（%s）" % a["her_do"]) for e in c["log"]):
+                bad.append("%s: %s" % (x["id"], r.get("ended") or (c or {}).get("act")))
+            dirs.add(a["who"])
+            n_act += 1
+        check(not bad and n_act == len(ho["acts"]), "相手の手: 出た行為 %d 個は全部その行為で進む・要る服は外れている (%s)" % (n_act, bad[:5]))
+        check(dirs == {"her", "you"}, "相手の手: 向きは両方 (相手がしてくる / してほしいと導く) (%s)" % dirs)
+        print("     （行為の総当たり %.1f 秒）" % (time.time() - t0))
+        c = fresh()
+        cur = S_.rec()["act"]
+        r = S_.her_move("act", ho["acts"][0]["id"], c["beat"]["id"])
+        c = S_.rec()
+        hx = S_.her_options(app.chars[oid], app.state(oid), c)
+        check(c["act"] not in {y["id"] for y in hx["acts"]}, "相手の手: いまの行為は出さない")
+        # 体勢を変えたいと言う → 答える切れ目 (応じる / このままがいい). 答えるところでは相手の手は選べない
+        if hx["postures"]:
+            p = hx["postures"][0]["id"]
+            S_.her_move("posture", p, c["beat"]["id"])
+            c = S_.rec()
+            check(c["beat"]["kind"] == "ask" and c["beat"]["posture"] == p, "相手の手: 体勢を変えたいと言う → 答える切れ目")
+            try:
+                S_.her_move("more", "keep", c["beat"]["id"])
+                check(False, "相手の手: 答えるところでは選べない")
+            except ValueError:
+                check(True, "相手の手: 答えるところでは選べない")
+            S_.move("answer", "yes", c["beat"]["id"])
+            check(S_.rec()["posture"] == p, "相手の手: 応じれば, その体勢になる")
+        else:
+            check(False, "相手の手: 行為の最中なら体勢の候補が出る (%s)" % c["act"])
+        # 脱ぐ / 脱がせる: 出た分は全部
+        bad = []
+        for x in S_.her_options(app.chars[oid], app.state(oid), fresh())["undress"]:
+            c = fresh()
+            S_.her_move("undress", x["id"], c["beat"]["id"])
+            who, _, part = x["id"].partition(":")
+            if S_.rec()[who].get(part):
+                bad.append(x["id"])
+        check(not bad, "相手の手: 自分で脱ぐ / あなたの服を脱がせる は全部その部品が外れる (%s)" % bad)
+        # ほか: 続ける・達する・合図・終えたい
+        c = fresh()
+        check("climax" not in {y["id"] for y in S_.her_options(app.chars[oid], app.state(oid), c)["more"]}, "相手の手: 行為の前は「達する」を出さない")
+        S_.her_move("act", ho["acts"][0]["id"], c["beat"]["id"])
+        c = S_.rec()
+        n0 = c["turns"]
+        S_.her_move("more", "keep", c["beat"]["id"])
+        c = S_.rec()
+        check(c["turns"] == n0 + 1 and c["act"] == ho["acts"][0]["id"], "相手の手: このまま続ける → 一手進む")
+        S_.her_move("more", "climax", c["beat"]["id"])
+        c = S_.rec()
+        check(c["her_climax"] == 1, "相手の手: 達する → 相手が達する")
+        if c["beat"]["kind"] != "go":
+            S_.move("answer", "press", c["beat"]["id"]) if c["beat"]["kind"] == "done" else None
+            c = fresh()
+            S_.her_move("act", ho["acts"][0]["id"], c["beat"]["id"])
+            c = S_.rec()
+        S_.her_move("more", "stop", c["beat"]["id"])
+        c = S_.rec()
+        check(c["beat"]["kind"] == "stop", "相手の手: やめてと合図する (断らない がオンでも)")
+        c = fresh()
+        S_.her_move("more", "done", c["beat"]["id"])
+        check(S_.rec()["beat"]["kind"] == "done", "相手の手: もう終えたいと言う")
+        c = fresh()
+        res, code = server.call_api("POST", "/api/lab/her", {}, {"kind": "act", "arg": ho["acts"][0]["id"], "beat": c["beat"]["id"]})
+        check(code == 200 and S_.rec()["act"] == ho["acts"][0]["id"], "相手の手: /api/lab/her から選べる (%s)" % code)
+        app.intimscene.end()
 
         # ---------------------------------------------------------------- 持ち帰り
         check(L.edits() == [], "直す前: 持ち帰るものは無い (値を直しても・場面を進めても)")

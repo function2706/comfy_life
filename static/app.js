@@ -3380,10 +3380,10 @@ async function faceSync(force) {
 // 二人で過ごしている場面 (A90 段 2. core/intimscene.py): 切れ目ごとに, 行為・体勢・服・達する・任せる・やめる から選ぶ.
 // 選ばずにいると (残り秒), 相手が自分で動く. 相手が何か聞いてきた・断った・合図した切れ目は, 答えのボタンだけ.
 // 押したときの切れ目 (beat) を送る (二重に押す・二つの画面で押すと「もう次に進んでいます」). 絵は行為・体勢・服が変わったときだけ
-const INT = { tab: 'acts', beat: null, entry: null, key: '', m: null, t: null };
-const INT_TABS = [['acts', '行為'], ['postures', '体勢'], ['undress', '服'], ['gear', '道具'], ['fin', '達する']];
+const INT = { tab: 'acts', beat: null, entry: null, key: '', m: null, t: null, side: 'you' };     // side: 🧪 の確かめ用で, 相手の手を選ぶとき 'her'
+const INT_TABS = [['acts', '行為'], ['postures', '体勢'], ['undress', '服'], ['gear', '道具'], ['fin', '達する'], ['more', 'ほか']];
 // 行為は「〈媒体〉で〈部位〉を〈型〉する」(S123): 媒体 → 部位 → 型 の順に選ぶ (成り立つ組だけ来る). 印は知った好き / NG
-function intimActPicker(o) {
+function intimActPicker(o, pick) {
   const acts = o.acts || [];
   const L = o.labels || { m: {}, t: {}, k: {} };
   const MARK = { like: '♡ ', ng: '✕ ' };
@@ -3410,7 +3410,7 @@ function intimActPicker(o) {
       const how = x.how === 'cond' ? '（避妊具を着けて）' : x.how === 'raw' ? '（着けずに）' : '';
       const label = `${x.mark ? MARK[x.mark] : ''}${k.icon ? k.icon + ' ' : ''}${x.name || k.label || x.k}${how}${x.over ? '（服の上から）' : ''}`;
       items.push(btn(label, x.mark === 'ng' ? 'いやがることだと知っている' : x.mark === 'like' ? '好きなことだと知っている' : '',
-        () => { INT.m = null; INT.t = null; intimMove('act', x.id); }));
+        () => { INT.m = null; INT.t = null; (pick || intimMove)('act', x.id); }));
     }
   }
   return items;
@@ -3425,22 +3425,34 @@ function intimPanel() {
   if (c.answers) {
     body.push(h('div', { class: 'call-returns' }, ...c.answers.map((x) => h('button', { class: 'chat-kind', disabled: S.busy, onclick: () => intimMove('answer', x.id) }, x.label))));
   } else if (o) {
-    const list = { acts: o.acts, postures: o.postures, undress: [...(o.undress || []), ...(o.self || []), ...(o.dress || [])], gear: o.gear, fin: o.fin };
+    const ho = c.her_opts;                      // 🧪 の確かめ用だけ: 相手の手も選べる (core/intimscene.py の her_options)
+    if (!ho) INT.side = 'you';
+    const her = INT.side === 'her';
+    if (ho) {
+      const side = (k, l, t) => h('button', { class: 'chat-kind' + (INT.side === k ? ' on' : ''), title: t,
+        onclick: () => { if (INT.side !== k) { INT.side = k; INT.m = null; INT.t = null; redrawIntim(); } } }, l);
+      body.push(h('div', { class: 'call-returns intim-side' }, h('span', { class: 'muted small' }, '🧪 選ぶ手:'),
+        side('you', '👤 あなた', 'あなたの手を選ぶ（ふだんどおり）'), side('her', '💞 相手', '相手の番にして、相手がすることを選ぶ（ふだんの相手の番と同じ道で進む）')));
+    }
+    const list = her ? { acts: ho.acts, postures: ho.postures, undress: ho.undress, more: ho.more }
+      : { acts: o.acts, postures: o.postures, undress: [...(o.undress || []), ...(o.self || []), ...(o.dress || [])], gear: o.gear, fin: o.fin };
+    const move = her ? labHer : intimMove;
     const tabs = INT_TABS.filter(([k]) => (list[k] || []).length);
     if (!tabs.some(([k]) => k === INT.tab)) INT.tab = (tabs[0] || ['acts'])[0];
     body.push(h('div', { class: 'call-returns intim-tabs' }, ...tabs.map(([k, l]) =>
-      h('button', { class: 'chat-kind' + (INT.tab === k ? ' on' : ''), onclick: () => { INT.tab = k; redrawIntim(); } }, k === 'acts' ? l : `${l}（${list[k].length}）`)),
-      h('button', { class: 'chat-kind', disabled: S.busy, title: '相手に任せる（相手が次にすることを選ぶ）', onclick: () => intimMove('lead') }, '🫶 任せる'),
-      o.ask ? h('button', { class: 'chat-kind', disabled: S.busy, title: 'どういうのが好きか聞く（この場面で一度だけ。答えてくれるかは相手しだい）', onclick: () => intimMove('ask') }, '💭 どういうのが好き？') : null));
+      h('button', { class: 'chat-kind' + (INT.tab === k ? ' on' : ''), onclick: () => { INT.tab = k; redrawIntim(); } }, k === 'acts' || k === 'more' ? l : `${l}（${list[k].length}）`)),
+      her ? null : h('button', { class: 'chat-kind', disabled: S.busy, title: '相手に任せる（相手が次にすることを選ぶ）', onclick: () => intimMove('lead') }, '🫶 任せる'),
+      !her && o.ask ? h('button', { class: 'chat-kind', disabled: S.busy, title: 'どういうのが好きか聞く（この場面で一度だけ。答えてくれるかは相手しだい）', onclick: () => intimMove('ask') }, '💭 どういうのが好き？') : null));
     const MARK = { like: '♡ ', ng: '✕ ' };      // 知った好き / NG (A90 段 3. 知らなければ印は無い)
     let items = [];
-    if (INT.tab === 'acts') items = intimActPicker(o);
+    if (INT.tab === 'acts') items = intimActPicker(her ? ho : o, move);
     else {
       for (const x of list[INT.tab] || []) {
-        const k = INT.tab === 'undress' ? ((o.self || []).includes(x) ? 'self' : (o.dress || []).includes(x) ? 'costume' : 'undress')
+        const k = her ? { postures: 'posture', undress: 'undress', more: 'more' }[INT.tab]
+          : INT.tab === 'undress' ? ((o.self || []).includes(x) ? 'self' : (o.dress || []).includes(x) ? 'costume' : 'undress')
           : { postures: 'posture', gear: 'gear', fin: 'finish' }[INT.tab];
         items.push(h('button', { class: 'chat-kind', disabled: S.busy, title: x.mark === 'ng' ? 'いやがることだと知っている' : x.mark === 'like' ? '好きなことだと知っている' : '',
-          onclick: () => intimMove(k, x.id) }, `${x.mark ? MARK[x.mark] : ''}${x.icon ? x.icon + ' ' : ''}${x.label}`));
+          onclick: () => move(k, x.id) }, `${x.mark ? MARK[x.mark] : ''}${x.icon ? x.icon + ' ' : ''}${x.label}`));
       }
     }
     body.push(h('div', { class: 'call-returns intim-list' }, ...items));
@@ -3468,15 +3480,20 @@ function intimEnded(e) {
   NOTIFY.seen.add('intimend:' + e.id);
   toast(`🌙 ${e.name}と過ごした（${e.mins}分ほど${e.note ? '。' + e.note : ''}）${e.last ? '「' + e.last + '」' : ''}`, 'ok');
 }
-async function intimMove(kind, arg) {
+async function intimMove(kind, arg, path) {
   if (S.busy) return;
   const c = (S.view || {}).on_intim;
   S.busy = true;
   try {
-    const r = await api('/api/intim/move', { kind, arg: arg == null ? null : arg, beat: c && c.beat ? c.beat.id : null });
+    const r = await api(path || '/api/intim/move', { kind, arg: arg == null ? null : arg, beat: c && c.beat ? c.beat.id : null });
     if (r.ended) { intimEnded(r.ended); if (S.view) S.view.on_intim = null; } else if (S.view) S.view.on_intim = r.intim;
   } catch (e) { toast(e.message, 'err'); }
   finally { S.busy = false; await intimSync(true); }
+}
+// 🧪 相手の手を選ぶ (core/nsfwlab.py の her_move): あなたの番を, 相手がその手を選んだ相手の番にする
+async function labHer(kind, arg) {
+  await intimMove(kind, arg, '/api/lab/her');
+  if (!labDrawer().hidden) labLoad(false);
 }
 // 新しい絵の記録はステージに (生成中なら前の絵のまま. できたら trackJob が差し替える). 切れ目が変わったときだけ描き直す
 async function intimSync(force) {

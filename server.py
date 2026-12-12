@@ -338,6 +338,8 @@ def route(method, path, q, body):
                 return lab.regen()
             if path == "/api/lab/opts":           # 断らない・止める
                 return lab.set_opts(b.get("yes"), b.get("pause"))
+            if path == "/api/lab/her":            # 相手の手を選ぶ (場面の「あなた / 相手」の切り替え)
+                return lab.her_move(b.get("kind"), b.get("arg"), b.get("beat"))
             raise LookupError(path)
         if path == "/api/intim/move":             # 二人で過ごしている場面で選ぶ (A90 段 2. core/intimscene.py). beat: 選んだときの切れ目 (二重に押さない)
             return a.intim_move(b.get("kind"), b.get("arg"), b.get("beat"))

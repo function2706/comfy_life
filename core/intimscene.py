@@ -227,13 +227,14 @@ class IntimScene:
         return bool(self.covering(c, tgt, a["target"]) or (a["mkind"] == "part" and self.covering(c, a["who"], a["media"])))
 
     def undress_for(self, c, a):
-        """相手が自分から始めるときに外す服: [(誰の, 部品)]. 服の上からできない型で, 覆っている服を外側から順に."""
-        if a["through"]:
-            return []
+        """相手が自分から始めるときに外す服: [(誰の, 部品)]. 服の上からできない型か体の内側 (膣・肛門・尿道. part_free と同じ) で,
+        覆っている服を外側から順に (12/13: 服の上から「見る」型で内側を選ぶと, 着たまま始まっていた)."""
         out = []
         tgt = "her" if a["who"] == "you" else "you"
         pairs = [(tgt, a["target"])] + ([(a["who"], a["media"])] if a["mkind"] == "part" else [])
         for who, part in pairs:
+            if a["through"] and not (self.body.parts().get(part) or {}).get("inner"):
+                continue
             for g in self.covering(c, who, part):
                 if (who, g) not in out:
                     out.append((who, g))
@@ -896,21 +897,27 @@ class IntimScene:
             + (float(self.sc("lube_stop", 0.05)) if a.get("lube") and not c.get("lube") else 0.0) + float(a.get("risk", 0))
         #   段 3: 好きでないタグ (NG に近い)・役が好みから外れている. 段 4: ローション無しの後ろ・尿道 (痛い), 道具の危うさ (risk)
         if random.random() < ps and not nsfwlab_mod.yes(app):     # 相手の合図 (やめてと言う. 確かめ用の「断らない」では出さない)
-            if any(gd[g].get("gag") for g in worn):   # 口枷: 言葉では言えない. 決めておいた手の合図で
-                self._note(char, c, "gag_sign", t)
-                self._new_beat(c, "stop", t, text=self._fmt(char, NOTE["gag_sign"]))
-                app.trace.add("intim", "相手の合図 (手で)", char["id"], t, p=round(ps, 3), act=c["act"])
-                return None
-            text = self._say(char, c, "intim.stop", t)
-            self._new_beat(c, "stop", t, text=text)
-            app.trace.add("intim", "相手の合図", char["id"], t, p=round(ps, 3), act=c["act"])
-            return None
+            return self._her_stop(char, st, c, t, p=round(ps, 3))
         self._new_beat(c, "go", t)
+        return None
+
+    def _her_stop(self, char, st, c, t, **kw):
+        """相手の合図 (やめてと言う). 口枷を着けていれば, 言葉ではなく決めておいた手の合図で."""
+        gd = self.body.gear()
+        if any(gd[g].get("gag") for g in set(((c.get("gear") or {}).get("her") or {}).values())):
+            self._note(char, c, "gag_sign", t)
+            self._new_beat(c, "stop", t, text=self._fmt(char, NOTE["gag_sign"]))
+            self.app.trace.add("intim", "相手の合図 (手で)", char["id"], t, act=c.get("act"), **kw)
+            return None
+        text = self._say(char, c, "intim.stop", t)
+        self._new_beat(c, "stop", t, text=text)
+        self.app.trace.add("intim", "相手の合図", char["id"], t, act=c.get("act"), **kw)
         return None
 
     # ------------------------------------------------------------------ 相手の番
     def _her_turn(self, char, st, c, t):
-        """相手が選ぶ: 続ける / 行為を変える (自分で脱ぐ・こちらを脱がせることも) / 体勢を変えたいと言う / 自分で脱ぐ."""
+        """相手が選ぶ: 続ける / 行為を変える (自分で脱ぐ・こちらを脱がせることも) / 体勢を変えたいと言う / 自分で脱ぐ.
+        選んだ手は _her_act・_her_ask・_her_undress で場面に写す (🧪 で相手の手を選ぶ her_move も同じ道)."""
         v, r = self.I.vals(char), self.I.rec(char, st)
         acts = self.acts()
         lvl = v["open"] + r["fam"]
@@ -921,22 +928,7 @@ class IntimScene:
         if not cur or random.random() < lead * (0.4 if c.get("act_turns", 0) < 3 else 1.0):
             pick = self._her_pick(char, st, c, lvl)
             if pick:
-                a = acts[pick["act"]]
-                for who, g in self.undress_for(c, a):  # 要る服は, 自分で脱ぐ / こちらの服は脱がせてくる (外側から)
-                    if c[who].get(g):
-                        c[who][g] = False
-                        self._note(char, c, "her_undress" if who == "her" else "her_undress_you", t, part=self.part_defs(who)[g]["label"])
-                self._set_dress(char, st, c)
-                self._apply(char, st, c, pick, t, by="her")
-                c["now"] = "eager"                    # 自分から選んだ
-                ts = self.I.tagset(char)
-                for x in a.get("tags") or []:         # 好きなことを自分から: 好きだと知ることがある (段 3)
-                    if ts.get(x) == "like":
-                        note = self.I.learn_tag(char, st, x, float(self.I.P("learn_like_her", 0.35)), t)
-                        if note:
-                            self._log(c, "note", note, t)
-                key = "intim.s.kh." + a["type"] if a["who"] == "her" and random.random() < 0.6 else "intim.s.her_lead"
-                return self._turn(char, st, c, t, said=self._say(char, c, key, t))     # 型ごとのひと言 (相手がした)
+                return self._her_act(char, st, c, pick, t)
         if cur and random.random() < float(self.sc("her_posture_ask", 0.12)) * (2.5 if cur.get("insert") else 1.0):
             ts = self.I.tagset(char)
             at = c.get("at")
@@ -945,18 +937,151 @@ class IntimScene:
                      and not any(ts.get(x) == "ng" for x in d.get("tags") or [])]
             if cands:
                 p = max(cands, key=lambda x: self.I.role_fit(char, *self.I.role_of(cur, pd[x])) + random.uniform(0, 0.6))
-                self._note(char, c, "ask_posture", t, posture=pd[p]["label"])
-                text = self._say(char, c, "intim.s.ask_posture", t)
-                self._new_beat(c, "ask", t, text=text, posture=p, at=at if self.body.place_ok(at, p) else None)
-                return None
+                return self._her_ask(char, st, c, p, t)
         if r["arousal"] > 30 and random.random() < float(self.sc("her_undress", 0.18)):
             hd = self.part_defs("her")
             cands = [p for p in self.her_removable(c) if float(hd[p].get("bold", 4)) <= lvl]
             if cands:
                 part = min(cands, key=lambda x: float(hd[x].get("bold", 4)))
-                self._apply(char, st, c, {"kind": "undress", "part": part}, t, by="her")
-                return self._turn(char, st, c, t, said=self._say(char, c, "intim.s.her_undress", t))
+                return self._her_undress(char, st, c, "her", part, t)
         return self._turn(char, st, c, t)
+
+    def _her_act(self, char, st, c, pick, t):
+        """相手が行為を変える (pick: _her_pick の形). 要る服は自分で脱ぐ / こちらの服は脱がせてくる (外側から)."""
+        a = self.acts()[pick["act"]]
+        for who, g in self.undress_for(c, a):
+            if c[who].get(g):
+                c[who][g] = False
+                self._note(char, c, "her_undress" if who == "her" else "her_undress_you", t, part=self.part_defs(who)[g]["label"])
+        self._set_dress(char, st, c)
+        self._apply(char, st, c, pick, t, by="her")
+        c["now"] = "eager"                            # 自分から選んだ
+        ts = self.I.tagset(char)
+        for x in a.get("tags") or []:                 # 好きなことを自分から: 好きだと知ることがある (段 3)
+            if ts.get(x) == "like":
+                note = self.I.learn_tag(char, st, x, float(self.I.P("learn_like_her", 0.35)), t)
+                if note:
+                    self._log(c, "note", note, t)
+        key = "intim.s.kh." + a["type"] if a["who"] == "her" and random.random() < 0.6 else "intim.s.her_lead"
+        return self._turn(char, st, c, t, said=self._say(char, c, key, t))     # 型ごとのひと言 (相手がした)
+
+    def _her_ask(self, char, st, c, p, t):
+        """相手が体勢を変えたいと言う (いまの行為で成り立つ体勢 p. 答えは あなた: 応じる / このままがいい)."""
+        cur = self.acts().get(c.get("act") or "")
+        at = c.get("at") if self.body.place_ok(c.get("at"), p) else None
+        self._note(char, c, "ask_posture", t, posture=self.pos_of(cur, p, at)["label"])
+        text = self._say(char, c, "intim.s.ask_posture", t)
+        self._new_beat(c, "ask", t, text=text, posture=p, at=at)
+        return None
+
+    def _her_undress(self, char, st, c, who, part, t):
+        """相手が脱ぐ (who=her: 自分の服) / こちらの服を脱がせる (who=you)."""
+        if who == "her":
+            self._apply(char, st, c, {"kind": "undress", "part": part}, t, by="her")
+        else:
+            c["you"][part] = False
+            self._note(char, c, "her_undress_you", t, part=self.part_defs("you")[part]["label"])
+        return self._turn(char, st, c, t, said=self._say(char, c, "intim.s.her_undress", t))
+
+    # ------------------------------------------------------------------ 相手の手を選ぶ (🧪 確かめ用の切り替え)
+    def her_options(self, char, st, c):
+        """相手の番で相手がとれる手 (🧪 で「相手」に切り替えたときのボタン). 体の条件 (着けた道具で塞がる・道具を持っているか) は
+        本当のまま. 壁・NG・好きな人だけ・強引なプレイの条件は見ない (確かめたい手を選ぶため). 服は要れば自分で脱ぐ / 脱がせてくる.
+        acts は あなたの番と同じ形 (m = 向き.媒体). 向き: 相手がしてくる (who=her) / してほしいと導く (who=you)."""
+        acts = self.acts()
+        cur = acts.get(c.get("act") or "")
+        seen = self.I.seen(st)
+        out = {"acts": [], "labels": {"m": {}, "t": {}, "k": {}}, "postures": [], "undress": [], "more": []}
+        L = out["labels"]
+        for a in acts.values():
+            if a["id"] == c.get("act") or not self.items_ok(char, st, c, a, who="her") or not self.needs_ok(dict(c, her={}, you={}), a)                     or not self._her_posture(c, a):
+                continue
+            mine = a["who"] == "her"
+            mk = "%s.%s" % (a["who"], a["media"])
+            L["m"].setdefault(mk, {"label": ("%sの%s" if mine else "あなたの%sで（%sが導く）") % (
+                ("相手", a["m_label"]) if mine else (a["m_label"], "相手")),
+                "icon": (self.body.tools().get(a["media"]) or {}).get("icon", "")})
+            tk = "%s.%s" % (a["who"], a["target"])
+            L["t"].setdefault(tk, {"label": ("あなたの" if mine else "相手の") + a["t_label"]})
+            L["k"].setdefault(a["type"], {"label": a["k_label"], "icon": self.body.types()[a["type"]].get("icon", "")})
+            x = {"id": a["id"], "m": mk, "t": tk, "k": a["type"]}
+            if a.get("named"):
+                x["name"] = a["label"]
+            m = tag_mark(seen, a.get("tags"))
+            if m:
+                x["mark"] = m
+            out["acts"].append(x)
+        out["acts"].sort(key=lambda x: x["m"].split(".")[0] != "her")      # 相手がしてくる組を先に (導く組はあと)
+        if cur:
+            for p in cur.get("postures") or []:
+                if p == c.get("posture"):
+                    continue
+                pd = self.pos_of(cur, p, c.get("at") if self.body.place_ok(c.get("at"), p) else None)
+                if pd:
+                    out["postures"].append({"id": p, "label": "体勢を変えたいと言う: %s" % pd["label"]})
+        hd, yd = self.part_defs("her"), self.part_defs("you")
+        out["undress"] = [{"id": "her:" + p, "label": "自分で%sを脱ぐ" % hd[p]["label"]} for p in self.her_removable(c)]             + [{"id": "you:" + p, "label": "あなたの%sを脱がせる" % yd[p]["label"]} for p in self.you_removable(c)]
+        busy = cur or (c.get("gear") or {}).get("her")          # 行為も着けた道具も無ければ, 一手は進まない (達するは出さない)
+        out["more"] = [{"id": "keep", "label": "このまま続ける"}] + ([{"id": "climax", "label": "達する"}] if busy else [])             + [{"id": "stop", "label": "やめてと合図する"}, {"id": "done", "label": "もう終えたいと言う"}]
+        return out
+
+    def _her_posture(self, c, a):
+        """相手が行為 a を選んだときの体勢と場所: いまの体勢で成り立てばそのまま, でなければ成り立つ最初の組. 無ければ None."""
+        at0 = a.get("at") or c.get("at")
+        ps = [p for p in a.get("postures") or [] if self.pos_of(a, p, at0 if self.body.place_ok(at0, p) else None)]
+        if not ps:
+            return None
+        p = c.get("posture") if c.get("posture") in ps else ps[0]
+        return p, at0 if self.body.place_ok(at0, p) else None
+
+    def her_move(self, kind, arg=None, beat=None, now=None):
+        """🧪 相手の手を選ぶ: いまの「あなたの番」を, 相手がその手を選んだ相手の番にする (ふだんの相手の番と同じ道).
+        kind: act (行為 id) / posture (体勢を変えたいと言う) / undress ("her:<部品>" / "you:<部品>") / more (keep・climax・stop・done)."""
+        now = now or time.time()
+        app = self.app
+        ended = self.tick(now)
+        if ended:
+            return {"ended": ended}
+        c = self.rec()
+        if not c:
+            raise ValueError("いまは二人で過ごしていません")
+        b = c.get("beat") or {}
+        if beat and beat != b.get("id"):
+            raise ValueError("もう次に進んでいます（もう一度選んでください）")
+        if b.get("kind") != "go":
+            raise ValueError("いまは答えるところです（相手の手は、あなたの番のときに選べます）")
+        char, st = app.char(c["cid"]), app.state(c["cid"])
+        o = self.her_options(char, st, c)
+        if not any(x["id"] == arg for x in o.get({"act": "acts", "posture": "postures", "undress": "undress", "more": "more"}.get(kind, ""), [])):
+            raise ValueError("いまはできません")
+        c["last_in"] = now
+        app.presence.rec()["input"] = now
+        app.trace.add("intim", "（確かめ用）相手の手を選んだ", char["id"], now, kind=kind, arg=arg)
+        if kind == "act":
+            a = self.acts()[arg]
+            p, at = self._her_posture(c, a)
+            out = self._her_act(char, st, c, {"kind": "act", "act": arg, "posture": p, "at": at,
+                                              "cond": self._cond_have(c) if a.get("insert") else None}, now)
+        elif kind == "posture":
+            out = self._her_ask(char, st, c, arg, now)
+        elif kind == "undress":
+            who, _, part = arg.partition(":")
+            out = self._her_undress(char, st, c, who, part, now)
+        elif arg == "keep":
+            out = self._turn(char, st, c, now)
+        elif arg == "climax":
+            self.I.rec(char, st)["arousal"] = float(self.sc("climax_at", 100))
+            out = self._turn(char, st, c, now)
+        elif arg == "stop":
+            out = self._her_stop(char, st, c, now, lab=True)
+        else:
+            self._new_beat(c, "done", now, text=self._say(char, c, "intim.s.done", now))
+            out = None
+        if out:
+            return {"ended": out}
+        app.presence.save()
+        app.save_state(char["id"])
+        return {"intim": self.view(now)}
 
     def _her_pick(self, char, st, c, lvl):
         """相手が次にしたい行為: 自分の壁 (open + fam) の内側で, いまより少し先へ (高まりが高いほど先へ). 主導の好みで寄せる.
@@ -1376,6 +1501,8 @@ class IntimScene:
             k = b["kind"]
             if k == "go":
                 out["opts"] = self.options(char, st, c)
+                if nsfwlab_mod.on() and getattr(app, "lab", None):      # 🧪 相手の手も選べる (画面の「あなた / 相手」の切り替え)
+                    out["her_opts"] = self.her_options(char, st, c)
             else:
                 out["answers"] = {
                     "ask": [{"id": "yes", "label": "応じる"}, {"id": "no", "label": "このままがいい"}],

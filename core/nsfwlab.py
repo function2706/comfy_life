@@ -4,7 +4,7 @@
   server.py の /images/), KURASHI_DATA をそこに向けて, 別のポートで本体 (server.py) をそのまま動かす. 写しでは NSFW モードをオン,
   外向けのアドレス (Tailscale) をオフにする. 終わったら写しは消す. 実際のセーブには何も書かない (下の「持ち帰り待ち」1 つだけ).
 - 画面: 本体の画面に 🧪 の欄 (static/app.js の labDrawer). 相手を選んで場面を始める (ふだんの判定で誘う / 受け方を決めてすぐ /
-  相手から / 迫って折れた), 値を直す, 待ちを飛ばす, いまの絵のプロンプトを見る・作り直す, 最後の判定の内訳と記録を見る.
+  相手から / 迫って折れた), 場面の手の欄を「あなた / 相手」で切り替えて相手の手も選ぶ (intimscene.her_move), 値を直す, 待ちを飛ばす, いまの絵のプロンプトを見る・作り直す, 最後の判定の内訳と記録を見る.
   場面そのもの・セリフ・絵・🧩 は本体と同じ道 (core/intimacy.py・core/intimscene.py) を通る. 確かめ用に別の道は作らない.
 - 確かめやすく: 「断らない」(既定オン. yes: 判定の断りを受けるに・場面の途中の合図と中に出すのを断るのを出さない) /
   「止める」(_Clock: ゲームの時計を止める). 移動は一瞬 (core/geo.py の INSTANT).
@@ -435,6 +435,11 @@ class NsfwLab:
             app.intimscene.tick(now)
             app.presence.save()
         return {"ok": True}
+
+    def her_move(self, kind, arg=None, beat=None, now=None):
+        """相手の手を選ぶ (場面の「あなた / 相手」の切り替えで「相手」. intimscene.her_move: ふだんの相手の番と同じ道で進める)."""
+        with self.app.lock:
+            return self.app.intimscene.her_move(kind, arg, beat, now)
 
     def regen(self, now=None):
         """いまの場面の絵を作り直す (変わっていなくても・自動生成がオフでも)."""
