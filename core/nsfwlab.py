@@ -6,6 +6,8 @@
 - 画面: 本体の画面に 🧪 の欄 (static/app.js の labDrawer). 相手を選んで場面を始める (ふだんの判定で誘う / 受け方を決めてすぐ /
   相手から / 迫って折れた), 値を直す, 待ちを飛ばす, いまの絵のプロンプトを見る・作り直す, 最後の判定の内訳と記録を見る.
   場面そのもの・セリフ・絵・🧩 は本体と同じ道 (core/intimacy.py・core/intimscene.py) を通る. 確かめ用に別の道は作らない.
+- 確かめやすく: 「断らない」(既定オン. yes: 判定の断りを受けるに・場面の途中の合図と中に出すのを断るのを出さない) /
+  「止める」(_Clock: ゲームの時計を止める). 移動は一瞬 (core/geo.py の INSTANT).
 - プロンプトの持ち帰り: ラボで直したプロンプト (🧩・設定のどこで直しても) は, 起動したときの欄 (lab_orig.json) との差分で拾う (fields).
   「持ち帰る」で実際の data/ に lab_prompt_edits.json を置き, 本体が次に起動したときに 🧩 の保存と同じ道 (promptedit.save) で
   取り込む (apply_pending. 手で取り込む操作は要らない). 写したあとで実際の側でも同じ欄が変わっていたら, 上書きせずに飛ばして知らせる.
@@ -14,6 +16,7 @@
 import json
 import os
 import random
+import sys
 import time
 from datetime import datetime
 
@@ -23,6 +26,9 @@ LAB = os.environ.get("KURASHI_LAB") == "nsfw"
 REAL = os.environ.get("KURASHI_LAB_REAL") or ""        # 実際の data/ (ラボのときだけ)
 PENDING = "lab_prompt_edits.json"                       # 実際の data/ に置く持ち帰り待ち
 ORIG = "lab_orig.json"                                  # 写しの中: 起動したときのプロンプトの欄
+OPTS = "lab_opts.json"                                  # 写しの中: 🧪 の切り替え (断らない・止める)
+_REAL_TIME = time.time
+_REAL_DT = datetime
 REC_KEYS = ("want", "arousal", "fam", "unmet")          # 直せる記録の値 (st["intim"])
 PARAM_KEYS = ("affection", "trust", "mood", "energy", "sleepiness", "hygiene", "stress", "health")
 STAGES = ("known", "contact", "visit", "live")
@@ -31,6 +37,13 @@ TRIALS = 300                                            # 受け方の見込み:
 
 def on():
     return LAB
+
+
+def yes(app):
+    """🧪「断らない」がオン: 判定の断りを受けるに変え, 場面の途中の合図・中に出すのを断るのも出さない (intimacy.feel・intimscene).
+    断られると先の場面を確かめられないため (12/12 ユーザー). 見込み (記録を残さない判定) は本当の値のまま."""
+    lab = getattr(app, "lab", None)
+    return bool(lab and lab.yes)
 
 
 def _key(ref):
@@ -95,6 +108,48 @@ def apply_pending(app):
     return res
 
 
+class _Clock:
+    """🧪「止める」の時計 (12/12 ユーザー「勝手に動かれても困る」). 世界は現実の時刻で進むので, 時計そのものを止める:
+    time.time と, core / server の datetime.now をこれに差し替える (ラボの起動だけ). 止めている間は止めた時刻のまま
+    (相手の予定・値・場面の待ち・メッセージが進まない). 再開したら, 止めていた分だけ遅れた時刻から進む (止めていた間は無かったことに).
+    off: 止めていた長さの合計 (秒). frozen: 止めた時刻 (ゲームの時刻. 動いていれば None). 写しの中に残す (起動し直しても飛ばない)."""
+
+    def __init__(self, off=0.0, frozen=None):
+        self.off, self.frozen = float(off or 0), frozen
+
+    def __call__(self):
+        return self.frozen if self.frozen is not None else _REAL_TIME() - self.off
+
+    def pause(self):
+        if self.frozen is None:
+            self.frozen = self()
+
+    def resume(self):
+        if self.frozen is not None:
+            self.off = _REAL_TIME() - self.frozen
+            self.frozen = None
+
+    def install(self):
+        time.time = self
+
+        class _DT(_REAL_DT):
+            @classmethod
+            def now(cls, tz=None):
+                return _REAL_DT.fromtimestamp(time.time(), tz)
+        for name, m in list(sys.modules.items()):
+            if m is not None and (name.startswith("core.") or name in ("server", "__main__")) and getattr(m, "datetime", None) is _REAL_DT:
+                m.datetime = _DT
+
+    @staticmethod
+    def uninstall():
+        """元の時計に戻す (テスト用)."""
+        time.time = _REAL_TIME
+        for m in list(sys.modules.values()):
+            d = getattr(m, "datetime", None)
+            if isinstance(d, type) and d is not _REAL_DT and issubclass(d, _REAL_DT) and d.__name__ == "_DT":
+                m.datetime = _REAL_DT
+
+
 class _Mid:
     """ゆらぎを 0 として点を見る (uniform は真ん中, 「今日はそういう気分じゃない」は引かない)."""
     @staticmethod
@@ -116,6 +171,11 @@ class NsfwLab:
         self.orig = store.load(path)
         self.started = float(self.orig.get("t", self.started))
         self.carried = set()                # この起動で持ち帰った欄
+        op = store.load(store.dpath(OPTS)) or {}
+        self.yes = bool(op.get("yes", True))     # 断らない (既定はオン)
+        self.clock = _Clock(op.get("off", 0), op.get("frozen"))
+        if LAB:                                 # ラボの起動だけ (テストで nsfwlab.LAB を立てずに作ったときは差し替えない)
+            self.clock.install()
         self._tr = (None, [])               # 判断の記録の読み込み (ファイルの大きさが変わったときだけ読み直す)
 
     def _trace(self, cid):
@@ -163,7 +223,8 @@ class NsfwLab:
             ppl = self.people()
             if not cid:
                 cid = (sc or {}).get("cid") or (ppl[0]["id"] if ppl else None)
-            out = {"people": ppl, "cid": cid, "edits": [e["label"] for e in self.edits()],
+            out = {"people": ppl, "cid": cid, "edits": [e["label"] for e in self.edits()], "yes": self.yes,
+                   "paused": self.clock.frozen is not None, "now": now,
                    "pending": bool(REAL and os.path.exists(os.path.join(REAL, PENDING)))}
             if not cid or cid not in app.chars or not app.intimacy.eligible(app.chars[cid]):
                 return out
@@ -190,7 +251,7 @@ class NsfwLab:
             if j and j.get("cid") == cid:
                 out["judge"] = {"feel": j["feel"], "score": round(j["score"], 1), "need": round(j["need"], 1), "level": round(j["level"], 2),
                                 "wall": j["wall"], "wall_at": j.get("wall_at"), "bold": j.get("bold"), "not_now": j.get("not_now"),
-                                "hard": j.get("hard"), "fit": None if j.get("fit") is None else round(j["fit"], 2),
+                                "hard": j.get("hard"), "forced": j.get("lab_forced"), "fit": None if j.get("fit") is None else round(j["fit"], 2),
                                 "terms": [[k, round(x, 1)] for k, x in j.get("terms") or []], "ago": int(now - j["t"])}
             out["scene"] = self._scene(char, st, sc, now) if sc and sc.get("cid") == cid else None
             out["trace"] = self._trace(cid)
@@ -333,6 +394,19 @@ class NsfwLab:
                     app.bonds.save()
             app.save_state(cid)
         return {"ok": True}
+
+    def set_opts(self, yes=None, pause=None):
+        """🧪「断らない」・「止める」を切り替える (写しの中に残す. 起動し直しても同じ)."""
+        with self.app.lock:
+            if yes is not None:
+                self.yes = bool(yes)
+            if pause is not None:
+                if pause:
+                    self.clock.pause()
+                else:
+                    self.clock.resume()
+            store.save(store.dpath(OPTS), {"yes": self.yes, "off": self.clock.off, "frozen": self.clock.frozen})
+        return {"ok": True, "yes": self.yes, "paused": self.clock.frozen is not None}
 
     def skip(self, now=None):
         """待ちを飛ばす: いまの切れ目の待つ秒をいまにして進める (相手の番になる)."""

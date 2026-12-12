@@ -9,6 +9,8 @@
 待ちを飛ばす: 相手の番になる / 絵の作り直し: 行為が決まる前は断る・自動生成がオフでも作る / 見る: 見込みの割合の合計が 100 前後・
 ゆらぎ 0 の内訳の合計が点と同じ・最後の判定が出る・いまの絵のプロンプトに体勢と一人称の層が入る /
 移動は一瞬: ラボの起動でだけ geo.INSTANT が立つ・仕事に出たらすぐ職場・写したセーブの移動の途中もすぐ着く・職場から帰るとすぐ家 /
+断らない: 既定はオン・壁で断る判定でも受けて本当の結果を残す・見込みは本当の判定のまま・オフなら断る /
+止める: 止めている間は time.time と datetime.now が進まない・起動し直しても止めた時刻のまま・再開したら続きから /
 持ち帰り: どの道で直しても (🧩 の保存・組み込みの一覧・キャラ) 差分で拾う・元に戻した欄は持ち帰らない・持ち帰り待ちは実際の data/ にだけ置く /
 取り込み (ふだんの起動): 取り込んで消す・実際の側でも変わっていた欄は上書きせず飛ばす・ワールドが違えばワールドの欄は飛ばす・
 2 回目は何もしない.
@@ -133,6 +135,40 @@ def main():
                   "移動は一瞬: 職場から帰るとすぐ家 (%s)" % p.get("mode"))
         finally:
             geo_mod.INSTANT = inst
+
+        # 断らない (既定はオン): 開放度の壁で必ず断る状態でも受ける. 見込み (記録を残さない) は本当の判定のまま
+        check(L.yes is True and L.view(oid)["yes"] is True, "断らない: 既定はオン")
+        cw = dict(store.all_characters()[oid])
+        L.set_vals(oid, {"mine": {"open": 0.0}})
+        char, st = app.chars[oid], app.state(oid)
+        ctx = app.context(char, st, __import__("datetime").datetime.now())
+        s1 = app.intimacy.feel(char, st, ctx, time.time())
+        check(s1["feel"] == "shy" and s1.get("lab_forced") in ("refuse", "angry") and app.intimacy.last_judge.get("lab_forced"),
+              "断らない: 壁で断る判定を照れながら受けるに変え, 本当の結果を残す (%s / %s)" % (s1["feel"], s1.get("lab_forced")))
+        check(L.view(oid)["judge"]["forced"] in ("refuse", "angry"), "断らない: 最後の判定に本当の結果が出る")
+        g = L.view(oid)["guess"]["odds"]
+        check(set(g) <= {"refuse", "angry"}, "断らない: 見込みの割合は本当の判定のまま (%s)" % g)
+        L.set_opts(yes=False)
+        s2 = app.intimacy.feel(char, st, ctx, time.time())
+        check(s2["feel"] in ("refuse", "angry") and not s2.get("lab_forced"), "断らない: オフなら断る (%s)" % s2["feel"])
+        check(json.load(open(store.dpath(nsfwlab.OPTS), encoding="utf-8"))["yes"] is False, "断らない: 切り替えは写しの中に残す")
+        L.set_opts(yes=True)
+        app.save_character(cw)                # 個人の値を元に
+        app.intimacy.rec(char, st)["asks"] = []
+
+        # 止める: 時計 (time.time・datetime.now) が止まる. 再開したら, 止めていた分は無かったことに. 起動し直しても続きから
+        r = L.set_opts(pause=True)
+        t1 = time.time()
+        time.sleep(1.2)
+        check(r["paused"] and time.time() == t1 and abs(engine.datetime.now().timestamp() - t1) < 1e-3 and L.view(oid)["paused"],
+              "止める: 止めている間は time.time と datetime.now が進まない")
+        op = json.load(open(store.dpath(nsfwlab.OPTS), encoding="utf-8"))
+        c2 = nsfwlab._Clock(op["off"], op["frozen"])
+        check(c2() == t1, "止める: 起動し直しても止めた時刻のまま")
+        L.set_opts(pause=False)
+        check(0 <= time.time() - t1 < 0.5 and not L.view(oid)["paused"], "止める: 再開したら止めた時刻の続きから (%.2f 秒)" % (time.time() - t1))
+        time.sleep(0.3)
+        check(time.time() - t1 >= 0.3, "止める: 再開したら進む")
 
         # 20 歳未満
         young = dict(store.all_characters()[oid], age=17)
@@ -265,6 +301,7 @@ def main():
         check(not os.path.exists(pend), "取り込み: 置き場のファイルは消す")
         check(nsfwlab.apply_pending(app) is None, "取り込み: 2 回目は何もしない")
     finally:
+        nsfwlab._Clock.uninstall()
         nsfwlab.LAB, nsfwlab.REAL = False, ""
         shutil.rmtree(root, ignore_errors=True)
     print("\n%d 件失敗" % len(FAIL) if FAIL else "\nすべて OK")

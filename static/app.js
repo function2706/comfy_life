@@ -3540,7 +3540,13 @@ function labForm(v) {
     el.value = x.set ? x.v : '';
     return (tagsel[x.k] = el);
   };
+  const opt = (key, label, title, on) => h('label', { class: 'row', title },
+    h('input', { type: 'checkbox', checked: !!on, onchange: (ev) => labPost('/api/lab/opts', { [key]: ev.target.checked }) }), label);
   box.replaceChildren(
+    h('div', { class: 'pgroup' }, h('h4', {}, '確かめやすく'),
+      h('div', { class: 'row' },
+        opt('yes', '🙆 断らない', '誘い・ちょっかい・場面の中の頼みで断られる結果を、照れながら受けるに変える。場面の途中の「やめて」の合図と、中に出すのを断るのも出さない（見込みの割合は本当の判定のまま）', v.yes),
+        opt('pause', '⏸ 止める', 'ゲームの時計を止める。相手の予定・値・場面の待ち・メッセージが進まない（場面は「⏩ 待ちを飛ばす」で相手の番に）。外すと、止めていた間は無かったことにして続きから進む', v.paused))),
     h('div', { class: 'pgroup' }, h('h4', {}, '相手と始め方'),
       h('div', { class: 'row' }, sel, h('span', { class: 'muted small' }, '二人きりでなければ、相手の家に上がっている形にしてから始めます')),
       h('div', { class: 'row', style: 'margin-top:6px' }, ...LAB_HOW.map(([k, l, t]) => h('button', { class: 'btn small', title: t,
@@ -3567,10 +3573,12 @@ function labInfo(v) {
     h('p', { class: 'small' }, `点 ${j.score} / 要る点 ${j.need}・開放度 ${j.level}（壁 ${j.wall_at}${j.wall ? '：越えられない' : ''}）`
       + (j.feel ? `・結果: ${LAB_FEEL[j.feel] || j.feel}` : '') + (j.bold != null ? `・頼んだことの大胆さ ${j.bold}` : '') + (j.not_now ? '・「今日はそういう気分じゃない」を引いた' : '')
       + (j.fit != null ? `・役の合い方 ${j.fit}` : '') + (j.hard ? `・${{ ng: 'NG のタグ', like_only: '好きな人だけの行為', play: '強引なプレイ（好みか点が足りない）' }[j.hard] || j.hard}で断る` : '')
+      + (j.forced ? `・本当は「${LAB_FEEL[j.forced] || j.forced}」（断らない で受けた）` : '')
       + (j.ago != null ? `（${j.ago} 秒前）` : '')),
     terms(j.terms)];
   const g = v.guess;
   const out = [h('div', { class: 'pgroup' }, h('h4', {}, 'いまの様子'),
+    v.paused ? h('p', { class: 'small' }, `⏸ 止めています（ゲームの時刻 ${fmtTime(v.now)}）`) : null,
     h('p', { class: 'small' }, `一緒にいる形: ${v.together || '離れている'}${v.alone ? '（二人きり）' : ''}・誘える: ${v.why ? 'いいえ（' + v.why + '）' : 'はい'}`),
     h('p', { class: 'small' }, `高まり ${v.rec.arousal}・欲求 ${v.rec.want}・慣れ ${v.rec.fam}・終えたばかり あと ${v.rec.ref_left} 分・さっき誘った ${v.rec.asks} 回・迫って断られた ${v.rec.pushed} 回・渋々 ${v.rec.gave_in} 回`))];
   out.push(h('div', { class: 'pgroup' }, ...judge(g, 'いま誘ったら（ゆらぎ 0 の点と内訳）'),

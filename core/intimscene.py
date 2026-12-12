@@ -28,6 +28,8 @@ import time
 import uuid
 from datetime import datetime
 
+from . import nsfwlab as nsfwlab_mod
+
 KEY = "intim"
 LOG_MAX = 40
 FIN_LABEL = {"out": "外で", "condom": "避妊具の中で", "ask": "中に出していいか聞く", "raw": "聞かずに中で"}
@@ -680,7 +682,7 @@ class IntimScene:
             + float(self.I.P("stop_role", 0.02)) * max(0.0, -fit) \
             + (float(self.sc("lube_stop", 0.05)) if a.get("lube") and not c.get("lube") else 0.0) + float(a.get("risk", 0))
         #   段 3: 好きでないタグ (NG に近い)・役が好みから外れている. 段 4: ローション無しの後ろ・尿道 (痛い), 道具の危うさ (risk)
-        if random.random() < ps:                      # 相手の合図 (やめてと言う)
+        if random.random() < ps and not nsfwlab_mod.yes(app):     # 相手の合図 (やめてと言う. 確かめ用の「断らない」では出さない)
             if a.get("gag"):                          # 口枷: 言葉では言えない. 決めておいた手の合図で
                 self._note(char, c, "gag_sign", t)
                 self._new_beat(c, "stop", t, text=self._fmt(char, NOTE["gag_sign"]))
@@ -920,7 +922,7 @@ class IntimScene:
             self._log(c, "me", "（中に出してもいいか、聞いた）", t)
             p = self.raw_p(char, st)
             app.trace.add("intim", "中に出していいか聞いた", char["id"], t, p=round(p, 3), raw=round(v["raw"], 3))
-            if random.random() < _clip(p, 0.0, 0.97):
+            if random.random() < _clip(p, 0.0, 0.97) or nsfwlab_mod.yes(app):
                 self._say(char, c, "intim.s.raw_yes", t)
                 return self._fin_in(char, st, c, t, asked=True)
             text = self._say(char, c, "intim.s.raw_no", t)

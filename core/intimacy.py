@@ -37,6 +37,7 @@ import random
 import time
 from datetime import datetime, timedelta
 
+from . import nsfwlab as nsfwlab_mod
 from . import store
 from .wardrobe import bold_need
 
@@ -615,6 +616,8 @@ class Intimacy:
             if f not in ("refuse", "angry"):     # 強引なプレイ: 好みが合い, 点が十分なときだけ. 渋々では始めない
                 f = "refuse"
             s["hard"] = "play"           # どの理由で断っても, 迫って折れる道は無い (「今日はそういう気分じゃない」で断ったときも)
+        if record and f in ("refuse", "angry") and nsfwlab_mod.yes(self.app):
+            s["lab_forced"], f, s["hard"] = f, "shy", None      # 確かめ用の起動の「断らない」: 受ける (本当の結果は last_judge に)
         if record:
             r = self.rec(char, st)
             r["asks"] = ([a for a in r.get("asks") or [] if now - a["t"] < 2 * 3600]
