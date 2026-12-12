@@ -3398,13 +3398,16 @@ function intimPanel() {
     if (!tabs.some(([k]) => k === INT.tab)) INT.tab = (tabs[0] || ['acts'])[0];
     body.push(h('div', { class: 'call-returns intim-tabs' }, ...tabs.map(([k, l]) =>
       h('button', { class: 'chat-kind' + (INT.tab === k ? ' on' : ''), onclick: () => { INT.tab = k; redrawIntim(); } }, `${l}（${list[k].length}）`)),
-      h('button', { class: 'chat-kind', disabled: S.busy, title: '相手に任せる（相手が次にすることを選ぶ）', onclick: () => intimMove('lead') }, '🫶 任せる')));
+      h('button', { class: 'chat-kind', disabled: S.busy, title: '相手に任せる（相手が次にすることを選ぶ）', onclick: () => intimMove('lead') }, '🫶 任せる'),
+      o.ask ? h('button', { class: 'chat-kind', disabled: S.busy, title: 'どういうのが好きか聞く（この場面で一度だけ。答えてくれるかは相手しだい）', onclick: () => intimMove('ask') }, '💭 どういうのが好き？') : null));
     let group = null;
     const items = [];
+    const MARK = { like: '♡ ', ng: '✕ ' };      // 知った好き / NG (A90 段 3. 知らなければ印は無い)
     for (const x of list[INT.tab] || []) {
       if (INT.tab === 'acts' && x.group !== group) { group = x.group; items.push(h('div', { class: 'muted small intim-group' }, group)); }
       const k = INT.tab === 'undress' ? ((o.self || []).includes(x) ? 'self' : 'undress') : kind[INT.tab];
-      items.push(h('button', { class: 'chat-kind', disabled: S.busy, onclick: () => intimMove(k, x.id) }, `${x.icon ? x.icon + ' ' : ''}${x.label}`));
+      items.push(h('button', { class: 'chat-kind', disabled: S.busy, title: x.mark === 'ng' ? 'いやがることだと知っている' : x.mark === 'like' ? '好きなことだと知っている' : '',
+        onclick: () => intimMove(k, x.id) }, `${x.mark ? MARK[x.mark] : ''}${x.icon ? x.icon + ' ' : ''}${x.label}`));
     }
     body.push(h('div', { class: 'call-returns intim-list' }, ...items));
   }
@@ -3414,6 +3417,7 @@ function intimPanel() {
       h('span', {}, `🌙 ${c.name}と二人で（${c.mins}分）`),
       h('button', { class: 'btn small', disabled: S.busy, title: 'ここでやめる（相手は止まります。もう少しだけと頼まれることがあります）', onclick: () => intimMove('stop') }, 'やめる')),
     h('div', { class: 'muted small' }, state),
+    (c.known || []).length ? h('div', { class: 'muted small' }, `知っていること: ${c.known.map((x) => x.text + 'らしい').join('・')}`) : null,
     h('div', { class: 'call-log' }, ...(c.log || []).filter((x, i, a) => !(b.text && i === a.length - 1 && x.text === b.text)).slice(-8)      // いまの切れ目の言葉は下に大きく (ログに二度出さない)
       .map((x) => h('div', { class: 'call-line ' + (x.who === 'her' ? 'her' : x.who === 'me' ? 'me' : 'note') }, x.text))),
     b.text ? h('div', { class: 'call-beat' }, b.text) : null,
@@ -3517,7 +3521,7 @@ function labForm(v) {
   const sel = h('select', { onchange: (ev) => { LAB.cid = ev.target.value; labLoad(true); } }, ...v.people.map((p) => h('option', { value: p.id }, p.name)));
   sel.value = v.cid;
   const num = (val, step) => h('input', { type: 'number', class: 'qty', style: 'width:90px', step: step || 1, value: val });
-  const rec = {}, par = {}, mine = {};
+  const rec = {}, par = {}, mine = {}, tagsel = {};
   const grid = (items) => h('div', { class: 'parts' }, ...items.map(([label, el, note]) => h('div', { class: 'part' }, h('span', { class: 'src' }, label), h('span', { class: 'row' }, el, note ? h('span', { class: 'muted small' }, note) : null))));
   const stage = h('select', {}, ...Object.entries(STAGE_JA).map(([k, l]) => h('option', { value: k }, l)));
   stage.value = v.stage || 'contact';
@@ -3526,7 +3530,15 @@ function labForm(v) {
     const num2 = (o) => Object.fromEntries(Object.entries(o).map(([k, el]) => [k, el.value === '' ? null : Number(el.value)]));
     const m = {};
     Object.entries(mine).forEach(([k, el]) => { m[k] = el.value === '' ? null : Number(el.value); });
-    await labPost('/api/lab/vals', { vals: Object.assign({ rec: num2(rec), params: num2(par), mine: m, stage: stage.value, lover: lover.checked }, extra || {}) });
+    const tg = {};
+    Object.entries(tagsel).forEach(([k, el]) => { if (el.value) tg[k] = el.value; });
+    await labPost('/api/lab/vals', { vals: Object.assign({ rec: num2(rec), params: num2(par), mine: m, tags: tg, stage: stage.value, lover: lover.checked }, extra || {}) });
+  };
+  const TAGV = { like: '好き', ng: 'NG', none: 'どちらでもない' };
+  const tagPick = (x) => {      // 倒錯のタグ (A90 段 3): 空 = くじのまま
+    const el = h('select', {}, h('option', { value: '' }, `くじ（${TAGV[x.v] || x.v}）`), ...Object.entries(TAGV).map(([k, l]) => h('option', { value: k }, l)));
+    el.value = x.set ? x.v : '';
+    return (tagsel[x.k] = el);
   };
   box.replaceChildren(
     h('div', { class: 'pgroup' }, h('h4', {}, '相手と始め方'),
@@ -3539,8 +3551,11 @@ function labForm(v) {
         ['間柄', stage], ['付き合っている', lover]]),
       h('h4', { style: 'margin-top:10px' }, '個人の値（キャラの定義に書く。空にすると元のくじに戻る）'),
       grid(v.vals.map((x) => [LAB_VAL[x.k] || x.k, (mine[x.k] = h('input', { type: 'number', class: 'qty', style: 'width:90px', step: 0.01, value: x.set ? x.v : '', placeholder: String(x.v) })), x.set ? '直した値' : 'くじ'])),
+      (v.tags || []).length ? h('h4', { style: 'margin-top:10px' }, '好き / NG（キャラの定義に書く。「くじ」で元に戻る。右はあなたが知っているもの）') : null,
+      (v.tags || []).length ? grid(v.tags.map((x) => [x.label, tagPick(x), x.seen ? '知っている: ' + (TAGV[x.seen] || x.seen) : ''])) : null,
       h('div', { class: 'row', style: 'margin-top:8px' },
         h('button', { class: 'btn small', title: 'さっき断った・迫った・渋々受けた・終えたばかり の記録を消す', onclick: () => save({ clear: true }) }, '判定の記録を消す'),
+        h('button', { class: 'btn small', title: 'あなたが知った好き / NG と、ふだんの会話で聞いた日を消す', onclick: () => save({ forget: true }) }, '知ったことを消す'),
         h('div', { class: 'spacer' }), h('button', { class: 'btn primary small', onclick: () => save() }, '保存'))));
 }
 // 表示: いまの見込み・最後の判定・場面とプロンプト・判断の記録・持ち帰り
@@ -3551,6 +3566,7 @@ function labInfo(v) {
   const judge = (j, title) => [h('h4', {}, title),
     h('p', { class: 'small' }, `点 ${j.score} / 要る点 ${j.need}・開放度 ${j.level}（壁 ${j.wall_at}${j.wall ? '：越えられない' : ''}）`
       + (j.feel ? `・結果: ${LAB_FEEL[j.feel] || j.feel}` : '') + (j.bold != null ? `・頼んだことの大胆さ ${j.bold}` : '') + (j.not_now ? '・「今日はそういう気分じゃない」を引いた' : '')
+      + (j.fit != null ? `・役の合い方 ${j.fit}` : '') + (j.hard ? `・${{ ng: 'NG のタグ', like_only: '好きな人だけの行為', play: '強引なプレイ（好みか点が足りない）' }[j.hard] || j.hard}で断る` : '')
       + (j.ago != null ? `（${j.ago} 秒前）` : '')),
     terms(j.terms)];
   const g = v.guess;

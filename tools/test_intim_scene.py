@@ -1,7 +1,7 @@
 """NSFW モード 段 2 (S117 = A90 段 2. core/intimscene.py・defaults/intimacy.json の acts / postures / parts / scene / tease・
 defaults/prompts.json の intim.*・actions の intim_tease・approaches の intim_tease_her).
 
-定義 (行為・体勢・服の部品・絵のタグ・段 3 / 4 のタグや道具が無い) / モードがオフなら何も出ない (ちょっかい・絵のタグ・選ぶ候補) /
+定義 (行為・体勢・服の部品・絵のタグ・タグは定義の一覧のもの・段 4 の道具 / 場所 / コスプレのタグが無い) / モードがオフなら何も出ない (ちょっかい・絵のタグ・選ぶ候補) /
 画面で押せる = 本当にできる (場面のどの切れ目でも, 出ている候補はどれも ValueError にならず, 出ていない行為・体勢・服は必ず断られる) /
 服で出来る行為が決まる (要る部品が外れるまで出ない. 下着は上下に分かれる・順に脱ぐ) / 開放度の壁: 壁の外の行為は何度頼んでも受けない・
 それでも頼むでも折れない / 相手の合図のあと黙って続ける道が無い (やめる・頼む・待つ のどれでも) / あなたがやめると, 頼み込まれても断れば必ず止まる /
@@ -89,7 +89,7 @@ def main():
         acts, pos = S.acts(), S.postures()
         assert len(acts) >= 25 and len(pos) >= 17
         for a in acts.values():
-            assert not a.get("tags") and a.get("group") in cfg["groups"], a["id"]      # 段 2 はタグの無い行為だけ (段 3 で好き / NG と一緒に)
+            assert all(t in cfg["tags"] for t in a.get("tags") or []) and a.get("group") in cfg["groups"], a["id"]      # タグは定義の一覧にあるものだけ (段 3)
             assert a["postures"] and all(p in pos for p in a["postures"]), a["id"]
             assert all(p in S.part_defs("her") for p in a.get("her") or []) and all(p in S.part_defs("you") for p in a.get("you") or [])
             app.prompts.get("intim.act." + a["id"])
@@ -117,13 +117,13 @@ def main():
         ids = [x["id"] for x in app.prompts.load()]
         assert "intim.you.half" not in ids and "intim.you.naked" in ids, ids[-3:]
         app.prompts.save_all([x for x in app.prompts.all() if x["id"] != "intim.you.naked"])
-        bad = {"toy", "anal", "feet", "hair", "rough", "pee", "fart", "urethra", "bind"}
-        assert not any(set(a.get("tags") or []) & bad for a in acts.values())
+        bad = {"toy", "urethra", "bind", "blind", "gag", "enema", "strap", "exhibit", "cosplay"}     # 道具・場所・コスプレは段 4
+        assert not any(set(a.get("tags") or []) & bad for a in acts.values()) and not set(cfg["tags"]) & bad
         ak = keys.all_keys(app.actions, [], app.approaches)
         for k in ("intim.s.ok_eager", "intim.s.refuse", "intim.s.climax", "intim.s.beg", "intim.s.raw_no", "intim.s.noticed",
                   "intim.s.after_worry", "intim_tease.eager", "ap.intim_tease_her.call"):
             assert k in ak and keys.is_intim(k), k
-        print("定義: OK (行為 %d・体勢 %d・タグの行為なし・絵のタグ・セリフのキー)" % (len(acts), len(pos)))
+        print("定義: OK (行為 %d・体勢 %d・タグは定義のもの・段 4 のタグなし・絵のタグ・セリフのキー)" % (len(acts), len(pos)))
 
         # ---- 2. オフ: ちょっかい・絵のタグ・候補が出ない
         now = time.time()

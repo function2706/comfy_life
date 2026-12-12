@@ -26,6 +26,9 @@
   誘われ待ちのサイン: 欲求が高く invite が低い人は, 寄り添う・帰りたがらない (intim_hint / intim_hint_night). 答えは出さない.
   離れているときは「今夜、会えない？」のにおわせ (intim_msg) だけ.
 - 動くのは相手の値と, あなたが払うもの (体力・清潔・時間) だけ. あなたの心理の値は作らない.
+- 段 3 (S118): 主導 / 支配の好み (vals の lead / dom / width. role_fit で比べるだけ)・倒錯のタグの好き / NG (tagset. くじが主)・
+  感じやすい所 (zones)・あなたが知った好み (st["intim"]["seen"]. learn_tag / ask_pref). 判定は score / feel の req.
+  ふだんの会話の「どういうのが好き？」は行動 intim_pref (intim: talk. 一日に一度ほど. 答えるかは気分・性格・状態・関係).
 """
 import hashlib
 import math
@@ -82,6 +85,14 @@ LINES = {
     "intim.s.noticed": "っ、待って……！ 中はだめって……！",
     "intim.s.stop_ok": "……ありがとうございます。止めてくれて。",
     "intim.s.after_worry": "……さっきの、大丈夫かな。……ううん、なんでもないです。",
+    # 段 3 (S118): NG・強引なプレイ・好みを聞く
+    "intim.s.refuse_ng": "……ごめんなさい。それだけは、本当に無理なんです。",
+    "intim.s.refuse_play": "……そういうのは、いまはちょっと。……ふつうがいいです。",
+    "intim.s.play_top": "……ほら。……どうしてほしいか、ちゃんと言ってみてください。",
+    "intim.s.play_sub": "……ん……。……もっと、強くしても、いいですよ。",
+    "intim.s.pref": "……{fp}ですか。……{ans}、です。",
+    "intim.s.pref_dodge": "……そ、そんなの、いま言わせないでください。",
+    "intim.s.pref_all": "……もう、だいたい知ってるじゃないですか。",
 }
 SCENE_LABEL = {
     "intim.after_glow": "誘いを受けて二人で過ごし終えて, 満ちたりて",
@@ -119,6 +130,13 @@ SCENE_LABEL = {
     "intim.s.noticed": "場面の中で, あなたが聞かずに中で出そうとしたのに気づいて, 止める",
     "intim.s.stop_ok": "場面の中で, 自分がやめてと言ったら, あなたが止めてくれた",
     "intim.s.after_worry": "過ごし終えて, 避妊具なしで中に出されたことを, 少し不安そうに口にする",
+    "intim.s.refuse_ng": "場面の中で, あなたが頼んだことが, どうしても受け入れられないこと (NG) で, はっきり断る",
+    "intim.s.refuse_play": "場面の中で, あなたが頼んだ強引な遊び (押し倒す・命令・言葉で責める など) を, いまは乗れないと断る",
+    "intim.s.play_top": "場面の中で, 強引な遊びの途中, 自分が主導して責めている側のひと言 (挑発・言いつけ. 嫌がる言葉は使わない)",
+    "intim.s.play_sub": "場面の中で, 強引な遊びの途中, 責められている側で乗っているひと言 (嫌がる言葉・やめて は使わない. 本当にやめたいときは合図の切れ目で言う)",
+    "intim.s.pref": "場面の中で「どういうのが好き？」と聞かれて答える ({ans} = 答えの中身. 「焦らされるのが好き」「後ろは無理」のような語尾なしの形)",
+    "intim.s.pref_dodge": "場面の中で「どういうのが好き？」と聞かれて, 恥ずかしくてはぐらかす",
+    "intim.s.pref_all": "場面の中で「どういうのが好き？」と聞かれたが, もう話したことでほとんど全部",
 }
 NOTE = {   # ナレーション (性格のセリフではない)
     "condom": "（持っていた避妊具を使った）",
@@ -208,6 +226,129 @@ class Intimacy:
                 v[k] = float(x)
         return v
 
+    # ------------------------------------------------------------------ 段 3: 好みの役・倒錯のタグ・感じやすい所
+    def P(self, key, default=0.0):
+        return (self.cfg().get("pref") or {}).get(key, default)
+
+    def tag_defs(self):
+        return self.cfg().get("tags") or {}
+
+    @staticmethod
+    def _rng(char, salt):
+        return random.Random(int(hashlib.md5(("%s|%s|%s" % (char.get("id") or "", char.get("persona_id") or "", salt))
+                                             .encode("utf-8")).hexdigest()[:8], 16))
+
+    def tagset(self, char):
+        """その人の倒錯のタグの好き / NG (毎回同じ. セーブに持たない). {tag: "like" | "ng" | "none"}.
+        キャラ id のくじが主. 個人の散らばり kink (好きが多い人・NG ばかりの人) を掛け, 恥じらい・遊び心・世話焼きで少し寄せるだけ.
+        キャラの定義の intim.tags ({tag: like / ng / none}) があればそちらを使う."""
+        rng = self._rng(char, "intimtag")
+        tr = self.app.traits(char) or {}
+        m = float(tr.get("modesty", 0) or 0)
+        play = float(tr.get("play", 0) or 0)
+        carer = float(tr.get("carer", 0.3) or 0)
+        kink = rng.gauss(0, float(self.P("kink_sd", 0.6)))
+        out = {}
+        for k in sorted(self.tag_defs()):
+            d = self.tag_defs()[k]
+            ng = _clip(float(d.get("ng", 0.3)) * math.exp(-kink) + float(self.P("trait_ng_m", 0.012)) * m
+                       - float(self.P("trait_ng_play", 0.06)) * play, 0.01, 0.97)
+            like = _clip(float(d.get("like", 0.15)) * math.exp(kink) - float(self.P("trait_like_m", 0.006)) * m
+                         + float(self.P("trait_like_play", 0.05)) * play + float(d.get("carer", 0)) * (carer - 0.3), 0.0, 1.0 - ng)
+            u = rng.random()
+            out[k] = "ng" if u < ng else "like" if u < ng + like else "none"
+        for k, x in ((char.get("intim") or {}).get("tags") or {}).items():
+            if k in out and x in ("like", "ng", "none"):
+                out[k] = x
+        return out
+
+    def zones(self, char):
+        """感じやすい所 (毎回同じ. 行為の zone の高まりの上がりに掛ける 0.5〜1.7). 見えない値."""
+        rng = self._rng(char, "intimzone")
+        sd = float(self.P("zone_sd", 0.25))
+        return {z: _clip(rng.gauss(1.0, sd), 0.5, 1.7) for z in self.P("zones", []) or []}
+
+    @staticmethod
+    def role_of(act, posture=None):
+        """頼んだ行為 + 体勢の役 (キャラ側. + = キャラが動く / 力を持つ)."""
+        p = posture or {}
+        return (_clip(float(act.get("lead", 0)) + float(p.get("lead", 0)), -1, 1),
+                _clip(float(act.get("dom", 0)) + float(p.get("dom", 0)), -1, 1))
+
+    def role_fit(self, char, lead, dom):
+        """役の合い方 (1 = 好みの点ぴったり. 0 = 幅の端. 負 = 幅の外). 比べるだけ (強い好みほど極端を喜ぶ, を作らない)."""
+        v = self.vals(char)
+        return 1.0 - math.hypot(lead - v["lead"], dom - v["dom"]) / (v["width"] + float(self.P("role_w", 0.3)))
+
+    def req_of(self, act, posture=None):
+        """場面で頼む / 相手が選ぶ行為の, 判定に使う中身 (役・タグ・強引なプレイか)."""
+        lead, dom = self.role_of(act, posture)
+        tags = list(dict.fromkeys(list(act.get("tags") or []) + list((posture or {}).get("tags") or [])))
+        return {"lead": lead, "dom": dom, "tags": tags, "play": bool(act.get("play")), "like_only": bool(act.get("like_only"))}
+
+    def seen(self, st):
+        """あなたが知った好き / NG ({tag: like / ng})."""
+        return (st.get("intim") or {}).get("seen") or {}
+
+    def learn_tag(self, char, st, tag, p, now, rng=random):
+        """好き / NG を知る (見込み p). 知ったら, そのナレーションを返す."""
+        val = self.tagset(char).get(tag)
+        if val not in ("like", "ng"):
+            return None
+        r = self.rec(char, st)
+        seen = r.setdefault("seen", {})
+        if seen.get(tag) == val or rng.random() >= p:
+            return None
+        seen[tag] = val
+        d = self.tag_defs().get(tag) or {}
+        self.app.trace.add("intim", "好み / NG を知った", char["id"], now, tag=tag, val=val)
+        return "（%sは、%sらしい）" % (char.get("name", ""), d.get("say_like" if val == "like" else "say_ng", ""))
+
+    def known_words(self, st):
+        """知った好き / NG の言葉 (場面の欄に出す)."""
+        out = []
+        for t, val in sorted(self.seen(st).items()):
+            d = self.tag_defs().get(t)
+            if d and val in ("like", "ng"):
+                out.append({"tag": t, "val": val, "text": d.get("say_like" if val == "like" else "say_ng", "")})
+        return out
+
+    def ask_pref(self, char, st, now, scene, rng=random):
+        """「どういうのが好き？」: 答えるか (気分・性格・状態・関係. 場面の中のほうが答えやすい) と, 答えたなら知ったタグ 1 つ.
+        {kind: answer / dodge / all / off, ans, tag, p}. off = ふだんの会話で, 急に聞かれて引かれた (場面の中では無い)."""
+        v, r = self.vals(char), self.rec(char, st)
+        p_ = st["params"]
+        m = float(self.app.traits(char).get("modesty", 0) or 0)
+        P = self.P
+        p = float(P("ask_base", 0.15)) + (float(P("ask_scene", 0.3)) if scene else 0.0) \
+            + float(P("ask_aff", 0.25)) * (p_.get("affection", 50) - 50) / 50.0 + float(P("ask_trust", 0.2)) * (p_.get("trust", 50) - 50) / 50.0 \
+            + (float(P("ask_lover", 0.15)) if self.app.love.lover(char["id"]) else 0.0) \
+            + float(P("ask_mood", 0.15)) * (p_.get("mood", 50) - 50) / 50.0 + float(P("ask_arousal", 0.2)) * r["arousal"] / 100.0 \
+            - float(P("ask_modesty", 0.03)) * m + _clip(float(P("ask_open", 0.07)) * (v["open"] + r["fam"] - 4.6), -0.2, 0.3)
+        if not scene:
+            r["asked"] = now
+        ts, seen = self.tagset(char), self.seen(st)
+        unknown = [t for t, val in sorted(ts.items()) if val in ("like", "ng") and seen.get(t) != val]
+        out = {"kind": "answer", "ans": "", "tag": None, "p": p}
+        if not scene and p < float(P("ask_off", -0.05)):
+            out["kind"] = "off"
+        elif rng.random() >= _clip(p, 0.03, 0.95):
+            out["kind"] = "dodge"
+        elif not unknown:
+            out["kind"] = "all"
+        else:
+            t = rng.choices(unknown, [1.5 if ts[x] == "like" else 1.0 for x in unknown])[0]
+            r.setdefault("seen", {})[t] = ts[t]
+            d = self.tag_defs()[t]
+            out.update(tag=t, ans=d.get("say_like" if ts[t] == "like" else "say_ng", ""))
+        self.app.trace.add("intim", "どういうのが好きか聞いた", char["id"], now, scene=scene, kind=out["kind"], tag=out["tag"], p=round(p, 3))
+        return out
+
+    def ask_open(self, char, st, now):
+        """ふだんの会話で「どういうのが好き？」と聞けるか (一日に一度ほど)."""
+        h = float(self.P("ask_cool_h", 20))
+        return now - float((st.get("intim") or {}).get("asked", 0)) >= h * 3600
+
     def rec(self, char, st):
         r = st.get("intim")
         if r is None:
@@ -282,13 +423,16 @@ class Intimacy:
             return self.press_open(char, st, now)
         if k == "tease":
             return self.tease_why(char, st, now, ctx) is None
+        if k == "talk":                       # 「どういうのが好き？」(段 3): 二人きりの家で, 一日に一度ほど
+            return self.tease_why(char, st, now, ctx) is None and self.ask_open(char, st, now)
         return False
 
     # ------------------------------------------------------------------ 受けるか
-    def score(self, char, st, ctx, now, rng=random, bold=None, extra=0.0):
+    def score(self, char, st, ctx, now, rng=random, bold=None, extra=0.0, req=None):
         """誘いを受ける気持ちの点と要る点・壁. wardrobe.accept と同じ形の点に, 欲求・高まり・戻り・体・雰囲気・付き合う前 などを足し引き.
         bold: 場面の中で頼んだ行為・体勢・脱ぐの大胆さ (段 2). 壁はその大胆さ, 要る点は誘いの点に (bold - min_bold) × need_k を足したもの
-        (行為ごとに bold_need で測ると, 場面に入ったあとも挿入などが届かない点になるため. 主な関門は開放度の壁). extra: 足し引き."""
+        (行為ごとに bold_need で測ると, 場面に入ったあとも挿入などが届かない点になるため. 主な関門は開放度の壁). extra: 足し引き.
+        req: 場面の行為の中身 (段 3. req_of: 役・タグ・強引なプレイか). 好みの役の合い方・好きなタグを足し, NG は hard (壁と同じ)."""
         app = self.app
         v, r = self.vals(char), self.rec(char, st)
         p = st["params"]
@@ -332,14 +476,28 @@ class Intimacy:
         sc -= add("迫って断られた", S.get("pushed", 25) * len(self._recent(r.get("pushed"), now, self.c("push_no", "pushed_days", 90))))
         sc -= add("渋々受けた", S.get("gave_in", 6) * len(self._recent(r.get("gave_in"), now, self.c("push_no", "gave_in_days", 30))))
         sc += add("場面の足し引き", extra)
+        info = {"ng": [], "like": [], "fit": None, "play": False, "hard": None}
+        if req:                                       # 段 3: 好みの役 (比べるだけ) と倒錯のタグ
+            ts = self.tagset(char)
+            tags = list(req.get("tags") or [])
+            fit = self.role_fit(char, float(req.get("lead", 0)), float(req.get("dom", 0)))
+            info.update(ng=[t for t in tags if ts.get(t) == "ng"], like=[t for t in tags if ts.get(t) == "like"], fit=fit,
+                        play=bool(req.get("play")))
+            sc += add("好みの役", float(self.P("role_k", 8)) * max(float(self.P("role_floor", -1.5)), min(1.0, fit)))
+            if info["like"]:
+                sc += add("好きなこと", float(self.P("like_k", 9)))
+            if info["ng"]:
+                info["hard"] = "ng"                  # NG: どれだけ親しくても断る (壁と同じ. 迫っても折れない)
+            elif req.get("like_only") and len(info["like"]) < len(tags):
+                info["hard"] = "like_only"           # 好きな人にだけ通る行為 (軽く頬を叩く など)
         not_now = False
         if rng.random() < S.get("not_now", 0.04) * (nb if bold is None else 1.0):      # 仲が深くても, 今日はそういう気分じゃないこともある
             sc = min(sc, need - 13)
             not_now = True
         neg = {"恥じらい", "さっき断った回数", "終えたばかり", "疲れ", "眠気", "相手の汚れ", "あなたの汚れ", "付き合う前", "迫って断られた", "渋々受けた"}
-        return {"score": sc, "need": need, "level": lvl, "wall": lvl < (mb if bold is None else float(bold)), "refused": refused,
-                "wall_at": mb if bold is None else float(bold), "not_now": not_now,
-                "terms": [(k, -x if k in neg else x) for k, x in terms if x]}
+        return dict(info, score=sc, need=need, level=lvl, wall=lvl < (mb if bold is None else float(bold)), refused=refused,
+                    wall_at=mb if bold is None else float(bold), not_now=not_now,
+                    terms=[(k, -x if k in neg else x) for k, x in terms if x])
 
     def _fussy(self, char):
         from . import clean as clean_mod
@@ -348,10 +506,10 @@ class Intimacy:
         except Exception:      # noqa: BLE001
             return 0.5
 
-    def feel(self, char, st, ctx, now, record=True, rng=random, bold=None, extra=0.0):
-        s = self.score(char, st, ctx, now, rng, bold=bold, extra=extra)
+    def feel(self, char, st, ctx, now, record=True, rng=random, bold=None, extra=0.0, req=None):
+        s = self.score(char, st, ctx, now, rng, bold=bold, extra=extra, req=req)
         m = float(self.app.traits(char).get("modesty", 0) or 0)
-        if s["wall"]:                    # 開放度の壁: 点に関わらず断る
+        if s["wall"] or s.get("hard"):   # 開放度の壁・NG のタグ: 点に関わらず断る
             f = "angry" if s["refused"] >= 2 else "refuse"
         elif s["score"] >= s["need"] + 25:
             f = "eager" if rng.random() < 0.55 - m / 40.0 + 0.25 * (self.vals(char)["libido"] - 50) / 50.0 else "shy"
@@ -361,6 +519,11 @@ class Intimacy:
             f = "reluctant"
         else:
             f = "angry" if s["refused"] >= 2 else "refuse"
+        if s.get("play") and not s.get("hard") and \
+                (s["fit"] < float(self.P("play_match", 0.35)) or s["score"] < s["need"] + float(self.P("play_margin", 12))):
+            if f not in ("refuse", "angry"):     # 強引なプレイ: 好みが合い, 点が十分なときだけ. 渋々では始めない
+                f = "refuse"
+            s["hard"] = "play"           # どの理由で断っても, 迫って折れる道は無い (「今日はそういう気分じゃない」で断ったときも)
         if record:
             r = self.rec(char, st)
             r["asks"] = ([a for a in r.get("asks") or [] if now - a["t"] < 2 * 3600]
@@ -406,6 +569,16 @@ class Intimacy:
             ctx["intim_busy"] = busy
             opts.setdefault("extra", {})["item"] = kd["label"]
             self._last = dict(s, tease=kd["id"], by="you")
+        elif k == "talk":                             # 「どういうのが好き？」(段 3): 答えは反応の文の {ans}
+            why = self.tease_why(char, st, now, ctx)
+            if why:
+                raise ValueError(why)
+            if not self.ask_open(char, st, now):
+                raise ValueError("さっき聞いたばかりです")
+            out = self.ask_pref(char, st, now, scene=False)
+            ctx["intim_talk"] = out["kind"]
+            opts.setdefault("extra", {})["ans"] = out["ans"]
+            self._last = {"talk": out["kind"]}
         else:
             raise ValueError("いまはできません")
 
@@ -414,6 +587,8 @@ class Intimacy:
         last, self._last = getattr(self, "_last", None) or {}, None
         k = a.get("intim")
         rr = self.rec(char, st)
+        if k == "talk":
+            return None
         if k in ("invite", "tease"):
             if r.get("override"):
                 rr["refused"] = {"t": now, "kind": last.get("feel", "refuse"), "score": last.get("score", 0),

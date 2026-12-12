@@ -97,8 +97,7 @@
 
 | まとまり | 項目 | 重さ | 設計 | 順・前提 | 触る所の目安 |
 |---|---|---|---|---|---|
-| S118 NSFW モード 段 3（主導 / 支配の好み・倒錯のタグ・知っていく・合意のうえの強引なプレイ） | A90 段 3 | 中〜重 | 済（12/08） | 前提なし（S117 は済 12/12。場面は `core/intimscene.py`。タグの付いた行為は段 2 では入れていないので、ここで `defaults/intimacy.json` の `acts` に `tags` 付きで足し、好き / NG と一緒に出す） | `core/intimacy.py`・`defaults/intimacy.json`・`core/prefs.py`（`learn`）・`core/taste.py`（好物・苦手の作りの手本）・`core/traitvar.py` |
-| S119 NSFW モード 段 4（あとの関係・記念日・浮気と嫉妬・噂・道具） | A90 段 4 | 中〜重 | 済（12/08） | S118 のあと（道具だけはいつでも。S117 は済） | `core/intimacy.py`・`core/anniv.py`・`core/circle.py`・`core/rumor.py`・`core/items.py`・`core/places.py` |
+| S119 NSFW モード 段 4（あとの関係・記念日・浮気と嫉妬・噂・道具・コスプレ） | A90 段 4 | 中〜重 | 済（12/08） | 前提なし（S117・S118 は済 12/12。道具・コスプレの行為は `defaults/intimacy.json` の `acts` に `tags` 付きで足し、タグの定義 `tags` にも足す（好き / NG のくじに乗る）） | `core/intimacy.py`・`core/anniv.py`・`core/circle.py`・`core/rumor.py`・`core/items.py`・`core/places.py` |
 | S122 お泊りの夜に一緒に入浴・一緒に就寝 | A101 | 中 | 要（誘う / 誘われる・受ける見込み・絵の範囲・あなたも寝た扱いにする所） | S101 は済（12/12。同意の考え方と出す条件は `core/intimacy.py` の `offer_why`・`score` を使う。絵の範囲・NSFW モードがオフでも出せる範囲はここで決める）。寝具（S90）に弱いつながり。新しいセリフは全性格ぶん（別コミット） | `core/stay.py`（`bath_ask`・`_bath_offer`・`allows` の添い寝）・`core/solo.py`（`bath_at_host`・あなたの寝る）・`core/clean.py`・`defaults/actions.json`（`sleep_together`・`bath`）・`core/presence.py`（相手から誘う）・`core/visit.py`（`GUEST_NG`） |
 
 ## 修正
@@ -393,7 +392,14 @@
 
 ### A90 NSFW モード（20 歳以上のキャラと、大人の行為。あなたから持ちかける / 相手から持ち出す）— 重（段に分ける: S101・S117・S118・S119）
 
-- 状態: 追加 12/05。**設計済み 12/08**（ユーザーの構想を元に、話し合って決めた。下の「設計」）。**段 1（S101）・段 2（S117）は済 12/12**（下の「段 1 / 段 2 で作ったもの」）。段 3 = S118・段 4 = S119（群 10）。
+- 状態: 追加 12/05。**設計済み 12/08**（ユーザーの構想を元に、話し合って決めた。下の「設計」）。**段 1（S101）・段 2（S117）・段 3（S118）は済 12/12**（下の「段 1 / 段 2 / 段 3 で作ったもの」）。段 4 = S119（群 10）。
+
+**段 3 で作ったもの（12/12。段 4 はここから読む）**
+- `core/intimacy.py`: `tagset`（倒錯のタグ 16 の 好き / どちらでもない / NG。くじ `intimtag` が主・個人の散らばり `kink`・traits で少し。キャラの定義の `intim.tags` で直せる）・`zones`（感じやすい所）・`role_of` / `role_fit` / `req_of`（行為 + 体勢の役と好みの点の合い方。比べるだけ）・`score` / `feel` の `req`（好みの役・好きなこと・NG は `hard`・好きな人だけの行為 `like_only`・強引なプレイ `play` の関門）・`learn_tag` / `seen` / `known_words` / `ask_pref` / `ask_open`。行動 `intim_pref`（ふだんの会話で「どういうのが好き？」。`intim: talk`）。
+- `core/intimscene.py`: 頼む `_request` に `req`（NG で断られると知ることがある・乗ってくると好きだと知ることがある）・`_ask_pref`（場面で一度）・一手 `_turn`（合い方・好き・感じやすい所で高まり、好きでないタグ・役のずれで合図が出やすい、強引なプレイのひと言 `intim.s.play_top` / `play_sub`）・相手の選び方 `_her_pick`（NG・`you_only`・好きでない `like_only` は選ばない。強引なプレイは合い方 `play_match` 以上で高まり 35 以上のときだけ）・ボタンの印 `mark` と `view` の `known`・後ろ（`anal`）は `log` に残さない。定義は `defaults/intimacy.json` の `pref` / `tags`・行為 39 を足して 64・体勢 `all_fours` / `mirror` / `bathroom`。絵のタグ `intim.act.*` / `intim.posture.*`（あなた（男）を描くタグなし）。
+- 決めたこと（12/12 ユーザー）: 嫌がる演技はさせない（プレイ中の言葉は乗っている側だけ。本当の合図は切れ目）。コスプレは段 4（品・店・持ち物と一緒に）。「どういうのが好き？」はふだんの会話でも聞ける（答えるかは気分・性格・状態・関係。場面の中のほうが答えやすい）。
+- 詰めたこと: 強引なプレイは渋々では始めない・断られて頼んでも、気分で断られたときも、途中の合図のあと頼んでも折れない（渋々の強引なプレイを作らない）。軽く頬を叩くは `pain` が好きな人だけ。設計の一覧の「手首を押さえる」は片方向のまま（相手から頼むのは相手の番で出る）。
+- 段 4 で足すとき: 道具・コスプレ・場所の行為は `acts` に `tags`（`toy` / `bind` / `blind` / `gag` / `enema` / `urethra` / `strap` / `cosplay` / `exhibit`）付きで足し、`tags` の定義（`like` / `ng` / `say_like` / `say_ng`。言葉は「好き」「きらいじゃない」/「無理」「だめ」で終える）も足す。`tools/test_intim_scene.py` の「段 4 のタグが無い」の確かめは、そのとき外す。
 
 **段 2 で作ったもの（12/12。段 3 / 4 はここから読む）**
 - `core/intimscene.py`（場面 `presence.rec()["intim"]`: 切れ目 `beat`（go / ask / refused / stop / beg / raw / done）・あなたの手 `move`・相手の番 `_her_turn` / `_her_pick`・一手 `_turn`（高まり・体力・清潔・相手が達する・合図）・頼む `_request` → `intimacy.feel(bold=, extra=)`・迫る `_press` → `intimacy.press` / `push_no`・達する `_finish_you`（`raw_p`・`log`）・中断 `interrupt` / `tick`・終わり `_end` → `intimacy.after` / `cut`・服 `dress_of` / `_set_dress` / `mess_tick`（`st["intim_dress"]`）・絵 `_pic`）。定義は `defaults/intimacy.json` の `scene` / `parts` / `groups` / `acts`（25・タグなし）/ `postures`（17）/ `tease`、絵のタグは `defaults/prompts.json` の `intim.*`。

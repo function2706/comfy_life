@@ -173,6 +173,9 @@ class NsfwLab:
             v = I.vals(char)
             mine = char.get("intim") or {}
             out["vals"] = [{"k": k, "v": round(x, 3), "set": k in mine} for k, x in v.items()]
+            ts, seen, td = I.tagset(char), I.seen(st), I.tag_defs()       # 段 3: 倒錯のタグの好き / NG と, あなたが知った分
+            out["tags"] = [{"k": k, "label": (td.get(k) or {}).get("label", k), "v": x, "set": k in (mine.get("tags") or {}),
+                            "seen": seen.get(k)} for k, x in sorted(ts.items(), key=lambda kv: list(td).index(kv[0]) if kv[0] in td else 99)]
             out["rec"] = {k: round(float(r.get(k, 0) or 0), 1) for k in REC_KEYS}
             out["rec"].update(ref_left=max(0, int((r.get("ref_until", 0) - now) // 60)), refused=bool(r.get("refused")),
                               asks=len(r.get("asks") or []), pushed=len(r.get("pushed") or []), gave_in=len(r.get("gave_in") or []))
@@ -187,6 +190,7 @@ class NsfwLab:
             if j and j.get("cid") == cid:
                 out["judge"] = {"feel": j["feel"], "score": round(j["score"], 1), "need": round(j["need"], 1), "level": round(j["level"], 2),
                                 "wall": j["wall"], "wall_at": j.get("wall_at"), "bold": j.get("bold"), "not_now": j.get("not_now"),
+                                "hard": j.get("hard"), "fit": None if j.get("fit") is None else round(j["fit"], 2),
                                 "terms": [[k, round(x, 1)] for k, x in j.get("terms") or []], "ago": int(now - j["t"])}
             out["scene"] = self._scene(char, st, sc, now) if sc and sc.get("cid") == cid else None
             out["trace"] = self._trace(cid)
@@ -274,7 +278,8 @@ class NsfwLab:
 
     # ------------------------------------------------------------------ 直す
     def set_vals(self, cid, vals, now=None):
-        """値を直す. vals: {rec: {want …}, params: {affection …}, mine: {libido …: 数 / null で消す}, stage, lover, clear}."""
+        """値を直す. vals: {rec: {want …}, params: {affection …}, mine: {libido …: 数 / null で消す}, tags: {feet …: like / ng / none
+        (無い鍵はくじ)}, stage, lover, clear, forget (知った好き / NG を消す)}."""
         now = now or time.time()
         app = self.app
         char = self._char(cid)
@@ -292,17 +297,27 @@ class NsfwLab:
                     r[k] = []
                 r.pop("refused", None)
                 r["ref_until"] = 0
+            if vals.get("forget"):           # 段 3: あなたが知った好き / NG を消す (聞いた日も)
+                r.pop("seen", None)
+                r.pop("asked", None)
             mine = vals.get("mine")
-            if mine is not None:
+            tags = vals.get("tags")
+            if mine is not None or tags is not None:
                 base = app.intimacy.vals(dict(char, intim={}))
                 cur = dict(char.get("intim") or {})
-                for k, x in mine.items():
+                for k, x in (mine or {}).items():
                     if k not in base:
                         continue
                     if x is None or x == "":
                         cur.pop(k, None)
                     else:
                         cur[k] = float(x)
+                if tags is not None:            # 段 3: タグの好き / NG (like / ng / none. 空ならくじ)
+                    tc = {k: x for k, x in tags.items() if k in app.intimacy.tag_defs() and x in ("like", "ng", "none")}
+                    if tc:
+                        cur["tags"] = tc
+                    else:
+                        cur.pop("tags", None)
                 c2 = dict(char, intim=cur)
                 if not cur:
                     c2.pop("intim", None)

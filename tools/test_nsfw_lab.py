@@ -5,7 +5,7 @@
 実際の設定は変えない /
 始め方 6 種 (ふだんの判定・乗り気・照れ・渋々・相手から・迫って折れた): 離れていても二人きりにしてから始まる・受け方と誰からが場面に入る・
 迫って折れたは渋々の記録が残る・20 歳未満の相手は断る・場面の途中で始め直しても場面は 1 つ /
-値を直す: 記録・状態・間柄・付き合い・個人の値 (空で元のくじに戻る)・判定の記録を消す /
+値を直す: 記録・状態・間柄・付き合い・個人の値 (空で元のくじに戻る)・判定の記録を消す・タグの好き / NG (段 3)・知ったことを消す /
 待ちを飛ばす: 相手の番になる / 絵の作り直し: 行為が決まる前は断る・自動生成がオフでも作る / 見る: 見込みの割合の合計が 100 前後・
 ゆらぎ 0 の内訳の合計が点と同じ・最後の判定が出る・いまの絵のプロンプトに体勢と一人称の層が入る /
 持ち帰り: どの道で直しても (🧩 の保存・組み込みの一覧・キャラ) 差分で拾う・元に戻した欄は持ち帰らない・持ち帰り待ちは実際の data/ にだけ置く /
@@ -149,6 +149,18 @@ def main():
         L.set_vals(oid, {"clear": True})
         rr = app.intimacy.rec(app.chars[oid], app.state(oid))
         check(not rr.get("asks") and not rr.get("pushed") and not rr.get("refused") and not rr.get("ref_until"), "判定の記録を消す")
+        # 段 3: タグの好き / NG を直す・知ったことを消す
+        L.set_vals(oid, {"tags": {"anal": "like", "pee": "ng", "nope": "like", "feet": "bad"}})
+        ts = app.intimacy.tagset(app.chars[oid])
+        tv = {x["k"]: x for x in app.lab.view(oid)["tags"]}
+        check(ts["anal"] == "like" and ts["pee"] == "ng" and (app.chars[oid].get("intim") or {}).get("tags") == {"anal": "like", "pee": "ng"}
+              and tv["anal"]["set"] and not tv["feet"]["set"], "値を直す: タグの好き / NG (知らない鍵・値は入れない)")
+        rr["seen"] = {"anal": "like"}
+        rr["asked"] = time.time()
+        check(app.lab.view(oid)["tags"] and {x["k"]: x for x in app.lab.view(oid)["tags"]}["anal"]["seen"] == "like", "知っている好き / NG が見える")
+        L.set_vals(oid, {"tags": {}, "forget": True})
+        rr = app.intimacy.rec(app.chars[oid], app.state(oid))
+        check("tags" not in (app.chars[oid].get("intim") or {}) and not rr.get("seen") and not rr.get("asked"), "タグを空でくじに戻す・知ったことを消す")
 
         # 待ちを飛ばす・絵
         if app.intimscene.active():

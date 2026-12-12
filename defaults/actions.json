@@ -2976,6 +2976,72 @@
   "with_player": true
  },
  {
+  "id": "intim_pref",
+  "name": "どういうのが好きか聞く",
+  "icon": "💭",
+  "category": "ふれあい",
+  "intim": "talk",
+  "when": "away=false, asleep=false",
+  "cooldown": 0,
+  "generate": false,
+  "no_llm": true,
+  "home_only": true,
+  "effects": {},
+  "pos": "",
+  "neg": "",
+  "reactions": [
+   {
+    "key": "answer",
+    "text": "……{fp}の、ですか。……{ans}、です。",
+    "when": "intim_talk=answer",
+    "pos": "",
+    "neg": "",
+    "priority": 1,
+    "effects": {
+     "shyness": 8,
+     "heart": 3
+    }
+   },
+   {
+    "key": "all",
+    "text": "……もう、だいたい話したじゃないですか。",
+    "when": "intim_talk=all",
+    "pos": "",
+    "neg": "",
+    "priority": 1,
+    "effects": {
+     "shyness": 4
+    }
+   },
+   {
+    "key": "dodge",
+    "text": "……そ、そういうのは、まだ内緒です。",
+    "when": "intim_talk=dodge",
+    "pos": "",
+    "neg": "",
+    "priority": 1,
+    "effects": {
+     "shyness": 8
+    }
+   },
+   {
+    "key": "off",
+    "text": "……急に、何の話ですか。そういうのは、ちょっと。",
+    "when": "intim_talk=off",
+    "pos": "",
+    "neg": "",
+    "priority": 1,
+    "effects": {
+     "mood": -3,
+     "shyness": 4
+    }
+   }
+  ],
+  "reason_good": "",
+  "reason_bad": "",
+  "with_player": true
+ },
+ {
   "id": "cook",
   "name": "ご飯を作る",
   "icon": "🍳",
