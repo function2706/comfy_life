@@ -20,6 +20,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from core import comfy, defaults_sync, engine, llm, memquiz, patches, store, update  # noqa: E402
 from core import facetalk as facetalk_mod  # noqa: E402
 from core import msgpick as msgpick_mod  # noqa: E402
+from core import nsfwlab  # noqa: E402
 from core.trace import brief_args  # noqa: E402
 
 STATIC = os.path.join(store.BASE, "static")
@@ -97,6 +98,12 @@ def gate(method, path, client):
 QUIET_POST = ("/api/chat/seen", "/api/offline/ack", "/api/debug/dump", "/api/client_error", "/api/task/move", "/api/task/marks")
 
 
+def _lab(a):
+    if not a.lab:
+        raise LookupError("確かめ用の起動ではありません")
+    return a.lab
+
+
 def call_api(method, path, q, body):
     """API を呼んで (応答, 状態コード) を返す. 利用者へのお断り (ValueError: 休憩中・お金が足りない など) は 400 で返し,
     ログは 1 行だけ (トレースバックなし). 見つからないものは 404. 想定外の例外はトレースバックをログに残して 400.
@@ -131,6 +138,8 @@ def route(method, path, q, body):
     if method == "GET":
         if path == "/api/boot":
             return a.boot_view()
+        if path == "/api/lab/view":             # NSFW の確かめ用 (tools/nsfw_lab.py で起動したときだけ. core/nsfwlab.py)
+            return _lab(a).view(cid)
         if path == "/api/update/check":
             return update.check()
         if path == "/api/version":
@@ -297,6 +306,19 @@ def route(method, path, q, body):
             return {"face": a.face_think(b.get("n"))}
         if path == "/api/face/end":               # 話を切り上げる
             return {"ended": a.face_end()}
+        if path.startswith("/api/lab/"):        # NSFW の確かめ用 (core/nsfwlab.py)
+            lab = _lab(a)
+            if path == "/api/lab/start":
+                return lab.start(cid, b.get("how"))
+            if path == "/api/lab/vals":
+                return lab.set_vals(cid, b.get("vals") or {})
+            if path == "/api/lab/skip":
+                return lab.skip()
+            if path == "/api/lab/regen":
+                return lab.regen()
+            if path == "/api/lab/carry":
+                return lab.carry()
+            raise LookupError(path)
         if path == "/api/intim/move":             # 二人で過ごしている場面で選ぶ (A90 段 2. core/intimscene.py). beat: 選んだときの切れ目 (二重に押さない)
             return a.intim_move(b.get("kind"), b.get("arg"), b.get("beat"))
         if path == "/api/phone/reply":            # 通話中, いまの切れ目に返す (A23. core/phonetalk.py)
@@ -661,7 +683,10 @@ class Handler(BaseHTTPRequestHandler):
         if p.startswith("/static/"):
             return self._file(_safe_join(STATIC, p[len("/static/"):]))
         if p.startswith("/images/"):
-            return self._file(_safe_join(store.dpath("images"), p[len("/images/"):]), cache=True)
+            full = _safe_join(store.dpath("images"), p[len("/images/"):])
+            if nsfwlab.REAL and full and not os.path.exists(full):     # 確かめ用の起動: 写していない絵は実際の data/ から読むだけ
+                full = _safe_join(os.path.join(nsfwlab.REAL, "images"), p[len("/images/"):])
+            return self._file(full, cache=True)
         self._send(404, b"not found", "text/plain")
 
     def _export(self):
@@ -782,6 +807,8 @@ def main():
         f.write(url)
     patches.run()                 # 緊急パッチ: 更新で届いた一回限りのデータの直し. 状態を読み込む前に当てて, 消す (core/patches.py)
     APP = engine.App()
+    if not APP.lab:
+        APP.lab_applied = nsfwlab.apply_pending(APP)     # NSFW の確かめ用の起動で直して持ち帰ったプロンプト (core/nsfwlab.py)
     threading.Thread(target=ticker, daemon=True, name="remote-ticker").start()
     APP.tailnet.port = args.port
     threading.Thread(target=APP.tailnet.startup, daemon=True, name="tailnet").start()     # 設定がオンなら, 外向けのアドレスを出し直す

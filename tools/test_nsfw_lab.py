@@ -1,0 +1,235 @@
+"""NSFW の確かめ用 (core/nsfwlab.py・tools/nsfw_lab.py・server.py の /api/lab/*・intimacy.score の内訳).
+
+ラボでないとき: App.lab が無い・boot の lab が偽・/api/lab/* は断る (見つからない) /
+写し (tools/nsfw_lab.copy_data): 画像はアイコンと索引だけ・鍵とログは写さない・写しの設定は NSFW オン / 外向けのアドレス (Tailscale) オフ・
+実際の設定は変えない /
+始め方 6 種 (ふだんの判定・乗り気・照れ・渋々・相手から・迫って折れた): 離れていても二人きりにしてから始まる・受け方と誰からが場面に入る・
+迫って折れたは渋々の記録が残る・20 歳未満の相手は断る・場面の途中で始め直しても場面は 1 つ /
+値を直す: 記録・状態・間柄・付き合い・個人の値 (空で元のくじに戻る)・判定の記録を消す /
+待ちを飛ばす: 相手の番になる / 絵の作り直し: 行為が決まる前は断る・自動生成がオフでも作る / 見る: 見込みの割合の合計が 100 前後・
+ゆらぎ 0 の内訳の合計が点と同じ・最後の判定が出る・いまの絵のプロンプトに体勢と一人称の層が入る /
+持ち帰り: どの道で直しても (🧩 の保存・組み込みの一覧・キャラ) 差分で拾う・元に戻した欄は持ち帰らない・持ち帰り待ちは実際の data/ にだけ置く /
+取り込み (ふだんの起動): 取り込んで消す・実際の側でも変わっていた欄は上書きせず飛ばす・ワールドが違えばワールドの欄は飛ばす・
+2 回目は何もしない.
+一時データで. 見込み 30 秒.
+
+    python tools/test_nsfw_lab.py
+"""
+import json
+import os
+import shutil
+import sys
+import tempfile
+import time
+
+BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, BASE)
+sys.path.insert(0, os.path.join(BASE, "tools"))
+from core import engine, nsfwlab, promptedit, store  # noqa: E402
+import nsfw_lab  # noqa: E402
+
+FAIL = []
+
+
+def check(ok, msg):
+    print(("OK   " if ok else "FAIL ") + msg)
+    if not ok:
+        FAIL.append(msg)
+
+
+def other_char(app, not_cid):
+    for cid, c in app.chars.items():
+        if cid != not_cid:
+            return cid
+    return None
+
+
+def main():
+    root = tempfile.mkdtemp(prefix="kurashi_test_lab_")
+    real, lab = os.path.join(root, "real"), os.path.join(root, "lab")
+    try:
+        # ---------------------------------------------------------------- 実際の data/ (ふだんの起動)
+        store.DATA = real
+        app = engine.App()
+        check(app.lab is None and app.boot_view()["lab"] is False, "ラボでないとき: App.lab が無く boot の lab は偽")
+        import server
+        server.APP = app
+        _, code = server.call_api("GET", "/api/lab/view", {}, None)
+        check(code == 404, "ラボでないとき: /api/lab/view は断る (%s)" % code)
+        _, code = server.call_api("POST", "/api/lab/start", {}, {"how": "shy"})
+        check(code == 404, "ラボでないとき: /api/lab/start は断る (%s)" % code)
+        app.save_settings({"auto_generate": False, "nsfw": False, "remote": {"tailscale": True}})
+        cid = app.settings["active_character"]
+        for c in app.chars.values():          # 写す前に, 全員を大人に (定義は全体)
+            c2 = dict(store.all_characters()[c["id"]], age=24)
+            app.save_character(c2)
+        os.makedirs(os.path.join(real, "images", "big"), exist_ok=True)
+        with open(os.path.join(real, "images", "big", "x.png"), "wb") as f:
+            f.write(b"x" * 1000)
+        ic = "%s/icon_test.png" % cid
+        os.makedirs(os.path.join(real, "images", cid), exist_ok=True)
+        with open(os.path.join(real, "images", *ic.split("/")), "wb") as f:
+            f.write(b"icon")
+        c2 = dict(store.all_characters()[cid], icon=ic)
+        app.save_character(c2)
+        with open(os.path.join(real, "server.lock"), "w") as f:
+            f.write("")
+        app = None
+
+        # ---------------------------------------------------------------- 写し
+        os.makedirs(lab)
+        nsfw_lab.copy_data(real, lab)
+        check(os.path.exists(os.path.join(lab, "images", *ic.split("/"))), "写し: アイコンは写す")
+        check(not os.path.exists(os.path.join(lab, "images", "big")), "写し: ほかの画像は写さない")
+        check(not os.path.exists(os.path.join(lab, "server.lock")), "写し: 鍵は写さない")
+        ls = json.load(open(os.path.join(lab, "settings.json"), encoding="utf-8"))
+        rs = json.load(open(os.path.join(real, "settings.json"), encoding="utf-8"))
+        check(ls.get("nsfw") is True and ls["remote"]["tailscale"] is False, "写し: NSFW オン・外向けのアドレスはオフ")
+        check(rs.get("nsfw") is False and rs["remote"]["tailscale"] is True, "写し: 実際の設定は変えない")
+
+        # ---------------------------------------------------------------- ラボの起動
+        nsfwlab.LAB, nsfwlab.REAL = True, real
+        store.DATA = lab
+        app = engine.App()
+        server.APP = app
+        app._present_image = lambda cid_, e: None          # 絵は作らない (ComfyUI を呼ばない)
+        check(app.lab is not None and app.boot_view()["lab"] is True, "ラボ: App.lab がある・boot の lab は真")
+        check(os.path.exists(store.dpath(nsfwlab.ORIG)), "ラボ: 起動したときの欄を残す")
+        L = app.lab
+        oid = other_char(app, cid) or cid
+        v = L.view(oid)
+        check(v["cid"] == oid and v["people"], "見る: 相手が選べる")
+        g = v["guess"]
+        check(95 <= sum(g["odds"].values()) <= 105, "見る: 見込みの割合の合計が 100 前後 (%s)" % g["odds"])
+        char, st = app.chars[oid], app.state(oid)
+        ctx = app.context(char, st, __import__("datetime").datetime.now())
+        s = app.intimacy.score(char, st, ctx, time.time(), rng=nsfwlab._Mid())
+        check(abs(sum(x for _, x in s["terms"]) - s["score"]) < 1e-6, "内訳: 足すと点と同じ (%.3f / %.3f)" % (sum(x for _, x in s["terms"]), s["score"]))
+
+        # 20 歳未満
+        young = dict(store.all_characters()[oid], age=17)
+        app.save_character(young)
+        try:
+            L.start(oid, "shy")
+            check(False, "20 歳未満の相手は断る")
+        except ValueError:
+            check(True, "20 歳未満の相手は断る")
+        app.save_character(dict(young, age=24))
+
+        # 始め方
+        for how, feel, by in (("eager", "eager", "you"), ("shy", "shy", "you"), ("reluctant", "reluctant", "you"),
+                              ("her", "eager", "her"), ("gave", "reluctant", "you")):
+            app.bonds.end(go_home=False)
+            n_gave = len(app.intimacy.rec(app.chars[oid], app.state(oid)).get("gave_in") or [])
+            L.start(oid, how)
+            c = app.intimscene.rec()
+            check(bool(c) and c["cid"] == oid and c["feel"] == feel and c["by"] == by and app.bonds.alone_with(oid),
+                  "始める %s: 二人きりで場面が始まる (受け方 %s・%s から)" % (how, c and c.get("feel"), c and c.get("by")))
+            if how == "gave":
+                check(len(app.intimacy.rec(app.chars[oid], app.state(oid)).get("gave_in") or []) == n_gave + 1, "迫って折れた: 渋々の記録が残る")
+        L.start(oid, "shy")
+        check(app.intimscene.active(oid), "始め直しても場面は 1 つ")
+        app.intimscene.end()
+        L.set_vals(oid, {"params": {"affection": 100, "trust": 100, "mood": 100, "energy": 100, "sleepiness": 0}, "rec": {"want": 100},
+                         "mine": {"open": 9.0, "casual": 1.0}, "clear": True})
+        r = L.start(oid, "invite")
+        check("act" in r, "ふだんの判定で誘う: 本体の行動の結果が返る")
+        j = app.lab.view(oid).get("judge")
+        check(bool(j) and j["terms"], "最後の判定が内訳つきで出る")
+
+        # 値を直す
+        L.set_vals(oid, {"rec": {"want": 33, "fam": 2}, "params": {"mood": 12}, "stage": "visit", "lover": True,
+                         "mine": {"libido": 77, "open": None}})
+        ch, st = app.chars[oid], app.state(oid)
+        vv = app.intimacy.vals(ch)
+        check(app.intimacy.rec(ch, st)["want"] == 33 and st["params"]["mood"] == 12 and app.bonds.stage(oid) == "visit"
+              and app.love.lover(oid) and vv["libido"] == 77 and "open" not in (ch.get("intim") or {}), "値を直す: 記録・状態・間柄・付き合い・個人の値")
+        L.set_vals(oid, {"lover": False, "mine": {"libido": None}})
+        check(not app.love.lover(oid) and "libido" not in (app.chars[oid].get("intim") or {}), "値を直す: 付き合いを外す・空で元のくじに戻る")
+        L.set_vals(oid, {"clear": True})
+        rr = app.intimacy.rec(app.chars[oid], app.state(oid))
+        check(not rr.get("asks") and not rr.get("pushed") and not rr.get("refused") and not rr.get("ref_until"), "判定の記録を消す")
+
+        # 待ちを飛ばす・絵
+        if app.intimscene.active():
+            app.intimscene.end()
+        L.start(oid, "eager")
+        try:
+            L.regen()
+            check(False, "行為が決まる前の作り直しは断る")
+        except ValueError:
+            check(True, "行為が決まる前の作り直しは断る")
+        c = app.intimscene.rec()
+        b0 = c["beat"]["id"]
+        L.skip()
+        c = app.intimscene.rec()
+        check(not c or c["beat"]["id"] != b0, "待ちを飛ばす: 相手の番になって切れ目が変わる")
+        if not app.intimscene.active():
+            L.start(oid, "eager")
+            c = app.intimscene.rec()
+        if not c.get("act"):
+            opt = next((o for o in app.intimscene.options(app.chars[oid], app.state(oid), c).get("acts") or [] if not o.get("off")), None)
+            c["act"] = (opt or {}).get("id") or next(iter(app.intimscene.acts()))
+        c["posture"] = c.get("posture") or next(iter(app.intimscene.postures()))
+        e = L.regen()
+        check(bool(e.get("entry")), "絵の作り直し: 自動生成がオフでも作る")
+        sv = L.view(oid)["scene"]
+        srcs = [p["src"] for p in (sv.get("prompt") or {}).get("parts") or []]
+        check(any(x.startswith("体勢") for x in srcs) and "一人称" in srcs, "いまの絵のプロンプト: 体勢と一人称の層 (%s)" % srcs)
+        check(bool(L.view(oid)["trace"]), "判断の記録が出る")
+
+        # ---------------------------------------------------------------- 持ち帰り
+        check(L.edits() == [], "直す前: 持ち帰るものは無い (値を直しても・場面を進めても)")
+        it = next(x for x in app.prompts.all() if x["id"] == "intim.pov")
+        app.prompts.set("intim.pov", it["pos"] + ", lab_pov", it["neg"])
+        ref = {"t": "prompt", "id": "intim.posture." + next(iter(app.intimscene.postures()))}
+        cur = app.prompts.item(ref["id"])
+        promptedit.save(app, oid, [{"ref": ref, "was": {"pos": cur["pos"], "neg": cur["neg"]}, "pos": cur["pos"] + ", lab_posture", "neg": cur["neg"]}])
+        chd = store.all_characters()[cid]
+        promptedit.save(app, cid, [{"ref": {"t": "char", "id": cid}, "was": {"pos": chd.get("pos", ""), "neg": chd.get("neg", "")},
+                                    "pos": chd.get("pos", "") + ", lab_char", "neg": chd.get("neg", "")}])
+        a0 = app.actions[0]
+        promptedit.save(app, oid, [{"ref": {"t": "act", "id": a0["id"]}, "was": {"pos": a0.get("pos", ""), "neg": a0.get("neg", "")},
+                                    "pos": "lab_act", "neg": a0.get("neg", "")}])
+        labels = [x["label"] for x in L.edits()]
+        check(len(labels) == 4, "どの道で直しても差分で拾う (%s)" % labels)
+        res = L.carry()
+        pend = os.path.join(real, nsfwlab.PENDING)
+        check(res["n"] == 4 and os.path.exists(pend) and not os.path.exists(store.dpath(nsfwlab.PENDING)), "持ち帰り: 実際の data/ にだけ置く")
+        app.prompts.set("intim.pov", it["pos"], it["neg"])          # 元に戻した
+        L.carry()
+        doc = json.load(open(pend, encoding="utf-8"))
+        ids = [x["ref"].get("id") for items in doc["worlds"].values() for x in items]
+        check("intim.pov" not in ids and len(ids) == 3, "元に戻した欄は持ち帰らない (%s)" % ids)
+        # 実際の側でも, 同じ欄を変えていた (キャラ) / ワールドの欄を別のワールドのものにする (行動)
+        wid = next(iter(doc["worlds"]))
+        items = doc["worlds"][wid]
+        acts = [x for x in items if x["ref"]["t"] == "act"]
+        doc["worlds"] = {wid: [x for x in items if x["ref"]["t"] != "act"], "w_other": acts}
+        json.dump(doc, open(pend, "w", encoding="utf-8"), ensure_ascii=False)
+        rc = json.load(open(os.path.join(real, "characters", cid + ".json"), encoding="utf-8"))
+        rc["pos"] = rc.get("pos", "") + ", real_edit"
+        json.dump(rc, open(os.path.join(real, "characters", cid + ".json"), "w", encoding="utf-8"), ensure_ascii=False)
+        app = None
+
+        # ---------------------------------------------------------------- 取り込み (ふだんの起動)
+        nsfwlab.LAB, nsfwlab.REAL = False, ""
+        store.DATA = real
+        app = engine.App()
+        out = nsfwlab.apply_pending(app)
+        check(len(out["ok"]) == 1 and len(out["skipped"]) == 2, "取り込み: 1 件取り込み 2 件飛ばす (%s)" % out)
+        check("lab_posture" in app.prompts.item(ref["id"])["pos"], "取り込み: 組み込みのプロンプトに入る")
+        check(store.all_characters()[cid]["pos"].endswith("real_edit") and "lab_char" not in store.all_characters()[cid]["pos"],
+              "取り込み: 実際の側でも変わっていた欄は上書きしない")
+        check(app.action(a0["id"]).get("pos") != "lab_act", "取り込み: ワールドが違えばワールドの欄は飛ばす")
+        check(not os.path.exists(pend), "取り込み: 置き場のファイルは消す")
+        check(nsfwlab.apply_pending(app) is None, "取り込み: 2 回目は何もしない")
+    finally:
+        nsfwlab.LAB, nsfwlab.REAL = False, ""
+        shutil.rmtree(root, ignore_errors=True)
+    print("\n%d 件失敗" % len(FAIL) if FAIL else "\nすべて OK")
+    sys.exit(1 if FAIL else 0)
+
+
+if __name__ == "__main__":
+    main()

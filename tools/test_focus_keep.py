@@ -18,6 +18,7 @@
 - 設定のキャラクター → 服の好みのプルダウンと色の丸 (S36)
 - 誰かと → お願いのポーズ: 部位ごとに選んだものが描き直しで戻らない (S44)
 - 誰かと → お願いのコーデの「家でも靴を履いてもらう」のチェックが描き直しで外れない (S68)
+- 🧪 NSFW の確かめ用の欄 (サーバを確かめ用で起動): 数秒ごとの更新と描き直しでフォーカスが外れない・スクロール位置が戻らない
 - 欄を離れたら, 待っていた描き直しをする
 
     python tools/test_focus_keep.py
@@ -477,6 +478,29 @@ f.onload = () => setTimeout(async () => {
         if (qd) { qd.close(); qd.remove(); }
       }
     }
+    // 8. 🧪 NSFW の確かめ用 (サーバを KURASHI_LAB=nsfw で起動. core/nsfwlab.py): 入力欄が, 数秒ごとの更新 (labLoad) と画面の描き直しで
+    //    フォーカスを保つ・欄のスクロール位置が戻らない
+    if (S.boot.lab) {
+      closeModal(); if (S.chatDlg && S.chatDlg.open) S.chatDlg.close();
+      await w.api('/api/character/save', { data: Object.assign({}, S.boot.character, { age: 24 }) });
+      await w.labOpen();
+      const fs = [...d.querySelectorAll('#lab-form :is(' + FIELDS + ')')];
+      if (!fs.length) out.push('lab:NONE');
+      for (const [i, el] of fs.entries()) {
+        el.focus();
+        if (d.activeElement !== el) continue;
+        await w.labLoad(false); await w.refresh(); await w.labLoad(false);
+        out.push('lab' + i + (d.activeElement === el && d.contains(el) ? ':OK' : ':NG(' + el.tagName + ')'));
+      }
+      const db = d.querySelector('#lab-drawer .drawer-body');
+      const filler = d.createElement('div'); filler.style.height = '2000px'; db.append(filler);
+      db.style.maxHeight = '200px'; db.style.overflowY = 'auto';
+      db.scrollTop = 300;
+      const want = db.scrollTop;
+      await w.labLoad(false); await w.refresh(); await w.labLoad(false);
+      out.push('scroll-lab' + (want > 0 && Math.abs(db.scrollTop - want) <= 1 ? ':OK' : ':NG(' + db.scrollTop + '/' + want + ')'));
+      filler.remove(); db.style.maxHeight = ''; db.style.overflowY = ''; w.labClose();
+    } else out.push('lab:NG(no lab)');
   } catch (e) { out.push('ERR:' + e.message); }
   document.getElementById('out').textContent = 'RESULT:' + out.join(' ');
 }, 5000);
@@ -499,7 +523,8 @@ def main():
     tmp = tempfile.mkdtemp(prefix="kurashi_focus_")
     page = os.path.join(ROOT, "static", "_focus_test.html")
     port = free_port()
-    env = dict(os.environ, KURASHI_DATA=os.path.join(tmp, "data"), PYTHONIOENCODING="utf-8")
+    env = dict(os.environ, KURASHI_DATA=os.path.join(tmp, "data"), PYTHONIOENCODING="utf-8",
+               KURASHI_LAB="nsfw", KURASHI_LAB_REAL=os.path.join(tmp, "real"))     # 🧪 の欄も確かめる (確かめ用の起動. 実際の data/ は使わない)
     srv = subprocess.Popen([sys.executable, os.path.join(ROOT, "server.py"), "--port", str(port), "--no-browser"], cwd=ROOT, env=env,
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
@@ -539,7 +564,7 @@ def main():
     print("focus keep:", res)
     items = res.split()
     bad = [x for x in items if not (x.endswith(":OK") or x.endswith(":NONE"))]
-    assert items and not bad and {"map-select:OK", "map-time:OK", "map-top:OK", "resume:OK", "gal-who:OK"} <= set(items) and all(any(x.startswith("plan-" + m) and x.endswith(":OK") for x in items) for m in ("add", "fallback", "auto"))         and any(x.startswith("chat") and x.endswith(":OK") for x in items)         and sum(1 for x in items if x.startswith("scroll-") and x.endswith(":OK")) >= 5 and {"scroll-plan0:OK", "scroll-plan1:OK"} <= set(items)         and {"quiz-apology:OK", "quiz-thanks:OK"} <= set(items) and "sound0:OK" in items         and {"owned:OK", "shop-tabs:OK", "sell-colors:OK", "outfit-shoes:OK", "outfit-deco:OK", "outfit-group:OK", "coord-swatch:OK", "scroll-save:OK", "scroll-pd-chat:OK", "scroll-pd-stage:OK", "scroll-shoplist:OK", "shoes-in:OK", "guest-coord:OK", "narrow-shop:OK", "narrow-dress:OK"} <= set(items)         and sum(1 for x in items if x.startswith("forfeit") and x.endswith(":OK")) >= 5         and sum(1 for x in items if x.startswith("table") and x.endswith(":OK")) >= 2, res
+    assert items and not bad and {"map-select:OK", "map-time:OK", "map-top:OK", "resume:OK", "gal-who:OK"} <= set(items) and all(any(x.startswith("plan-" + m) and x.endswith(":OK") for x in items) for m in ("add", "fallback", "auto"))         and any(x.startswith("chat") and x.endswith(":OK") for x in items)         and sum(1 for x in items if x.startswith("scroll-") and x.endswith(":OK")) >= 5 and {"scroll-plan0:OK", "scroll-plan1:OK"} <= set(items)         and {"quiz-apology:OK", "quiz-thanks:OK"} <= set(items) and "sound0:OK" in items         and {"owned:OK", "shop-tabs:OK", "sell-colors:OK", "outfit-shoes:OK", "outfit-deco:OK", "outfit-group:OK", "coord-swatch:OK", "scroll-save:OK", "scroll-pd-chat:OK", "scroll-pd-stage:OK", "scroll-shoplist:OK", "shoes-in:OK", "guest-coord:OK", "narrow-shop:OK", "narrow-dress:OK"} <= set(items)         and sum(1 for x in items if x.startswith("forfeit") and x.endswith(":OK")) >= 5         and sum(1 for x in items if x.startswith("table") and x.endswith(":OK")) >= 2         and "scroll-lab:OK" in items and sum(1 for x in items if x.startswith("lab") and x.endswith(":OK")) >= 10, res
     print("ALL OK")
 
 

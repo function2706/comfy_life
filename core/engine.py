@@ -109,6 +109,7 @@ from . import manners as manners_mod
 from . import calview as calview_mod
 from . import trace as trace_mod
 from . import debugdump as debugdump_mod
+from . import nsfwlab as nsfwlab_mod
 from . import comfy, cond, games, life, llm, puzzles, store, transfer
 from . import keys as keys_mod
 from .keys import line_keys
@@ -317,6 +318,8 @@ class App:
         self._shops_ready()                            # 町のくじの店 (まだ引いていなければ一度だけ) を行き先の表に
         self._retro_stray_bike()                       # 移動・居場所が使えるようになってから (reload の _migrate では, 起動の最初はまだ無い)
         self._ensure_worker()
+        self.lab = nsfwlab_mod.NsfwLab(self) if nsfwlab_mod.on() else None     # NSFW の確かめ用 (tools/nsfw_lab.py で起動したときだけ)
+        self.lab_applied = None                        # ラボから持ち帰ったプロンプトを取り込んだ結果 (server.py が起動のときに入れる. boot で一度だけ知らせる)
 
     # ------------------------------------------------------------------ config
     def reload(self):
@@ -5643,7 +5646,8 @@ class App:
         return (getattr(self, "trials", None) or {}).get(jid)
 
     def boot_view(self):
-        return {"settings": self.settings, "params": self.params, "worlds": self.worlds_view(), "relations": self.relations,
+        applied, self.lab_applied = self.lab_applied, None
+        return {"lab": bool(self.lab), "lab_applied": applied, "settings": self.settings, "params": self.params, "worlds": self.worlds_view(), "relations": self.relations,
                 "others": self.others_list(), "defs": self.defs_list(), "people": self.street.unregistered(), "catalog": items_mod.Items.catalog(adult=self.intimacy.on()), "outfits": self.wardrobe.catalog_view(), "poses": self.posing.catalog_view(), "prompts": [x for x in self.prompts.all() if self.intimacy.on() or not x["id"].startswith("intim.")], "puzzles": puzzles.catalog(), "persona_likes": items_mod.PERSONA_LIKES,
                 "routine": {"days": self.offline.cfg()["days"], "labels": offline_mod.DO_LABEL, "meal_how": offline_mod.MEAL_HOW, "meal_places": offline_mod.MEAL_PLACES}, "actions": [a for a in self.actions if not a.get("intim") or self.intimacy.on()], "world": self.world,
                 "characters": [{"id": c["id"], "name": c.get("name", "")} for c in self.chars.values()],

@@ -155,6 +155,7 @@ class Intimacy:
     def __init__(self, app):
         self.app = app
         self._cfg = None
+        self.last_judge = None
 
     def cfg(self):
         if self._cfg is None:
@@ -299,32 +300,46 @@ class Intimacy:
         mb = float(self.c("bundle", "min_bold", 4.0))
         need = bold_need(nb) + (float(S.get("need_k", 4.0)) * max(0.0, float(bold) - mb) if bold is not None else 0.0)
         m = float(app.traits(char).get("modesty", 0) or 0)
-        sc = 0.5 * (p.get("affection", 40) - 40) + 0.4 * (p.get("trust", 40) - 40) \
-            + {"known": -10, "contact": 0, "visit": 8, "live": 15}.get(app.bonds.stage(char["id"]), 0) + 0.3 * (p.get("mood", 50) - 50) \
-            - m * S.get("modesty_k", 1.0) - S.get("asks_k", 12) * refused + rng.uniform(-15, 15) + app.love.bold_bonus(char)             + S.get("level_k", 4.0) * max(-2.0, min(4.0, lvl - float(self.c("bundle", "min_bold", 4.0))))     # その人の開放度 (個人のくじが主)
-        sc += S.get("want", 0.35) * (r["want"] - 50) + S.get("arousal", 0.25) * r["arousal"] + S.get("unmet", 0.15) * r["unmet"]
+        terms = []                           # 内訳 (足した順. NSFW の確かめ用の画面 core/nsfwlab.py が見る. 計算は足し上げるだけ)
+
+        def add(label, x):
+            terms.append((label, x))
+            return x
+        sc = add("好意", 0.5 * (p.get("affection", 40) - 40)) + add("信頼", 0.4 * (p.get("trust", 40) - 40)) \
+            + add("間柄", {"known": -10, "contact": 0, "visit": 8, "live": 15}.get(app.bonds.stage(char["id"]), 0)) \
+            + add("機嫌", 0.3 * (p.get("mood", 50) - 50)) - add("恥じらい", m * S.get("modesty_k", 1.0)) \
+            - add("さっき断った回数", S.get("asks_k", 12) * refused) + add("ゆらぎ", rng.uniform(-15, 15)) \
+            + add("付き合い", app.love.bold_bonus(char)) \
+            + add("開放度", S.get("level_k", 4.0) * max(-2.0, min(4.0, lvl - float(self.c("bundle", "min_bold", 4.0)))))     # その人の開放度 (個人のくじが主)
+        sc += add("欲求", S.get("want", 0.35) * (r["want"] - 50)) + add("高まり", S.get("arousal", 0.25) * r["arousal"]) \
+            + add("満たされなさ", S.get("unmet", 0.15) * r["unmet"])
         if now < r.get("ref_until", 0):
-            sc -= (1 - v["refract"]) * S.get("refract", 40)
-        sc -= max(0.0, S.get("tired_energy", 30) - p.get("energy", 60)) * S.get("tired_k", 0.8)
-        sc -= max(0.0, p.get("sleepiness", 0) - S.get("sleepy_from", 70)) * S.get("sleepy_k", 0.6)
+            sc -= add("終えたばかり", (1 - v["refract"]) * S.get("refract", 40))
+        sc -= add("疲れ", max(0.0, S.get("tired_energy", 30) - p.get("energy", 60)) * S.get("tired_k", 0.8))
+        sc -= add("眠気", max(0.0, p.get("sleepiness", 0) - S.get("sleepy_from", 70)) * S.get("sleepy_k", 0.6))
         ph = ctx.get("phase", "")
-        sc += S.get("night", 6) if ph in ("night", "midnight") else S.get("daytime", -6) if ph in ("morning", "noon") else 0
+        sc += add("時間帯", S.get("night", 6) if ph in ("night", "midnight") else S.get("daytime", -6) if ph in ("morning", "noon") else 0)
         if ctx.get("staying") or (st.get("stay") or {}).get("on"):
-            sc += S.get("staying", 8)
+            sc += add("泊まり", S.get("staying", 8))
         fussy = self._fussy(char)
         if p.get("hygiene", 80) < S.get("dirty_from", 40):
-            sc -= S.get("dirty_k", 10) * fussy
+            sc -= add("相手の汚れ", S.get("dirty_k", 10) * fussy)
         if app.body.clean() < S.get("you_dirty_from", 45):
-            sc -= S.get("dirty_k", 10) * fussy
-        sc += S.get("stress_k", 0.15) * (p.get("stress", 30) - 30) * v["stress_k"]
+            sc -= add("あなたの汚れ", S.get("dirty_k", 10) * fussy)
+        sc += add("ストレス", S.get("stress_k", 0.15) * (p.get("stress", 30) - 30) * v["stress_k"])
         if not app.love.lover(char["id"]):
-            sc -= (1 - v["casual"]) * S.get("casual", 40)
-        sc -= S.get("pushed", 25) * len(self._recent(r.get("pushed"), now, self.c("push_no", "pushed_days", 90)))
-        sc -= S.get("gave_in", 6) * len(self._recent(r.get("gave_in"), now, self.c("push_no", "gave_in_days", 30)))
-        sc += extra
+            sc -= add("付き合う前", (1 - v["casual"]) * S.get("casual", 40))
+        sc -= add("迫って断られた", S.get("pushed", 25) * len(self._recent(r.get("pushed"), now, self.c("push_no", "pushed_days", 90))))
+        sc -= add("渋々受けた", S.get("gave_in", 6) * len(self._recent(r.get("gave_in"), now, self.c("push_no", "gave_in_days", 30))))
+        sc += add("場面の足し引き", extra)
+        not_now = False
         if rng.random() < S.get("not_now", 0.04) * (nb if bold is None else 1.0):      # 仲が深くても, 今日はそういう気分じゃないこともある
             sc = min(sc, need - 13)
-        return {"score": sc, "need": need, "level": lvl, "wall": lvl < (mb if bold is None else float(bold)), "refused": refused}
+            not_now = True
+        neg = {"恥じらい", "さっき断った回数", "終えたばかり", "疲れ", "眠気", "相手の汚れ", "あなたの汚れ", "付き合う前", "迫って断られた", "渋々受けた"}
+        return {"score": sc, "need": need, "level": lvl, "wall": lvl < (mb if bold is None else float(bold)), "refused": refused,
+                "wall_at": mb if bold is None else float(bold), "not_now": not_now,
+                "terms": [(k, -x if k in neg else x) for k, x in terms if x]}
 
     def _fussy(self, char):
         from . import clean as clean_mod
@@ -351,6 +366,8 @@ class Intimacy:
             r["asks"] = ([a for a in r.get("asks") or [] if now - a["t"] < 2 * 3600]
                          + [{"t": now, "ok": f not in ("refuse", "angry")}])[-10:]
         s["feel"] = f
+        if record:                       # 最後の判定 (メモリだけ. NSFW の確かめ用の画面 core/nsfwlab.py が見る)
+            self.last_judge = dict(s, cid=char["id"], t=now, bold=bold, extra=extra)
         return s
 
     # ------------------------------------------------------------------ 行動の前後 (engine.act)

@@ -867,17 +867,36 @@ class IntimScene:
             return "intim.you.half"
         return None
 
-    def _pic(self, char, st, c, t):
-        """行為・体勢・服・達したところ が変わったら絵の記録を作る. 生成中なら作らず次に回す (前の絵のまま)."""
+    def _pic(self, char, st, c, t, force=False):
+        """行為・体勢・服・達したところ が変わったら絵の記録を作る. 生成中なら作らず次に回す (前の絵のまま).
+        force: 変わっていなくても・自動生成がオフでも作る (NSFW の確かめ用の画面の「この絵を作り直す」. core/nsfwlab.py)."""
         app = self.app
         sig = self._sig(c)
-        if sig == c.get("sig") or not c.get("act"):
+        if (sig == c.get("sig") and not force) or not c.get("act"):
             return None
-        if not app.settings.get("auto_generate") or not self.I.shown(char):
+        if (not app.settings.get("auto_generate") and not force) or not self.I.shown(char):
             c["sig"] = sig
             return None
         j = app.jobs.get(c.get("job") or "")
         if j and j.get("status") in ("queued", "running"):
+            return None
+        act = self.pic_act(c)
+        dt = datetime.fromtimestamp(t)
+        self._set_dress(char, st, c)
+        pos, neg, parts = app.build_prompt(char, st, dt, act)
+        scene = app.scene_at(char, st, dt)
+        last = next((x["text"] for x in reversed(c.get("log") or []) if x["who"] == "her"), "")
+        e = app._new_entry(char["id"], t, act, ("「%s」" % last) if last else "", {}, scene, dt, pos, neg, parts)
+        e["intim"] = True
+        job = app._present_image(char["id"], e)
+        app.save_log(char["id"])
+        c.update(sig=sig, entry=e["id"], job=job)
+        c["pics"] = c.get("pics", 0) + 1
+        return e
+
+    def pic_act(self, c):
+        """絵に使う行動の形 (行為の層 + 体勢・一人称・あなたの服・避妊具・達した の層). 行為が無ければ None."""
+        if not c.get("act"):
             return None
         a = self.acts()[c["act"]]
         more = []
@@ -893,19 +912,7 @@ class IntimScene:
             more.append({"src": "達した", "key": "intim.fin." + c["fin"]})
         if c.get("climax_now"):
             more.append({"src": "相手が達した", "key": "intim.her_climax"})
-        act = {"id": "_intim", "name": a["label"], "icon": "🌙", "pkey": "intim.act." + a["id"], "more": more}
-        dt = datetime.fromtimestamp(t)
-        self._set_dress(char, st, c)
-        pos, neg, parts = app.build_prompt(char, st, dt, act)
-        scene = app.scene_at(char, st, dt)
-        last = next((x["text"] for x in reversed(c.get("log") or []) if x["who"] == "her"), "")
-        e = app._new_entry(char["id"], t, act, ("「%s」" % last) if last else "", {}, scene, dt, pos, neg, parts)
-        e["intim"] = True
-        job = app._present_image(char["id"], e)
-        app.save_log(char["id"])
-        c.update(sig=sig, entry=e["id"], job=job)
-        c["pics"] = c.get("pics", 0) + 1
-        return e
+        return {"id": "_intim", "name": a["label"], "icon": "🌙", "pkey": "intim.act." + a["id"], "more": more}
 
     # ------------------------------------------------------------------ 画面
     def view(self, now=None):

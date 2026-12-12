@@ -3452,6 +3452,143 @@ async function intimSync(force) {
   const key = c ? [b && b.id, b && b.left, (c.log || []).length, c.mins].join('/') : '';
   if (force || key !== INT.key || !c !== !document.querySelector('.intim-panel')) { INT.key = key; if (c) redrawIntim(); else renderCommands(); }
 }
+
+/* ---------------------------------------------------------------- 🧪 NSFW の確かめ用 (tools/nsfw_lab.py で起動したときだけ. core/nsfwlab.py)
+   相手を選んで場面を始める・値を直す・待ちを飛ばす・いまの絵のプロンプトと判定の内訳を見る・直したプロンプトを持ち帰る.
+   入力欄 (#lab-form) は開いたとき・相手を変えたとき・保存したあとだけ作り直す. 数秒ごとの更新は表示の所 (#lab-info) だけ
+   (入力中にフォーカス・スクロールが外れないように) */
+const LAB = { cid: null, v: null, timer: null, busy: false };
+const LAB_HOW = [['invite', '誘う（ふだんの判定）', '関門・判定・反応のセリフも本体のまま'], ['eager', '乗り気で', '判定せずに、この受け方で場面を始める'],
+  ['shy', '照れながら', '判定せずに、この受け方で場面を始める'], ['reluctant', '渋々', '判定せずに、この受け方で場面を始める'],
+  ['her', '相手から誘う', '相手から誘ってきた形で始める（相手が先に動く）'], ['gave', '迫って折れた', '断られて迫り、渋々受けた形で始める']];
+const LAB_FEEL = { eager: '乗り気', shy: '照れながら', reluctant: '渋々', refuse: '断る', angry: '怒って断る', invited: '相手から' };
+const LAB_REC = { want: '欲求', arousal: '高まり', fam: '慣れ', unmet: '満たされなさ' };
+const LAB_VAL = { libido: '欲の強さ', open: '開放度', cap: '慣れの伸びしろ', refract: '戻りの早さ', invite: '自分から誘う', raw: '着けなくても',
+  casual: '付き合う前でも', lead: '主導したい', dom: '強気', width: '幅', carry: '避妊具を持ち歩く', stress_k: 'ストレスの効き方', bother: '邪魔に思う' };
+const LAB_BEAT = { go: 'あなたの番', ask: '体勢を変えたいと言われた', refused: '断られた', stop: '相手の合図', beg: '頼み込まれた', raw: '中はだめと言われた', done: '終わりたいと言われた' };
+
+function labInit() {
+  $('#btn-lab').hidden = false;
+  $('#btn-lab').addEventListener('click', () => { const d = labDrawer(); if (d.hidden) labOpen(); else labClose(); });
+}
+function labDrawer() {
+  let d = $('#lab-drawer');
+  if (d) return d;
+  d = h('div', { class: 'drawer lab-drawer', id: 'lab-drawer', hidden: true },
+    h('div', { class: 'drawer-head' }, h('b', {}, '🧪 NSFW の確かめ用'), h('span', { class: 'muted small' }, '写しのデータ（実際のセーブには書きません）'),
+      h('div', { class: 'spacer' }), h('button', { class: 'btn ghost', onclick: labClose }, '✕')),
+    h('div', { class: 'drawer-body' }, h('div', { id: 'lab-form' }), h('div', { id: 'lab-info' })));
+  document.body.append(d);
+  return d;
+}
+async function labOpen() {
+  labDrawer().hidden = false;
+  await labLoad(true);
+  clearInterval(LAB.timer);
+  LAB.timer = setInterval(() => { if (!labDrawer().hidden && !LAB.busy) labLoad(false); }, 2500);
+}
+function labClose() { labDrawer().hidden = true; clearInterval(LAB.timer); }
+async function labLoad(form) {
+  let v;
+  try { v = await api('/api/lab/view' + (LAB.cid ? '?character=' + encodeURIComponent(LAB.cid) : '')); } catch (e) { toast(e.message, 'err'); return; }
+  const changed = v.cid !== LAB.cid;
+  LAB.cid = v.cid; LAB.v = v;
+  if (form || changed) labForm(v);
+  labInfo(v);
+}
+async function labPost(path, body, after) {
+  if (LAB.busy) return;
+  LAB.busy = true;
+  try {
+    const r = await api(path, Object.assign({ character: LAB.cid }, body || {}));
+    if (after) await after(r);
+  } catch (e) { toast(e.message, 'err'); } finally { LAB.busy = false; }
+  await refresh();
+  await intimSync(true);
+  await labLoad(path === '/api/lab/vals');
+}
+// 入力欄: 相手・始め方・値 (記録・状態・間柄・個人の値)
+function labForm(v) {
+  const box = $('#lab-form');
+  if (!v.people.length) { box.replaceChildren(h('p', { class: 'hint' }, '20 歳以上の相手がいません。')); return; }
+  const sel = h('select', { onchange: (ev) => { LAB.cid = ev.target.value; labLoad(true); } }, ...v.people.map((p) => h('option', { value: p.id }, p.name)));
+  sel.value = v.cid;
+  const num = (val, step) => h('input', { type: 'number', class: 'qty', style: 'width:90px', step: step || 1, value: val });
+  const rec = {}, par = {}, mine = {};
+  const grid = (items) => h('div', { class: 'parts' }, ...items.map(([label, el, note]) => h('div', { class: 'part' }, h('span', { class: 'src' }, label), h('span', { class: 'row' }, el, note ? h('span', { class: 'muted small' }, note) : null))));
+  const stage = h('select', {}, ...Object.entries(STAGE_JA).map(([k, l]) => h('option', { value: k }, l)));
+  stage.value = v.stage || 'contact';
+  const lover = h('input', { type: 'checkbox', checked: !!v.lover });
+  const save = async (extra) => {
+    const num2 = (o) => Object.fromEntries(Object.entries(o).map(([k, el]) => [k, el.value === '' ? null : Number(el.value)]));
+    const m = {};
+    Object.entries(mine).forEach(([k, el]) => { m[k] = el.value === '' ? null : Number(el.value); });
+    await labPost('/api/lab/vals', { vals: Object.assign({ rec: num2(rec), params: num2(par), mine: m, stage: stage.value, lover: lover.checked }, extra || {}) });
+  };
+  box.replaceChildren(
+    h('div', { class: 'pgroup' }, h('h4', {}, '相手と始め方'),
+      h('div', { class: 'row' }, sel, h('span', { class: 'muted small' }, '二人きりでなければ、相手の家に上がっている形にしてから始めます')),
+      h('div', { class: 'row', style: 'margin-top:6px' }, ...LAB_HOW.map(([k, l, t]) => h('button', { class: 'btn small', title: t,
+        onclick: () => labPost('/api/lab/start', { how: k }, (r) => { if (r.act) handleActResult(r.act); }) }, l)))),
+    h('div', { class: 'pgroup' }, h('h4', {}, '値を直す（保存で反映）'),
+      grid([...Object.entries(LAB_REC).map(([k, l]) => [l, (rec[k] = num(v.rec[k])), '0〜100']),
+        ...Object.keys(v.params).map((k) => [pname(k), (par[k] = num(v.params[k]))]),
+        ['間柄', stage], ['付き合っている', lover]]),
+      h('h4', { style: 'margin-top:10px' }, '個人の値（キャラの定義に書く。空にすると元のくじに戻る）'),
+      grid(v.vals.map((x) => [LAB_VAL[x.k] || x.k, (mine[x.k] = h('input', { type: 'number', class: 'qty', style: 'width:90px', step: 0.01, value: x.set ? x.v : '', placeholder: String(x.v) })), x.set ? '直した値' : 'くじ'])),
+      h('div', { class: 'row', style: 'margin-top:8px' },
+        h('button', { class: 'btn small', title: 'さっき断った・迫った・渋々受けた・終えたばかり の記録を消す', onclick: () => save({ clear: true }) }, '判定の記録を消す'),
+        h('div', { class: 'spacer' }), h('button', { class: 'btn primary small', onclick: () => save() }, '保存'))));
+}
+// 表示: いまの見込み・最後の判定・場面とプロンプト・判断の記録・持ち帰り
+function labInfo(v) {
+  const box = $('#lab-info');
+  if (!v.cid) { box.replaceChildren(); return; }
+  const terms = (ts) => h('div', { class: 'parts' }, ...ts.map(([k, x]) => h('div', { class: 'part' }, h('span', { class: 'src' }, k), h('span', {}, (x > 0 ? '+' : '') + x))));
+  const judge = (j, title) => [h('h4', {}, title),
+    h('p', { class: 'small' }, `点 ${j.score} / 要る点 ${j.need}・開放度 ${j.level}（壁 ${j.wall_at}${j.wall ? '：越えられない' : ''}）`
+      + (j.feel ? `・結果: ${LAB_FEEL[j.feel] || j.feel}` : '') + (j.bold != null ? `・頼んだことの大胆さ ${j.bold}` : '') + (j.not_now ? '・「今日はそういう気分じゃない」を引いた' : '')
+      + (j.ago != null ? `（${j.ago} 秒前）` : '')),
+    terms(j.terms)];
+  const g = v.guess;
+  const out = [h('div', { class: 'pgroup' }, h('h4', {}, 'いまの様子'),
+    h('p', { class: 'small' }, `一緒にいる形: ${v.together || '離れている'}${v.alone ? '（二人きり）' : ''}・誘える: ${v.why ? 'いいえ（' + v.why + '）' : 'はい'}`),
+    h('p', { class: 'small' }, `高まり ${v.rec.arousal}・欲求 ${v.rec.want}・慣れ ${v.rec.fam}・終えたばかり あと ${v.rec.ref_left} 分・さっき誘った ${v.rec.asks} 回・迫って断られた ${v.rec.pushed} 回・渋々 ${v.rec.gave_in} 回`))];
+  out.push(h('div', { class: 'pgroup' }, ...judge(g, 'いま誘ったら（ゆらぎ 0 の点と内訳）'),
+    h('p', { class: 'small' }, '同じ状態で何度も判定すると: ' +Object.entries(g.odds).map(([k, x]) => `${LAB_FEEL[k] || k} ${x}%`).join('・'))));
+  if (v.judge) out.push(h('div', { class: 'pgroup' }, ...judge(v.judge, '最後の判定（誘い・ちょっかい・場面の中の頼み）')));
+  const s = v.scene;
+  if (s) {
+    out.push(h('div', { class: 'pgroup' }, h('h4', {}, '場面'),
+      h('p', { class: 'small' }, `${LAB_BEAT[s.beat] || s.beat || '—'}${s.left != null ? `（あと ${s.left} 秒で相手の番）` : ''}・受け方 ${LAB_FEEL[s.feel] || s.feel}・行為 ${s.act || 'まだ'}・体勢 ${s.posture || '—'}・避妊具 ${s.cond || '—'}`
+        + `・相手が脱いだ ${s.her_off.join('、') || 'なし'}・あなたが脱いだ ${s.you_off.join('、') || 'なし'}・絵 ${s.pics} 枚${s.job ? '（' + (JOB_ST[s.job] || s.job) + '）' : ''}`),
+      h('div', { class: 'row' },
+        h('button', { class: 'btn small', disabled: !s.beat, title: '待つ秒を飛ばして、相手の番にする', onclick: () => labPost('/api/lab/skip') }, '⏩ 待ちを飛ばす'),
+        h('button', { class: 'btn small', disabled: !s.act, title: '変わっていなくても・自動生成がオフでも、いまの状態で絵を作る', onclick: () => labPost('/api/lab/regen') }, '⟳ この絵を作り直す'),
+        h('span', { class: 'muted small' }, '層を直すときは 🧩（直したら「この絵を作り直す」）'))));
+    if (s.prompt) {
+      out.push(h('div', { class: 'pgroup' }, h('h4', {}, 'いまの状態のプロンプト（層ごと）'),
+        h('div', { class: 'parts' }, ...s.prompt.parts.map((p) => h('div', { class: 'part' }, h('span', { class: 'src' }, p.src),
+          h('span', { style: 'word-break:break-word' }, p.pos, p.neg ? h('span', { class: 'muted' }, '　／ Negative: ' + p.neg) : null)))),
+        h('p', { class: 'small', style: 'white-space:pre-wrap;word-break:break-word' }, s.prompt.pos),
+        h('p', { class: 'small muted', style: 'white-space:pre-wrap;word-break:break-word' }, 'Negative: ' + s.prompt.neg)));
+    }
+  }
+  if (v.trace && v.trace.length) {
+    out.push(h('div', { class: 'pgroup' }, h('h4', {}, '判断の記録（この起動から・新しい順）'),
+      h('div', { class: 'parts' }, ...v.trace.slice().reverse().map((x) => h('div', { class: 'part' }, h('span', { class: 'src' }, fmtTime(x.t)),
+        h('span', { style: 'word-break:break-all' }, x.m, x.v ? h('span', { class: 'muted' }, '　' + JSON.stringify(x.v)) : null))))));
+  }
+  out.push(h('div', { class: 'pgroup' }, h('h4', {}, 'プロンプトの持ち帰り'),
+    h('p', { class: 'small' }, v.edits.length ? `この起動で直したもの: ${v.edits.join('、')}` : 'この起動で直したプロンプトはまだありません（🧩・設定のどこで直しても拾います）'),
+    h('div', { class: 'row' }, h('button', { class: 'btn small', disabled: !v.edits.length, onclick: () => labPost('/api/lab/carry', {}, (r) => toast(`${r.n} 件を持ち帰りました。本体を次に起動したときに取り込まれます`, 'ok')) }, '📦 直したプロンプトを持ち帰る'),
+      v.pending ? h('span', { class: 'muted small' }, '持ち帰り待ちがあります（本体の次の起動で取り込み）') : null)));
+  box.replaceChildren(...out);
+}
+function labApplied(r) {
+  if (r.ok.length) toast(`ラボで直したプロンプトを ${r.ok.length} 件取り込みました: ${r.ok.join('、')}`, 'ok');
+  if (r.skipped.length) toast(`取り込まなかったもの: ${r.skipped.join('、')}`, 'err');
+}
 // 着信 (A23 段 2. core/ring.py): 鳴っている間は画面の上に出し, 着信音をくり返す. 出る / 出ない. 鳴り終われば不在着信
 const RING = { id: null, left: null, at: 0, box: null };
 // 開いているモーダル (showModal) の順. モーダルの外は押せない (見えていても) ので, 着信の札はいちばん上のモーダルの中に置く (F22)
@@ -7826,6 +7963,7 @@ function bind() {
 async function init() {
   bind();
   try { await loadBoot(); } catch (e) { toast('サーバに接続できません: ' + e.message, 'err'); return; }
+  if (S.boot.lab_applied) labApplied(S.boot.lab_applied);     // NSFW の確かめ用の起動で直して持ち帰ったプロンプトを取り込んだ
   if (PHONE) {                        // スマホ用の入り口: 家の画面を取らない・在席にしない. スマホだけを出す
     document.body.classList.add('phone-only');
     if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('/sw.js').catch(() => { /* 通知なしで使う */ });
@@ -7836,6 +7974,7 @@ async function init() {
     return;
   }
   try { await api('/api/claim', {}); if (CLIENT_BC) CLIENT_BC.postMessage({ claim: CLIENT_ID }); } catch (e) { /* 古いサーバ */ }
+  if (S.boot.lab) labInit();          // 🧪 NSFW の確かめ用 (tools/nsfw_lab.py で起動したときだけ)
   await refresh();
   if (T()) showTab('with');
   try { const r = await api('/api/visit', {}); if (r.result) handleActResult(r.result); } catch (e) { toast(e.message, 'err'); }
