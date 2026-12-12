@@ -2727,6 +2727,159 @@
   "with_player": true
  },
  {
+  "id": "intim_invite",
+  "name": "ベッドに誘う",
+  "icon": "🌙",
+  "category": "ふれあい",
+  "intim": "invite",
+  "when": "away=false, asleep=false",
+  "cooldown": 30,
+  "generate": false,
+  "no_llm": true,
+  "home_only": true,
+  "effects": {},
+  "pos": "",
+  "neg": "",
+  "override": {
+   "activity": "intim",
+   "label": "二人で過ごしている",
+   "location": "寝室",
+   "minutes": 60,
+   "outfit": "",
+   "pos": "bedroom, dim lighting, under blanket",
+   "neg": "",
+   "effects": {}
+  },
+  "reactions": [
+   {
+    "key": "eager",
+    "text": "……うん。{fp}も、そうしたいって思ってました。",
+    "when": "intim_feel=eager",
+    "pos": "",
+    "neg": "",
+    "priority": 1,
+    "effects": {
+     "heart": 6,
+     "mood": 3
+    }
+   },
+   {
+    "key": "shy",
+    "text": "……はい。……明かり、少し暗くしてもらえますか。",
+    "when": "intim_feel=shy",
+    "pos": "",
+    "neg": "",
+    "priority": 1,
+    "effects": {
+     "heart": 4,
+     "shyness": 6
+    }
+   },
+   {
+    "key": "reluctant",
+    "text": "……う、うん。……いいですよ。",
+    "when": "intim_feel=reluctant",
+    "pos": "",
+    "neg": "",
+    "priority": 1,
+    "effects": {
+     "shyness": 4
+    }
+   },
+   {
+    "key": "invited",
+    "text": "……よかった。……じゃあ、こっちに来てください。",
+    "when": "intim_feel=invited",
+    "pos": "",
+    "neg": "",
+    "priority": 1,
+    "effects": {
+     "heart": 6,
+     "mood": 4
+    }
+   },
+   {
+    "key": "refuse",
+    "text": "……ごめんなさい。今日は、そういう気分じゃなくて。",
+    "when": "intim_feel=refuse",
+    "pos": "",
+    "neg": "",
+    "priority": 3,
+    "override": true,
+    "effects": {
+     "shyness": 4,
+     "mood": -2
+    }
+   },
+   {
+    "key": "angry",
+    "text": "……さっきから何なんですか。やめてください。",
+    "when": "intim_feel=angry",
+    "pos": "",
+    "neg": "",
+    "priority": 4,
+    "override": true,
+    "effects": {
+     "mood": -8,
+     "affection": -2,
+     "trust": -2
+    }
+   }
+  ],
+  "reason_good": "{call}と夜を一緒に過ごした",
+  "with_player": true
+ },
+ {
+  "id": "intim_press",
+  "name": "それでも頼む",
+  "icon": "🙏",
+  "category": "ふれあい",
+  "intim": "press",
+  "when": "away=false, asleep=false",
+  "cooldown": 0,
+  "generate": false,
+  "no_llm": true,
+  "home_only": true,
+  "effects": {},
+  "pos": "",
+  "neg": "",
+  "override": {
+   "activity": "intim",
+   "label": "二人で過ごしている",
+   "location": "寝室",
+   "minutes": 60,
+   "outfit": "",
+   "pos": "bedroom, dim lighting, under blanket",
+   "neg": "",
+   "effects": {}
+  },
+  "reactions": [
+   {
+    "key": "gave_in",
+    "text": "……もう。しょうがないなあ。……少しだけ、ですよ。",
+    "when": "intim_press=gave_in",
+    "pos": "",
+    "neg": "",
+    "priority": 1,
+    "effects": {
+     "shyness": 4,
+     "mood": -2
+    }
+   },
+   {
+    "key": "no",
+    "text": "……だめって、言いましたよね。",
+    "when": "intim_press=no",
+    "pos": "",
+    "neg": "",
+    "priority": 3,
+    "override": true,
+    "effects": {}
+   }
+  ],
+  "with_player": true
+ },
+ {
   "id": "cook",
   "name": "ご飯を作る",
   "icon": "🍳",
@@ -3585,6 +3738,14 @@
     "when": "boredom<30",
     "pos": "pout, smile",
     "neg": ""
+   },
+   {
+    "key": "intim",
+    "text": "（{name}の髪をなでて、今日はここまでにしようと伝えた）",
+    "when": "intim_cut=true",
+    "pos": "",
+    "neg": "",
+    "priority": 5
    }
   ]
  },

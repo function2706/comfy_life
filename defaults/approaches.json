@@ -496,5 +496,45 @@
   "accept": {"label": "見送る", "action": "go_home", "text": ""},
   "later": {"label": "引き止める", "text": ""},
   "ignore": {"effects": {}, "text": "（返事がないので、{name}は手を振って歩き出した）"}
+ },
+ {
+  "id": "intim_ask", "intim": "ask", "label": "今夜は一緒にいたいと言ってきた", "icon": "🌙", "generate": false,
+  "when": "outing=false, asleep=false, busy=false, away=false, cuttable=false", "weight": 3, "cooldown_h": 20,
+  "text": "……ねえ、{call}。今日は、もう少しくっついていたいなって。……だめ？", "pos": "", "neg": "",
+  "accept": {"label": "受ける", "action": "intim_invite", "text": ""},
+  "later": {"label": "断る"},
+  "ignore": {"effects": {"mood": -3, "loneliness": 4}, "text": "（{name}は返事を待っていたが、やがて小さく息をついて離れた）"}
+ },
+ {
+  "id": "intim_beg", "intim": "beg", "forced": true, "label": "頼み込んできた", "icon": "🌙", "generate": false,
+  "when": "", "weight": 1, "cooldown_h": 0,
+  "text": "……どうしても、だめですか？ {fp}、今日はずっとそのつもりでいたんです。", "pos": "", "neg": "",
+  "accept": {"label": "折れて受ける", "action": "intim_invite", "text": ""},
+  "later": {"label": "やっぱり断る"},
+  "ignore": {"effects": {"mood": -4}, "text": "（{name}はうつむいて、それ以上は何も言わなかった）"}
+ },
+ {
+  "id": "intim_hint", "intim": "hint", "label": "そっと寄り添ってきた", "icon": "🌙", "generate": false,
+  "when": "outing=false, asleep=false, busy=false, away=false, cuttable=false, phase=evening|night|midnight", "weight": 1, "cooldown_h": 6,
+  "text": "（{name}が、何も言わずに肩を寄せてきた。目が合うと、すぐにそらした）", "pos": "", "neg": "",
+  "accept": {"label": "寄り添う", "text": "（しばらく、肩を寄せ合っていた）", "effects": {"heart": 5, "loneliness": -8, "mood": 3}},
+  "later": {"label": "そのままにする", "text": "……あ、ううん。なんでもないです。", "effects": {"mood": -1}},
+  "ignore": {"effects": {"mood": -1}, "text": "（{name}は少しのあいだそうしていたが、やがて体を離した）"}
+ },
+ {
+  "id": "intim_hint_night", "intim": "hint_night", "label": "寝る前に袖をつまんできた", "icon": "🌙", "generate": false,
+  "when": "outing=false, asleep=false, away=false, cuttable=false, phase=night|midnight", "weight": 1, "cooldown_h": 12,
+  "text": "（寝る前、{name}が{call}の袖をつまんだ）……おやすみなさいって、まだ言いたくないな。", "pos": "", "neg": "",
+  "accept": {"label": "そばにいる", "text": "（{name}は何も言わずに、少しだけ体を寄せた）", "effects": {"heart": 6, "loneliness": -6, "mood": 3}},
+  "later": {"label": "おやすみと言う", "text": "……はい。おやすみなさい。", "effects": {"mood": -1}},
+  "ignore": {"effects": {"mood": -1}, "text": "（{name}はそっと袖を離した）"}
+ },
+ {
+  "id": "intim_msg", "intim": "msg", "apart": true, "label": "今夜会えないかって", "icon": "🌙",
+  "when": "phase=evening|night", "weight": 1, "cooldown_h": 24, "wait_minutes": 90,
+  "text": "📱『……今夜、会えたりしませんか。なんとなく、{call}の顔が見たくて』",
+  "accept": {"label": "返信する", "text": "📱『……うん。言ってみてよかった』", "effects": {"loneliness": -8, "mood": 3}},
+  "later": {"label": "あとで返すと送る", "text": "📱『……はい』", "effects": {}},
+  "ignore": {"effects": {"mood": -3, "loneliness": 4}, "text": "（返事がないまま、{name}のメッセージは流れていった）"}
  }
 ]

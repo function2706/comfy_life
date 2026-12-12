@@ -39,6 +39,14 @@ def approach_text(a, scene):
     return (a.get(scene) or {}).get("text", "")
 
 
+INTIM_IDS = ("intim_",)          # NSFW モード (A90) のコマンド・働きかけ・セリフのキー (モードがオフなら一覧に出さない)
+
+
+def is_intim(key):
+    k = key[3:] if key.startswith("ap.") else key
+    return k.startswith(INTIM_IDS) or k.startswith("intim.")
+
+
 def all_keys(actions, minigames, approaches=()):
     """全キーと, その元のセリフ・条件・場面 (セリフ集づくりの参考用)."""
     out = {}
@@ -184,6 +192,9 @@ def all_keys(actions, minigames, approaches=()):
     for k, t in STAY_LINES.items():
         if k in STAY_SCENES:
             out[k] = {"scene": "お泊り / %s" % STAY_SCENES[k], "when": "", "text": t}
+    from .intimacy import LINES as IN_LINES, SCENE_LABEL as IN_SCENES     # NSFW モード (A90 段 1)
+    for k, t in IN_LINES.items():
+        out[k] = {"scene": "二人で過ごす (NSFW) / %s" % IN_SCENES[k], "when": "", "text": t}
     from .circle import LINES as CI_LINES, SCENE_LABEL as CI_SCENES     # 相手の交友関係 段 4 (打ち明ける・出ていく)
     for k, t in CI_LINES.items():
         out[k] = {"scene": "相手の交友関係 / %s" % CI_SCENES[k], "when": "", "text": t}

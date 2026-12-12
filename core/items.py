@@ -55,6 +55,7 @@ _C = [
     ("cookies", "クッキー", "🍪", "sweets", 400, ["convenience", "supermarket", "shopping_street", "mall", "station", "cafe"], ["sweets"], True),
     ("cake", "ケーキ", "🍰", "sweets", 1200, ["cafe", "station", "shopping_street", "convenience"], ["sweets"], True),
     ("cold_medicine", "風邪薬", "💊", "medicine", 1200, ["drugstore", "convenience"], ["practical"], False),
+    ("condom", "避妊具", "📦", "condom", 1200, ["drugstore", "convenience"], ["practical"], False),     # NSFW モードのときだけ (ADULT. A90)
     ("sports_drink", "スポーツドリンク", "🥤", "meal", 160, ["convenience", "drugstore", "supermarket", "station"], ["food"], False),
     ("jelly_drink", "ゼリー飲料", "🧃", "meal", 200, ["convenience", "drugstore", "supermarket"], ["food"], False),
     ("okayu", "レトルトのおかゆ", "🍚", "meal", 260, ["convenience", "drugstore", "supermarket"], ["food"], False),
@@ -110,7 +111,8 @@ NUT = {i: (n, s) for i, (n, _c, s) in FOODS.items()}
 # 以前の食材 (栄養の 3 つにまとめた品. S71 で品ごとに分けた) → 配り直す先 (回数を順に配る. 先頭が買うものリスト・常備の代わり)
 OLD_FOODS = {"veggies": ("cabbage", "onion", "carrot", "negi", "potato"), "meat_fish": ("pork", "chicken", "salmon"),
              "eggs_tofu": ("eggs", "tofu")}
-SERVINGS = {"incense": 10, "aroma_oil": 6,          # 1 つ買うと何回分か (お香・アロマ. S61)
+ADULT = {"condom"}                                   # NSFW モード (A90) がオンのときだけ, 一覧・店・買うものリストに出す
+SERVINGS = {"incense": 10, "aroma_oil": 6, "condom": 12,     # 1 つ買うと何回分か (お香・アロマ. S61. 避妊具は 1 箱 12 回分)
             "detergent": 60, "tea_leaves": 30, "coffee_beans": 20, "cold_medicine": 4, "cookies": 3}   # 12/04: 1 回で丸ごと使っていた品
 UNIT_V = 1                                           # 回分にした版 (ps["unit_v"]. 前のセーブの数は「つ」なので回分に読み替える)
 UNIT_OLD = ("detergent", "tea_leaves", "coffee_beans", "cold_medicine", "cookies")   # unit_v 1 で回分にした品
@@ -726,9 +728,15 @@ class Items:
         self.add(iid, -took)
         return took / float(need)
 
+    def adult_ng(self, iid):
+        """NSFW モード (A90) がオフなら, 避妊具などは買うものリスト・常備に入れられない."""
+        if iid in ADULT and not self.app.intimacy.on():
+            raise KeyError("品物が見つかりません: %s" % iid)
+
     def set_list(self, iid, qty):
         if iid not in CATALOG:
             raise KeyError("品物が見つかりません: %s" % iid)
+        self.adult_ng(iid)
         sl = self.ps()["shop_list"]
         if int(qty) > 0:
             sl[iid] = min(99, int(qty))
@@ -741,6 +749,7 @@ class Items:
         """常備数を決める (0 で解除). 決めた時点で足りなければ, 買うものリストに入れる."""
         if iid not in CATALOG:
             raise KeyError("品物が見つかりません: %s" % iid)
+        self.adult_ng(iid)
         st = self.ps()["stock"]
         if int(qty) > 0:
             st[iid] = min(99, int(qty))
@@ -780,7 +789,7 @@ class Items:
         keep, why = self.app.life.reserve(t or time.time())  # 先の支払い (家賃など) の分は残す. 気づくか・どこまで見越すかはやりくりしだい
         held = []
         rate = places_mod.price_rate(place)                   # 店ごとの値段 (A10: 駅前の小さなスーパーは少し高い など)
-        order = sorted(ps["shop_list"].items(), key=lambda kv: (not (CATALOG.get(kv[0]) or {}).get("essential"), (CATALOG.get(kv[0]) or {}).get("price", 0)))
+        order = sorted([kv for kv in ps["shop_list"].items() if kv[0] not in ADULT or self.app.intimacy.on()], key=lambda kv: (not (CATALOG.get(kv[0]) or {}).get("essential"), (CATALOG.get(kv[0]) or {}).get("price", 0)))
         for iid, want in order:
             it = CATALOG.get(iid)
             if not it or not sold_at(it, place):
@@ -831,7 +840,7 @@ class Items:
             missed.append("%sが近いので、%sは見送った" % (why, "・".join(held)) if why == "家賃" else
                           "この先の生活費を考えて、%sは見送った" % "・".join(held))
         # 衝動買い: 安いものをたまに (長くいるほど)
-        cheap = [i for i in CATALOG.values() if sold_at(i, place) and i["price"] <= 1500]
+        cheap = [i for i in CATALOG.values() if sold_at(i, place) and i["price"] <= 1500 and i["id"] not in ADULT]
         if cheap and not strict and random.random() < min(0.35, 0.12 * max(0.5, hours)) * (1.0 - 0.5 * thrift):
             it = random.choice(cheap)
             price = int(round(it["price"] * rate * random.uniform(0.85, 1.15) / 10.0)) * 10
@@ -879,6 +888,7 @@ class Items:
 
     def view(self):
         ps = self.ps()
+        adult = self.app.intimacy.on()          # NSFW モード (A90) がオフなら, 避妊具などは出さない
         home = self.home()
         vis = self.visible()
         r = ps.get("reading")
@@ -888,18 +898,19 @@ class Items:
                                word=self.food_word(i, ps) if i in PERISH else self.appl_word(i) if i in APPL_LIFE else "",
                                giftable=CATALOG[i]["giftable"] and n >= unit(i),       # 回分の品は 1 つ丸ごと (開けかけは渡せない)
                                drop=i in PERISH and home and bool(ps["lots"].get("items", {}).get(i)))
-                          for i, n in sorted(vis.items()) if i in CATALOG and n > 0],
+                          for i, n in sorted(vis.items()) if i in CATALOG and n > 0 and (i not in ADULT or adult)],
                 "at_home": home,
                 "away_home": [dict(CATALOG[i], count=n) for i, n in sorted(ps["items"].items())
-                              if not home and i in CATALOG and n > 0 and not self.free(i)],     # 外にいるあいだ, 家に置いてある物
+                              if not home and i in CATALOG and n > 0 and not self.free(i) and (i not in ADULT or adult)],     # 外にいるあいだ, 家に置いてある物
                 "reading": {"title": r.get("title"), "where": r.get("where", "bag"),
                             "fits": self.bag_load() + READING_SIZE <= BAG_CAP} if r else None,
-                "shop_list": [dict(CATALOG[i], want=n) for i, n in sorted(ps["shop_list"].items()) if i in CATALOG],
-                "stock": {i: n for i, n in ps["stock"].items() if i in CATALOG},
+                "shop_list": [dict(CATALOG[i], want=n) for i, n in sorted(ps["shop_list"].items()) if i in CATALOG and (i not in ADULT or adult)],
+                "stock": {i: n for i, n in ps["stock"].items() if i in CATALOG and (i not in ADULT or adult)},
                 "owned": self.owned(ps),
                 "free_kinds": list(FREE_KINDS),
                 "in_debt": self.app.life.in_debt()}
 
     @staticmethod
-    def catalog():
-        return {"items": list(CATALOG.values()), "tags": TAG_LABEL, "fcats": FCAT_LABEL}
+    def catalog(adult=False):
+        """品の一覧. adult: NSFW モード (A90) がオンのときだけ, 避妊具などを入れる."""
+        return {"items": [c for c in CATALOG.values() if adult or c["id"] not in ADULT], "tags": TAG_LABEL, "fcats": FCAT_LABEL}

@@ -1,0 +1,729 @@
+"""NSFW モード 段 1 (S101 = A90 段 1): 大人どうしの行為を誘う / 誘われる・断る・迫る・折れる・やめるの代償.
+
+- モード: settings.json の nsfw (既定 false). オフなら, コマンド・働きかけ・行動の一覧・セリフのキー・避妊具の品のどこにも出さない.
+- 対象: 年齢が 20 以上と入っているキャラだけ (eligible. 年齢が空なら対象外. posing.adult とは別).
+- 個人の値 vals(): キャラ id のくじが主. 性格の traits (modesty・caution・play・pride・carer・approach) は平均を少し寄せるだけ.
+  キャラの定義に intim があればそちらで上書き. セーブには持たない (毎回同じに決まる).
+  libido (欲求の落ち着く先 0〜100)・open (基本の開放度. wardrobe.bold_need と同じ大胆さの尺度)・cap (慣れ fam の上限)・
+  refract (達したあとも続けたい度 0〜1)・invite (自分から誘う度. 0 近くは誘われ待ち)・raw (避妊具なしの中を受ける度. 段 2)・
+  casual (付き合う前でも受ける・誘う度)・lead / dom (段 3)・carry (避妊具を自分で持っている見込み)・stress_k (ストレスで乗る / 引く).
+- 相手の状態 st["intim"] (初めて使うときに作る. 画面に出さない): want (欲求)・arousal (高まり)・ref_until (戻り)・fam (慣れ)・
+  last・n・asks (断りの記録)・pushed (迫って折れなかった. 90 日)・gave_in (折れて受けた. 30 日)・unmet (欲求不満)・
+  stops (やめた記録)・you_no (あなたが相手の誘いを断った. 30 日)・refused (いま断られたところ. 「それでも頼む」の窓)・
+  cur (いま一緒に過ごしているひとまとまり)・shut_until (連絡を絶っている)・log (避妊具なしで中に出した記録. 段 2. いまは空).
+- ひとまとまり (段 1): 誘いを受けたら, 一連の行為をひとまとまりとして過ごす (行動の override. 絵は作らない).
+  どこまで進むかは open + fam: min_bold (触れ合う) に届かなければ断る (開放度の壁. 点に関わらず), deep_bold に届けば最後まで
+  (避妊具を持っていれば使い, 相手が持っていればそれ, 無ければ外で終える), 届かなければ触れ合うところまで.
+  結果 (達したか・欲求・慣れ・体力・清潔) は過ごし終えたとき (finish) に決まる. 途中で「切り上げる」と cut (やめるの代償).
+  閉じて開き直したら, 次の時間の進み (tick) で終えたことにする. モードをオフにした・年齢を 20 未満にしたら, その場で終える.
+- 断られたら: 10 分のあいだ「それでも頼む」(press). 折れるのは, 壁の内側・angry でない・点が要る点の near 以内のときだけ,
+  確率で (渋々. gave_in に残る). 折れなければ相手の値が大きく動く (信頼・好感度・慣れ・帰る / 帰らされる・連絡を絶つ・
+  連絡先まで下がる・別れる・同居なら出ていく. どれも確率). 拒否を越えて行為が進む道は無い.
+- 相手から: 働きかけ intim_ask (重み ask_w: invite × 欲求・高まり・欲求不満・寂しさ・見立て・雰囲気・付き合っているか).
+  あなたが断ると相手の値が動き (you_declined), 相手が頼み込むことがある (intim_beg). それも断れば必ず引き下がる.
+  誘われ待ちのサイン: 欲求が高く invite が低い人は, 寄り添う・帰りたがらない (intim_hint / intim_hint_night). 答えは出さない.
+  離れているときは「今夜、会えない？」のにおわせ (intim_msg) だけ.
+- 動くのは相手の値と, あなたが払うもの (体力・清潔・時間) だけ. あなたの心理の値は作らない.
+"""
+import hashlib
+import math
+import os
+import random
+import time
+from datetime import datetime
+
+from . import store
+from .wardrobe import bold_need
+
+DAY = 86400
+HOME_MODES = ("home", "visit", "guest")
+FEELS = ("eager", "shy", "reluctant", "refuse", "angry")
+
+LINES = {
+    # 過ごし終えて (相手のひと言)
+    "intim.after_glow": "……ふふ。なんだか、ずっとこうしていたいです。",
+    "intim.after_ok": "……うん。今日は、これくらいで。",
+    "intim.after_quiet": "……。……シャワー、先に借りますね。",
+    "intim.after_gave_good": "……しょうがないって言ったけど。……悪くなかった、です。",
+    "intim.after_more": "……ねえ。もう少しだけ、くっついていてもいいですか。",
+    # 相手が途中でやめてと言う (ひとまとまりの中の合図)
+    "intim.stop": "……ごめんなさい、今日はここまでにしてもらえますか。",
+    # あなたが途中でやめた
+    "intim.cut_short": "え……もう、ですか？ ……そうですか。",
+    "intim.cut_relief": "……ううん、大丈夫です。……ありがとうございます。",
+    "intim.cut_ok": "はい。……今日はゆっくりしましょうか。",
+    # 相手の誘いを断った
+    "intim.declined_hurt": "……そう、ですよね。ごめんなさい、変なこと言って。",
+    "intim.declined_ok": "あ、うん。全然いいですよ。また今度。",
+    "intim.declined_final": "……わかりました。もう言いません。",
+    "intim.declined_final_angry": "……そんなに嫌なんですか。……もういいです。",
+}
+SCENE_LABEL = {
+    "intim.after_glow": "誘いを受けて二人で過ごし終えて, 満ちたりて",
+    "intim.after_ok": "二人で過ごし終えて, 満ちたりはしなかったが落ち着いて",
+    "intim.after_quiet": "渋々だったまま過ごし終えて, 口数少なく",
+    "intim.after_gave_good": "迫られて渋々受けたが, 終わってみればよかった",
+    "intim.after_more": "過ごし終えても, まだ続けたい・離れたくない",
+    "intim.stop": "過ごしている途中で, やめてほしいと言う",
+    "intim.cut_short": "あなたが途中でやめた. まだ続けたかった",
+    "intim.cut_relief": "あなたが途中でやめた. 渋々だったので, ほっとした",
+    "intim.cut_ok": "あなたが途中でやめた. 気にしていない",
+    "intim.declined_hurt": "自分から誘ったのを断られて, 気まずい",
+    "intim.declined_ok": "自分から誘ったのを断られたが, 気にしていない",
+    "intim.declined_final": "頼み込んでも断られて, 引き下がる",
+    "intim.declined_final_angry": "頼み込んでも断られて, 腹を立てて引き下がる",
+}
+NOTE = {   # ナレーション (性格のセリフではない)
+    "condom": "（持っていた避妊具を使った）",
+    "hers": "（{name}が持っていた避妊具を使った）",
+    "outside": "（避妊具がなかったので、外で終えた）",
+    "light": "（触れ合うところまでで、ゆっくり過ごした）",
+    "leave_visit": "（今日はもう帰ってほしい、と言われた）",
+    "leave_guest": "（{name}は黙って荷物をまとめ、帰っていった）",
+    "leave_home": "（{name}は黙って部屋を出ていった）",
+    "shut": "（しばらく、{name}から連絡が来なくなりそうだ）",
+    "down": "（{name}との間に、はっきりと距離ができた）",
+    "split": "（{name}に、もう付き合えないと言われた）",
+    "move_out": "（{name}は、この家を出ていくと言った）",
+}
+SIGNS = ("intim_yes", "intim_no", "intim_pushed", "intim_cut")     # 見立て (core/regard.py SIGNS)
+
+
+def _cfg_load():
+    return store.load(os.path.join(store.DEFAULTS, "intimacy.json"), {}) or {}
+
+
+def _clip(x, lo=0.0, hi=1.0):
+    return max(lo, min(hi, x))
+
+
+def _age(char):
+    try:
+        return int(str(char.get("age")).strip())
+    except (TypeError, ValueError):
+        return None
+
+
+class Intimacy:
+    def __init__(self, app):
+        self.app = app
+        self._cfg = None
+
+    def cfg(self):
+        if self._cfg is None:
+            self._cfg = _cfg_load()
+        return self._cfg
+
+    def c(self, sect, key, default=0.0):
+        return (self.cfg().get(sect) or {}).get(key, default)
+
+    # ------------------------------------------------------------------ モード・対象
+    def on(self):
+        return bool((self.app.settings or {}).get("nsfw"))
+
+    def eligible(self, char):
+        a = _age(char or {})
+        return a is not None and a >= int(self.cfg().get("eligible_age", 20))
+
+    def shown(self, char):
+        """この人に NSFW のものを出してよいか (モードがオン・20 歳以上)."""
+        return self.on() and self.eligible(char)
+
+    # ------------------------------------------------------------------ 個人の値
+    def vals(self, char):
+        cid = char.get("id") or ""
+        rng = random.Random(int(hashlib.md5(("%s|%s|intim" % (cid, char.get("persona_id") or "")).encode("utf-8")).hexdigest()[:8], 16))
+        tr = self.app.traits(char) or {}
+        m = float(tr.get("modesty", 0) or 0)
+        cau = float(tr.get("caution", 0) or 0)
+        play = float(tr.get("play", 0) or 0)
+        pride = float(tr.get("pride", 0) or 0)
+        carer = float(tr.get("carer", 0.3) or 0)
+        appr = float(tr.get("approach", 1) or 1)
+        v = {"libido": _clip(rng.gauss(50, 18) - 0.5 * m, 5, 95),
+             "open": _clip(rng.gauss(4.6, 1.4) - 0.08 * m + 0.3 * play, 2.0, 9.5),
+             "cap": _clip(abs(rng.gauss(3.6, 1.6)), 0.0, 6.5),
+             "refract": _clip(rng.betavariate(2, 4) + 0.05 * play),
+             "invite": _clip(rng.gauss(0.45, 0.28) + 0.08 * (appr - 1) - 0.01 * m),
+             "raw": _clip(rng.betavariate(1.3, 4.5) - 0.01 * m),
+             "casual": _clip(rng.betavariate(1.4, 4) + 0.01 * cau - 0.01 * m),
+             "lead": _clip(rng.gauss(0, 0.45) + 0.1 * (appr - 1), -1, 1),
+             "dom": _clip(rng.gauss(0, 0.45) + 0.2 * pride - 0.1 * carer, -1, 1),
+             "width": rng.uniform(0.3, 0.9),
+             "carry": _clip(rng.betavariate(1.5, 3) + 0.01 * cau),
+             "stress_k": rng.gauss(0, 1),
+             "bother": _clip(rng.gauss(0.6, 0.25), 0.05, 1.0)}
+        if rng.random() < 0.18:              # 自分からは全く誘わない人 (誘われ待ち)
+            v["invite"] = rng.uniform(0.0, 0.06)
+        for k, x in (char.get("intim") or {}).items():     # キャラの定義で直したもの
+            if k in v and isinstance(x, (int, float)) and not isinstance(x, bool):
+                v[k] = float(x)
+        return v
+
+    def rec(self, char, st):
+        r = st.get("intim")
+        if r is None:
+            v = self.vals(char)
+            r = st["intim"] = {"want": round(v["libido"], 1), "arousal": 0.0, "ref_until": 0, "fam": 0.0, "last": 0, "n": 0,
+                               "asks": [], "pushed": [], "gave_in": [], "unmet": 0.0, "stops": [], "you_no": [], "log": []}
+        return r
+
+    @staticmethod
+    def _recent(lst, now, days):
+        return [x for x in lst or [] if now - (x["t"] if isinstance(x, dict) else x) < days * DAY]
+
+    # ------------------------------------------------------------------ 出す条件
+    def offer_why(self, char, st, now, ctx=None):
+        """二人で過ごす誘いを出せない理由 (出せるなら None). 満たさなければコマンドも働きかけも出さない."""
+        app = self.app
+        cid = char["id"]
+        if not self.shown(char):
+            return "いまはできません"
+        if app.bonds.mode(cid, now) not in HOME_MODES or not app.bonds.alone_with(cid, now):
+            return "どちらかの家で、二人きりのときだけです"
+        if ctx is None:
+            ctx = app.context(char, st, datetime.fromtimestamp(now))
+        if ctx.get("outing") or ctx.get("asleep") or ctx.get("away"):
+            return "いまはできません"
+        if float(st["params"].get("health", 100)) < 50:
+            return "具合が悪そうです"
+        if (st.get("intim") or {}).get("cur"):
+            return "いま一緒に過ごしているところです"
+        if ctx.get("cuttable"):              # 一緒にしていること (映画・ゲームなど). 来客・訪問の場面そのものは止めない
+            return "いましていることを終えてから"
+        return None
+
+    def press_open(self, char, st, now):
+        rf = (st.get("intim") or {}).get("refused")
+        return bool(rf and now - rf["t"] < float(self.c("press", "window_min", 10)) * 60 and self.shown(char)
+                    and self.app.bonds.alone_with(char["id"], now))
+
+    def avail(self, char, st, a, ctx, now):
+        """コマンドを出すか (出すなら True). 出せないものは一覧から外す (押せるのにできない, を作らない)."""
+        k = a.get("intim")
+        if not self.shown(char):
+            return False
+        if k == "invite":
+            return self.offer_why(char, st, now, ctx) is None
+        if k == "press":
+            return self.press_open(char, st, now)
+        return False
+
+    # ------------------------------------------------------------------ 受けるか
+    def score(self, char, st, ctx, now, rng=random):
+        """誘いを受ける気持ちの点と要る点・壁. wardrobe.accept と同じ形の点に, 欲求・高まり・戻り・体・雰囲気・付き合う前 などを足し引き."""
+        app = self.app
+        v, r = self.vals(char), self.rec(char, st)
+        p = st["params"]
+        S = self.cfg().get("score") or {}
+        lvl = v["open"] + r["fam"]
+        asks = [a for a in r.get("asks") or [] if now - a["t"] < 2 * 3600]
+        refused = sum(1 for a in asks if not a["ok"])
+        nb = float(self.c("bundle", "need_bold", 3.0))
+        need = bold_need(nb)
+        m = float(app.traits(char).get("modesty", 0) or 0)
+        sc = 0.5 * (p.get("affection", 40) - 40) + 0.4 * (p.get("trust", 40) - 40) \
+            + {"known": -10, "contact": 0, "visit": 8, "live": 15}.get(app.bonds.stage(char["id"]), 0) + 0.3 * (p.get("mood", 50) - 50) \
+            - m * S.get("modesty_k", 1.0) - S.get("asks_k", 12) * refused + rng.uniform(-15, 15) + app.love.bold_bonus(char)             + S.get("level_k", 4.0) * max(-2.0, min(4.0, lvl - float(self.c("bundle", "min_bold", 4.0))))     # その人の開放度 (個人のくじが主)
+        sc += S.get("want", 0.35) * (r["want"] - 50) + S.get("arousal", 0.25) * r["arousal"] + S.get("unmet", 0.15) * r["unmet"]
+        if now < r.get("ref_until", 0):
+            sc -= (1 - v["refract"]) * S.get("refract", 40)
+        sc -= max(0.0, S.get("tired_energy", 30) - p.get("energy", 60)) * S.get("tired_k", 0.8)
+        sc -= max(0.0, p.get("sleepiness", 0) - S.get("sleepy_from", 70)) * S.get("sleepy_k", 0.6)
+        ph = ctx.get("phase", "")
+        sc += S.get("night", 6) if ph in ("night", "midnight") else S.get("daytime", -6) if ph in ("morning", "noon") else 0
+        if ctx.get("staying") or (st.get("stay") or {}).get("on"):
+            sc += S.get("staying", 8)
+        fussy = self._fussy(char)
+        if p.get("hygiene", 80) < S.get("dirty_from", 40):
+            sc -= S.get("dirty_k", 10) * fussy
+        if app.body.clean() < S.get("you_dirty_from", 45):
+            sc -= S.get("dirty_k", 10) * fussy
+        sc += S.get("stress_k", 0.15) * (p.get("stress", 30) - 30) * v["stress_k"]
+        if not app.love.lover(char["id"]):
+            sc -= (1 - v["casual"]) * S.get("casual", 40)
+        sc -= S.get("pushed", 25) * len(self._recent(r.get("pushed"), now, self.c("push_no", "pushed_days", 90)))
+        sc -= S.get("gave_in", 6) * len(self._recent(r.get("gave_in"), now, self.c("push_no", "gave_in_days", 30)))
+        if rng.random() < S.get("not_now", 0.04) * nb:      # 仲が深くても, 今日はそういう気分じゃないこともある
+            sc = min(sc, need - 13)
+        return {"score": sc, "need": need, "level": lvl, "wall": lvl < float(self.c("bundle", "min_bold", 4.0)), "refused": refused}
+
+    def _fussy(self, char):
+        from . import clean as clean_mod
+        try:
+            return clean_mod.fussy(self.app, char)
+        except Exception:      # noqa: BLE001
+            return 0.5
+
+    def feel(self, char, st, ctx, now, record=True, rng=random):
+        s = self.score(char, st, ctx, now, rng)
+        m = float(self.app.traits(char).get("modesty", 0) or 0)
+        if s["wall"]:                    # 開放度の壁: 点に関わらず断る
+            f = "angry" if s["refused"] >= 2 else "refuse"
+        elif s["score"] >= s["need"] + 25:
+            f = "eager" if rng.random() < 0.55 - m / 40.0 + 0.25 * (self.vals(char)["libido"] - 50) / 50.0 else "shy"
+        elif s["score"] >= s["need"]:
+            f = "shy"
+        elif s["score"] >= s["need"] - 12:
+            f = "reluctant"
+        else:
+            f = "angry" if s["refused"] >= 2 else "refuse"
+        if record:
+            r = self.rec(char, st)
+            r["asks"] = ([a for a in r.get("asks") or [] if now - a["t"] < 2 * 3600]
+                         + [{"t": now, "ok": f not in ("refuse", "angry")}])[-10:]
+        s["feel"] = f
+        return s
+
+    # ------------------------------------------------------------------ 行動の前後 (engine.act)
+    def pre(self, char, st, a, ctx, opts, now):
+        """反応を選ぶ前: 出せるかを確かめ, 反応の条件 intim_feel / intim_press を入れる."""
+        k = a.get("intim")
+        self._last = None
+        if k == "invite":
+            why = self.offer_why(char, st, now, ctx)
+            if why:
+                raise ValueError(why)
+            if opts.get("approach"):              # 相手から誘ってきた (頼み込まれて受けたときも)
+                ctx["intim_feel"] = "invited"
+                self._last = {"feel": "invited", "by": "her"}
+                return
+            s = self.feel(char, st, ctx, now)
+            ctx["intim_feel"] = s["feel"]
+            self._last = dict(s, by="you")
+        elif k == "press":
+            if not self.press_open(char, st, now):
+                raise ValueError("いまは頼めません")
+            out = self.press(char, st, now)
+            ctx["intim_press"] = out["out"]
+            self._last = out
+        else:
+            raise ValueError("いまはできません")
+
+    def post(self, char, st, a, r, now):
+        """反応のあと: 受けたらひとまとまりを始め, 断られたら「それでも頼む」の窓を開く. 迫って折れなければ代償. 付け足す文を返す."""
+        last, self._last = getattr(self, "_last", None) or {}, None
+        k = a.get("intim")
+        rr = self.rec(char, st)
+        if k == "invite":
+            if r.get("override"):
+                rr["refused"] = {"t": now, "kind": last.get("feel", "refuse"), "score": last.get("score", 0),
+                                 "need": last.get("need", 0), "wall": bool(last.get("wall"))}
+                self.app.trace.add("intim", "誘いを断られた", char["id"], now, feel=last.get("feel"),
+                                   score=round(last.get("score", 0), 1), need=last.get("need"), wall=last.get("wall"))
+                return None
+            if last.get("by") == "her":
+                self.app.regard.sign(char, st, "intim_yes", now)
+            self.start(char, st, "eager" if last.get("feel") == "invited" else last.get("feel", "shy"), last.get("by", "you"), now)
+            return None
+        if k == "press":
+            if last.get("out") == "gave_in":
+                rr["gave_in"] = self._recent(rr.get("gave_in"), now, self.c("push_no", "gave_in_days", 30)) + [{"t": now}]
+                self.start(char, st, "reluctant", "you", now, gave=True)
+                return None
+            return self.push_no(char, st, last.get("rf") or {}, now)
+        return None
+
+    # ------------------------------------------------------------------ ひとまとまり
+    def start(self, char, st, feel, by, now, gave=False, rng=random):
+        v, r = self.vals(char), self.rec(char, st)
+        B = self.cfg().get("bundle") or {}
+        lvl = v["open"] + r["fam"]
+        deep = lvl >= float(B.get("deep_bold", 7.0))
+        mins = rng.uniform(*B.get("minutes", [40, 90]))
+        p = st["params"]
+        # 途中で相手がやめてと言う (合図): 渋々・壁の近く・体力が尽きそう で出やすい
+        ps = 0.03 + (0.3 if feel == "reluctant" else 0.0) + (0.15 if lvl < float(B.get("min_bold", 4.0)) + 0.8 else 0.0) \
+            + max(0.0, 25 - p.get("energy", 60)) * 0.01
+        stop = rng.random() < ps
+        if stop:
+            mins = rng.uniform(*B.get("stop_minutes", [10, 25]))
+        until = now + mins * 60
+        r["cur"] = {"t": now, "until": until, "feel": feel, "by": by, "deep": deep, "stop": stop, "gave": gave}
+        ov = st.get("override") or {}
+        if ov.get("activity") == "intim":
+            ov["until"] = until
+        self.app.trace.add("intim", "二人で過ごし始めた", char["id"], now, feel=feel, by=by, deep=deep, stop=stop,
+                           level=round(lvl, 2), minutes=round(mins))
+
+    def tick(self, char, st, now):
+        """毎回の時間の進みで: 過ごし終えた / モードが切れた / ほかのことで場面が終わった ひとまとまりを片付ける."""
+        r = st.get("intim") or {}
+        cur = r.get("cur")
+        if not cur:
+            return None
+        ov = st.get("override") or {}
+        if not self.shown(char) or not self.app.bonds.together(char["id"], now):
+            r.pop("cur", None)               # モードを切った・年齢を変えた・離れた: その場で終える (値は終わったところまで)
+            if ov.get("activity") == "intim":
+                st["override"] = None
+            self.app.trace.add("intim", "ひとまとまりを打ち切った (モード・対象・離れた)", char["id"], now)
+            return None
+        if ov.get("activity") != "intim" and now < cur["until"] - 60:
+            return self.cut(char, st, now, said=False)      # ほかのことで終わった: 途中でやめたのと同じ
+        if now >= cur["until"]:
+            if ov.get("activity") == "intim":
+                st["override"] = None
+            return self.finish(char, st, cur["until"])
+        return None
+
+    def finish(self, char, st, t, rng=random):
+        app = self.app
+        v, r = self.vals(char), self.rec(char, st)
+        cur = r.pop("cur")
+        B, A, F = self.cfg().get("bundle") or {}, self.cfg().get("after") or {}, self.cfg().get("fam") or {}
+        feel, stop = cur["feel"], cur["stop"]
+        u = rng.uniform(0.7, 1.2)
+        pc = {"eager": 0.6, "shy": 0.45, "reluctant": 0.15}.get(feel, 0.3) + 0.003 * r["want"] + 0.002 * r["arousal"]
+        climax = not stop and rng.random() < _clip(pc, 0.05, 0.9)
+        notes, key = [], None
+        if climax:
+            r["want"] = max(0.0, r["want"] - float(A.get("want_drop", 40)) * u)
+            r["arousal"] = 0.0
+            lo, hi = A.get("refract_h", [0.5, 3.0])
+            r["ref_until"] = t + (lo + (hi - lo) * (1 - v["refract"])) * 3600
+            r["unmet"] = r["unmet"] * float(A.get("unmet_keep", 0.4))
+        else:
+            r["want"] = max(0.0, r["want"] - float(A.get("want_drop_flat", 12)) * u)
+            r["unmet"] = min(100.0, r["unmet"] + float(A.get("unmet_flat", 6)) * r["want"] / 100.0)
+        cap = v["cap"]
+        if stop:
+            r["fam"] = max(0.0, r["fam"] - float(F.get("stop_drop", 0.3)))
+            r.setdefault("stops", []).append({"t": t, "by": "her"})
+            r["stops"] = r["stops"][-20:]
+            r["refused"] = {"t": t, "kind": "stop", "score": 0, "need": 0, "wall": False}
+            eff, key = dict(B.get("stop") or {}), "intim.stop"
+        elif cur["gave"]:
+            r["fam"] = min(cap, r["fam"] + ((cap - r["fam"]) * float(F.get("gave_in_grow", 0.04)) if climax else 0.0))
+            eff = dict(B.get("glow") or {}) if climax else dict(B.get("quiet") or {})
+            if climax:
+                eff = {k: x * 0.5 for k, x in eff.items()}
+                eff["trust"] = -1
+            key = "intim.after_gave_good" if climax else "intim.after_quiet"
+        elif feel == "reluctant":
+            eff, key = dict(B.get("quiet") or {}), "intim.after_quiet"
+        else:
+            if climax:
+                r["fam"] = min(cap, r["fam"] + (cap - r["fam"]) * float(F.get("grow", 0.15)) * u)
+            eff = dict(B.get("glow") or {}) if climax else dict(B.get("flat") or {})
+            key = "intim.after_glow" if climax else "intim.after_ok"
+            if climax and v["refract"] > 0.55 and r["want"] > 35 and rng.random() < v["refract"] - 0.3:
+                key = "intim.after_more"
+        eff, _ = app.bonds.realize(char, st, eff, "_intim", t)
+        body = {k: x * (0.4 if stop else 1.0) for k, x in (B.get("her") or {}).items()}
+        app.apply_effects(st, app.trait_effects(char, eff), t)
+        app.apply_effects(st, body, t)
+        app.life.tire(float(B.get("you_stamina", 16)) * (0.4 if stop else 1.0))
+        b = app.body.rec()
+        b["clean"] = max(0.0, float(b["clean"]) - float(B.get("you_clean", 18)) * (0.4 if stop else 1.0))
+        app.life.save_player()
+        if feel == "reluctant" and not cur["gave"]:      # 渋々続けた: あとに響く (言わない不満)
+            app.regard.sign(char, st, "intim_cut", t, k=0.5)
+        if not stop:
+            if cur["deep"]:
+                if app.items.count("condom") > 0:
+                    app.items.add("condom", -1)
+                    notes.append(NOTE["condom"])
+                elif rng.random() < v["carry"]:
+                    notes.append(NOTE["hers"])
+                else:
+                    notes.append(NOTE["outside"])
+            else:
+                notes.append(NOTE["light"])
+        r["last"] = t
+        r["n"] = int(r.get("n", 0)) + 1
+        text = "\n".join(n.replace("{name}", char.get("name", "")) for n in notes)
+        text = (text + "\n" if text else "") + "「%s」" % self.line(char, key)
+        app.her_says(char["id"], text, "二人で過ごした", "🌙", t)
+        app.trace.add("intim", "過ごし終えた", char["id"], t, feel=feel, climax=climax, stop=stop, gave=cur["gave"],
+                      key=key, fam=round(r["fam"], 2), want=round(r["want"], 1))
+        app.save_state(char["id"])
+        return key
+
+    def cut(self, char, st, now, said=True):
+        """あなたが途中でやめた (「切り上げる」. ほかのことで場面が終わったときも). 動くのは相手の値だけ. 相手のひと言を返す."""
+        app = self.app
+        r = self.rec(char, st)
+        cur = r.pop("cur", None)
+        if not cur:
+            return None
+        C = self.cfg().get("cut") or {}
+        f = _clip((now - cur["t"]) / max(60.0, cur["until"] - cur["t"]))
+        if cur["feel"] == "reluctant" or cur["gave"]:
+            eff, key = {"trust": float(C.get("relief_trust", 1))}, "intim.cut_relief"
+        elif r["want"] >= 55 or r["arousal"] >= 40:
+            eff, key = {"mood": float(C.get("mood", -4)) * (1 - f)}, "intim.cut_short"
+            r["unmet"] = min(100.0, r["unmet"] + float(C.get("unmet", 10)) * (1 - f))
+            app.regard.sign(char, st, "intim_cut", now, k=1 - f)
+        else:
+            eff, key = {}, "intim.cut_ok"
+        r.setdefault("stops", []).append({"t": now, "by": "you"})
+        r["stops"] = r["stops"][-20:]
+        r["arousal"] = max(0.0, r["arousal"] * 0.5)
+        if eff:
+            eff, _ = app.bonds.realize(char, st, eff, "_intim_cut", now)
+            app.apply_effects(st, app.trait_effects(char, eff), now)
+        B = self.cfg().get("bundle") or {}
+        app.apply_effects(st, {k: x * f for k, x in (B.get("her") or {}).items()}, now)
+        app.life.tire(float(B.get("you_stamina", 16)) * f)
+        app.trace.add("intim", "途中でやめた (あなた)", char["id"], now, done=round(f, 2), key=key)
+        text = self.line(char, key)
+        if not said:
+            app.save_state(char["id"])
+        return text
+
+    # ------------------------------------------------------------------ 迫る (あなたから)
+    def press(self, char, st, now, rng=random):
+        """断られた直後の「それでも頼む」: 相手がもう一度決める. gave_in (渋々受ける) / no."""
+        P = self.cfg().get("press") or {}
+        v, r = self.vals(char), self.rec(char, st)
+        rf = r.pop("refused", None) or {}
+        p = st["params"]
+        ok_state = rf.get("kind") in ("refuse", "stop") and not rf.get("wall") and \
+            (rf.get("kind") == "stop" or rf.get("score", -999) >= rf.get("need", 0) - float(P.get("near", 25)))
+        pr = 0.0
+        if ok_state:
+            near = rf.get("score", 0) - (rf.get("need", 0) - float(P.get("near", 25))) if rf.get("kind") != "stop" else 5
+            pr = float(P.get("base", 0.15)) + float(P.get("per_point", 0.02)) * near \
+                + float(P.get("carer", 0.15)) * float(self.app.traits(char).get("carer", 0.3) or 0) \
+                + float(P.get("want", 0.1)) * (r["want"] - 50) / 50.0 + (float(P.get("lover", 0.1)) if self.app.love.lover(char["id"]) else 0.0) \
+                - float(P.get("pushed", 0.1)) * len(self._recent(r.get("pushed"), now, self.c("push_no", "pushed_days", 90))) \
+                + 0.002 * (p.get("mood", 50) - 50)
+            pr = _clip(pr, 0.03, float(P.get("max", 0.6)))
+        out = "gave_in" if ok_state and rng.random() < pr else "no"
+        self.app.trace.add("intim", "それでも頼んだ: %s" % out, char["id"], now, kind=rf.get("kind"), p=round(pr, 3), ok_state=ok_state)
+        return {"out": out, "rf": rf, "p": pr}
+
+    def push_no(self, char, st, rf, now, rng=random):
+        """迫って折れなかった: 行為は進まない. 相手の値が大きく動く (重さは連続値, どうなるかは確率)."""
+        app = self.app
+        cid = char["id"]
+        N = self.cfg().get("push_no") or {}
+        r = self.rec(char, st)
+        pushed = self._recent(r.get("pushed"), now, N.get("pushed_days", 90))
+        tr = app.traits(char)
+        s = 1.0 + (N.get("angry", 0.8) if rf.get("kind") == "angry" else 0) + (N.get("wall", 1.0) if rf.get("wall") else 0) \
+            + N.get("per_pushed", 0.6) * len(pushed) + N.get("grudge", 1.0) * (float(tr.get("grudge", 1) or 1) - 1) \
+            + (N.get("not_close", 0.5) if app.bonds.stage(cid) in ("known", "contact") else 0) \
+            + (N.get("lover", -0.3) if app.love.lover(cid) else 0)
+        s = _clip(s * rng.uniform(0.8, 1.25), 0.6, 4.0)
+        eff = {"trust": N.get("trust", -6) * s, "affection": N.get("affection", -5) * s, "mood": N.get("mood", -15)}
+        eff, _ = app.bonds.realize(char, st, eff, "_intim_push", now)
+        app.apply_effects(st, app.trait_effects(char, eff), now)
+        r["fam"] = r["fam"] * float(self.c("fam", "push_keep", 0.4))
+        r["pushed"] = pushed + [{"t": now, "where": app.bonds.mode(cid, now)}]
+        app.regard.sign(char, st, "intim_pushed", now, k=s / 2.0)
+        app.life.add_reason(st, "player", "bad", "%sに、断ったのに迫られた" % app.pronouns(char)[2], now, told=True,
+                            delta=round(eff.get("mood", 0), 1), action="_intim_push")
+        notes = []
+        mode, stage = app.bonds.mode(cid, now), app.bonds.stage(cid)
+        if stage == "live" and rng.random() < min(0.6, N.get("move_out", 0.12) * s):
+            app.moving.move_out(char, st, now, "visit")
+            notes.append(NOTE["move_out"])
+        elif app.love.lover(cid) and rng.random() < min(0.5, N.get("split", 0.1) * s):
+            app.love.end(cid, now, "her")
+            notes.append(NOTE["split"])
+        elif stage == "visit" and rng.random() < min(0.5, N.get("down", 0.07) * s * s):
+            app.bonds.move_out(cid, now, "contact")
+            notes.append(NOTE["down"])
+            mode = app.bonds.mode(cid, now)
+        if rng.random() < min(0.8, N.get("shut", 0.3) * s):
+            lo, hi = N.get("shut_days", [1, 4])
+            r["shut_until"] = now + rng.uniform(lo, hi) * s * DAY
+            st["ap_ignored_until"] = max(st.get("ap_ignored_until", 0), r["shut_until"])
+            notes.append(NOTE["shut"])
+        if mode in ("visit", "guest") and rng.random() < min(0.9, N.get("leave", 0.35) * s):
+            notes.append(NOTE["leave_visit" if mode == "visit" else "leave_guest"])
+            app.bonds.end(go_home=True)
+        elif mode == "home" and rng.random() < min(0.9, N.get("leave", 0.35) * s):
+            notes.append(NOTE["leave_home"])
+        app.trace.add("intim", "迫って折れなかった", cid, now, sev=round(s, 2), notes=len(notes), pushed=len(r["pushed"]))
+        return "\n".join(n.replace("{name}", char.get("name", "")) for n in notes) or None
+
+    def shut_until(self, st, now):
+        u = (st.get("intim") or {}).get("shut_until", 0)
+        return u if u > now else 0
+
+    # ------------------------------------------------------------------ 相手から
+    def ap_ok(self, char, st, a, ctx, now):
+        """働きかけ (approaches の intim) を候補に入れるか."""
+        if not self.shown(char):
+            return False
+        k = a.get("intim")
+        r = self.rec(char, st)
+        if k == "msg":
+            return bool(ctx.get("apart")) and now >= r.get("shut_until", 0) and r["want"] >= 55 and v_ok(self.vals(char), "invite", 0.1) \
+                and (self.app.love.lover(char["id"]) or self.vals(char)["casual"] > 0.5)
+        if k == "beg":
+            return False                     # 相手が頼み込むのは, 断られた直後だけ (you_declined が force で出す)
+        if self.offer_why(char, st, now, ctx):
+            return False
+        if k in ("hint", "hint_night"):
+            return self.hint_w(char, st, now) > 0
+        return k == "ask" and self.ask_w(char, st, ctx, now) > 0
+
+    def ask_w(self, char, st, ctx, now):
+        """相手から誘う重み (働きかけの weight に掛ける)."""
+        K = self.cfg().get("ask") or {}
+        v, r = self.vals(char), self.rec(char, st)
+        p = st["params"]
+        base = _clip((r["want"] - K.get("want_from", 35)) / float(K.get("want_span", 35)), 0, 2.5)
+        if base <= 0 or v["invite"] <= 0.01:
+            return 0.0
+        w = v["invite"] * base * (1 + r["arousal"] / 50.0) * (1 + r["unmet"] / 60.0) \
+            * (1 + max(0.0, p.get("loneliness", 30) - 40) / 60.0)
+        try:
+            w *= 0.6 + 0.8 * float(self.app.regard.get(char, st)["v"]) / 100.0
+        except Exception:     # noqa: BLE001
+            pass
+        ph = ctx.get("phase", "")
+        w *= K.get("night", 1.6) if ph in ("night", "midnight") else K.get("evening", 1.0) if ph == "evening" else K.get("day", 0.4)
+        if ctx.get("staying"):
+            w *= K.get("staying", 1.3)
+        if not self.app.love.lover(char["id"]):
+            w *= v["casual"]
+        if self._recent(r.get("pushed"), now, self.c("push_no", "pushed_days", 90)):
+            w *= K.get("pushed", 0.1)
+        w *= self.c("declined", "you_no_k", 0.7) ** len(self._recent(r.get("you_no"), now, self.c("declined", "you_no_days", 14)))
+        if now < r.get("ref_until", 0):
+            w *= v["refract"]
+        return w
+
+    def hint_w(self, char, st, now):
+        """誘われ待ちのサイン (自分からは言わない人の, 欲求の高さ). 答えは出さない."""
+        K = self.cfg().get("ask") or {}
+        v, r = self.vals(char), self.rec(char, st)
+        if v["invite"] >= K.get("hint_invite", 0.35):
+            return 0.0
+        return _clip((r["want"] - K.get("hint_from", 55)) / 30.0, 0, 2) * (1 - v["invite"]) ** 2
+
+    def ap_weight(self, char, st, a, ctx, now):
+        k = a.get("intim")
+        if k == "ask":
+            return self.ask_w(char, st, ctx, now)
+        if k in ("hint", "hint_night"):
+            return self.hint_w(char, st, now)
+        if k == "msg":
+            r = self.rec(char, st)
+            return self.vals(char)["invite"] * _clip((r["want"] - 55) / 30.0, 0, 2)
+        return 1.0
+
+    def you_declined(self, char, st, a, now, rng=random):
+        """相手の誘いをあなたが断った: 相手の値が動き, 頼み込むことがある. (記録, None) を返す (presence.answer の形)."""
+        app = self.app
+        D = self.cfg().get("declined") or {}
+        v, r = self.vals(char), self.rec(char, st)
+        final = a.get("intim") == "beg"
+        r["you_no"] = self._recent(r.get("you_no"), now, 30) + [now]
+        bother = _clip(v["bother"] * (0.6 + 0.4 * r["want"] / 100.0 + 0.3 * r["unmet"] / 100.0) * rng.uniform(0.7, 1.3), 0.05, 1.3)
+        st["approach"] = None
+        st["ap_quiet_until"] = now + 30 * 60
+        app.presence.touch(now)
+        st["last_interaction"] = now
+        if not final:
+            pp = D.get("press_base", 0.08) + D.get("press_want", 0.35) * max(0.0, (r["want"] - 55) / 45.0) \
+                + D.get("press_dom", 0.25) * max(0.0, v["dom"]) + D.get("press_unmet", 0.15) * r["unmet"] / 100.0 \
+                + (D.get("press_lover", 0.1) if app.love.lover(char["id"]) else 0.0)
+            if rng.random() < min(D.get("press_max", 0.55), pp):
+                app.trace.add("intim", "誘いを断られて, 頼み込む", char["id"], now, p=round(pp, 3))
+                e = app.presence.fire(char, st, now, app.context(char, st, datetime.fromtimestamp(now)), force="intim_beg")
+                app.save_state(char["id"])
+                return e, None
+        eff = {"mood": (D.get("final_mood", -10) if final else D.get("mood", -6)) * bother}
+        tr = app.traits(char)
+        angry = final and (float(tr.get("pride", 0) or 0) + float(tr.get("grudge", 1) or 1) - 1) * bother > 0.5
+        if angry:
+            eff["affection"] = D.get("final_pride", -2) * bother
+        r["unmet"] = min(100.0, r["unmet"] + D.get("unmet", 8) * bother)
+        eff, _ = app.bonds.realize(char, st, eff, "_intim_no", now)
+        deltas = app.apply_effects(st, app.trait_effects(char, eff), now)
+        app.regard.sign(char, st, "intim_no", now, k=bother)
+        key = ("intim.declined_final_angry" if angry else "intim.declined_final") if final else \
+            ("intim.declined_hurt" if bother >= 0.45 else "intim.declined_ok")
+        e = app.presence._entry(char, st, now, a, "later", self.line(char, key), deltas, None, gen=False)
+        app.trace.add("intim", "誘いを断った", char["id"], now, final=final, bother=round(bother, 2), key=key)
+        app.save_state(char["id"])
+        return e, None
+
+    # ------------------------------------------------------------------ 時間で
+    def step(self, char, st, t, h):
+        """毎時: 欲求が落ち着く先へ寄る・高まりが冷める・欲求不満がたまる / 抜ける. 対象でなければ何もしない (値も作らない)."""
+        if not self.shown(char):
+            return
+        D = self.cfg().get("drift") or {}
+        v, r = self.vals(char), self.rec(char, st)
+        days = (t - r["last"]) / DAY if r.get("last") else 3.0
+        wob = random.Random("%s|%s" % (char.get("id"), datetime.fromtimestamp(t).strftime("%Y%m%d"))).uniform(-8, 8)
+        target = v["libido"] + min(D.get("want_days_cap", 15), D.get("want_days_k", 2.0) * days) + wob
+        r["want"] = round(_clip(r["want"] + (target - r["want"]) * (1 - math.exp(-h / D.get("want_tau_h", 48))), 0, 100), 2)
+        r["arousal"] *= math.exp(-h / D.get("arousal_tau_h", 1.0))
+        heart = st["params"].get("heart", 0)
+        if heart > 50 and self.app.bonds.alone_with(char["id"], t):
+            r["arousal"] = min(100.0, r["arousal"] + (heart - 50) * D.get("heart_arousal", 0.05) * h * (r["want"] / 50.0))
+        r["arousal"] = round(r["arousal"], 2)
+        if r["want"] >= D.get("unmet_from", 70) and days >= 1:
+            r["unmet"] = min(100.0, r["unmet"] + D.get("unmet_rate", 0.5) * h * (r["want"] - D.get("unmet_from", 70)) / 30.0)
+        else:
+            r["unmet"] = max(0.0, r["unmet"] - D.get("unmet_fall", 0.3) * h)
+        if r["unmet"] > 60:
+            self.app.apply_effects(st, {"mood": -D.get("unmet_mood", 0.15) * h * (r["unmet"] - 60) / 40.0}, t)
+
+    def daily(self, char, st, t):
+        if not self.shown(char) or not st.get("intim"):
+            return
+        D = self.cfg().get("drift") or {}
+        r = self.rec(char, st)
+        if r.get("last") and (t - r["last"]) / DAY > D.get("fam_idle_days", 10):
+            r["fam"] = round(r["fam"] * (1 - D.get("fam_idle_k", 0.02)), 3)
+        r["pushed"] = self._recent(r.get("pushed"), t, self.c("push_no", "pushed_days", 90))
+        r["gave_in"] = self._recent(r.get("gave_in"), t, self.c("push_no", "gave_in_days", 30))
+        r["you_no"] = self._recent(r.get("you_no"), t, 30)
+        r["log"] = (r.get("log") or [])[-60:]
+
+    def touched(self, char, st, a, feel, now):
+        """キス・ハグなどのふれあいを受けてくれた: 慣れがそのふれあいの少し先まで寄る (cap で止まる)."""
+        if not self.shown(char) or feel not in ("eager", "shy"):
+            return
+        F = self.cfg().get("fam") or {}
+        v, r = self.vals(char), self.rec(char, st)
+        bold = float((a.get("touch") or {}).get("bold", 1) or 1)
+        reach = min(v["cap"], max(0.0, bold + float(F.get("touch_reach", 2.0)) - v["open"]))
+        if reach > r["fam"]:
+            r["fam"] = round(r["fam"] + (reach - r["fam"]) * float(F.get("touch_grow", 0.08)), 3)
+
+    def sweep(self, now, cids=None):
+        """モードを切った / 年齢を変えた: 待っている大人の働きかけ・「それでも頼む」の窓・過ごしている途中の場面を片付ける (値は残す).
+        cids: 見る人 (年齢を変えた人だけ). 無ければ, 状態を読み込んである全員."""
+        app = self.app
+        for cid in list(cids or app.states):
+            char = app.chars.get(cid)
+            if not char or self.shown(char):
+                continue
+            st = app.state(cid)
+            changed = False
+            ap = st.get("approach") or {}
+            if (app.presence.find(ap.get("id")) or {}).get("intim"):
+                st["approach"] = None
+                changed = True
+            r = st.get("intim") or {}
+            if r.pop("refused", None):
+                changed = True
+            if r.get("cur"):
+                self.tick(char, st, now)
+                changed = True
+            if changed:
+                app.save_state(cid)
+
+    # ------------------------------------------------------------------ セリフ
+    def line(self, char, key):
+        t = self.app.persona_text(char, key) or LINES[key]
+        fp, _, call = self.app.pronouns(char)
+        return t.replace("{fp}", fp).replace("{call}", call).replace("{name}", char.get("name", ""))
+
+    def debug(self, char, st):
+        """確かめ用 (テスト・トレース). 画面には出さない."""
+        return {"vals": self.vals(char), "rec": {k: x for k, x in (st.get("intim") or {}).items() if k != "log"}}
+
+
+def v_ok(v, key, lo):
+    return v.get(key, 0) >= lo

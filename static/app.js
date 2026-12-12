@@ -6084,6 +6084,11 @@ SEC.player = () => {
   if (!off.days) off.days = clone((S.boot.routine || {}).days || {});   // 以前の勤務時間の設定は, 読み替えた流れから始める
   return [
     saveBar('あなた', async () => { await api('/api/settings', { settings: { player: p, offline: { enabled: off.enabled, days: off.days } } }); await reloadAll('player'); }),
+    h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!S.boot.settings.nsfw, onchange: async (ev) => {
+      try { await api('/api/settings', { settings: { nsfw: ev.target.checked } }); S.boot.settings.nsfw = ev.target.checked; if (SE.settings) SE.settings.nsfw = ev.target.checked; await reloadAll('player'); toast('保存しました', 'ok'); }
+      catch (e) { ev.target.checked = !ev.target.checked; toast(e.message, 'err'); }
+    } }), ' NSFW モード（大人どうしの関係を描く）'),
+    h('p', { class: 'hint' }, '20 歳以上と年齢が入っているキャラクターだけが対象です（年齢が空なら対象外）。オフにすると、誘う・誘われる・避妊具の品・関わるセリフは、どこにも出ません。同意の決まり: 断られたら進まず、頼み込んでも折れるかは相手しだいです。'),
     h('div', { class: 'sect' }, '📝 キャラメイキング'),
     charMakeBox(),
     h('p', { class: 'lead' }, 'あなた自身の情報です（全ワールド共通）。キャラクターはこれを踏まえて反応します：セリフの {player} {player_job} {player_like} などに入り、反応の条件（player_gender・player_age・player_has_job・player_likes）で使え、LLM でセリフを作るときにも伝わります。呼ばれ方はキャラクターごと（性格プリセット）です。'),

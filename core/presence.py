@@ -362,6 +362,7 @@ class Presence:
                                    * (self.app.facetalk.start_weight(st, now) if x["id"] in facetalk_mod.TALK_START else 1.0)   # 話が弾んだ相手には, 話しかけやすい (S56)
                                    * (self.app.love.ask_w(char, st) if x.get("love") else 1.0)       # 告白・一緒に住もうの言い出しやすさ (A82)
                                    * (self.app.love.touch_w(char, st) if x.get("touch_of") else 1.0)     # 付き合っていると, ふれあいが出やすい
+                                   * (self.app.intimacy.ap_weight(char, st, x, ctx, now) if x.get("intim") else 1.0)     # 大人の誘い・サイン (A90)
                                    for x in cands])[0]
         self.app.trace.add("approach", "働きかけ: %s" % a["id"], char["id"], now, cands=[x["id"] for x in cands], force=force)
         st.setdefault("ap_last", {})[a["id"]] = now
@@ -461,6 +462,8 @@ class Presence:
             keys = [a["likes"]] if isinstance(a["likes"], str) else a["likes"]
             if max(prefs_mod.pref(st, k, now) for k in keys) < float(a["min_pref"]) - 0.01:     # 0.01: 覚えた直後の薄れの端数
                 return False
+        if a.get("intim") and not self.app.intimacy.ap_ok(char, st, a, ctx, now):     # NSFW (A90): モード・年齢・二人きり・欲求
+            return False
         if a.get("touch_of"):
             try:
                 act = self.app.action(a["touch_of"])
@@ -611,6 +614,8 @@ class Presence:
             return self._reply_face(char, st, a, choice, now), None
         if a.get("leave") and ans == "later":         # 相手からの切り上げを引き止めた: 応じるか, それでも帰るか (core/parting.py)
             return self.app.parting.cut_hold(char, st, a, now, use_action)
+        if a.get("intim") in ("ask", "beg") and ans == "later":     # 大人の誘いを断った: 相手の値が動き, 頼み込むことがある (A90)
+            return self.app.intimacy.you_declined(char, st, a, now)
         out = a.get(ans) or {}
         st["approach"] = None
         self.touch(now)

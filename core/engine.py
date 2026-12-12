@@ -38,6 +38,7 @@ from . import rivalview as rivalview_mod
 from . import visitmark as visitmark_mod
 from . import bind as bind_mod
 from . import love as love_mod
+from . import intimacy as intimacy_mod
 from . import peers as peers_mod
 from . import pairs as pairs_mod
 from . import facetalk as facetalk_mod
@@ -261,6 +262,7 @@ class App:
         self.visitmark = visitmark_mod.VisitMark(self)  # あなたの家に来た人の跡・同居相手との鉢合わせ (A68)
         self.bind = bind_mod.Bind(self)              # 相手の交友へのあなたの縛り: 前もって言う・行かないでほしい (嫉妬 段 3. A77)
         self.love = love_mod.Love(self)              # あなたとの恋愛: 付き合っている印・告白・一緒に住もう・別れ (A82)
+        self.intimacy = intimacy_mod.Intimacy(self)  # NSFW モード (A90 段 1. 既定オフ. オフ・20 歳未満には何も出さない)
         self.encounters = encounters_mod.Encounters(self)
         self.solo = solo_mod.Solo(self)
         self.outdoor = outdoor_mod.Outdoor(self)
@@ -1337,11 +1339,13 @@ class App:
             self.life.step(char, st, t, t + STEP_SEC, STEP_SEC / 3600.0)   # お金の出入り・キャラ側の出来事
             self.bonds.step(char, st, t + STEP_SEC, STEP_SEC / 3600.0)     # ほかの人との仲に気づく (嫉妬)
             self.love.step(char, st, t + STEP_SEC, STEP_SEC / 3600.0)      # 恋心が落ち着く先へ寄る (A84)
+            self.intimacy.step(char, st, t + STEP_SEC, STEP_SEC / 3600.0)  # 欲求・高まり・欲求不満 (A90. モードがオフなら何もしない)
             self.wardrobe.step(char, st, t + STEP_SEC, STEP_SEC / 3600.0)  # ときどき自分で服を買う
             self.cookby.nibble(char, st, t + STEP_SEC)                     # 同居相手が留守に作り置きを食べる (S77)
             t += STEP_SEC
             changed = True
         st["last_tick"] = t
+        self.intimacy.tick(char, st, now)          # 二人で過ごしているひとまとまりの終わり (A90)
         if self.care.tick(char, st, now, (t - t_from) / 3600.0):        # 風邪をひく / 治る
             changed = True
         if st.get("anniv_msgs"):
@@ -1747,6 +1751,8 @@ class App:
         for a in self.actions:
             if a.get("category") == "system":
                 continue
+            if a.get("intim") and not self.intimacy.avail(char, st, a, ctx, now):     # NSFW (A90): 出せないときは一覧に出さない
+                continue
             cd = float(a.get("cooldown", 0)) * 60
             last = max(st["cooldowns"].get(a["id"], [0]) or [0])
             ovp = a.get("override") or {}
@@ -2095,6 +2101,12 @@ class App:
                 if ng:
                     raise ValueError(ng)
                 ctx["touch_feel"] = self.touch_feel(char, st, a, ctx, now)
+            if a.get("intim"):                        # NSFW (A90 段 1): 誘う・それでも頼む
+                if apart:
+                    raise ValueError("そばにいるときだけです")
+                self.intimacy.pre(char, st, a, ctx, opts, now)
+            if a.get("end_override") and (st.get("intim") or {}).get("cur") and (st.get("override") or {}).get("activity") == "intim":
+                ctx["intim_cut"] = True              # 二人で過ごしている途中でやめる (A90)
             if not apart and aid == "movie":          # 一緒に観る映画のジャンル (A44 段 1): 選ばなければ相手の好みで
                 self.movie_genre(char, st, opts, ctx)
             if not apart and aid == "tv":             # 一緒に観るテレビ: いまの番組と受け止め (S61 段 2)
@@ -2298,6 +2310,8 @@ class App:
                 hima_said = hima_mod.settle(self, char, st, hima, now)
             real_note = None
             item_note = None
+            if a.get("touch") and not apart and not r.get("override"):
+                self.intimacy.touched(char, st, a, ctx.get("touch_feel"), now)     # ふれあいで慣れる (A90. モードがオンのときだけ)
             if uses and (not r.get("override") or r.get("taken")) and not narrate:     # 焦がしても食材は使う
                 if uses == "detergent":              # 一緒に掃除: 洗剤は掃除した分 (一人の家事の時間に直して) だけ減る. 途中で切れたら, そのぶん
                     got = self.items.use_time(uses, float(a.get("home_clean", 40)) / 100.0)
@@ -2401,6 +2415,12 @@ class App:
                 taxi_note = self._taxi_pay(cid, st, taxi, now)
             if aid == "rest_out" and not r.get("override"):
                 self._rest_start(st, now)
+            intim_note = None
+            if a.get("intim"):                                # NSFW (A90): 始める / 窓を開く / 迫って折れなかった代償
+                intim_note = self.intimacy.post(char, st, a, r, now)
+            elif ctx.get("intim_cut") and not r.get("override"):
+                intim_note = self.intimacy.cut(char, st, now)
+                intim_note = "「%s」" % intim_note if intim_note else None
             if a.get("end_override") and not r.get("override") and not home_go:
                 st["override"] = None     # 「家に帰る」「切り上げる」: 一時的な過ごし方を終えて予定に戻る
             if dress is not None and not r.get("override"):
@@ -2509,6 +2529,8 @@ class App:
                 text += "\n" + nursed
             if feel_note and not narrate:
                 text += "\n" + feel_note.replace("{name}", char.get("name", ""))
+            if intim_note:
+                text += "\n" + intim_note
             # 出たときは「向かった」と移動の様子だけ. 行き先での反応・絵・費用は着いたときに
             if departing:
                 st["override"]["arrive"] = {"aid": aid, "ri": rs.index(r) if r in rs else None, "text": text,
@@ -3256,7 +3278,7 @@ class App:
 
     def reply_delay(self, char, st, now, scene, ctx):
         """時間差の返信がいつ届くか (秒, まだスマホを見ていてすぐ, たまたま手にしていてすぐ). core/replyspeed.py."""
-        ban = self.forfeit.phone_ban_until(st, now)
+        ban = self.forfeit.phone_ban_until(st, now) or self.intimacy.shut_until(st, now)     # 迫られて連絡を絶っている (A90)
         if ban:                                # 罰ゲームでスマホ禁止: 見るのは明けてから
             return ban - now + random.uniform(300, 3600), False, False
         if self._still_on_phone(char, st, now, scene, ctx):
@@ -5599,12 +5621,12 @@ class App:
 
     def boot_view(self):
         return {"settings": self.settings, "params": self.params, "worlds": self.worlds_view(), "relations": self.relations,
-                "others": self.others_list(), "defs": self.defs_list(), "people": self.street.unregistered(), "catalog": items_mod.Items.catalog(), "outfits": self.wardrobe.catalog_view(), "poses": self.posing.catalog_view(), "prompts": self.prompts.all(), "puzzles": puzzles.catalog(), "persona_likes": items_mod.PERSONA_LIKES,
-                "routine": {"days": self.offline.cfg()["days"], "labels": offline_mod.DO_LABEL, "meal_how": offline_mod.MEAL_HOW, "meal_places": offline_mod.MEAL_PLACES}, "actions": self.actions, "world": self.world,
+                "others": self.others_list(), "defs": self.defs_list(), "people": self.street.unregistered(), "catalog": items_mod.Items.catalog(adult=self.intimacy.on()), "outfits": self.wardrobe.catalog_view(), "poses": self.posing.catalog_view(), "prompts": self.prompts.all(), "puzzles": puzzles.catalog(), "persona_likes": items_mod.PERSONA_LIKES,
+                "routine": {"days": self.offline.cfg()["days"], "labels": offline_mod.DO_LABEL, "meal_how": offline_mod.MEAL_HOW, "meal_places": offline_mod.MEAL_PLACES}, "actions": [a for a in self.actions if not a.get("intim") or self.intimacy.on()], "world": self.world,
                 "characters": [{"id": c["id"], "name": c.get("name", "")} for c in self.chars.values()],
                 "character": self.char(), "placeholders": list(comfy.PLACEHOLDERS),
                 "has_workflow": os.path.exists(store.dpath("workflow.json")), "minigames": self.minigames, "stage_slots": self.games.stage_slots(),
-                "events": self.events, "approaches": self.approaches,
+                "events": self.events, "approaches": [a for a in self.approaches if not a.get("intim") or self.intimacy.on()],
                 "personas": [{k: p.get(k) for k in ("id", "name", "desc", "persona", "player_call", "first_person", "traits", "_custom")}
                              for p in sorted(self.personas.values(), key=lambda p: (
                                  PERSONA_ORDER.index(p["id"]) if p["id"] in PERSONA_ORDER else 99, p.get("name", "")))]}
@@ -5614,7 +5636,10 @@ class App:
         p = self.personas.get(pid)
         if not p:
             raise KeyError("性格プリセットが見つかりません: %s" % pid)
-        return {"persona": p, "keys": keys_mod.all_keys(self.actions, self.minigames, self.approaches)}
+        keys = keys_mod.all_keys(self.actions, self.minigames, self.approaches)
+        if not self.intimacy.on():          # NSFW モードがオフ: 大人の場面のセリフのキーは出さない (A90)
+            keys = {k: x for k, x in keys.items() if not keys_mod.is_intim(k)}
+        return {"persona": p, "keys": keys}
 
     def save_persona(self, p):
         with self.lock:
@@ -5650,6 +5675,8 @@ class App:
                     obj["player"] = {"name": name}
             self.settings = store.deep_merge(self.settings, obj)
             store.save_settings(self.settings)
+            if obj.get("nsfw") is False:         # NSFW モードを切った: 待っている大人の働きかけ・窓・場面をその場で片付ける (A90)
+                self.intimacy.sweep(time.time())
             return self.settings
 
     def select_character(self, cid):
@@ -5671,6 +5698,8 @@ class App:
                 self.chars[c["id"]] = c
             store.save_character(c)              # 定義は全体 (全ワールドに反映)
             self._sync_people_def(c)
+            if c["id"] in self.chars and not self.intimacy.shown(c):
+                self.intimacy.sweep(time.time(), [c["id"]])     # 年齢を 20 未満・空にした: 大人の働きかけ・窓・場面を片付ける (A90)
             return c
 
     @staticmethod

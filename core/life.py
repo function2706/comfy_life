@@ -435,6 +435,7 @@ class Life:
             self.app.regard.daily(char, st, t1)                  # あなたの見立て: 会った日 / 音沙汰がない
             self.app.anniv.daily(char, st, t1)                   # 誕生日・記念日 (前の日の受け止め・今日のこと)
             self.app.love.daily(char, st, t1)                    # 告白の保留への返事・冷えた付き合いの別れ (core/love.py)
+            self.app.intimacy.daily(char, st, t1)                # 慣れが間で薄れる・記録の片付け (A90. モードがオフなら何もしない)
             self.app.bonds.keep_daily(char, st, t1)              # 家に行ける仲を保つかを値で (A84)
             self.app.chores.daily(char, st, t1)                  # 同居相手: 今日, 自分の担当の家事をやる時刻
         self.app.circle.step(char, st, t0, t1)                   # 知り合いとの仲の動き・言い寄る人 / 元恋人からの連絡 (core/circle.py 段 3)
