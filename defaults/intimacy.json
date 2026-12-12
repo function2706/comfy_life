@@ -233,7 +233,7 @@
   "checkout_h": 10
  },
  "body": {
-  "_about": "行為の文法 (S123 = A103 段 1): 行為 = 〈媒体〉で〈部位〉を〈型〉する. 主導は媒体の持ち主 (who: you = あなたが媒体を持つ / her = 相手が). parts: 部位 21 (媒体にも対象にもなる). take / take_her / take_you = 受けられる型 (対象の性で違えば _her / _you), do / do_her / do_you = 媒体として出せる型. bold = 対象のときの大胆さ, bold_m = 媒体のときの足し, extra = 型ごとの足し, gain / gain_m = 相手の高まり (対象のとき / 相手が媒体のとき), zone = 感じやすい所 (pref.zones), only = 型ごとに使える媒体を絞る, inner = 体の内側 (服で覆われていれば, 服の上からできる型でも使えない), lube = ローションが要る型 (lube_free の媒体は要らない), risk = 合図の出やすさの足し, dom_t = 型ごとに媒体の側の支配の足し. types: 型 11 (through = 服の上からでもできる. play = 強引なプレイ). tools: 手で持つ道具 (item = 持ち物の品. 無ければ要らない. only = 使える部位). gear: 着ける道具 = 状態スロット (slots の部位を塞ぐ. bare = 服を脱いでから. gain = 着けている間の一手ごとの高まり. media = 着けた人の新しい媒体). garments: 服 (covers = 覆う部位. 覆われた部位は through の型だけ). named: 名前の付く組 (呼び名・地の文・絵の層 intim.n.<id>). tag_rules / like_only: 好み・NG のタグ (part = 媒体か対象のどちらか). poses 以下: 体勢 (S124 = A103 段 2). 体勢 = 二人それぞれの姿勢の組 (id は \"<相手の姿勢>.<あなたの姿勢>\", 後ろに ~ が付けば後ろから = 向き合っていない). 行為の中身は変えず, 呼び名・絵・判定の役 (bold / lead / dom / energy / tags) だけを変える. 詳しくは poses_about. fin: 達する所.",
+  "_about": "行為の文法 (S123 = A103 段 1): 行為 = 〈媒体〉で〈部位〉を〈型〉する. 主導は媒体の持ち主 (who: you = あなたが媒体を持つ / her = 相手が). parts: 部位 21 (媒体にも対象にもなる). take / take_her / take_you = 受けられる型 (対象の性で違えば _her / _you), do / do_her / do_you = 媒体として出せる型. bold = 対象のときの大胆さ, bold_m = 媒体のときの足し, extra = 型ごとの足し, gain / gain_m = 相手の高まり (対象のとき / 相手が媒体のとき), zone = 感じやすい所 (pref.zones), only = 型ごとに使える媒体を絞る, inner = 体の内側 (服で覆われていれば, 服の上からできる型でも使えない), lube = ローションが要る型 (lube_free の媒体は要らない), risk = 合図の出やすさの足し, dom_t = 型ごとに媒体の側の支配の足し. types: 型 11 (through = 服の上からでもできる. play = 強引なプレイ). tools: 手で持つ道具 (item = 持ち物の品. 無ければ要らない. only = 使える部位). gear: 着ける道具 = 状態スロット (slots の部位を塞ぐ. bare = 服を脱いでから. gain = 着けている間の一手ごとの高まり. media = 着けた人の新しい媒体). garments: 服 (covers = 覆う部位. 覆われた部位は through の型だけ. lift = めくれる服: 着ている服の部品に tag があれば, parts は覆わない (その下の服が覆う). スカート・ワンピース). layer = 重ねの順 (大きいほど外. 脱ぐのは, 同じ所を覆う外の物を脱いでから). show = 下着類 (覆っている物のいちばん外がこれなら, 部位をその物の名前で出す: ショーツ・ブラ・タイツ・靴). no = 下着類を外して外の服だけ残っているときの添え字 (ノーパン・ノーブラ). tag_covers = 部品のタグで覆う所を足す (タイツ). named: 名前の付く組 (呼び名・地の文・絵の層 intim.n.<id>). tag_rules / like_only: 好み・NG のタグ (part = 媒体か対象のどちらか). poses 以下: 体勢 (S124 = A103 段 2). 体勢 = 二人それぞれの姿勢の組 (id は \"<相手の姿勢>.<あなたの姿勢>\", 後ろに ~ が付けば後ろから = 向き合っていない). 行為の中身は変えず, 呼び名・絵・判定の役 (bold / lead / dom / energy / tags) だけを変える. 詳しくは poses_about. fin: 達する所.",
   "parts": [
    {
     "id": "hair",
@@ -1141,7 +1141,8 @@
       "belly",
       "back",
       "armpit"
-     ]
+     ],
+     "layer": 3
     },
     {
      "id": "bottom",
@@ -1156,7 +1157,18 @@
       "urethra",
       "vagina",
       "anus"
-     ]
+     ],
+     "lift": {
+      "tag": "skirt",
+      "parts": [
+       "butt",
+       "genital",
+       "urethra",
+       "vagina",
+       "anus"
+      ]
+     },
+     "layer": 3
     },
     {
      "id": "dress",
@@ -1178,7 +1190,31 @@
       "urethra",
       "vagina",
       "anus"
-     ]
+     ],
+     "lift": {
+      "tag": "skirt",
+      "parts": [
+       "butt",
+       "genital",
+       "urethra",
+       "vagina",
+       "anus"
+      ]
+     },
+     "layer": 3
+    },
+    {
+     "id": "shoes",
+     "label": "靴",
+     "bold": 3.0,
+     "wear": [
+      "shoes"
+     ],
+     "covers": [
+      "feet"
+     ],
+     "layer": 4,
+     "show": true
     },
     {
      "id": "legwear",
@@ -1189,7 +1225,19 @@
      ],
      "covers": [
       "feet"
-     ]
+     ],
+     "layer": 2,
+     "show": true,
+     "tag_covers": {
+      "tights": [
+       "legs",
+       "butt",
+       "genital",
+       "urethra",
+       "vagina",
+       "anus"
+      ]
+     }
     },
     {
      "id": "bra",
@@ -1200,7 +1248,10 @@
      ],
      "covers": [
       "breast"
-     ]
+     ],
+     "layer": 1,
+     "show": true,
+     "no": "ノーブラ"
     },
     {
      "id": "panties",
@@ -1215,7 +1266,10 @@
       "urethra",
       "vagina",
       "anus"
-     ]
+     ],
+     "layer": 1,
+     "show": true,
+     "no": "ノーパン"
     }
    ],
    "you": [

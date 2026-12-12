@@ -15,7 +15,7 @@
 - 家の様子の音楽・香りのプルダウン (S61)
 - 誰かと → ゲームの「罰ゲーム・勝負の形を選んで遊ぶ」の欄 (A12. 家に来てもらっている形にして. 脱ぐ段階の名前・タグの欄も. S29)
 - 誰かと → お願いの服の棚の名前で探す欄・系統のプルダウン (S37. 以前は「部品で合わせる」のプルダウン)
-- 服の棚で選んだ服が描き直しで戻らない・コーデの下書きの色の見本 / 買うものリストの服の区分のタブと色の丸 / 服の一覧の売る色 (S35・S37)・一式の靴の欄 (S54)・コスプレの装飾の欄と分け方 (S62)
+- 服の棚で選んだ服が描き直しで戻らない・コーデの下書きの色の見本 / 買うものリストの服の区分のタブと色の丸 / 服の一覧の売る色 (S35・S37)・一式の靴の欄 (S54)・コスプレの装飾の欄と分け方 (S62)・靴下の性質のチェック (タイツ. 12/13)
 - 設定のキャラクター → 服の好みのプルダウンと色の丸 (S36)
 - 誰かと → お願いのポーズ: 部位ごとに選んだものが描き直しで戻らない (S44)
 - 誰かと → お願いのコーデの「家でも靴を履いてもらう」のチェックが描き直しで外れない (S68)
@@ -377,6 +377,20 @@ f.onload = () => setTimeout(async () => {
       const gs = [...d.querySelectorAll('#sbody .card select')].find((x) => [...x.options].some((op) => op.textContent === '一式（組み合わせない）'));
       if (!gs) out.push('outfit-group:NONE');
       else await keep(gs, 'outfit-group');
+    }
+    closeModal();
+    // 4h4. 設定の服の一覧 (12/13): 靴下の「性質」のチェック (タイツ). 既定のタイツは付いている. 外して描き直しても外れたまま
+    S.cz = Object.assign(S.cz || {}, { olist: { tab: 'legwear', sel: 'p_pantyhose', q: '', style: '', season: false } });
+    await w.openSettings('outfits');
+    {
+      const tc = () => { const r = [...d.querySelectorAll('#sbody .card .outfit-tags')].find((x) => x.textContent.startsWith('性質')); return r && r.querySelector('input[type=checkbox]'); };
+      if (!tc()) out.push('outfit-traits:NONE');
+      else if (!tc().checked) out.push('outfit-traits:NG(既定で付いていない)');
+      else {
+        tc().click();
+        await w.refresh(); await w.refresh();
+        out.push('outfit-traits' + (tc() && !tc().checked ? ':OK' : ':NG'));
+      }
     }
     closeModal();
     // 4i. 設定のキャラクター → 服の好み (S36): 種類の好き嫌い・部位のこだわりのプルダウン. 色の丸と系統を押しても描き直しで戻らない

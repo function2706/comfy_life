@@ -6972,6 +6972,8 @@ SEC.outfits = () => {
           h('span', { class: 'muted small' }, (o.pos || '').includes('{color}') ? '押して切り替え（全部消すと全色）' : 'Positive に {color} を入れた部品だけ色違いで売ります')),
         h('div', { class: 'fld span2 outfit-tags' }, h('span', { class: 'fl' }, '系統'), tagRow(o, O.styles)),
         h('div', { class: 'fld span2 outfit-tags' }, h('span', { class: 'fl' }, '種類'), tagRow(o, O.types)),
+        o.slot === 'legwear' ? h('div', { class: 'fld span2 outfit-tags', title: '大人の場面で、脚と下半身も覆う（スカートの下はタイツが見える・ショーツはタイツを脱いでから）' },
+          h('span', { class: 'fl' }, '性質'), tagRow(o, O.traits)) : null,
         fld('文の中で同じ部品とみなす語', inp(o, 'match', { fmt: (v) => (v || []).join(', '), parse: (v) => v.split(/\s*[,、]\s*/).filter(Boolean) }),
           'いつもの服・予定の服装の文にこの語があれば、その人の色を付けて描きます（例: mini skirt）', 'span2'))));
   draw();

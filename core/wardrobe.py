@@ -163,6 +163,9 @@ STYLES = {"casual": "カジュアル", "girly": "ガーリー", "elegant": "き�
           "mode": "モード", "sporty": "スポーティ", "jirai": "地雷系"}
 TYPES = {"skirt": "スカート", "pants": "パンツ", "mini": "ミニ丈", "long": "ロング丈", "boots": "ブーツ", "sneakers": "スニーカー",
          "heels": "ヒール"}
+# 服の性質のタグ (好みのくじ・点には使わない. TYPES に足すと好みのくじがずれる): tights = 脚と下半身も覆う靴下 (大人の場面の服の
+# 覆う所. defaults/intimacy.json の garments の tag_covers)
+TRAITS = {"tights": "タイツ"}
 # こだわりの部位 (区分 → 部位. ワンピースはトップスと同じ)
 FUSS_PART = {"hat": "hat", "top": "top", "onepiece": "top", "bottom": "bottom", "legwear": "legwear", "shoes": "shoes", "acc": "acc",
              "outer": "outer"}
@@ -408,7 +411,7 @@ def _norm(o):
     tags = o.get("tags")
     if tags is None:                          # タグの無い服 (S36 より前の一覧): 既定の同じ id のタグで補う (データは書き換えない)
         tags = _default_tags().get(o["id"]) or []
-    o["tags"] = [t for t in tags if t in STYLES or t in TYPES]
+    o["tags"] = [t for t in tags if t in STYLES or t in TYPES or t in TRAITS]
     o["bold"] = max(0, min(3, int(o.get("bold") or 0)))
     o["outing_ok"] = bool(o.get("outing_ok"))
     o["seasons"] = [s for s in o.get("seasons") or [] if s in SEASONS]
@@ -1317,5 +1320,5 @@ class Wardrobe:
     # ------------------------------------------------------------------ 画面
     def catalog_view(self):
         return {"items": self.all(), "kinds": KINDS, "seasons": SEASONS, "bold": BOLD_LABEL,
-                "sample_prompt": SAMPLE_PROMPT, "slots": SLOTS, "groups": GROUPS, "presets": presets(), "styles": STYLES, "types": TYPES, "fuss": FUSS_LABEL, "colors": {k: {"name": v[0], "tag": v[1], "hex": HEX[k]} for k, v in COLORS.items()}}
+                "sample_prompt": SAMPLE_PROMPT, "slots": SLOTS, "groups": GROUPS, "presets": presets(), "styles": STYLES, "types": TYPES, "traits": TRAITS, "fuss": FUSS_LABEL, "colors": {k: {"name": v[0], "tag": v[1], "hex": HEX[k]} for k, v in COLORS.items()}}
 

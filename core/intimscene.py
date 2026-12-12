@@ -183,6 +183,8 @@ class IntimScene:
             h["dress"] = True
         if "legwear" in coord:
             h["legwear"] = True
+        if "shoes" in coord:                      # 靴のまま (外・ホテルの入り口など. 家ではふつう脱いでいる)
+            h["shoes"] = True
         h["bra"] = h["panties"] = True
         return h
 
@@ -200,8 +202,74 @@ class IntimScene:
 
     def covering(self, c, who, part):
         """その人の部位 part を覆っている服 (着ている部品の id の一覧. 1 枚の服 dress は上下の両方を覆う)."""
-        defs = self.part_defs(who)
-        return [g for g, on in c[who].items() if on and part in (defs.get(g) or {}).get("covers", [])]
+        return [g for g, on in c[who].items() if on and part in self.covers(c, who, g)]
+
+    def covers(self, c, who, g):
+        """服 g がいま覆う部位. 相手の服は, 着ている部品のタグで足す (タイツ: tag_covers) / めくれる服は下半身を覆わない
+        (スカート・ワンピース: lift. その下のショーツ・タイツが覆う. 12/13 ユーザー「スカートだとショーツを見られない」)."""
+        d = self.part_defs(who).get(g) or {}
+        cv = list(d.get("covers") or [])
+        if who != "her":
+            return cv
+        tags = ((c.get("her_items") or {}).get(g) or {}).get("tags") or []
+        for tag, ps in (d.get("tag_covers") or {}).items():
+            if tag in tags:
+                cv += [p for p in ps if p not in cv]
+        lf = d.get("lift")
+        if lf and lf.get("tag") in tags:
+            cv = [p for p in cv if p not in lf.get("parts", [])]
+        return cv
+
+    def lifted(self, c):
+        """いま着ている, めくれる服 (相手の部品の id)."""
+        defs = self.part_defs("her")
+        return [g for g, on in c["her"].items() if on and (defs.get(g) or {}).get("lift")
+                and defs[g]["lift"].get("tag") in (((c.get("her_items") or {}).get(g) or {}).get("tags") or [])]
+
+    def her_items(self, char, coord, her):
+        """着ている服の部品のうち, 場面の服 (garments) に当たる物の名前とタグ {服の id: {name, tags}} (めくれる・タイツ・呼び名).
+        部品で表せない服・衣装は空 (めくれない・名前は服の呼び名のまま)."""
+        from .wardrobe import key_slot
+        defs, out = self.part_defs("her"), {}
+        for k, key in (coord or {}).items():
+            sl = key_slot(k)
+            for g in her:
+                if sl not in (defs.get(g) or {}).get("wear", []) or (g == "dress" and sl not in ("onepiece", "set")):
+                    continue
+                o = self.app.wardrobe.item(char, key) or {}
+                x = out.setdefault(g, {"name": o.get("name"), "tags": []})
+                x["tags"] = list(dict.fromkeys(x["tags"] + list(o.get("tags") or [])))
+        return out
+
+    def her_word(self, c, part, base):
+        """相手の部位の呼び名 (12/13 ユーザー「局部をショーツ・ノーパンで切り替えればいい. ブラや靴下、靴、パンストも同じ」):
+        覆っている物のいちばん外が下着類 (show) なら, その物 (ショーツ・ブラ・靴下 / タイツの名前・靴の名前). 下着類を外して
+        外の服 (めくれる服も) だけ残っていれば「局部（ノーパン）」. 返り値 (呼び名, 下着類の id か None)."""
+        defs = self.part_defs("her")
+        cov = self.covering(c, "her", part)
+        if cov and all(defs[g].get("show") for g in cov):
+            g = max(cov, key=lambda x: float(defs[x].get("layer", 1)))
+            return ((c.get("her_items") or {}).get(g) or {}).get("name") or defs[g]["label"], g
+        for g, d in defs.items():
+            if d.get("no") and g in c["her"] and not c["her"][g] and part in d.get("covers", [])                     and any(on and not defs.get(q, {}).get("show") and part in defs.get(q, {}).get("covers", []) for q, on in c["her"].items()):
+                return "%s（%s）" % (base, d["no"]), None
+        return base, None
+
+    def her_side(self, a):
+        """行為 a で相手の体のどこが使われるか (対象か媒体. 道具なら None) と, その元の呼び名."""
+        if a["who"] == "you":
+            return a["target"], a["t_label"], "t"
+        if a["mkind"] == "part":
+            return a["media"], a["m_label"], "m"
+        return None, None, None
+
+    def words(self, c, a, text):
+        """地の文の相手の部位を, いまの呼び名に (ショーツ・ノーパン など)."""
+        part, base, _ = self.her_side(a)
+        if not part or not text:
+            return text
+        w, _ = self.her_word(c, part, base)
+        return text.replace(base, w, 1) if w != base else text
 
     def gear_at(self, c, who, part):
         """その人の部位 part を塞いでいる着けた道具 (無ければ None). 部位ごとに 1 つ (状態スロット)."""
@@ -239,11 +307,16 @@ class IntimScene:
                 if (who, g) not in out:
                     out.append((who, g))
         defs = {"her": self.part_defs("her"), "you": self.part_defs("you")}
-        return sorted(out, key=lambda x: len(defs[x[0]].get(x[1], {}).get("after") or []))     # 外側 (上の服) から
+        return sorted(out, key=lambda x: (-float(defs[x[0]].get(x[1], {}).get("layer", 0)) if x[0] == "her"
+                                          else len(defs[x[0]].get(x[1], {}).get("after") or [])))     # 外側 (上の服) から
 
     def her_removable(self, c):
+        """相手が脱げる / 脱がせられる服: 同じ所を覆う外の物 (layer が大きい) を着ていない物. スカートの下のショーツ・タイツは
+        めくれば脱げる. ズボンの下のタイツ・靴の下の靴下は, 外を脱いでから."""
         defs = self.part_defs("her")
-        return [p for p, on in c["her"].items() if on and p in defs and all(self.her_off(c, q) for q in defs[p].get("after") or [])]
+        on = [g for g, x in c["her"].items() if x and g in defs]
+        ly = lambda g: float(defs[g].get("layer", 1))      # noqa: E731
+        return [p for p in on if not any(q != p and ly(q) > ly(p) and set(self.covers(c, "her", q)) & set(self.covers(c, "her", p)) for q in on)]
 
     def you_removable(self, c):
         defs = self.part_defs("you")
@@ -274,16 +347,28 @@ class IntimScene:
         else:
             pos, neg = base.get("pos", ""), base.get("neg", "")
         ck = self.cloth_key(c)
-        if ck:
-            pr = app.prompts.get(ck)
-            pos = ", ".join(x for x in (pos, pr["pos"]) if x)
-            neg = ", ".join(x for x in (neg, pr["neg"]) if x)
-        label = (app.prompts.item(ck) or {}).get("label", "").replace("大人の場面の服: ", "") if ck else ""
+        lk = self.lift_key(c)
+        for k in (ck, lk):
+            if k:
+                pr = app.prompts.get(k)
+                pos = ", ".join(x for x in (pos, pr["pos"]) if x)
+                neg = ", ".join(x for x in (neg, pr["neg"]) if x)
+        label = "・".join((app.prompts.item(k) or {}).get("label", "").replace("大人の場面の服: ", "") for k in (ck, lk) if k)
         return {"pos": pos, "neg": neg, "label": label or None}
+
+    def lift_key(self, c):
+        """めくれる服を着たまま, そのめくれる所 (下半身) にしているなら, めくった絵のタグ (intim.cloth.lift_panties / lift_bare)."""
+        a = self.acts().get(c.get("act") or "")
+        hp = self.her_side(a)[0] if a else None
+        parts = set([hp] if hp else []) | set(((c.get("gear") or {}).get("her") or {}))
+        defs = self.part_defs("her")
+        if not any(set(defs[g]["lift"].get("parts", [])) & parts for g in self.lifted(c)):
+            return None
+        return "intim.cloth.lift_panties" if c["her"].get("panties") else "intim.cloth.lift_bare"
 
     def _set_dress(self, char, st, c, until=None):
         d = self.dress_of(char, st, c)
-        if not self.cloth_key(c) and not c.get("costume"):     # 衣装に着替えたら, 脱いでいなくても絵の服は衣装 (12/13 直し)
+        if not self.cloth_key(c) and not c.get("costume") and not self.lift_key(c):     # 衣装に着替えたら, 脱いでいなくても絵の服は衣装 (12/13 直し)
             st.pop("intim_dress", None)
             return
         d["until"] = until
@@ -324,6 +409,7 @@ class IntimScene:
              "reluctant": 1 if feel == "reluctant" else 0, "deep": False, "raw_in": False, "last_in": now, "log": [],
              "base": {"pos": scene.get("outfit", ""), "neg": scene.get("outfit_neg", ""), "coord": coord}, "sig": None,
              "entry": None, "job": None, "pics": 0}
+        c["her_items"] = self.her_items(char, coord, c["her"])     # めくれる服・タイツ・下着類の呼び名 (12/13)
         mode = app.bonds.mode(char["id"], now)
         c["hotel"] = bool(self.I.at_hotel(char["id"], now))
         c["closet"] = mode == "visit" or (mode == "home" and app.bonds.stage(char["id"]) == "live")     # 相手の服がある所 (段 4: 衣装)
@@ -421,12 +507,13 @@ class IntimScene:
                 continue                                       # 道具は, 持ち物にあるか, 相手が出してきて知っているときだけ
             x = {"id": a["id"], "m": a["media"], "t": a["target"], "k": a["type"]}
             L["m"].setdefault(a["media"], {"label": a["m_label"], "icon": (self.body.tools().get(a["media"]) or {}).get("icon", "")})
-            L["t"].setdefault(a["target"], {"label": a["t_label"]})
+            w, show = self.her_word(c, a["target"], a["t_label"])     # 相手の部位はいまの呼び名 (ショーツ・局部（ノーパン） など)
+            L["t"].setdefault(a["target"], {"label": w})
             L["k"].setdefault(a["type"], {"label": a["k_label"], "icon": self.body.types()[a["type"]].get("icon", "")})
             if a.get("named"):
                 x["name"] = a["label"]
-            if self.covered_now(c, a):
-                x["over"] = True                               # 服の上から
+            if self.covered_now(c, a) and not show:
+                x["over"] = True                               # 服の上から (下着類そのものにするときは出さない)
             mk = tag_mark(seen, a.get("tags"))
             if mk:
                 x["mark"] = mk                                 # 知った好き / NG (段 3. 知らなければ印は無い)
@@ -738,9 +825,10 @@ class IntimScene:
                 c["posture"], c["at"] = req["posture"], req.get("at")
             if moved:
                 self._note(char, c, "posture" if by == "you" else "her_posture", now, posture=self.pos_of(a, c["posture"], c["at"])["label"])
-            over = "服の上から、" if self.covered_now(c, a) else ""
+            hp, hb, _ = self.her_side(a)
+            over = "服の上から、" if self.covered_now(c, a) and not (hp and self.her_word(c, hp, hb)[1]) else ""
             self._log(c, "me" if by == "you" else "note",
-                      self._fmt(char, "（%s%s）" % (over, a["do"]) if by == "you" else "（%s）" % a["her_do"]), now)
+                      self._fmt(char, "（%s%s）" % (over, self.words(c, a, a["do"])) if by == "you" else "（%s）" % self.words(c, a, a["her_do"])), now)
             self._use_items(char, st, c, a, req, now, by)
         elif k == "costume":
             self._put_costume(char, st, c, req["costume"], now)
@@ -791,6 +879,7 @@ class IntimScene:
         c["costume"] = key
         c["costume_name"] = o.get("name", key)
         c["her"] = {"dress": True, "bra": True, "panties": True}      # 着替えた: 衣装 1 枚 (と下着)
+        c["her_items"] = {}                                          # 衣装はめくれる服として扱わない (部品の形が無い)
         c["base"] = {"pos": o.get("pos", ""), "neg": o.get("neg", ""), "coord": None}
         if c.get("hotel"):
             fee = int(self.sc("costume_fee", 1000))
@@ -998,11 +1087,12 @@ class IntimScene:
                 continue
             mine = a["who"] == "her"
             mk = "%s.%s" % (a["who"], a["media"])
+            ml = self.her_word(c, a["media"], a["m_label"])[0] if mine and a["mkind"] == "part" else a["m_label"]
             L["m"].setdefault(mk, {"label": ("%sの%s" if mine else "あなたの%sで（%sが導く）") % (
-                ("相手", a["m_label"]) if mine else (a["m_label"], "相手")),
+                ("相手", ml) if mine else (a["m_label"], "相手")),
                 "icon": (self.body.tools().get(a["media"]) or {}).get("icon", "")})
             tk = "%s.%s" % (a["who"], a["target"])
-            L["t"].setdefault(tk, {"label": ("あなたの" if mine else "相手の") + a["t_label"]})
+            L["t"].setdefault(tk, {"label": ("あなたの" + a["t_label"]) if mine else "相手の" + self.her_word(c, a["target"], a["t_label"])[0]})
             L["k"].setdefault(a["type"], {"label": a["k_label"], "icon": self.body.types()[a["type"]].get("icon", "")})
             x = {"id": a["id"], "m": mk, "t": tk, "k": a["type"]}
             if a.get("named"):
@@ -1452,12 +1542,19 @@ class IntimScene:
             return None
         has = lambda k: self.app.prompts.item(k) is not None     # noqa: E731
         more = []
+        hp, hb, side = self.her_side(a) if a else (None, None, None)
+        hw, show = self.her_word(c, hp, hb) if hp else (None, None)
+        sk = "intim.%s.her.%s" % (side, show) if show else None        # 下着類そのもの (ショーツ・ブラ・靴下 / タイツ・靴) の層
         if a and not a.get("named"):
             tgt = "her" if a["who"] == "you" else "you"
             for src, k in (("媒体: " + a["m_label"], "intim.m.%s.%s" % (a["who"], a["media"])),
                            ("部位: " + a["t_label"], "intim.t.%s.%s" % (tgt, a["target"]))):
+                if sk and has(sk) and k == "intim.%s.her.%s" % (side, hp):
+                    src, k = ("媒体: " if side == "m" else "部位: ") + hw, sk
                 if has(k):
                     more.append({"src": src, "key": k})
+        elif sk and has(sk):
+            more.append({"src": ("媒体: " if side == "m" else "部位: ") + hw, "key": sk})
         for g in worn:
             if has("intim.gear." + g):
                 more.append({"src": "着けた道具: " + self.body.gear()[g]["label"], "key": "intim.gear." + g})

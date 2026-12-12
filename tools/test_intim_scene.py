@@ -11,6 +11,7 @@ defaults/prompts.json の intim.*・actions の intim_tease・approaches の int
 変わったときだけ・生成中は作らない・一人称と体勢と服のタグが入る / 脱衣ゲームと同じ服の外し方 (wardrobe.without) /
 日常のちょっかい: 出す条件 (映画の最中でも出る)・選ばないと押せない・邪魔の重さ・断られて頼んで折れても場面に入らない /
 相手からのちょっかい: 受けると高まる / 動くのは相手の値と, あなたの体力・清潔だけ / 妊娠に関わる値が無い.
+下着類の呼び名 (覆っている物のいちばん外が下着類ならその物・ノーパン / ノーブラ・スカートとワンピースはめくれる・タイツ・靴・脱ぐ順は外の物から) /
 状態スロット (着ける道具. 塞がった部位は媒体にも対象にもならない・相手も使わない・口枷の合図は手で・外せば戻る・着けている間の高まり・部位が塞がれば行為は止まる・ペニバンは着けたときだけ相手の媒体) / 服の上から (覆われた部位は through の型だけ) / 達する所 (局部が関わる行為を数手続けてから・部位の一覧・中は入っている所だけ・聞く / 聞かずには膣だけ) / 相手の選び方 (両方の向き・壁の内側・NG を選ばない) /
 体勢 (S124: 二人の姿勢の組・呼び名・場所・絵の層・押せない体勢は断られる) / 遡及 (前の形の場面は値を動かさず静かに終える・タグの名前はそのまま) / 開き直し (着けた道具ごと同じ切れ目で続く).
 一時データで. 見込み 1〜2 分.
@@ -659,7 +660,7 @@ def main():
         for x in o["acts"]:
             a = acts[x["id"].split(":")[0]]
             if S.covering(c, "her", a["target"]) or (a["mkind"] == "part" and S.covering(c, "you", a["media"])):
-                assert a["type"] in thr and x.get("over"), x
+                assert a["type"] in thr and (x.get("over") or S.her_word(c, a["target"], a["t_label"])[1]), x     # 下着類そのものなら「服の上から」は付かない
         assert not o["fin"]                               # まだ何もしていない
         c["her"] = {k: False for k in c["her"]}
         c["you"].update(top=False, bottom=False, under=False)
@@ -681,6 +682,71 @@ def main():
         r = app.intim_move("finish", "cheek", c["beat"]["id"])
         assert r["ended"]["why"] == "fin" and "頬に出して" in (app.log(cid)[-1].get("text") or ""), app.log(cid)[-1].get("text")
         print("服の上から・達する所: OK (覆われた部位は服の上からできる型だけ・達する所は部位の一覧・中は入っている所だけ・聞く / 聞かずには膣だけ)")
+
+        # ---- 16b. 下着類の呼び名とめくれる服 (12/13 ユーザー「スカートだとショーツを見られない」「局部をショーツ・ノーパンで
+        #      切り替えればいい. ブラや靴下、靴、パンストも同じ」)
+        fresh(app, cid, char, st, open=9.5, cap=6, raw=0.5)
+        LOOK, LICK = "you.eyes.genital.look", "you.mouth.genital.lick"
+
+        def dress(her, items):
+            c = begin(app, char, st)
+            c["her"], c["her_items"] = dict(her), dict(items)
+            return c
+
+        def tlabel(c, part="genital"):
+            o = S.options(char, st, c)
+            return o["labels"]["t"].get(part, {}).get("label"), {x["id"].split(":")[0]: x for x in o["acts"]}
+        SK = {"bottom": {"name": "プリーツスカート", "tags": ["skirt"]}}
+        c = dress({"top": True, "bottom": True, "bra": True, "panties": True}, SK)
+        lab, ox = tlabel(c)
+        assert lab == "ショーツ" and LOOK in ox and not ox[LOOK].get("over") and LICK not in ox, (lab, ox.get(LOOK))
+        assert "panties" in S.her_removable(c) and "bra" not in S.her_removable(c), S.her_removable(c)
+        S._apply(char, st, c, {"kind": "act", "act": LOOK, "posture": c["posture"], "at": None}, time.time(), by="you")
+        t = c["log"][-1]["text"]
+        assert "ショーツ" in t and "服の上から" not in t, t
+        pk = [m["key"] for m in S.pic_act(c)["more"]]
+        assert "intim.t.her.panties" in pk and "intim.t.her.genital" not in pk, pk
+        assert "skirt lift, panties" in S.dress_of(char, st, c)["pos"], S.dress_of(char, st, c)
+        ho = S.her_options(char, st, dict(c, act=None))
+        assert ho["labels"]["t"]["you.genital"]["label"] == "相手のショーツ", ho["labels"]["t"]["you.genital"]
+        c["her"]["panties"] = False                     # スカートの下のショーツを脱いだ: ノーパン. めくれば口でもできる
+        lab, ox = tlabel(c)
+        assert lab == "局部（ノーパン）" and LICK in ox and "skirt lift, no panties" in S.dress_of(char, st, dict(c, act=LOOK))["pos"], lab
+        c = dress({"top": True, "bottom": True, "bra": True, "panties": True}, {"bottom": {"name": "ジーンズ", "tags": ["pants"]}})
+        lab, ox = tlabel(c)
+        assert lab == "局部" and ox[LOOK].get("over") and "panties" not in S.her_removable(c), (lab, S.her_removable(c))
+        c["act"] = LOOK
+        assert not S.lift_key(c) and "skirt lift" not in S.dress_of(char, st, c)["pos"]
+        c["her"]["bottom"], c["her"]["panties"] = True, False      # ズボンの下がノーパン: 呼び名は添えるが, 服の上から
+        assert tlabel(c)[0] == "局部（ノーパン）"
+        TI = dict(SK, legwear={"name": "タイツ", "tags": ["tights"]})
+        c = dress({"top": True, "bottom": True, "legwear": True, "bra": True, "panties": True}, TI)
+        assert tlabel(c)[0] == "タイツ" and tlabel(c, "feet")[0] == "タイツ" and tlabel(c, "legs")[0] == "タイツ"
+        rm = S.her_removable(c)
+        assert "legwear" in rm and "panties" not in rm, rm                      # タイツを脱いでからショーツ
+        c["her"]["legwear"] = False
+        assert tlabel(c)[0] == "ショーツ" and tlabel(c, "feet")[0] == "足"
+        c = dress({"top": True, "bottom": True, "legwear": True, "bra": True, "panties": True},
+                  {"bottom": {"name": "ジーンズ", "tags": ["pants"]}, "legwear": {"name": "タイツ", "tags": ["tights"]}})
+        assert "legwear" not in S.her_removable(c)                                # ズボンの下のタイツは, ズボンを脱いでから
+        c = dress({"top": True, "bottom": True, "shoes": True, "legwear": True, "bra": True, "panties": True},
+                  {"shoes": {"name": "ローファー", "tags": []}, "legwear": {"name": "ハイソックス", "tags": []}})
+        assert tlabel(c, "feet")[0] == "ローファー" and "legwear" not in S.her_removable(c) and "shoes" in S.her_removable(c)
+        c["her"]["shoes"] = False
+        assert tlabel(c, "feet")[0] == "ハイソックス"
+        c["her"].update(top=False)
+        lab, ox = tlabel(c, "breast")
+        assert lab == "ブラ", lab
+        c.update(act="you.eyes.breast.look")
+        assert "intim.t.her.bra" in [m["key"] for m in S.pic_act(c)["more"]]
+        c["her"].update(top=True, bra=False)
+        assert tlabel(c, "breast")[0] == "胸（ノーブラ）"
+        c = dress({"dress": True, "bra": True, "panties": True}, {"dress": {"name": "ワンピース", "tags": ["skirt"]}})
+        assert tlabel(c)[0] == "ショーツ" and "bra" not in S.her_removable(c) and "panties" in S.her_removable(c)
+        c = dress({"top": True, "bottom": True, "bra": True, "panties": True}, {})       # 部品で表せない服・前の形の場面: めくれない
+        assert tlabel(c)[0] == "局部" and "panties" not in S.her_removable(c)
+        app.presence.rec().pop("intim", None)
+        print("下着類の呼び名: OK (スカートの下はショーツ / ノーパン・ズボンは服の上から・タイツ・靴・ブラ / ノーブラ・ワンピース・脱ぐ順・地の文・絵の層・めくった絵)")
 
         # ---- 17. 相手の選び方: 両方の向きから・壁の内側・NG を選ばない
         fresh(app, cid, char, st, open=9.5, cap=6, raw=0.5)
