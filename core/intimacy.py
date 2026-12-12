@@ -315,7 +315,8 @@ class Intimacy:
         return (self.cfg().get("pref") or {}).get(key, default)
 
     def tag_defs(self):
-        return self.cfg().get("tags") or {}
+        """使うタグ (外したタグ retired は除く. くじの並びを崩さないため, 定義には残して tagset が引くだけ引く)."""
+        return {k: d for k, d in (self.cfg().get("tags") or {}).items() if not d.get("retired")}
 
     @staticmethod
     def _rng(char, salt):
@@ -333,8 +334,9 @@ class Intimacy:
         carer = float(tr.get("carer", 0.3) or 0)
         kink = rng.gauss(0, float(self.P("kink_sd", 0.6)))
         out = {}
-        for k in sorted(self.tag_defs()):
-            d = self.tag_defs()[k]
+        allt = self.cfg().get("tags") or {}
+        for k in sorted(allt):                    # 外したタグ (retired) も引く: 抜くと, ほかのタグの好き / NG (知ったものも) が入れ替わる
+            d = allt[k]
             r = self._rng(char, "intimtag:" + k) if d.get("late") else rng     # 段 4 で足したタグ (late): タグごとの乱数で引く.
             #   前からのタグと同じ 1 本の並びで引くと, いまの人の好き / NG (知ったものも) が入れ替わってしまう
             ng = _clip(float(d.get("ng", 0.3)) * math.exp(-kink) + float(self.P("trait_ng_m", 0.012)) * m
@@ -342,7 +344,8 @@ class Intimacy:
             like = _clip(float(d.get("like", 0.15)) * math.exp(kink) - float(self.P("trait_like_m", 0.006)) * m
                          + float(self.P("trait_like_play", 0.05)) * play + float(d.get("carer", 0)) * (carer - 0.3), 0.0, 1.0 - ng)
             u = r.random()
-            out[k] = "ng" if u < ng else "like" if u < ng + like else "none"
+            if not d.get("retired"):
+                out[k] = "ng" if u < ng else "like" if u < ng + like else "none"
         for k, x in ((char.get("intim") or {}).get("tags") or {}).items():
             if k in out and x in ("like", "ng", "none"):
                 out[k] = x

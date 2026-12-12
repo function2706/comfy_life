@@ -105,8 +105,9 @@ def main():
         acts = S.acts()
 
         # ---- 1. 定義
-        tags = cfg["tags"]
-        assert len(tags) >= 14
+        tags = I.tag_defs()                     # 使うタグ (外した跡・おならは retired で定義に残すだけ. 12/13)
+        assert len(tags) >= 14 and {"mark", "fart"} <= set(cfg["tags"]) and not {"mark", "fart"} & set(tags)
+        assert not {"mark", "fart"} & set(I.tagset(char)) and not any(x["tag"] in ("mark", "fart") for x in I.known_words({"intim": {"seen": {"mark": "like", "fart": "ng"}}}))
         for k, d in tags.items():
             assert 0 < d["ng"] < 1 and 0 <= d["like"] < 1, k
             assert d["say_like"].endswith(("好き", "きらいじゃない")), k
