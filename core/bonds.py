@@ -792,7 +792,11 @@ class Bonds:
 
     def romantic(self, cid):
         """あなたと cid の仲が恋愛と言えるか (事実. 付き合っている / 片思い寄り). 好意だけ (aware_w < 0.5) は入れない.
-        恋敵の見立ての事実寄りのくじ・見かけた仲の判断に使う (嫉妬しうるかの aware とは別)."""
+        恋敵の見立ての事実寄りのくじ・見かけた仲の判断に使う (嫉妬しうるかの aware とは別).
+        NSFW 段 4: 最近体の関係があれば, 割り切った関係でも, ほかの人から見れば恋愛 (circle.intimate の casual_ok)."""
+        circle = getattr(self.app, "circle", None)
+        if circle and cid in self.app.chars and circle.intimate(self.app.chars[cid], self.app.state(cid), casual_ok=True):
+            return True
         return self.aware_w(cid) >= 0.5
 
     def aware_w(self, cid):

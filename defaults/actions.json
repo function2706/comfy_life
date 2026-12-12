@@ -2880,6 +2880,200 @@
   "with_player": true
  },
  {
+  "id": "intim_hotel",
+  "name": "ホテルに誘う（休憩）",
+  "icon": "🏩",
+  "category": "移動",
+  "intim": "hotel",
+  "hotel": "rest",
+  "when": "asleep=false",
+  "cooldown": 60,
+  "generate": false,
+  "no_llm": true,
+  "effects": {},
+  "pos": "",
+  "neg": "",
+  "override": {
+   "activity": "hotel",
+   "label": "ホテルで二人きり",
+   "location": "ラブホテル",
+   "place": "love_hotel",
+   "minutes": 180,
+   "outfit": "@outing",
+   "pos": "love hotel room, indoors, large bed, dim lighting",
+   "neg": "outdoors",
+   "effects": {},
+   "outing": true
+  },
+  "places": [
+   "love_hotel"
+  ],
+  "cost": 5500,
+  "reactions": [
+   {
+    "key": "eager",
+    "text": "……うん、行きましょう。{fp}も、そのつもりでした。",
+    "when": "intim_feel=eager",
+    "pos": "",
+    "neg": "",
+    "priority": 1,
+    "effects": {
+     "heart": 6,
+     "mood": 3
+    }
+   },
+   {
+    "key": "shy",
+    "text": "……はい。……ちょっと、恥ずかしいですけど。",
+    "when": "intim_feel=shy",
+    "pos": "",
+    "neg": "",
+    "priority": 1,
+    "effects": {
+     "heart": 4,
+     "shyness": 6
+    }
+   },
+   {
+    "key": "reluctant",
+    "text": "……う、うん。……いいですよ。",
+    "when": "intim_feel=reluctant",
+    "pos": "",
+    "neg": "",
+    "priority": 1,
+    "effects": {
+     "shyness": 4
+    }
+   },
+   {
+    "key": "refuse",
+    "text": "……ごめんなさい。今日は、そういうのはちょっと。",
+    "when": "intim_feel=refuse",
+    "pos": "",
+    "neg": "",
+    "priority": 3,
+    "override": true,
+    "effects": {
+     "shyness": 4,
+     "mood": -2
+    }
+   },
+   {
+    "key": "angry",
+    "text": "……さっきから、そればっかりですね。やめてください。",
+    "when": "intim_feel=angry",
+    "pos": "",
+    "neg": "",
+    "priority": 4,
+    "override": true,
+    "effects": {
+     "mood": -8,
+     "affection": -2,
+     "trust": -2
+    }
+   }
+  ],
+  "reason_good": "{call}とホテルで過ごした",
+  "with_player": true
+ },
+ {
+  "id": "intim_hotel_night",
+  "name": "ホテルに誘う（泊まり）",
+  "icon": "🏩",
+  "category": "移動",
+  "intim": "hotel",
+  "hotel": "night",
+  "when": "asleep=false, phase=evening|night|midnight",
+  "cooldown": 60,
+  "generate": false,
+  "no_llm": true,
+  "effects": {},
+  "pos": "",
+  "neg": "",
+  "override": {
+   "activity": "hotel",
+   "label": "ホテルに泊まっている",
+   "location": "ラブホテル",
+   "place": "love_hotel",
+   "minutes": 720,
+   "outfit": "@outing",
+   "pos": "love hotel room, indoors, large bed, dim lighting",
+   "neg": "outdoors",
+   "effects": {},
+   "outing": true
+  },
+  "places": [
+   "love_hotel"
+  ],
+  "cost": 9800,
+  "reactions": [
+   {
+    "key": "eager",
+    "text": "……泊まり、ですか。……うん、行きましょう。{fp}も、そのつもりでした。",
+    "when": "intim_feel=eager",
+    "pos": "",
+    "neg": "",
+    "priority": 1,
+    "effects": {
+     "heart": 6,
+     "mood": 3
+    }
+   },
+   {
+    "key": "shy",
+    "text": "……泊まり、ですか。……はい。……ちょっと、恥ずかしいですけど。",
+    "when": "intim_feel=shy",
+    "pos": "",
+    "neg": "",
+    "priority": 1,
+    "effects": {
+     "heart": 4,
+     "shyness": 6
+    }
+   },
+   {
+    "key": "reluctant",
+    "text": "……う、うん。……いいですよ。",
+    "when": "intim_feel=reluctant",
+    "pos": "",
+    "neg": "",
+    "priority": 1,
+    "effects": {
+     "shyness": 4
+    }
+   },
+   {
+    "key": "refuse",
+    "text": "……ごめんなさい。今日は、そういうのはちょっと。",
+    "when": "intim_feel=refuse",
+    "pos": "",
+    "neg": "",
+    "priority": 3,
+    "override": true,
+    "effects": {
+     "shyness": 4,
+     "mood": -2
+    }
+   },
+   {
+    "key": "angry",
+    "text": "……さっきから、そればっかりですね。やめてください。",
+    "when": "intim_feel=angry",
+    "pos": "",
+    "neg": "",
+    "priority": 4,
+    "override": true,
+    "effects": {
+     "mood": -8,
+     "affection": -2,
+     "trust": -2
+    }
+   }
+  ],
+  "reason_good": "{call}とホテルに泊まった",
+  "with_player": true
+ },
+ {
   "id": "intim_tease",
   "name": "ちょっかいを出す",
   "icon": "🤭",

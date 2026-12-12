@@ -1158,6 +1158,9 @@ class App:
                 s["outfit"] = char.get("outfit_outing") or char.get("outfit_default", "")
             s["outfit"] = s["outfit"] or base["outfit"]
             s["until"] = ov["until"]
+            if ov.get("hotel_night") and base.get("asleep") and not trip and not (st.get("intim") or {}).get("cur") \
+                    and not (getattr(self, "intimscene", None) and self.intimscene.active(char["id"])):
+                s.update(asleep=True, busy=False, activity="sleep", label="ホテルで寝ている")     # 泊まっている夜 (NSFW 段 4)
             return self._apply_dress(char, st, self.cookby.scene(st, s, dt.timestamp()), dt)
         return self._apply_dress(char, st, self.cookby.scene(st, base, dt.timestamp()), dt)
 
@@ -1767,7 +1770,7 @@ class App:
             ovp = a.get("override") or {}
             shut = bool(ovp.get("outing")) and not any(places_mod.open_state(p, dt)["open"]      # 行き先がどこも閉まっている
                                                        for p in (a.get("places") or [ovp.get("place") or places_mod.from_location(ovp.get("location"))]))
-            out[a["id"]] = {"ok": cond.check(self._when(a, ctx), ctx) and not (a.get("home_only") and ctx["outing"]) and not shut
+            out[a["id"]] = {"ok": cond.check(self._when(a, ctx), ctx) and not self.home_ng(a, ctx, char["id"]) and not shut
                             and (not ctx["apart"] or (self.bonds.allowed_apart(a, char["id"]) and not self.appoint.needs(a, char["id"])))
                             and not self.guest_ng(a, char["id"]) and not self.touch_ng(a, char) and not self.cut_ng(a, ctx),
                             "closed": shut,
@@ -1829,12 +1832,16 @@ class App:
 
     PHASE_JA = {"morning": "朝", "noon": "昼", "evening": "夕方", "night": "夜", "midnight": "深夜", "dawn": "明け方"}
 
+    def home_ng(self, a, ctx, cid):
+        """家の中だけの行動 (home_only) を, 出かけている先で止めるか. ホテルの部屋 (NSFW 段 4) では, 二人で過ごすこと (intim) は家と同じ."""
+        return bool(a.get("home_only") and ctx["outing"]) and not (a.get("intim") and self.intimacy.at_hotel(cid))
+
     def why_not(self, a, char, ctx, shut=False):
         """コマンドを押せない理由 (画面で押したときに出す). 見れば分かるもの (相手が寝ている・そばにいない・手が離せない) は None."""
         name = char.get("name", "相手")
         if shut:
             return "行き先がどこも閉まっています"
-        if a.get("home_only") and ctx["outing"]:
+        if self.home_ng(a, ctx, char["id"]):
             return "出かけている先ではできません"
         if ctx["apart"]:
             if not self.bonds.allowed_apart(a, char["id"]):
@@ -1995,7 +2002,7 @@ class App:
                 o = places_mod.open_state(pl, dt)
                 if not o["open"]:
                     raise ValueError("%sは閉まっています（%s）" % (places_mod.PLACES[pl]["label"], o["note"]))
-            if a.get("home_only") and ctx["outing"] and not opts.get("move_on"):      # move_on: 一緒に次の場所へ (outing_move)
+            if self.home_ng(a, ctx, cid) and not opts.get("move_on"):      # move_on: 一緒に次の場所へ (outing_move)
                 raise ValueError("お出かけ中は「%s」できません" % a.get("name", aid))
             if not appt and not opts.get("deliver") and ((a.get("override") or {}).get("outing") or a.get("bond") == "visit_start") \
                     and self.stay_home():
@@ -2246,7 +2253,8 @@ class App:
                 r = {"text": "📱『ごめんなさい、その日はちょっと……』", "override": True, "key": "_invite_no"}
             mine = (a.get("category") == "あなたの予定" or aid in bonds_mod.APART_TEXT) and not a.get("request_answer")
             # 同居していない相手と外で会っている / 相手の家にいるときに出かける・離れる = 別れて行く
-            parting = mine and not apart and self.bonds.mode(cid) in ("meet", "visit", "guest") and not self.stay.staying(cid)                 and a.get("presence_set") in ("work", "out", "left", "sleep")
+            parting = mine and not apart and self.bonds.mode(cid) in ("meet", "visit", "guest") and not self.stay.staying(cid) \
+                and a.get("presence_set") in ("work", "out", "left", "sleep")                 and not (a.get("presence_set") == "sleep" and self.intimacy.hotel_night(cid))      # ホテルに泊まっている夜は, 寝ても別れない
             # 家に招いている相手を残して一人で出かける: 別れずに, 相手は家で待つ (留守番. core/home.py). 仕事・寝るは今までどおり別れる
             if parting and self.bonds.mode(cid) == "guest" and a.get("presence_set") == "out":
                 parting = False
@@ -2377,7 +2385,10 @@ class App:
             if a.get("override") and not r.get("override"):
                 ov = dict(a["override"])
                 ov["until"] = now + float(ov.get("minutes", 30)) * 60
-                if ov.get("outing"):      # お出かけ先の時間: 行き先の長さをもとに, 相手の事情で決める (A71. 見せない)
+                if a.get("intim") == "hotel":     # ホテル (NSFW 段 4): 休憩は決まった時間, 泊まりは翌朝のチェックアウトまで (移動の分はこのあと足す)
+                    ov["until"] = self.intimacy.hotel_until(a.get("hotel"), now)
+                    ov["hotel_night"] = a.get("hotel") == "night"
+                elif ov.get("outing"):    # お出かけ先の時間: 行き先の長さをもとに, 相手の事情で決める (A71. 見せない)
                     ov["until"], ov["aim"] = self.aim.decide(char, st, "meet", float(ov.get("minutes", 30)) * 60, now)
                 ov["from_action"] = aid
                 if ov.get("outing"):        # お出かけの行き先 (表の id). 選べるものは places から
@@ -4730,7 +4741,9 @@ class App:
         fussy = 0.5 + float(self.traits(char).get("punctual", 0.7))
         fussed = (0.04 * n_move + 0.08 * n_change + (0.08 if trip else 0)) * fussy
         st["move_log"] = log + [[now, bool(trip)]]
-        if p.get("energy", 60) < 20:
+        if a.get("intim"):
+            why = None                         # ホテルに誘う (NSFW 段 4): 受けるかは誘いと同じ判定 (intimacy.pre → 反応)
+        elif p.get("energy", 60) < 20:
             why = "tired"
         elif (h >= 21 or h < 5) and self.bonds.stage(cid) != "live":
             why = "late"
@@ -5318,7 +5331,7 @@ class App:
                     now = time.time()
                     ctx = self.context(char, st, datetime.fromtimestamp(now))
                     move_on = ctx["outing"] and (a.get("override") or {}).get("outing")     # お出かけ中に, 次の場所へ (一緒に移る)
-                    if not cond.check(a.get("when", ""), ctx) or (a.get("home_only") and ctx["outing"] and not move_on):
+                    if not cond.check(a.get("when", ""), ctx) or (self.home_ng(a, ctx, char["id"]) and not move_on):
                         aid = None
                 except KeyError:
                     aid = None

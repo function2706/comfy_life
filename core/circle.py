@@ -984,23 +984,44 @@ class Circle:
 
     def crush(self, char, st):
         """付き合っていないが気持ちがある (弱い自覚. 片思い寄り): 連絡先・家に行ける仲で, 恋心が線以上 (core/love.py CRUSH_R. A84).
-        友達に戻ったあとも恋心が高いままなら, ここに当たり続ける (新しい規則は作らない)."""
+        友達に戻ったあとも恋心が高いままなら, ここに当たり続ける (新しい規則は作らない).
+        NSFW 段 4 (S119): 付き合っていなくても, 最近 (INTIM_DAYS 日) 体の関係があれば, ここに入る. ただし付き合う前でも気にしない人
+        (個人の値 casual が INTIM_CASUAL 以上) は入らない (体だけの関係として割り切る. 性格でなく個人の値で)."""
         if self.aware(char, st) or self.app.bonds.stage(char["id"]) not in ("contact", "visit"):
             return False
         love = getattr(self.app, "love", None)
-        return bool(love) and love.r(char, st) >= love_mod.CRUSH_R
+        return (bool(love) and love.r(char, st) >= love_mod.CRUSH_R) or self.intimate(char, st)
+
+    INTIM_DAYS = 60
+    INTIM_CASUAL = 0.6
+
+    def intimate(self, char, st, now=None, casual_ok=False):
+        """最近あなたと体の関係があり, 割り切っていない (NSFW 段 4. モードがオフなら無い).
+        casual_ok: 割り切っていても数える (ほかの人から見た事実: bonds.romantic)."""
+        I = getattr(self.app, "intimacy", None)
+        if not I or not I.shown(char):
+            return False
+        r = st.get("intim") or {}
+        if not r.get("n") or (now or time.time()) - float(r.get("last") or 0) > self.INTIM_DAYS * 86400:
+            return False
+        return casual_ok or I.vals(char)["casual"] < self.INTIM_CASUAL
 
     def _neglect(self, char, st, now):
-        """自覚ありでも, ほかに気持ちが向きうる条件の数 (0〜3): 何週間もご無沙汰・見立てが低い・機嫌が悪い."""
+        """自覚ありでも, ほかに気持ちが向きうる条件の数 (0〜4): 何週間もご無沙汰・見立てが低い・機嫌が悪い・
+        (NSFW 段 4) 満たされない状態が続いている (欲求不満 unmet が UNMET_FROM 以上. モードがオフなら数えない)."""
+        I = getattr(self.app, "intimacy", None)
+        unmet = bool(I and I.shown(char) and float((st.get("intim") or {}).get("unmet", 0)) >= self.UNMET_FROM)
         return int(self.app.bonds.gap_days(st, now) >= 14) + int(self.app.regard.get(char, st) < 40) \
-            + int(st["params"].get("mood", 50) < 45)
+            + int(st["params"].get("mood", 50) < 45) + int(unmet)
+
+    UNMET_FROM = 70
 
     def _lean_out(self, char, st, now):
         """ほかの人に気持ちが向きうる度合い (0〜1.4). あなたが好きなほど下がり, 自覚ありなら条件がそろわないとほぼ 0."""
         aff = st["params"].get("affection", 40)
         f = 1 - 0.6 * max(0.0, min(1.0, (aff - 40) / 45.0))
         if self.aware(char, st):
-            f *= (0.03, 0.1, 0.3, 0.6)[self._neglect(char, st, now)]
+            f *= (0.03, 0.1, 0.3, 0.6, 0.75)[self._neglect(char, st, now)]
         elif self.crush(char, st):              # 片思い寄り: 浮気ではないが, ほかに気持ちが向きにくい
             f *= 0.5
         caution = float(self.app.traits(char).get("caution", 0))

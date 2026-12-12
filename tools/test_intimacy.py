@@ -94,7 +94,8 @@ def main():
         for k in ("eager", "shy", "reluctant", "invited", "refuse", "angry"):
             assert k in keys.line_keys(A["intim_invite"]["reactions"]), k
         aps = [a for a in app.approaches if a.get("intim")]
-        assert {a["id"] for a in aps} == {"intim_ask", "intim_beg", "intim_hint", "intim_hint_night", "intim_msg", "intim_tease_her"}
+        assert {a["id"] for a in aps} == {"intim_ask", "intim_beg", "intim_hint", "intim_hint_night", "intim_msg", "intim_tease_her",
+                                         "intim_morning_glow", "intim_morning_quiet", "intim_morning_awkward", "intim_heard"}     # 段 4: 翌朝・噂
         assert all(a.get("generate") is False for a in aps if not a.get("apart"))
         ak = keys.all_keys(app.actions, [], app.approaches)
         for k in ("intim_invite.eager", "intim_press.no", "ap.intim_ask.call", "intim.after_glow", "intim.declined_final"):

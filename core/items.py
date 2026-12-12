@@ -56,6 +56,24 @@ _C = [
     ("cake", "ケーキ", "🍰", "sweets", 1200, ["cafe", "station", "shopping_street", "convenience"], ["sweets"], True),
     ("cold_medicine", "風邪薬", "💊", "medicine", 1200, ["drugstore", "convenience"], ["practical"], False),
     ("condom", "避妊具", "📦", "condom", 1200, ["drugstore", "convenience"], ["practical"], False),     # NSFW モードのときだけ (ADULT. A90)
+    # 大人の道具 (NSFW モードのときだけ. ADULT. A90 段 4. 場面の行為の items で使う. ローション・浣腸は使うと減る. ほかは減らない)
+    ("lotion", "ローション", "🧴", "adult", 1300, ["drugstore", "adult_shop"], [], False),
+    ("enema", "浣腸", "💉", "adult", 700, ["drugstore", "adult_shop"], [], False),
+    ("blindfold", "目隠し", "🕶", "adult", 1200, ["adult_shop"], [], False),
+    ("rotor", "ローター", "🔘", "adult", 2500, ["adult_shop"], [], False),
+    ("denma", "電マ", "🎤", "adult", 5500, ["adult_shop"], [], False),
+    ("vibe", "バイブ", "🍆", "adult", 4500, ["adult_shop"], [], False),
+    ("caps", "吸いつくキャップ", "⭕", "adult", 2200, ["adult_shop"], [], False),
+    ("anal_toy", "後ろ用のおもちゃ", "🔩", "adult", 3000, ["adult_shop"], [], False),
+    ("onahole", "オナホール", "🥚", "adult", 2000, ["adult_shop"], [], False),
+    ("strapon", "ペニバン", "🔗", "adult", 6500, ["adult_shop"], [], False),
+    ("rope", "縄", "🪢", "adult", 2500, ["adult_shop"], [], False),
+    ("cuffs", "手錠", "⛓", "adult", 2000, ["adult_shop"], [], False),
+    ("gag", "口枷", "🔴", "adult", 2800, ["adult_shop"], [], False),
+    ("whip", "鞭", "🪶", "adult", 3500, ["adult_shop"], [], False),
+    ("candle", "低温ろうそく", "🕯", "adult", 1500, ["adult_shop"], [], False),
+    ("nose_hook", "鼻フック", "🪝", "adult", 1500, ["adult_shop"], [], False),
+    ("bougie", "尿道ブジー", "🥢", "adult", 4500, ["adult_shop"], [], False),
     ("sports_drink", "スポーツドリンク", "🥤", "meal", 160, ["convenience", "drugstore", "supermarket", "station"], ["food"], False),
     ("jelly_drink", "ゼリー飲料", "🧃", "meal", 200, ["convenience", "drugstore", "supermarket"], ["food"], False),
     ("okayu", "レトルトのおかゆ", "🍚", "meal", 260, ["convenience", "drugstore", "supermarket"], ["food"], False),
@@ -111,8 +129,10 @@ NUT = {i: (n, s) for i, (n, _c, s) in FOODS.items()}
 # 以前の食材 (栄養の 3 つにまとめた品. S71 で品ごとに分けた) → 配り直す先 (回数を順に配る. 先頭が買うものリスト・常備の代わり)
 OLD_FOODS = {"veggies": ("cabbage", "onion", "carrot", "negi", "potato"), "meat_fish": ("pork", "chicken", "salmon"),
              "eggs_tofu": ("eggs", "tofu")}
-ADULT = {"condom"}                                   # NSFW モード (A90) がオンのときだけ, 一覧・店・買うものリストに出す
-SERVINGS = {"incense": 10, "aroma_oil": 6, "condom": 12,     # 1 つ買うと何回分か (お香・アロマ. S61. 避妊具は 1 箱 12 回分)
+ADULT = {"condom", "lotion", "enema", "blindfold", "rotor", "denma", "vibe", "caps", "anal_toy", "onahole", "strapon", "rope",
+         "cuffs", "gag", "whip", "candle", "nose_hook", "bougie"}     # NSFW モード (A90) がオンのときだけ, 一覧・店・買うものリストに出す
+USED_UP = {"condom", "lotion", "enema"}               # 大人の品のうち, 使うと減るもの (ほかの道具は何度でも使える)
+SERVINGS = {"incense": 10, "aroma_oil": 6, "condom": 12, "lotion": 8, "enema": 2,     # 1 つ買うと何回分か (お香・アロマ. S61. 避妊具は 1 箱 12 回分)
             "detergent": 60, "tea_leaves": 30, "coffee_beans": 20, "cold_medicine": 4, "cookies": 3}   # 12/04: 1 回で丸ごと使っていた品
 UNIT_V = 1                                           # 回分にした版 (ps["unit_v"]. 前のセーブの数は「つ」なので回分に読み替える)
 UNIT_OLD = ("detergent", "tea_leaves", "coffee_beans", "cold_medicine", "cookies")   # unit_v 1 で回分にした品

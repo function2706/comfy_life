@@ -35,7 +35,7 @@ import math
 import os
 import random
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from . import store
 from .wardrobe import bold_need
@@ -251,15 +251,32 @@ class Intimacy:
         out = {}
         for k in sorted(self.tag_defs()):
             d = self.tag_defs()[k]
+            r = self._rng(char, "intimtag:" + k) if d.get("late") else rng     # 段 4 で足したタグ (late): タグごとの乱数で引く.
+            #   前からのタグと同じ 1 本の並びで引くと, いまの人の好き / NG (知ったものも) が入れ替わってしまう
             ng = _clip(float(d.get("ng", 0.3)) * math.exp(-kink) + float(self.P("trait_ng_m", 0.012)) * m
                        - float(self.P("trait_ng_play", 0.06)) * play, 0.01, 0.97)
             like = _clip(float(d.get("like", 0.15)) * math.exp(kink) - float(self.P("trait_like_m", 0.006)) * m
                          + float(self.P("trait_like_play", 0.05)) * play + float(d.get("carer", 0)) * (carer - 0.3), 0.0, 1.0 - ng)
-            u = rng.random()
+            u = r.random()
             out[k] = "ng" if u < ng else "like" if u < ng + like else "none"
         for k, x in ((char.get("intim") or {}).get("tags") or {}).items():
             if k in out and x in ("like", "ng", "none"):
                 out[k] = x
+        return out
+
+    def toys(self, char):
+        """その人が自分で持っている道具 (段 4. 毎回同じ. 個人のくじが主で, 開放度と欲求で少し). 見えるのは本人が場面で出したときだけ
+        (intimscene: 相手の家か, 同居していて家にいるときに使う). キャラの定義の intim.toys (id の一覧) があればそちらを使う."""
+        own = (char.get("intim") or {}).get("toys")
+        if isinstance(own, list):
+            return [x for x in own if isinstance(x, str)]
+        rng = self._rng(char, "intimtoys")
+        v = self.vals(char)
+        lean = (v["open"] - 4.6) / 3.0 + (v["libido"] - 50) / 60.0
+        out = []
+        for k, base in sorted(((self.P("own_toys", {}) or {}).items())):
+            if rng.random() < _clip(float(base) * math.exp(0.6 * lean), 0.0, 0.9):
+                out.append(k)
         return out
 
     def zones(self, char):
@@ -368,11 +385,12 @@ class Intimacy:
         cid = char["id"]
         if not self.shown(char):
             return "いまはできません"
-        if app.bonds.mode(cid, now) not in HOME_MODES or not app.bonds.alone_with(cid, now):
-            return "どちらかの家で、二人きりのときだけです"
+        hotel = self.at_hotel(cid, now)
+        if (app.bonds.mode(cid, now) not in HOME_MODES and not hotel) or not app.bonds.alone_with(cid, now):
+            return "どちらかの家か、ホテルの部屋で、二人きりのときだけです"
         if ctx is None:
             ctx = app.context(char, st, datetime.fromtimestamp(now))
-        if ctx.get("outing") or ctx.get("asleep") or ctx.get("away"):
+        if (ctx.get("outing") and not hotel) or ctx.get("asleep") or ctx.get("away"):
             return "いまはできません"
         if float(st["params"].get("health", 100)) < 50:
             return "具合が悪そうです"
@@ -388,17 +406,73 @@ class Intimacy:
         cid = char["id"]
         if not self.shown(char):
             return "いまはできません"
-        if app.bonds.mode(cid, now) not in HOME_MODES or not app.bonds.alone_with(cid, now):
-            return "どちらかの家で、二人きりのときだけです"
+        hotel = self.at_hotel(cid, now)
+        if (app.bonds.mode(cid, now) not in HOME_MODES and not hotel) or not app.bonds.alone_with(cid, now):
+            return "どちらかの家か、ホテルの部屋で、二人きりのときだけです"
         if ctx is None:
             ctx = app.context(char, st, datetime.fromtimestamp(now))
-        if ctx.get("outing") or ctx.get("asleep") or ctx.get("away"):
+        if (ctx.get("outing") and not hotel) or ctx.get("asleep") or ctx.get("away"):
             return "いまはできません"
         if float(st["params"].get("health", 100)) < 50:
             return "具合が悪そうです"
         if (st.get("intim") or {}).get("cur") or app.intimscene.active():
             return "いま一緒に過ごしているところです"
         return None
+
+    # ------------------------------------------------------------------ 段 4: ホテル
+    def at_hotel(self, cid, now=None):
+        """いま二人でホテルの部屋にいるか (外で会っていて, お出かけの行き先がホテルで, 着いていて, まだ出ていない)."""
+        app = self.app
+        now = now or time.time()
+        w = app.bonds.with_rec()
+        if not self.on() or not w or w.get("cid") != cid or w.get("mode") != "meet" or cid not in app.chars:
+            return False
+        ov = app.state(cid).get("override") or {}
+        if ov.get("place") != "love_hotel" or not ov.get("outing") or ov.get("until", 0) <= now:
+            return False
+        if ov.get("arr", 0) > now or (ov.get("leave") and now >= ov["leave"]) or app.outing_moving(app.state(cid), now):
+            return False
+        return True
+
+    def hotel_night(self, cid, now=None):
+        """ホテルに泊まっている夜 (あなたが寝ても別れない. 相手もいつもの寝る時間には寝る)."""
+        now = now or time.time()
+        w = self.app.bonds.with_rec()
+        if not self.on() or not w or w.get("cid") != cid or w.get("mode") != "meet" or cid not in self.app.chars:
+            return False
+        ov = self.app.state(cid).get("override") or {}
+        return bool(ov.get("hotel_night")) and ov.get("place") == "love_hotel" and ov.get("until", 0) > now
+
+    def hotel_why(self, char, st, now, ctx=None):
+        """ホテルに誘えない理由 (誘えるなら None): 外で二人きりで会っていて, 起きていて, まだホテルにいない・向かっていない."""
+        app = self.app
+        cid = char["id"]
+        if not self.shown(char):
+            return "いまはできません"
+        w = app.bonds.with_rec()
+        if not w or w.get("cid") != cid or w.get("mode") != "meet" or not app.bonds.alone_with(cid, now):
+            return "外で二人で会っているときだけです"
+        ov = st.get("override") or {}
+        if ov.get("place") == "love_hotel" and ov.get("until", 0) > now:
+            return "もうホテルにいます"
+        if ctx is None:
+            ctx = app.context(char, st, datetime.fromtimestamp(now))
+        if ctx.get("asleep"):
+            return "いまはできません"
+        if float(st["params"].get("health", 100)) < 50:
+            return "具合が悪そうです"
+        if (st.get("intim") or {}).get("cur") or app.intimscene.active():
+            return "いま一緒に過ごしているところです"
+        return None
+
+    def hotel_until(self, kind, now):
+        """ホテルを出る時刻: 休憩は stay_h 時間, 泊まりは翌朝の checkout 時 (夜中の 0〜5 時に入ればその日の朝)."""
+        H = self.cfg().get("hotel") or {}
+        if kind != "night":
+            return now + float(H.get("rest_h", 3)) * 3600
+        dt = datetime.fromtimestamp(now)
+        day = dt.date() if dt.hour < 5 else dt.date() + timedelta(days=1)
+        return datetime(day.year, day.month, day.day).timestamp() + float(H.get("checkout_h", 10)) * 3600
 
     def tease_kinds(self):
         return {k["id"]: k for k in (self.cfg().get("tease") or {}).get("kinds") or []}
@@ -419,6 +493,8 @@ class Intimacy:
             return False
         if k == "invite":
             return self.offer_why(char, st, now, ctx) is None
+        if k == "hotel":                      # ホテルに誘う (段 4): 外で二人で会っているとき
+            return self.hotel_why(char, st, now, ctx) is None
         if k == "press":
             return self.press_open(char, st, now)
         if k == "tease":
@@ -465,6 +541,11 @@ class Intimacy:
         sc += add("時間帯", S.get("night", 6) if ph in ("night", "midnight") else S.get("daytime", -6) if ph in ("morning", "noon") else 0)
         if ctx.get("staying") or (st.get("stay") or {}).get("on"):
             sc += add("泊まり", S.get("staying", 8))
+        if self.at_hotel(char["id"], now):          # ホテルの部屋 (段 4): ここまで来た
+            sc += add("ホテル", S.get("hotel", 10))
+        E = self.anniv_e(st, now)
+        if E and ph in ("evening", "night", "midnight"):     # 誕生日・記念日の夜 (段 4): その日をどれだけ気にしているか
+            sc += add("記念日の夜", S.get("anniv", 8) * E)
         fussy = self._fussy(char)
         if p.get("hygiene", 80) < S.get("dirty_from", 40):
             sc -= add("相手の汚れ", S.get("dirty_k", 10) * fussy)
@@ -475,6 +556,7 @@ class Intimacy:
             sc -= add("付き合う前", (1 - v["casual"]) * S.get("casual", 40))
         sc -= add("迫って断られた", S.get("pushed", 25) * len(self._recent(r.get("pushed"), now, self.c("push_no", "pushed_days", 90))))
         sc -= add("渋々受けた", S.get("gave_in", 6) * len(self._recent(r.get("gave_in"), now, self.c("push_no", "gave_in_days", 30))))
+        sc -= add("迫ったと聞いた", float((self.cfg().get("rumor") or {}).get("score", 12)) * self.heard(st, now))     # 段 4: 人づての噂
         sc += add("場面の足し引き", extra)
         info = {"ng": [], "like": [], "fit": None, "play": False, "hard": None}
         if req:                                       # 段 3: 好みの役 (比べるだけ) と倒錯のタグ
@@ -494,10 +576,19 @@ class Intimacy:
         if rng.random() < S.get("not_now", 0.04) * (nb if bold is None else 1.0):      # 仲が深くても, 今日はそういう気分じゃないこともある
             sc = min(sc, need - 13)
             not_now = True
-        neg = {"恥じらい", "さっき断った回数", "終えたばかり", "疲れ", "眠気", "相手の汚れ", "あなたの汚れ", "付き合う前", "迫って断られた", "渋々受けた"}
+        neg = {"恥じらい", "さっき断った回数", "終えたばかり", "疲れ", "眠気", "相手の汚れ", "あなたの汚れ", "付き合う前", "迫って断られた", "渋々受けた",
+               "迫ったと聞いた"}
         return dict(info, score=sc, need=need, level=lvl, wall=lvl < (mb if bold is None else float(bold)), refused=refused,
                     wall_at=mb if bold is None else float(bold), not_now=not_now,
                     terms=[(k, -x if k in neg else x) for k, x in terms if x])
+
+    @staticmethod
+    def anniv_e(st, now):
+        """今日が相手の誕生日・記念日なら, その日を気にしている度合い (core/anniv.py の celeb の E. 0〜1). 違えば 0."""
+        cel = st.get("celeb") or {}
+        if cel.get("date") != datetime.fromtimestamp(now).date().isoformat():
+            return 0.0
+        return _clip(float(cel.get("E", 0) or 0))
 
     def _fussy(self, char):
         from . import clean as clean_mod
@@ -538,6 +629,16 @@ class Intimacy:
         """反応を選ぶ前: 出せるかを確かめ, 反応の条件 intim_feel / intim_press を入れる."""
         k = a.get("intim")
         self._last = None
+        self._hotel_ov = dict(st["override"]) if k in ("invite", "press") and self.at_hotel(char["id"], now) else None
+        #   ホテルの部屋で誘った: このあと行動の一時シーン (寝室) に置き換わるので, ホテルの一時シーンを控えて場面の始まりで戻す
+        if k == "hotel":                              # ホテルに誘う (段 4): 受けるかは誘いと同じ判定 (場所の足しはホテルに着いてから)
+            why = self.hotel_why(char, st, now, ctx)
+            if why:
+                raise ValueError(why)
+            s = self.feel(char, st, ctx, now)
+            ctx["intim_feel"] = s["feel"]
+            self._last = dict(s, by="you", hotel=True)
+            return
         if k == "invite":
             why = self.offer_why(char, st, now, ctx)
             if why:
@@ -587,7 +688,18 @@ class Intimacy:
         last, self._last = getattr(self, "_last", None) or {}, None
         k = a.get("intim")
         rr = self.rec(char, st)
+        hov, self._hotel_ov = getattr(self, "_hotel_ov", None), None
+        if hov and not r.get("override"):             # ホテルの部屋で受けた: 行動の一時シーンを, ホテルの一時シーンに戻す
+            st["override"] = hov
         if k == "talk":
+            return None
+        if k == "hotel":                              # ホテルに誘った: 受けたら一緒に向かう (行き先の一時シーンは engine). 断られたら
+            if r.get("override"):                     # 誘いの断りと同じく記録だけ (feel が asks に残す. 外では迫る窓は開かない)
+                self.app.trace.add("intim", "ホテルへの誘いを断られた", char["id"], now, feel=last.get("feel"),
+                                   score=round(last.get("score", 0), 1), need=last.get("need"))
+                return None
+            ov = st.get("override") or {}           # 居る長さ (休憩 / 翌朝まで) は engine.act が一時シーンを作るときに決めてある
+            self.app.trace.add("intim", "ホテルへ", char["id"], now, kind=a.get("hotel"), feel=last.get("feel"), until=ov.get("until"))
             return None
         if k in ("invite", "tease"):
             if r.get("override"):
@@ -756,10 +868,23 @@ class Intimacy:
         app.life.save_player()
         if feel == "reluctant" and not gave:           # 渋々続けた: あとに響く (言わない不満)
             app.regard.sign(char, st, "intim_cut", t, k=0.5)
+        self._mark_morning(char, st, t, "awkward" if stop else "quiet" if (gave or feel == "reluctant") else "glow")
         app.trace.add("intim", "過ごし終えた", char["id"], t, feel=feel, climax=climax, stop=stop, gave=gave,
                       key=key, fam=round(r["fam"], 2), want=round(r["want"], 1), scene=scene)
         self._after_key = key
         return self.line(char, key)
+
+    def _mark_morning(self, char, st, t, kind):
+        """夜に過ごして, そのまま一緒に朝を迎える (泊まり・ホテルの泊まり・同居): 翌朝の様子 (働きかけ intim_morning_*) の元.
+        値は場面の終わりで動いているので, 翌朝は様子とひと言だけ (段 4)."""
+        cid = char["id"]
+        h = datetime.fromtimestamp(t).hour
+        if not (h >= 20 or h < 5):
+            return
+        app = self.app
+        if not (app.stay.staying(cid) or self.hotel_night(cid, t) or app.bonds.mode(cid, t) == "home"):
+            return
+        self.rec(char, st)["morning"] = {"t": t, "kind": kind}
 
     def cut(self, char, st, now, said=True, cur=None):
         """あなたが途中でやめた (「切り上げる」. ほかのことで場面が終わったときも). 動くのは相手の値だけ. 相手のひと言を返す.
@@ -863,7 +988,41 @@ class Intimacy:
         elif mode == "home" and rng.random() < min(0.9, N.get("leave", 0.35) * s):
             notes.append(NOTE["leave_home"])
         app.trace.add("intim", "迫って折れなかった", cid, now, sev=round(s, 2), notes=len(notes), pushed=len(r["pushed"]))
+        self.spread(char, st, s, now, rng)
         return "\n".join(n.replace("{name}", char.get("name", "")) for n in notes) or None
+
+    def spread(self, char, st, sev, now, rng=random):
+        """迫った噂 (段 4): 相手が, 知っている人 (登録しているキャラ) に話すことがある. 話すかは仲のよさ・人付き合い (approach)・
+        重さで, 確率. 聞いた人は, あなたへの見立て・信頼・好意が下がり, あなたの誘いを受けにくく・誘わなくなる (90 日).
+        聞く人は NSFW の対象の人だけ (20 歳以上). あなたに見えるのは, 聞いた人がそのことに触れたときだけ (働きかけ intim_heard)."""
+        app = self.app
+        cid = char["id"]
+        H = self.cfg().get("rumor") or {}
+        talk = max(0.3, float(app.traits(char).get("approach", 1) or 1))
+        told = []
+        for b, rel in sorted((app.relations.get(cid) or {}).items()):
+            ob = app.chars.get(b)
+            if b == cid or not ob or not rel.get("knows") or not self.shown(ob):
+                continue
+            p = float(H.get("base", 0.3)) * max(0.0, float(rel.get("affinity", 50))) / 100.0 * talk * min(2.0, sev / 1.5)
+            if rng.random() >= min(0.8, p):
+                continue
+            sb = app.state(b)
+            rb = self.rec(ob, sb)
+            rb["heard"] = self._recent(rb.get("heard"), now, H.get("days", 90)) + [{"t": now, "from": cid}]
+            k = min(2.0, sev / 1.5)
+            app.apply_effects(sb, app.trait_effects(ob, {"trust": H.get("trust", -3) * k, "affection": H.get("affection", -2) * k}), now)
+            app.regard.sign(ob, sb, "intim_heard", now, k=k)
+            app.save_state(b)
+            told.append(b)
+        if told:
+            app.trace.add("intim", "迫った噂が伝わった", cid, now, to=told, sev=round(sev, 2))
+        return told
+
+    def heard(self, st, now):
+        """人づてに, あなたが迫ったと聞いた回数 (直近 rumor.days 日. 2 まで)."""
+        r = st.get("intim") or {}
+        return min(2, len(self._recent(r.get("heard"), now, (self.cfg().get("rumor") or {}).get("days", 90))))
 
     def shut_until(self, st, now):
         u = (st.get("intim") or {}).get("shut_until", 0)
@@ -881,6 +1040,16 @@ class Intimacy:
                 and (self.app.love.lover(char["id"]) or self.vals(char)["casual"] > 0.5)
         if k == "beg":
             return False                     # 相手が頼み込むのは, 断られた直後だけ (you_declined が force で出す)
+        if k == "heard":                     # 迫った噂を聞いた (段 4): 聞いたあと, 一緒にいるときに一度だけ触れる
+            last = max([x["t"] for x in self._recent(r.get("heard"), now, (self.cfg().get("rumor") or {}).get("days", 90))] or [0])
+            return bool(last) and (st.get("ap_last") or {}).get(a["id"], 0) < last and not ctx.get("apart") and not ctx.get("asleep")
+        if str(k).startswith("morning_"):    # 翌朝の様子 (段 4): その夜のあと, まだ出ていなくて, 朝に一緒にいて起きているとき
+            m = r.get("morning") or {}
+            if not m or now - m["t"] > 16 * 3600:
+                r.pop("morning", None)
+                return False
+            return k == "morning_" + m.get("kind", "") and (st.get("ap_last") or {}).get(a["id"], 0) < m["t"] \
+                and not ctx.get("apart") and not ctx.get("asleep") and datetime.fromtimestamp(now).hour >= 5
         if k == "tease_her":                 # 相手からのちょっかい (段 2): 映画・料理の最中でも出る
             return not self.tease_why(char, st, now, ctx) and self.ask_w(char, st, ctx, now) > 0
         if self.offer_why(char, st, now, ctx):
@@ -905,12 +1074,17 @@ class Intimacy:
             pass
         ph = ctx.get("phase", "")
         w *= K.get("night", 1.6) if ph in ("night", "midnight") else K.get("evening", 1.0) if ph == "evening" else K.get("day", 0.4)
-        if ctx.get("staying"):
+        if ctx.get("staying") or self.hotel_night(char["id"], now):
             w *= K.get("staying", 1.3)
+        if self.at_hotel(char["id"], now):
+            w *= K.get("hotel", 2.0)
+        if ph in ("evening", "night", "midnight"):
+            w *= 1 + K.get("anniv", 0.6) * self.anniv_e(st, now)
         if not self.app.love.lover(char["id"]):
             w *= v["casual"]
         if self._recent(r.get("pushed"), now, self.c("push_no", "pushed_days", 90)):
             w *= K.get("pushed", 0.1)
+        w *= float((self.cfg().get("rumor") or {}).get("ask", 0.3)) ** self.heard(st, now)     # 段 4: 迫ったと人づてに聞いた
         w *= self.c("declined", "you_no_k", 0.7) ** len(self._recent(r.get("you_no"), now, self.c("declined", "you_no_days", 14)))
         if now < r.get("ref_until", 0):
             w *= v["refract"]
@@ -1045,6 +1219,12 @@ class Intimacy:
                 changed = True
             if st.pop("intim_dress", None):
                 changed = True
+            ov = st.get("override") or {}
+            if ov.get("place") == "love_hotel" and ov.get("until", 0) > now:
+                ov["until"] = now                     # ホテル (段 4) にいた / 向かっていた: 出る (一緒の外出はいつもの別れ方で終わる)
+                ov.pop("hotel_night", None)
+                changed = True
+            r.pop("morning", None)                    # 翌朝の様子 (段 4) も出さない
             if changed:
                 app.save_state(cid)
 

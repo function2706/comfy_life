@@ -616,6 +616,146 @@
   "neg": ""
  },
  {
+  "id": "intim.act.blindfold",
+  "label": "大人の場面: 目隠しをする",
+  "where": "大人の場面（NSFW モード）の行為",
+  "pos": "blindfold, lying on bed, blush, parted lips, nervous",
+  "neg": ""
+ },
+ {
+  "id": "intim.act.rotor",
+  "label": "大人の場面: ローターを当てる",
+  "where": "大人の場面（NSFW モード）の行為",
+  "pos": "vibrator, egg vibrator, vibrator on crotch, panties, spread legs, blush, trembling",
+  "neg": ""
+ },
+ {
+  "id": "intim.act.denma",
+  "label": "大人の場面: 電マを当てる",
+  "where": "大人の場面（NSFW モード）の行為",
+  "pos": "hitachi magic wand, vibrator on crotch, panties, spread legs, trembling, heavy breathing",
+  "neg": ""
+ },
+ {
+  "id": "intim.act.vibe",
+  "label": "大人の場面: バイブを入れる",
+  "where": "大人の場面（NSFW モード）の行為",
+  "pos": "dildo, vibrator in pussy, pussy, spread legs, lying on back, blush, trembling",
+  "neg": ""
+ },
+ {
+  "id": "intim.act.caps",
+  "label": "大人の場面: キャップを付ける",
+  "where": "大人の場面（NSFW モード）の行為",
+  "pos": "nipple suckers, nipples, breasts, blush, biting lip",
+  "neg": ""
+ },
+ {
+  "id": "intim.act.anal_toy",
+  "label": "大人の場面: 後ろにおもちゃを入れる",
+  "where": "大人の場面（NSFW モード）の行為",
+  "pos": "anal beads, butt plug, anus, ass, all fours, from behind, looking back, blush",
+  "neg": ""
+ },
+ {
+  "id": "intim.act.double",
+  "label": "大人の場面: おもちゃと二本同時に入れる",
+  "where": "大人の場面（NSFW モード）の行為",
+  "pos": "sex, vaginal, butt plug, double penetration, pussy, spread legs, pov, blush, tears",
+  "neg": ""
+ },
+ {
+  "id": "intim.act.onahole",
+  "label": "大人の場面: おもちゃでしてもらう",
+  "where": "大人の場面（NSFW モード）の行為",
+  "pos": "onahole, holding sex toy, handjob, looking at viewer, smile, blush",
+  "neg": ""
+ },
+ {
+  "id": "intim.act.strapon",
+  "label": "大人の場面: ペニバンで責めてもらう",
+  "where": "大人の場面（NSFW モード）の行為",
+  "pos": "strap-on, wearing strap-on, pov, from below, smug, looking down at viewer",
+  "neg": ""
+ },
+ {
+  "id": "intim.act.rope",
+  "label": "大人の場面: 縄で縛る",
+  "where": "大人の場面（NSFW モード）の行為",
+  "pos": "shibari, rope, bound, tied up, bdsm, breasts, blush, kneeling",
+  "neg": ""
+ },
+ {
+  "id": "intim.act.cuffs",
+  "label": "大人の場面: 手錠をかける",
+  "where": "大人の場面（NSFW モード）の行為",
+  "pos": "handcuffs, cuffed, arms up, lying on back, blush, nervous",
+  "neg": ""
+ },
+ {
+  "id": "intim.act.gag",
+  "label": "大人の場面: 口枷をする",
+  "where": "大人の場面（NSFW モード）の行為",
+  "pos": "ball gag, gagged, drooling, blush, teary eyes",
+  "neg": ""
+ },
+ {
+  "id": "intim.act.whip",
+  "label": "大人の場面: 鞭で打つ",
+  "where": "大人の場面（NSFW モード）の行為",
+  "pos": "whip marks, riding crop, back, all fours, looking back, tears, blush",
+  "neg": ""
+ },
+ {
+  "id": "intim.act.candle",
+  "label": "大人の場面: ろうを垂らす",
+  "where": "大人の場面（NSFW モード）の行為",
+  "pos": "candle wax, wax play, lying on back, breasts, flinching, blush",
+  "neg": ""
+ },
+ {
+  "id": "intim.act.enema",
+  "label": "大人の場面: 浣腸をする",
+  "where": "大人の場面（NSFW モード）の行為",
+  "pos": "enema, bathroom, tiles, ass, bent over, blush, embarrassed",
+  "neg": ""
+ },
+ {
+  "id": "intim.act.nose_hook",
+  "label": "大人の場面: 鼻フックを付ける",
+  "where": "大人の場面（NSFW モード）の行為",
+  "pos": "nose hook, kneeling, looking up, blush, tears, embarrassed",
+  "neg": ""
+ },
+ {
+  "id": "intim.act.urethra_finger",
+  "label": "大人の場面: 尿道を指でいじる",
+  "where": "大人の場面（NSFW モード）の行為",
+  "pos": "fingering, pussy, spread legs, close-up, lube, blush, trembling",
+  "neg": ""
+ },
+ {
+  "id": "intim.act.bougie",
+  "label": "大人の場面: 尿道ブジーを入れる",
+  "where": "大人の場面（NSFW モード）の行為",
+  "pos": "urethral insertion, sounding, pussy, spread legs, close-up, lube, trembling, tears",
+  "neg": ""
+ },
+ {
+  "id": "intim.act.cosplay",
+  "label": "大人の場面: 衣装を着てもらう",
+  "where": "大人の場面（NSFW モード）の行為",
+  "pos": "cosplay, looking at viewer, posing, blush, embarrassed smile",
+  "neg": ""
+ },
+ {
+  "id": "intim.posture.window",
+  "label": "大人の場面の体勢: 窓際で",
+  "where": "大人の場面（NSFW モード）の体勢",
+  "pos": "against window, window, curtains, night, city lights, standing, from behind",
+  "neg": ""
+ },
+ {
   "id": "intim.posture.sit",
   "label": "大人の場面の体勢: 並んで座って",
   "where": "大人の場面（NSFW モード）の体勢",

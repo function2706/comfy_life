@@ -198,7 +198,8 @@ class Parting:
         その 30 分のうちに言い出す. 言い出したら記録を返す."""
         app = self.app
         cid = char["id"]
-        if app.bonds.mode(cid) not in ("meet", "visit", "guest") or app.bonds.stage(cid) == "live" or app.stay.staying(cid):
+        if app.bonds.mode(cid) not in ("meet", "visit", "guest") or app.bonds.stage(cid) == "live" or app.stay.staying(cid) \
+                or app.intimacy.hotel_night(cid):        # ホテルに泊まっている夜 (NSFW 段 4) も, 泊まりと同じく切り上げない
             return None
         since = self.since(cid, st)
         if not since:

@@ -544,5 +544,37 @@
   "accept": {"label": "返信する", "text": "📱『……うん。言ってみてよかった』", "effects": {"loneliness": -8, "mood": 3}},
   "later": {"label": "あとで返すと送る", "text": "📱『……はい』", "effects": {}},
   "ignore": {"effects": {"mood": -3, "loneliness": 4}, "text": "（返事がないまま、{name}のメッセージは流れていった）"}
+ },
+ {
+  "id": "intim_morning_glow", "intim": "morning_glow", "label": "朝、目が合った", "icon": "🌅", "generate": false,
+  "when": "asleep=false, away=false, phase=dawn|morning", "weight": 8, "cooldown_h": 12,
+  "text": "（目を覚ますと、{name}がこちらを見ていた）……おはようございます。……なんだか、照れますね。", "pos": "", "neg": "",
+  "accept": {"label": "おはようと返す", "text": "……ふふ。おはようございます。", "effects": {}},
+  "later": {"label": "そのまま起きる", "text": "……もう起きちゃうんですか。", "effects": {}},
+  "ignore": {"effects": {}, "text": "（{name}は、少しだけ名残惜しそうに体を起こした）"}
+ },
+ {
+  "id": "intim_morning_quiet", "intim": "morning_quiet", "label": "朝、少しよそよそしい", "icon": "🌅", "generate": false,
+  "when": "asleep=false, away=false, phase=dawn|morning", "weight": 8, "cooldown_h": 12,
+  "text": "（{name}は先に起きていて、目が合うと、少しだけ視線をそらした）……おはようございます。", "pos": "", "neg": "",
+  "accept": {"label": "声をかける", "text": "……はい。大丈夫です。", "effects": {}},
+  "later": {"label": "そっとしておく", "text": "……。", "effects": {}},
+  "ignore": {"effects": {}, "text": "（{name}は、黙って身支度を続けた）"}
+ },
+ {
+  "id": "intim_morning_awkward", "intim": "morning_awkward", "label": "朝、気まずそうにしている", "icon": "🌅", "generate": false,
+  "when": "asleep=false, away=false, phase=dawn|morning", "weight": 8, "cooldown_h": 12,
+  "text": "（{name}は先に起きて、もう着替えていた）……あ、おはようございます。昨日は、その……。", "pos": "", "neg": "",
+  "accept": {"label": "気にしないでと言う", "text": "……ありがとうございます。", "effects": {}},
+  "later": {"label": "黙っている", "text": "……。", "effects": {}},
+  "ignore": {"effects": {}, "text": "（{name}は、何か言いかけて、やめた）"}
+ },
+ {
+  "id": "intim_heard", "intim": "heard", "label": "人づてに聞いたことに触れてきた", "icon": "🗯", "generate": false,
+  "when": "asleep=false, away=false", "weight": 4, "cooldown_h": 24,
+  "text": "……あの、ちょっと聞いたんですけど。断られたのに、無理に迫ったって。……本当ですか？", "pos": "", "neg": "",
+  "accept": {"label": "話を聞く", "text": "……そうですか。……そういうのは、よくないと思います。", "effects": {}},
+  "later": {"label": "話をそらす", "text": "……。……まあ、いいですけど。", "effects": {}},
+  "ignore": {"effects": {}, "text": "（{name}は、それ以上は何も言わなかった）"}
  }
 ]

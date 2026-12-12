@@ -30,6 +30,7 @@ _CROWD = {
     "meal": {"dawn": 0.05, "morning": 0.4, "noon": 1.5, "evening": 1.3, "night": 0.7, "midnight": 0.1},
     "clinic": {"dawn": 0.0, "morning": 1.0, "noon": 0.6, "evening": 0.8, "night": 0.0, "midnight": 0.0},
     "jansou": {"dawn": 0.0, "morning": 0.1, "noon": 0.5, "evening": 1.0, "night": 1.2, "midnight": 0.4},
+    "hotel": {"dawn": 0.1, "morning": 0.1, "noon": 0.3, "evening": 0.6, "night": 1.0, "midnight": 0.6},
 }
 
 
@@ -77,7 +78,12 @@ PLACES = {
     "driving_school": _p("自動車教習所", "🚗", "learn", False, "office", ["learn"]),
     "office": _p("職場", "💼", "work", False, "office", ["work"]),
     "jansou": _p("雀荘", "🀄", "fun", False, "jansou", ["see"]),
+    # 大人の場所 (NSFW モードのときだけ. A90 段 4. ADULT_PLACES): 一人の外出・相手の予定・誘い・約束の候補 (OUT_PLACES) には入れない
+    "adult_shop": _p("大人の店", "🔞", "shop", False, "shop", ["shop"]),
+    "love_hotel": _p("ラブホテル", "🏩", "fun", False, "hotel", ["rest"]),
 }
+ADULT_PLACES = ("adult_shop", "love_hotel")
+SOLO_ADULT = ("adult_shop",)        # 一人で行ける大人の場所 (ホテルは二人で: core/intimacy.py の hotel)
 # 卓のある店 (S22 / A28): 店にある道具 (games.NEEDS のキー) と, 空いた席に座る常連の顔ぶれ (games の卓. core/table.py).
 # 常連は名前・強さ (0〜1)・打ち方の癖 (attack: 押す / 降りる, riichi: リーチの早さ) だけ. その卓のあいだだけの席で, セーブには残さない.
 # fee: 一人あたりの場代 (1 試合ごと. 東風戦 / 半荘). 相手キャラと打つ卓は点数をお金に換えない.
@@ -126,6 +132,7 @@ HOURS = {
     "car_dealer": {"open": "10:00", "close": "19:00", "closed_days": [2]},
     "driving_school": {"open": "09:00", "close": "20:00", "closed_days": [0]},
     "jansou": {"open": "11:00", "close": "24:00"},
+    "adult_shop": {"open": "10:00", "close": "24:00"},
 }
 DAY_JA = "月火水木金土日"
 
@@ -269,7 +276,7 @@ def apply(shops=None):
     HOURS.clear()
     HOURS.update(_BASE["hours"])
     _branch_tables()
-    OUT_PLACES[:] = [k for k, v in PLACES.items() if v["group"] != "work"]
+    OUT_PLACES[:] = [k for k, v in PLACES.items() if v["group"] != "work" and k not in ADULT_PLACES]
     NEAR_KINDS[:] = [k for k in PLACES if k not in BRANCHES and len(branches(k)) > 1]
     ROUTINE_OUT[:] = OUT_PLACES + [NEAR + k for k in NEAR_KINDS]
     for d in _EXPANDED:
@@ -452,7 +459,7 @@ def open_state(pid, dt):
 
 GROUP_LABEL = {"near": "近所", "shop": "お店", "eat": "食べに", "fun": "遊びに", "learn": "通う", "home": "家", "work": "仕事"}
 DO_LABEL = {"walk": "ぶらぶら歩く", "shop": "買い物", "tea": "お茶", "see": "見て回る", "visit": "訪ねる", "work": "仕事",
-            "eat": "食べる", "clinic": "診てもらう", "learn": "教習を受ける"}
+            "eat": "食べる", "clinic": "診てもらう", "learn": "教習を受ける", "rest": "休む"}
 HOME_ME = "home:me"
 # 一人の外出で選べる行き先 (職場は「仕事に行く」から). いまのワールドの店 (apply で, 同じ list のまま中身を入れ替える)
 OUT_PLACES = []
@@ -578,8 +585,15 @@ class Places:
                                       "crowd": {}, "does": ["visit"], "fee": 0, "owner": cid}
         return out
 
+    def adult_on(self):
+        I = getattr(self.app, "intimacy", None)
+        return bool(I and I.on())
+
     def table(self):
         t = dict(PLACES)
+        if not self.adult_on():              # 大人の場所: NSFW モードのときだけ表に出す (A90 段 4)
+            for k in ADULT_PLACES:
+                t.pop(k, None)
         t.update(self.homes())
         return t
 
@@ -595,7 +609,7 @@ class Places:
             return "途中の駅" if pid.count(",") >= 2 else "移動の途中"
         if is_near(pid):
             return near_label(pid)
-        p = self.get(pid)
+        p = self.get(pid) or PLACES.get(pid)          # 表から外した大人の場所 (モードを切った直後など) も名前は出す
         if not p and is_home(pid) and home_of(pid) in self.app.chars:      # 表に無い相手の家 (頼まれごとの約束など)
             return "%sの家" % self.app.chars[home_of(pid)].get("name", "")
         return p["label"] if p else pid
@@ -611,7 +625,7 @@ class Places:
 
     def out_choices(self):
         """一人の外出の行き先 (公共の行き先 + 訪ねられる相手の家)."""
-        return OUT_PLACES + [k for k in self.homes() if k != HOME_ME]
+        return OUT_PLACES + (list(SOLO_ADULT) if self.adult_on() else []) + [k for k in self.homes() if k != HOME_ME]
 
     def view(self, now=None):
         import time

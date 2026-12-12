@@ -51,9 +51,9 @@ RULES = dict({k: ("station", 0.08, 0.6) for k in NEAR_STATION},
              costume_shop=("station", 0.2, 0.9), kimono_shop=("station", 0.1, 0.6), sports_shop=("station", 1.5, 4.5),
              soba=("station", 0.02, 0.15), gyudon=("station", 0.05, 0.35), greengrocer=("shopping_street", 0.0, 0.2),
              butcher=("shopping_street", 0.0, 0.2), fishmonger=("shopping_street", 0.0, 0.25),
-             jansou=("station", 0.1, 0.8))
+             jansou=("station", 0.1, 0.8), adult_shop=("station", 0.2, 1.0), love_hotel=("station", 0.15, 0.9))
 # あとから足した種類 (町のくじと同じとき. 12/02): 位置はワールドと場所ごとの乱数で決める (ほかのくじの並びを動かさない)
-LATE_KINDS = ("soba", "gyudon", "greengrocer", "butcher", "fishmonger", "bakery", "jansou")
+LATE_KINDS = ("soba", "gyudon", "greengrocer", "butcher", "fishmonger", "bakery", "jansou", "adult_shop", "love_hotel")
 HOME_KM = (0.35, 1.15)     # あなたの家と駅の距離
 CHAR_NEAR, CHAR_FAR = (0.3, 2.5), (4.0, 20.0)
 CHAR_FAR_P = 0.2
