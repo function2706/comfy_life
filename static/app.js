@@ -126,6 +126,9 @@ function setInactive(on) {
   S.inactive = on;
   let box = document.getElementById('inactive-overlay');
   if (!on) { if (box) box.remove(); return; }
+  // 止まった画面は問い合わせをしないので, 鳴り終わり (もう一方の画面で出た・出なかった) を知れない. 着信音・知らせ直しはここで止める (12/12)
+  if (S.view) { S.view.ring = null; S.view.approaches = []; S.view.street_pending = null; }
+  drawRing(); stopRing(); stopBlink();
   if (box) return;
   document.querySelectorAll('dialog[open]').forEach((d) => d.close());
   box = h('div', { id: 'inactive-overlay', style: 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:16px' },
@@ -3931,7 +3934,7 @@ function callPending() {
 }
 // 返事をするまで, 2 分ごとに一度だけ音 (と振動) で知らせ直す
 setInterval(() => {
-  if (!S.view || S.ui.callRemind === false || !callPending()) return;
+  if (!S.view || S.inactive || S.ui.callRemind === false || !callPending()) return;
   if (Date.now() - NOTIFY.lastRemind < 120000) return;
   NOTIFY.lastRemind = Date.now();
   playSound('remind');
@@ -4097,6 +4100,8 @@ function renderAway() {
   box.replaceChildren(h('div', { class: 'away-card' },
     h('div', { class: 'away-ic' }, a[0]),
     h('div', { class: 'away-title' }, p.travel ? `${HOW_ICON[p.travel.how] || '🚶'} ${p.label}` : p.solo ? `${p.solo.icon} ${p.solo.label}` : a[1]),
+    // 通話中の欄: 家の画面 (一人でタブ) の欄はこの画面の下に隠れる. 仕事中・外出中に出た電話も, ここで返し方を選ぶ (12/12)
+    callBar(),
     // 離れる直前の, 相手との最後のやりとり (解散して家へ など): この画面が会話を覆うので, ここに出す
     p.last_words ? h('div', { class: 'away-words' }, h('div', { class: 'muted small' }, `${fmtTime(p.last_words.t)} ${p.last_words.name}と別れぎわ`),
       h('div', {}, p.last_words.text)) : '',
