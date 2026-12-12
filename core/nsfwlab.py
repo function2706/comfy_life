@@ -8,10 +8,11 @@
   場面そのもの・セリフ・絵・🧩 は本体と同じ道 (core/intimacy.py・core/intimscene.py) を通る. 確かめ用に別の道は作らない.
 - 確かめやすく: 「断らない」(既定オン. yes: 判定の断りを受けるに・場面の途中の合図と中に出すのを断るのを出さない) /
   「止める」(_Clock: ゲームの時計を止める). 移動は一瞬 (core/geo.py の INSTANT).
-- プロンプトの持ち帰り: ラボで直したプロンプト (🧩・設定のどこで直しても) は, 起動したときの欄 (lab_orig.json) との差分で拾う (fields).
-  「持ち帰る」で実際の data/ に lab_prompt_edits.json を置き, 本体が次に起動したときに 🧩 の保存と同じ道 (promptedit.save) で
-  取り込む (apply_pending. 手で取り込む操作は要らない). 写したあとで実際の側でも同じ欄が変わっていたら, 上書きせずに飛ばして知らせる.
-  取り込むのは既にある欄の pos / neg だけ (一覧に足した・消した項目は持ち帰らない).
+- プロンプトの持ち帰り (自動. 押す操作は無い. 12/12 ユーザー「ボタンは無くてもいい」): ラボで直したプロンプト (🧩・設定のどこで直しても) は,
+  最後に送ったときの欄 (lab_orig.json の fields. 最初は起動したとき) との差分で拾い (fields), 数秒おきに実際の data/ の
+  lab_prompt_edits.json へ足す (NsfwLab.sync. server.py の lab_sync). 本体は動いたまま同じ間隔でそれを見つけて, 🧩 の保存と同じ道
+  (promptedit.save) で取り込む (apply_pending. 起動し直さなくてよい. 止まっていれば次の起動で). 写したあとで実際の側でも同じ欄が
+  変わっていたら, 上書きせずに飛ばして記録に残す. 取り込むのは既にある欄の pos / neg だけ (一覧に足した・消した項目は持ち帰らない).
 """
 import json
 import os
@@ -32,6 +33,7 @@ _REAL_DT = datetime
 REC_KEYS = ("want", "arousal", "fam", "unmet")          # 直せる記録の値 (st["intim"])
 PARAM_KEYS = ("affection", "trust", "mood", "energy", "sleepiness", "hygiene", "stress", "health")
 STAGES = ("known", "contact", "visit", "live")
+SYNC_SEC = 3                                            # ラボ → 本体の持ち帰りを見る間隔 (秒. server.py の lab_sync)
 TRIALS = 300                                            # 受け方の見込み: 同じ状態で何度判定してみるか
 
 
@@ -88,13 +90,22 @@ def apply_pending(app):
     doc = store.load(path)
     if not doc:
         return None
+    try:                                        # 先に取り出す (ラボがこの間に書き足した分は, 次の回に新しいファイルで来る)
+        os.replace(path, path + ".take")
+    except OSError:
+        return None
+    path += ".take"
     ok, skipped = [], []
+    now = fields(app)
     for wid, items in (doc.get("worlds") or {}).items():
         for it in items or []:
             label = it.get("label") or it.get("ref", {}).get("t", "")
             if it.get("ref", {}).get("t") in ("phase", "tag", "act", "act_ov", "react") and wid != store.WORLD:
                 skipped.append("%s（ラボで使っていたワールドと違うため）" % label)
                 continue
+            cur = now.get(_key(it.get("ref") or {}))
+            if cur and cur["pos"].strip() == (it.get("pos") or "").strip() and (cur.get("neg") or "").strip() == (it.get("neg") or "").strip():
+                continue                                # もう同じ (同じ分を二度受け取った)
             try:
                 promptedit.save(app, None, [{"ref": it["ref"], "was": it["was"], "pos": it["pos"], "neg": it.get("neg") or ""}])
                 ok.append(label)
@@ -104,6 +115,8 @@ def apply_pending(app):
         os.remove(path)
     except OSError:
         pass
+    if not ok and not skipped:
+        return None
     res = {"ok": ok, "skipped": skipped}
     app.trace.add("lab", "ラボで直したプロンプトを取り込んだ", ok=len(ok), skipped=skipped)
     print("ラボで直したプロンプト: %d 件を取り込みました%s" % (len(ok), "（%d 件は飛ばしました）" % len(skipped) if skipped else ""))
@@ -172,7 +185,7 @@ class NsfwLab:
             store.save(path, {"world": store.WORLD, "t": self.started, "fields": fields(app)})
         self.orig = store.load(path)
         self.started = float(self.orig.get("t", self.started))
-        self.carried = set()                # この起動で持ち帰った欄
+        self.sent = []                      # この起動で本体へ送った欄のラベル (画面に出す)
         op = store.load(store.dpath(OPTS)) or {}
         self.yes = bool(op.get("yes", True))     # 断らない (既定はオン)
         self.clock = _Clock(op.get("off", 0), op.get("frozen"))
@@ -205,7 +218,7 @@ class NsfwLab:
         return [{"id": c["id"], "name": c.get("name", c["id"])} for c in app.chars.values() if app.intimacy.eligible(c)]
 
     def edits(self):
-        """起動したときから変わった欄 (持ち帰る候補)."""
+        """最後に送ったときから変わった欄 (送る候補)."""
         was, now = self.orig.get("fields") or {}, fields(self.app)
         out = []
         for k, cur in now.items():
@@ -225,9 +238,8 @@ class NsfwLab:
             ppl = self.people()
             if not cid:
                 cid = (sc or {}).get("cid") or (ppl[0]["id"] if ppl else None)
-            out = {"people": ppl, "cid": cid, "edits": [e["label"] for e in self.edits()], "yes": self.yes,
-                   "paused": self.clock.frozen is not None, "now": now,
-                   "pending": bool(REAL and os.path.exists(os.path.join(REAL, PENDING)))}
+            out = {"people": ppl, "cid": cid, "sent": self.sent, "yes": self.yes,
+                   "paused": self.clock.frozen is not None, "now": now,}
             if not cid or cid not in app.chars or not app.intimacy.eligible(app.chars[cid]):
                 return out
             char, st = app.chars[cid], app.state(cid)
@@ -439,25 +451,45 @@ class NsfwLab:
             app.save_state(c["cid"])
         return {"ok": True, "entry": e["id"]}
 
-    # ------------------------------------------------------------------ 持ち帰る
-    def carry(self):
-        """直したプロンプトを実際の data/ の持ち帰り待ちに置く (本体が次に起動したときに取り込む). 同じ欄は新しいほうで置き換える."""
+    # ------------------------------------------------------------------ 持ち帰る (自動)
+    def sync(self):
+        """直したプロンプトを実際の data/ の持ち帰り待ちに足す (数秒おき. 本体が動いていればすぐ, 止まっていれば次の起動で取り込む).
+        送った欄は基準 (lab_orig.json の fields) を今の値に進める. 本体がまだ取り込んでいない欄をまた直したら, 元の was のまま pos を
+        置き換え, 元に戻したら待ちから外す. 送ったものが無ければ 0."""
         if not REAL:
-            raise ValueError("持ち帰る先が分かりません")
-        items = self.edits()
-        if not items:
-            raise ValueError("ラボで直したプロンプトはありません")
-        path = os.path.join(REAL, PENDING)
-        doc = store.load(path) or {}
-        wid = self.orig.get("world") or store.WORLD
-        have = {_key(x["ref"]): x for x in (doc.get("worlds") or {}).get(wid) or []}
-        now_keys = {_key(it["ref"]) for it in items}
-        for k in self.carried - now_keys:           # この起動で前に持ち帰ったのに, 元に戻した欄: 持ち帰り待ちから外す
-            have.pop(k, None)
-        for it in items:                            # 同じ欄は新しいほうで (前の起動で持ち帰ったまま本体を起動していない分は残す)
-            have[_key(it["ref"])] = it
-        self.carried |= now_keys
-        doc.setdefault("worlds", {})[wid] = list(have.values())
-        doc["t"] = time.time()
-        store.save(path, doc)
-        return {"ok": True, "n": len(items), "labels": [x["label"] for x in items]}
+            return 0
+        app = self.app
+        with app.lock:
+            items = self.edits()
+            if not items:
+                return 0
+            path = os.path.join(REAL, PENDING)
+            doc = store.load(path) or {}
+            wid = self.orig.get("world") or store.WORLD
+            have = {_key(x["ref"]): x for x in (doc.get("worlds") or {}).get(wid) or []}
+            for it in items:
+                k = _key(it["ref"])
+                if k in have:
+                    it = dict(it, was=have[k]["was"])
+                if it["was"]["pos"] == it["pos"] and (it["was"].get("neg") or "") == (it.get("neg") or ""):
+                    have.pop(k, None)                       # 本体へ届く前に元へ戻した
+                else:
+                    have[k] = it
+                if it["label"] not in self.sent:
+                    self.sent.append(it["label"])
+            doc.setdefault("worlds", {})[wid] = list(have.values())
+            if not any(doc["worlds"].values()):
+                try:
+                    os.remove(path)
+                except OSError:
+                    pass
+            else:
+                doc["t"] = time.time()
+                store.save(path, doc)
+            base = self.orig.setdefault("fields", {})
+            cur = fields(app)
+            for it in items:
+                k = _key(it["ref"])
+                base[k] = cur[k]
+            store.save(store.dpath(ORIG), self.orig)
+            return len(items)

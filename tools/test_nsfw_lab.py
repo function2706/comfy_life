@@ -11,9 +11,11 @@
 移動は一瞬: ラボの起動でだけ geo.INSTANT が立つ・仕事に出たらすぐ職場・写したセーブの移動の途中もすぐ着く・職場から帰るとすぐ家 /
 断らない: 既定はオン・壁で断る判定でも受けて本当の結果を残す・見込みは本当の判定のまま・オフなら断る /
 止める: 止めている間は time.time と datetime.now が進まない・起動し直しても止めた時刻のまま・再開したら続きから /
-持ち帰り: どの道で直しても (🧩 の保存・組み込みの一覧・キャラ・場面の層 = 行動の一時シーン) 差分で拾う・元に戻した欄は持ち帰らない・持ち帰り待ちは実際の data/ にだけ置く /
-取り込み (ふだんの起動): 取り込んで消す・実際の側でも変わっていた欄は上書きせず飛ばす・ワールドが違えばワールドの欄は飛ばす・
-2 回目は何もしない.
+持ち帰り (自動. sync): どの道で直しても (🧩 の保存・組み込みの一覧・キャラ・場面の層 = 行動の一時シーン) 差分で拾う・
+持ち帰り待ちは実際の data/ にだけ置く・送ったら基準が進む (同じ分を二度送らない)・届く前に元へ戻した欄は待ちから外す・
+届く前にまた直した欄は元の was のまま新しい文に / 取り込み (本体): 取り込んで消す・実際の側でも変わっていた欄は上書きせず飛ばす・
+ワールドが違えばワールドの欄は飛ばす・2 回目は何もしない・動いたまま次に送られた分 (was = 前に送った文) も取り込める・
+同じ分を二度受け取っても何もしない.
 一時データで. 見込み 30 秒.
 
     python tools/test_nsfw_lab.py
@@ -284,14 +286,22 @@ def main():
         check("lab_scene" in sp["pos"] and sp.get("ov") == "intim_invite", "場面の層: 作り直す絵に効き, 続けて直せる")
         labels = [x["label"] for x in L.edits()]
         check(len(labels) == 5 and any(x.startswith("行動の一時シーン") for x in labels), "どの道で直しても差分で拾う (%s)" % labels)
-        res = L.carry()
+        n = L.sync()
         pend = os.path.join(real, nsfwlab.PENDING)
-        check(res["n"] == 5 and os.path.exists(pend) and not os.path.exists(store.dpath(nsfwlab.PENDING)), "持ち帰り: 実際の data/ にだけ置く")
-        app.prompts.set("intim.pov", it["pos"], it["neg"])          # 元に戻した
-        L.carry()
+        check(n == 5 and os.path.exists(pend) and not os.path.exists(store.dpath(nsfwlab.PENDING)), "持ち帰り: 実際の data/ にだけ置く")
+        check(L.edits() == [] and L.sync() == 0, "送ったら基準が進む (同じ分を二度送らない)")
+        check(len(L.view(oid)["sent"]) == 5, "送ったものがラボの欄に出る")
+        app.prompts.set("intim.pov", it["pos"], it["neg"])          # 本体へ届く前に元に戻した
+        chd = store.all_characters()[cid]
+        promptedit.save(app, cid, [{"ref": {"t": "char", "id": cid}, "was": {"pos": chd["pos"], "neg": chd.get("neg", "")},
+                                    "pos": chd["pos"] + ", lab_char2", "neg": chd.get("neg", "")}])     # 届く前にまた直した
+        check(L.sync() == 2, "直した 2 欄を送る")
         doc = json.load(open(pend, encoding="utf-8"))
-        ids = [x["ref"].get("id") for items in doc["worlds"].values() for x in items]
-        check("intim.pov" not in ids and len(ids) == 4, "元に戻した欄は持ち帰らない (%s)" % ids)
+        flat = [x for items in doc["worlds"].values() for x in items]
+        ids = [x["ref"].get("id") for x in flat]
+        check("intim.pov" not in ids and len(ids) == 4, "届く前に元へ戻した欄は待ちから外す (%s)" % ids)
+        xc = next(x for x in flat if x["ref"]["t"] == "char")
+        check("lab_char" not in xc["was"]["pos"] and xc["pos"].endswith("lab_char, lab_char2"), "届く前にまた直した欄: 元の was のまま新しい文に")
         # 実際の側でも, 同じ欄を変えていた (キャラ) / ワールドの欄を別のワールドのものにする (行動)
         wid = next(iter(doc["worlds"]))
         items = doc["worlds"][wid]
@@ -316,6 +326,17 @@ def main():
         check(app.action(a0["id"]).get("pos") != "lab_act", "取り込み: ワールドが違えばワールドの欄は飛ばす")
         check(not os.path.exists(pend), "取り込み: 置き場のファイルは消す")
         check(nsfwlab.apply_pending(app) is None, "取り込み: 2 回目は何もしない")
+        # 本体が動いたまま, ラボが次の分を送ってきた (was = 前に送った文) / 同じ分をもう一度受け取った
+        p1 = app.prompts.item(ref["id"])
+        item = {"ref": ref, "label": "組み込み", "was": {"pos": p1["pos"], "neg": p1["neg"]}, "pos": p1["pos"] + ", lab_posture2", "neg": p1["neg"]}
+        for _ in range(2):
+            json.dump({"worlds": {store.WORLD: [item]}}, open(pend, "w", encoding="utf-8"), ensure_ascii=False)
+            out = nsfwlab.apply_pending(app)
+            if _ == 0:
+                check(out and out["ok"] == ["組み込み"] and "lab_posture2" in app.prompts.item(ref["id"])["pos"], "動いたまま: 次に送られた分も取り込む (%s)" % out)
+            else:
+                check(out is None and not os.path.exists(pend) and app.prompts.item(ref["id"])["pos"].endswith("lab_posture2"),
+                      "同じ分を二度受け取っても何もしない (%s)" % out)
     finally:
         nsfwlab._Clock.uninstall()
         nsfwlab.LAB, nsfwlab.REAL = False, ""

@@ -3461,7 +3461,7 @@ async function intimSync(force) {
 }
 
 /* ---------------------------------------------------------------- 🧪 NSFW の確かめ用 (tools/nsfw_lab.py で起動したときだけ. core/nsfwlab.py)
-   相手を選んで場面を始める・値を直す・待ちを飛ばす・いまの絵のプロンプトと判定の内訳を見る・直したプロンプトを持ち帰る.
+   相手を選んで場面を始める・値を直す・待ちを飛ばす・いまの絵のプロンプトと判定の内訳を見る・直したプロンプトは自動で本体へ.
    入力欄 (#lab-form) は開いたとき・相手を変えたとき・保存したあとだけ作り直す. 数秒ごとの更新は表示の所 (#lab-info) だけ
    (入力中にフォーカス・スクロールが外れないように) */
 const LAB = { cid: null, v: null, timer: null, busy: false };
@@ -3607,9 +3607,8 @@ function labInfo(v) {
         h('span', { style: 'word-break:break-all' }, x.m, x.v ? h('span', { class: 'muted' }, '　' + JSON.stringify(x.v)) : null))))));
   }
   out.push(h('div', { class: 'pgroup' }, h('h4', {}, 'プロンプトの持ち帰り'),
-    h('p', { class: 'small' }, v.edits.length ? `この起動で直したもの: ${v.edits.join('、')}` : 'この起動で直したプロンプトはまだありません（🧩・設定のどこで直しても拾います）'),
-    h('div', { class: 'row' }, h('button', { class: 'btn small', disabled: !v.edits.length, onclick: () => labPost('/api/lab/carry', {}, (r) => toast(`${r.n} 件を持ち帰りました。本体を次に起動したときに取り込まれます`, 'ok')) }, '📦 直したプロンプトを持ち帰る'),
-      v.pending ? h('span', { class: 'muted small' }, '持ち帰り待ちがあります（本体の次の起動で取り込み）') : null)));
+    h('p', { class: 'small' }, v.sent.length ? `本体へ送ったもの: ${v.sent.join('、')}` : 'この起動で直したプロンプトはまだありません'),
+    h('p', { class: 'muted small' }, '🧩・設定のどこで直しても、数秒で本体に届きます（本体が動いていればそのまま、止まっていれば次の起動で）')));
   box.replaceChildren(...out);
 }
 function labApplied(r) {

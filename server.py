@@ -53,6 +53,26 @@ def ticker():
                 pass
 
 
+def lab_sync():
+    """ラボで直したプロンプトを本体へ (core/nsfwlab.py). ラボの起動: 差分を実際の data/ の持ち帰り待ちへ足す /
+    ふだんの起動: 持ち帰り待ちがあれば, 動いたまま取り込む. どちらも押す操作は要らない (12/12 ユーザー)."""
+    while True:
+        time.sleep(nsfwlab.SYNC_SEC)
+        try:
+            if not APP or RESTART["want"]:
+                continue
+            if APP.lab:
+                APP.lab.sync()
+            elif os.path.exists(store.dpath(nsfwlab.PENDING)):
+                with APP.lock:
+                    nsfwlab.apply_pending(APP)
+        except Exception as e:  # noqa: BLE001
+            try:
+                APP.trace.error("lab_sync", "%s: %s" % (type(e).__name__, e), tb=traceback.format_exc().rstrip())
+            except Exception:  # noqa: BLE001
+                pass
+
+
 def _safe_join(root, rel):
     full = os.path.normpath(os.path.join(root, *[p for p in rel.split("/") if p]))
     if not full.startswith(os.path.normpath(root) + os.sep):
@@ -316,8 +336,6 @@ def route(method, path, q, body):
                 return lab.skip()
             if path == "/api/lab/regen":
                 return lab.regen()
-            if path == "/api/lab/carry":
-                return lab.carry()
             if path == "/api/lab/opts":           # 断らない・止める
                 return lab.set_opts(b.get("yes"), b.get("pause"))
             raise LookupError(path)
@@ -815,6 +833,7 @@ def main():
     if not APP.lab:
         APP.lab_applied = nsfwlab.apply_pending(APP)     # NSFW の確かめ用の起動で直して持ち帰ったプロンプト (core/nsfwlab.py)
     threading.Thread(target=ticker, daemon=True, name="remote-ticker").start()
+    threading.Thread(target=lab_sync, daemon=True, name="lab-sync").start()
     APP.tailnet.port = args.port
     threading.Thread(target=APP.tailnet.startup, daemon=True, name="tailnet").start()     # 設定がオンなら, 外向けのアドレスを出し直す
     v = update.version()
