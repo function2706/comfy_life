@@ -689,8 +689,57 @@
   "id": "intim.m.her.legwear",
   "label": "大人の場面の媒体: 相手の靴下・タイツ",
   "where": "大人の場面（NSFW モード）の行為の層: 相手が靴下・タイツを穿いた足でしている（媒体の層の代わり）",
-  "pos": "legwear, feet focus",
+  "pos": "legwear, foot focus",
   "neg": "barefoot"
+ },
+ {
+  "id": "intim.m.her.panties",
+  "label": "大人の場面の媒体: 相手のショーツ",
+  "where": "大人の場面（NSFW モード）の行為の層: 相手の部位を媒体に、覆っている下着類の上から（媒体の層の代わり）",
+  "pos": "panties, crotch focus",
+  "neg": "pussy"
+ },
+ {
+  "id": "intim.m.her.bra",
+  "label": "大人の場面の媒体: 相手のブラ",
+  "where": "大人の場面（NSFW モード）の行為の層: 相手の部位を媒体に、覆っている下着類の上から（媒体の層の代わり）",
+  "pos": "bra, breast focus",
+  "neg": "nipples"
+ },
+ {
+  "id": "intim.m.her.shoes",
+  "label": "大人の場面の媒体: 相手の靴",
+  "where": "大人の場面（NSFW モード）の行為の層: 相手の部位を媒体に、覆っている下着類の上から（媒体の層の代わり）",
+  "pos": "shoes, foot focus",
+  "neg": "barefoot"
+ },
+ {
+  "id": "intim.m.her.breast.over",
+  "label": "大人の場面の媒体: 相手の胸（服の上から）",
+  "where": "大人の場面（NSFW モード）の行為の層: 相手の部位を媒体に、覆っている服の上から（媒体の層の代わり。裸のタグは付けない）",
+  "pos": "breast focus",
+  "neg": "nipples, topless"
+ },
+ {
+  "id": "intim.m.her.butt.over",
+  "label": "大人の場面の媒体: 相手のお尻（服の上から）",
+  "where": "大人の場面（NSFW モード）の行為の層: 相手の部位を媒体に、覆っている服の上から（媒体の層の代わり。裸のタグは付けない）",
+  "pos": "ass focus",
+  "neg": "bare ass, bottomless"
+ },
+ {
+  "id": "intim.m.her.genital.over",
+  "label": "大人の場面の媒体: 相手の局部（服の上から）",
+  "where": "大人の場面（NSFW モード）の行為の層: 相手の部位を媒体に、覆っている服の上から（媒体の層の代わり。裸のタグは付けない）",
+  "pos": "crotch focus",
+  "neg": "pussy, bottomless"
+ },
+ {
+  "id": "intim.m.her.legs.over",
+  "label": "大人の場面の媒体: 相手の脚（服の上から）",
+  "where": "大人の場面（NSFW モード）の行為の層: 相手の部位を媒体に、覆っている服の上から（媒体の層の代わり。裸のタグは付けない）",
+  "pos": "thighs",
+  "neg": ""
  },
  {
   "id": "intim.m.her.butt",
@@ -962,15 +1011,64 @@
   "id": "intim.t.her.legwear",
   "label": "大人の場面の部位: 相手の靴下・タイツ",
   "where": "大人の場面（NSFW モード）の行為の層: 相手の部位を、覆っている下着類の上から（部位の層の代わり）",
-  "pos": "legwear focus, feet",
+  "pos": "legwear, foot focus",
   "neg": "barefoot"
  },
  {
   "id": "intim.t.her.shoes",
   "label": "大人の場面の部位: 相手の靴",
   "where": "大人の場面（NSFW モード）の行為の層: 相手の部位を、覆っている下着類の上から（部位の層の代わり）",
-  "pos": "shoes focus, feet",
+  "pos": "shoes, foot focus",
   "neg": "barefoot"
+ },
+ {
+  "id": "intim.t.her.breast.over",
+  "label": "大人の場面の部位: 相手の胸（服の上から）",
+  "where": "大人の場面（NSFW モード）の行為の層: 相手の部位を、覆っている服の上から（部位の層の代わり。裸のタグは付けない）",
+  "pos": "breast focus",
+  "neg": "nipples, topless"
+ },
+ {
+  "id": "intim.t.her.belly.over",
+  "label": "大人の場面の部位: 相手のお腹（服の上から）",
+  "where": "大人の場面（NSFW モード）の行為の層: 相手の部位を、覆っている服の上から（部位の層の代わり。裸のタグは付けない）",
+  "pos": "stomach",
+  "neg": "navel, midriff"
+ },
+ {
+  "id": "intim.t.her.back.over",
+  "label": "大人の場面の部位: 相手の背中（服の上から）",
+  "where": "大人の場面（NSFW モード）の行為の層: 相手の部位を、覆っている服の上から（部位の層の代わり。裸のタグは付けない）",
+  "pos": "back, from behind",
+  "neg": "bare back"
+ },
+ {
+  "id": "intim.t.her.armpit.over",
+  "label": "大人の場面の部位: 相手の脇（服の上から）",
+  "where": "大人の場面（NSFW モード）の行為の層: 相手の部位を、覆っている服の上から（部位の層の代わり。裸のタグは付けない）",
+  "pos": "arm up",
+  "neg": "bare arms"
+ },
+ {
+  "id": "intim.t.her.butt.over",
+  "label": "大人の場面の部位: 相手のお尻（服の上から）",
+  "where": "大人の場面（NSFW モード）の行為の層: 相手の部位を、覆っている服の上から（部位の層の代わり。裸のタグは付けない）",
+  "pos": "ass focus, from behind",
+  "neg": "bare ass, bottomless"
+ },
+ {
+  "id": "intim.t.her.genital.over",
+  "label": "大人の場面の部位: 相手の局部（服の上から）",
+  "where": "大人の場面（NSFW モード）の行為の層: 相手の部位を、覆っている服の上から（部位の層の代わり。裸のタグは付けない）",
+  "pos": "crotch focus",
+  "neg": "pussy, bottomless"
+ },
+ {
+  "id": "intim.t.her.legs.over",
+  "label": "大人の場面の部位: 相手の脚（服の上から）",
+  "where": "大人の場面（NSFW モード）の行為の層: 相手の部位を、覆っている服の上から（部位の層の代わり。裸のタグは付けない）",
+  "pos": "thighs, legs",
+  "neg": ""
  },
  {
   "id": "intim.k.touch",

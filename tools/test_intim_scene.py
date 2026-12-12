@@ -753,7 +753,42 @@ def main():
         assert tlabel(c)[0] == "ショーツ" and "bra" not in S.her_removable(c) and "panties" in S.her_removable(c)
         c = dress({"top": True, "bottom": True, "bra": True, "panties": True}, {})       # 部品で表せない服・前の形の場面: めくれない
         assert tlabel(c)[0] == "局部" and "panties" not in S.her_removable(c)
+
+        # 覆われた部位の絵に裸のタグを入れない (12/13 ユーザー「ショーツ着用なのに局部を口でを選ぶとパンツ消えてる」
+        # 「靴下、靴も同じ. barefoot はだめ. foot focus はいける」): 服 × 行為 (名前の付く組・相手の部位が媒体 も) の総当たり
+        BARE = ("pussy", "nipples", "barefoot", "soles", "bottomless", "topless", "nude")
+        WEARS = {"スカート+ショーツ": ({"top": True, "bottom": True, "bra": True, "panties": True}, SK),
+                 "ジーンズ+ショーツ": ({"top": True, "bottom": True, "bra": True, "panties": True},
+                                    {"bottom": {"name": "ジーンズ", "tags": ["pants"]}}),
+                 "ショーツだけ": ({"top": True, "bottom": False, "bra": True, "panties": True}, {}),
+                 "ブラだけ": ({"top": False, "bottom": False, "bra": True, "panties": True}, {}),
+                 "前の形": ({"top": True, "bottom": True, "bra": True, "panties": True}, {}),
+                 "タイツ": ({"top": True, "bottom": True, "legwear": True, "bra": True, "panties": True}, TI)}
+        n = 0
+        for wn, (her, items) in WEARS.items():
+            for shoes in (False, True):
+                c = dress(dict(her, shoes=shoes), dict(items, shoes={"name": "ローファー", "tags": []}))
+                for aid, a in S.acts().items():
+                    hp = S.her_side(a)[0]
+                    if a.get("solo") or not hp or not S.covering(c, "her", hp):
+                        continue
+                    c["act"] = aid
+                    pa = S.pic_act(c)
+                    lk = [pa["pkey"]] + [m["key"] for m in pa["more"]]
+                    pos = ", ".join(app.prompts.get(k)["pos"] for k in lk if app.prompts.item(k))
+                    bad = [b for b in BARE if b in pos.split(", ") or ("%s " % b) in pos or (" %s" % b) in pos]
+                    assert not bad and not pa["pkey"].startswith("intim.n."), (wn, shoes, aid, lk, bad)
+                    assert "intim.%s.her.%s" % (S.her_side(a)[2], hp) not in lk, (wn, aid, lk)
+                    n += 1
+        c = dress({"top": True, "bottom": False, "bra": True, "panties": True}, {})
+        c["act"] = "you.genital.genital.rub"                    # 素股: ショーツの上からならショーツの層 (pussy は neg)
+        pa = S.pic_act(c)
+        assert pa["pkey"] == "intim.k.rub" and "intim.t.her.panties" in [m["key"] for m in pa["more"]], pa
+        c["her"]["panties"] = False                             # 二人とも脱いだら名前の付く組に戻る
+        c["you"] = {k: False for k in c["you"]}
+        assert S.pic_act(c)["pkey"] == "intim.n.sumata", S.pic_act(c)
         app.presence.rec().pop("intim", None)
+        print("覆われた部位の絵: OK (%d 通り. 下着類・靴下・靴はその物の層・服は服の上からの層・名前の付く組は使わない・裸のタグ無し)" % n)
         print("下着類の呼び名: OK (スカートの下はショーツ / ノーパン・ズボンは服の上から・タイツ・靴・ブラ / ノーブラ・ワンピース・脱ぐ順・地の文・絵の層・めくった絵)")
 
         # ---- 17. 相手の選び方: 両方の向きから・壁の内側・NG を選ばない

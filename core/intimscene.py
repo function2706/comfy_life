@@ -261,6 +261,20 @@ class IntimScene:
                 return "%s（%s）" % (base, d["no"]), None
         return base, None
 
+    def her_cover_layer(self, c, part, base, side, has):
+        """絵の層: 相手の部位が覆われているときの (呼び名, 層の鍵). 覆われていなければ (None, None).
+        いちばん外が下着類 (ショーツ・ブラ・靴下 / タイツ・靴) で, その物が本来覆う所なら, その物の層 (intim.<t/m>.her.<物>).
+        ほかは「服の上から」の層 (intim.<t/m>.her.<部位>.over). どちらも無ければ鍵は None (裸の部位の層は付けない.
+        12/13 ユーザー「ショーツ着用なのに局部を口でを選ぶとパンツ消えてる」「靴下、靴も同じ. barefoot はだめ」)."""
+        if not self.covering(c, "her", part):
+            return None, None
+        w, show = self.her_word(c, part, base)
+        keys = []
+        if show and part in (self.part_defs("her").get(show) or {}).get("covers", []):
+            keys.append("intim.%s.her.%s" % (side, show))
+        keys.append("intim.%s.her.%s.over" % (side, part))
+        return w, next((k for k in keys if has(k)), None)
+
     def her_side(self, a):
         """行為 a で相手の体のどこが使われるか (対象か媒体. 道具なら None) と, その元の呼び名."""
         if self.owner_tgt(a) == "her":
@@ -1799,19 +1813,21 @@ class IntimScene:
         has = lambda k: self.app.prompts.item(k) is not None     # noqa: E731
         more = []
         hp, hb, side = self.her_side(a) if a else (None, None, None)
-        hw, show = self.her_word(c, hp, hb) if hp else (None, None)
-        sk = "intim.%s.her.%s" % (side, show) if show else None        # 下着類そのもの (ショーツ・ブラ・靴下 / タイツ・靴) の層
+        hw, sk = self.her_cover_layer(c, hp, hb, side, has) if hp else (None, None)
+        named = a and a.get("named") and not self.covered_now(c, a)     # 服の上からなら名前の組 (裸のタグ入り) は使わない
         if a and a.get("solo") and a["who"] == "you":
             pass                                       # あなたが自分で (S125): あなたの体の層は付けない (相手が見ている層だけ. 下の solo)
-        elif a and not a.get("named"):
+        elif a and not named:
             tgt = self.owner_tgt(a)
             for src, k in (("媒体: " + a["m_label"], "intim.m.%s.%s" % (a["who"], a["media"])),
                            ("部位: " + a["t_label"], "intim.t.%s.%s" % (tgt, a["target"]))):
-                if sk and has(sk) and k == "intim.%s.her.%s" % (side, hp):
+                if hw is not None and k == "intim.%s.her.%s" % (side, hp):
+                    if not sk:
+                        continue                       # 覆われているのに合う層が無い: 裸の部位の層は付けない
                     src, k = ("媒体: " if side == "m" else "部位: ") + hw, sk
                 if has(k):
                     more.append({"src": src, "key": k})
-        elif sk and has(sk):
+        elif sk:
             more.append({"src": ("媒体: " if side == "m" else "部位: ") + hw, "key": sk})
         if a and a.get("solo") and has("intim.solo." + a["who"]):
             more.append({"src": "自分で: " + a["label"], "key": "intim.solo." + a["who"]})
@@ -1831,7 +1847,7 @@ class IntimScene:
             more.append({"src": "相手が達した", "key": "intim.her_climax"})
         if not a:
             return {"id": "_intim", "name": "・".join(self.body.gear()[g]["label"] for g in worn), "icon": "🌙", "pos": "", "neg": "", "more": more}
-        pkey = "intim.n." + a["named"] if a.get("named") and has("intim.n." + a["named"]) else \
+        pkey = "intim.n." + a["named"] if named and has("intim.n." + a["named"]) else \
             "intim.solo.you" if a.get("solo") and a["who"] == "you" else "intim.k." + a["type"]
         if pkey == "intim.solo.you":
             more = [x for x in more if x["key"] != pkey]
