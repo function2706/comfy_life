@@ -5235,6 +5235,120 @@
   ],
   "home.host_wait_gone": [
    "結局朝になっちゃったね。何かあったんだろうけど、ちょっとさみしかったな"
+  ],
+  "intim_invite.eager": [
+   "お、いいね。{fp}もそういう気分だった。"
+  ],
+  "intim_invite.shy": [
+   "……うん。電気、ちょっと暗くしてくれる？"
+  ],
+  "intim_invite.reluctant": [
+   "……うーん。……まあ、いいよ。"
+  ],
+  "intim_invite.invited": [
+   "やった。じゃあ、こっちこっち。"
+  ],
+  "intim_invite.refuse": [
+   "ごめん、今日はそういう気分じゃないんだよね。"
+  ],
+  "intim_invite.angry": [
+   "……しつこいって。今日はほんとにやめて。"
+  ],
+  "intim_press.gave_in": [
+   "……もー。しょうがないなあ。ちょっとだけね。"
+  ],
+  "intim_press.no": [
+   "……ダメって言ったじゃん。"
+  ],
+  "ap.intim_ask.call": [
+   "ねえ、{call}。今日はもうちょっとくっついてたいな。……ダメ？"
+  ],
+  "ap.intim_beg.call": [
+   "……どうしてもダメ？ {fp}、今日はけっこうその気だったんだけどな。"
+  ],
+  "ap.intim_hint.later": [
+   "あ、ううん。なんでもない。"
+  ],
+  "ap.intim_hint_night.call": [
+   "（寝る前、{name}が{call}の袖をつまんだ）……まだおやすみって言うの、もったいなくない？"
+  ],
+  "ap.intim_hint_night.later": [
+   "……そっか。おやすみー。"
+  ],
+  "ap.intim_msg.call": [
+   "📱『今夜会えたりしない？ なんか{call}の顔見たくなっちゃった』"
+  ],
+  "ap.intim_msg.accept": [
+   "📱『やった、言ってみるもんだね』"
+  ],
+  "ap.intim_msg.later": [
+   "📱『はーい、待ってる』"
+  ],
+  "intim.after_glow": [
+   "……あはは。なんか、ずっとこうしてたいな。"
+  ],
+  "intim.after_ok": [
+   "うん、今日はこれくらいで。"
+  ],
+  "intim.after_quiet": [
+   "……。……シャワー、先に借りるね。"
+  ],
+  "intim.after_gave_good": [
+   "……しょうがないって言ったけど。……まあ、悪くなかったかな。"
+  ],
+  "intim.after_more": [
+   "……ねえ、まだ離れたくないな。もうちょっとこのままで。"
+  ],
+  "intim.stop": [
+   "……ごめん、今日はここまでにしてもらっていい？"
+  ],
+  "intim.cut_short": [
+   "え、もう？ ……そっか。"
+  ],
+  "intim.cut_relief": [
+   "……ううん、大丈夫。ありがと。"
+  ],
+  "intim.cut_ok": [
+   "うん、今日はのんびりしよ。"
+  ],
+  "intim.declined_hurt": [
+   "……そっか、だよね。ごめん、変なこと言った。"
+  ],
+  "intim.declined_ok": [
+   "あ、いいよいいよ。また今度ね。"
+  ],
+  "intim.declined_final": [
+   "……わかった。もう言わない。"
+  ],
+  "intim.declined_final_angry": [
+   "……そんなに嫌かあ。……もういいよ。"
+  ],
+  "end_activity.intim": [
+   "（{name}の髪をなでて、今日はここまでにしようと伝えた）"
+  ],
+  "ap.intim_ask.ignore": [
+   "（{name}は返事を待っていたが、やがて小さく息をついて離れた）"
+  ],
+  "ap.intim_beg.ignore": [
+   "（{name}はうつむいて、それ以上は何も言わなかった）"
+  ],
+  "ap.intim_hint.call": [
+   "（{name}が、何も言わずに肩を寄せてきた。目が合うと、すぐにそらした）"
+  ],
+  "ap.intim_hint.accept": [
+   "（しばらく、肩を寄せ合っていた）"
+  ],
+  "ap.intim_hint.ignore": [
+   "（{name}は少しのあいだそうしていたが、やがて体を離した）"
+  ],
+  "ap.intim_hint_night.accept": [
+   "（{name}は何も言わずに、少しだけ体を寄せた）"
+  ],
+  "ap.intim_hint_night.ignore": [
+   "（{name}はそっと袖を離した）"
+  ],
+  "ap.intim_msg.ignore": [
+   "（返事がないまま、{name}のメッセージは流れていった）"
   ]
  }
 }
