@@ -11,7 +11,7 @@
 移動は一瞬: ラボの起動でだけ geo.INSTANT が立つ・仕事に出たらすぐ職場・写したセーブの移動の途中もすぐ着く・職場から帰るとすぐ家 /
 断らない: 既定はオン・壁で断る判定でも受けて本当の結果を残す・見込みは本当の判定のまま・オフなら断る /
 止める: 止めている間は time.time と datetime.now が進まない・起動し直しても止めた時刻のまま・再開したら続きから /
-持ち帰り: どの道で直しても (🧩 の保存・組み込みの一覧・キャラ) 差分で拾う・元に戻した欄は持ち帰らない・持ち帰り待ちは実際の data/ にだけ置く /
+持ち帰り: どの道で直しても (🧩 の保存・組み込みの一覧・キャラ・場面の層 = 行動の一時シーン) 差分で拾う・元に戻した欄は持ち帰らない・持ち帰り待ちは実際の data/ にだけ置く /
 取り込み (ふだんの起動): 取り込んで消す・実際の側でも変わっていた欄は上書きせず飛ばす・ワールドが違えばワールドの欄は飛ばす・
 2 回目は何もしない.
 一時データで. 見込み 30 秒.
@@ -267,16 +267,31 @@ def main():
         a0 = app.actions[0]
         promptedit.save(app, oid, [{"ref": {"t": "act", "id": a0["id"]}, "was": {"pos": a0.get("pos", ""), "neg": a0.get("neg", "")},
                                     "pos": "lab_act", "neg": a0.get("neg", "")}])
+        # 場面の層 (行動の一時シーン「ベッドに誘う」の定義のまま): 🧩 で書き戻せる・いまの一時シーンにも効く・持ち帰れる (12/12 ユーザー)
+        L.start(oid, "shy")
+        S_ = app.intimscene
+        S_.rec()["act"] = next(iter(S_.acts()))
+        char, st = app.chars[oid], app.state(oid)
+        pa = S_.pic_act(S_.rec())
+        _, _, parts = app.build_prompt(char, st, __import__("datetime").datetime.now(), pa)
+        sc = next(b for b in promptedit.blocks(app, parts, oid, pa["id"]) if b["src"].startswith("場面"))
+        check(sc["ref"] == {"t": "act_ov", "id": "intim_invite"}, "場面の層: 行動の一時シーンに書き戻せる (%s / %s)" % (sc["ref"], sc["note"]))
+        promptedit.save(app, oid, [{"ref": sc["ref"], "was": {"pos": sc["pos"], "neg": sc["neg"]}, "pos": sc["pos"] + ", lab_scene", "neg": sc["neg"]}])
+        check("lab_scene" in app.action("intim_invite")["override"]["pos"] and "lab_scene" in app.state(oid)["override"]["pos"],
+              "場面の層: 定義と, いま続いている一時シーンの両方が変わる")
+        _, _, parts = app.build_prompt(char, app.state(oid), __import__("datetime").datetime.now(), pa)
+        sp = next(p for p in parts if p["src"].startswith("場面"))
+        check("lab_scene" in sp["pos"] and sp.get("ov") == "intim_invite", "場面の層: 作り直す絵に効き, 続けて直せる")
         labels = [x["label"] for x in L.edits()]
-        check(len(labels) == 4, "どの道で直しても差分で拾う (%s)" % labels)
+        check(len(labels) == 5 and any(x.startswith("行動の一時シーン") for x in labels), "どの道で直しても差分で拾う (%s)" % labels)
         res = L.carry()
         pend = os.path.join(real, nsfwlab.PENDING)
-        check(res["n"] == 4 and os.path.exists(pend) and not os.path.exists(store.dpath(nsfwlab.PENDING)), "持ち帰り: 実際の data/ にだけ置く")
+        check(res["n"] == 5 and os.path.exists(pend) and not os.path.exists(store.dpath(nsfwlab.PENDING)), "持ち帰り: 実際の data/ にだけ置く")
         app.prompts.set("intim.pov", it["pos"], it["neg"])          # 元に戻した
         L.carry()
         doc = json.load(open(pend, encoding="utf-8"))
         ids = [x["ref"].get("id") for items in doc["worlds"].values() for x in items]
-        check("intim.pov" not in ids and len(ids) == 3, "元に戻した欄は持ち帰らない (%s)" % ids)
+        check("intim.pov" not in ids and len(ids) == 4, "元に戻した欄は持ち帰らない (%s)" % ids)
         # 実際の側でも, 同じ欄を変えていた (キャラ) / ワールドの欄を別のワールドのものにする (行動)
         wid = next(iter(doc["worlds"]))
         items = doc["worlds"][wid]
@@ -293,7 +308,8 @@ def main():
         store.DATA = real
         app = engine.App()
         out = nsfwlab.apply_pending(app)
-        check(len(out["ok"]) == 1 and len(out["skipped"]) == 2, "取り込み: 1 件取り込み 2 件飛ばす (%s)" % out)
+        check(len(out["ok"]) == 2 and len(out["skipped"]) == 2, "取り込み: 2 件取り込み 2 件飛ばす (%s)" % out)
+        check("lab_scene" in app.action("intim_invite")["override"]["pos"], "取り込み: 場面の層 (行動の一時シーン) も本体に入る")
         check("lab_posture" in app.prompts.item(ref["id"])["pos"], "取り込み: 組み込みのプロンプトに入る")
         check(store.all_characters()[cid]["pos"].endswith("real_edit") and "lab_char" not in store.all_characters()[cid]["pos"],
               "取り込み: 実際の側でも変わっていた欄は上書きしない")

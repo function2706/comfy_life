@@ -70,6 +70,8 @@ def fields(app):
             put({"t": "tag", "p": p.get("id"), "i": i}, "状態タグ: %s %s" % (p.get("label", p.get("id")), tg.get("label") or tg.get("tag") or i), tg)
     for a in app.actions:
         put({"t": "act", "id": a["id"]}, "行動: %s" % a.get("name", a["id"]), a)
+        if isinstance(a.get("override"), dict):
+            put({"t": "act_ov", "id": a["id"]}, "行動の一時シーン: %s" % a.get("name", a["id"]), a["override"])
         for i, r in enumerate(a.get("reactions") or []):
             put({"t": "react", "id": a["id"], "i": i}, "反応: %s / %s" % (a.get("name", a["id"]), r.get("key") or i), r)
     for x in app.prompts.all():
@@ -90,7 +92,7 @@ def apply_pending(app):
     for wid, items in (doc.get("worlds") or {}).items():
         for it in items or []:
             label = it.get("label") or it.get("ref", {}).get("t", "")
-            if it.get("ref", {}).get("t") in ("phase", "tag", "act", "react") and wid != store.WORLD:
+            if it.get("ref", {}).get("t") in ("phase", "tag", "act", "act_ov", "react") and wid != store.WORLD:
                 skipped.append("%s（ラボで使っていたワールドと違うため）" % label)
                 continue
             try:

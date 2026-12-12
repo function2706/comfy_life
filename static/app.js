@@ -5506,7 +5506,7 @@ async function genFromDrawer() {
     const r = await api('/api/generate', {
       entry: src || null,
       pos: $('#pd-pos').value, neg: $('#pd-neg').value, seed: seed === '' ? null : Number(seed),
-      parts: ((S.pd || {}).parts || []).map((p) => ({ src: p.src, pos: p.pos, neg: p.neg, key: p.key, pose: p.pose, items: p.items })),
+      parts: ((S.pd || {}).parts || []).map((p) => ({ src: p.src, pos: p.pos, neg: p.neg, key: p.key, pose: p.pose, ov: p.ov, items: p.items })),
     });
     trackJob(r.job);
     if (!src) { showEntry(r.entry, false); }

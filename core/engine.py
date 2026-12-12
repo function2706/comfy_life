@@ -1436,7 +1436,12 @@ class App:
         if act and act.get("with_player") and looks:
             parts.append({"src": "あなた", "pos": looks, "neg": ""})
         if not (act and act.get("replace_scene")):
-            parts.append({"src": "場面: " + scene["label"], "pos": scene["pos"], "neg": scene["neg"]})
+            sp = {"src": "場面: " + scene["label"], "pos": scene["pos"], "neg": scene["neg"]}
+            ov = st.get("override") or {}
+            ova = (self.action(ov["from_action"]) or {}).get("override") if scene.get("source") == "override" and ov.get("from_action") else None
+            if ova and (ova.get("pos") or "") == (scene["pos"] or "") and (ova.get("neg") or "") == (scene["neg"] or ""):
+                sp["ov"] = ov["from_action"]        # 行動の一時シーンの定義のまま: 🧩 でその定義に書き戻せる (promptedit の act_ov)
+            parts.append(sp)
             amb = self.ambience.prompt_part(char, st, dt)       # 部屋の雰囲気 (音楽・お香 / アロマ. S61)
             if amb:
                 parts.append(amb)
@@ -4125,7 +4130,7 @@ class App:
         return self.act("_return", char["id"])
 
     # ------------------------------------------------------------------ generation
-    PART_KEYS = ("src", "pos", "neg", "key", "pose", "items")
+    PART_KEYS = ("src", "pos", "neg", "key", "pose", "ov", "items")
 
     def snapshot(self, cid=None, pos=None, neg=None, seed=None, entry_id=None, parts=None):
         """手動生成. entry_id 指定ならその記録で描き直して置き換える (離れている相手の写メでも. 前の絵は記録に残る),

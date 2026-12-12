@@ -6,7 +6,8 @@
 定義の場所がキー (層の key / pose・行動の id・時間帯や状態タグの名前) で分かる層は, 記録のあとで定義を直していても
 いまの定義の文を出す (cur. 記録の文は rec) ので, 開き直しても直した文が見え, 続けて直せる.
 反応は文の一致でしか引けないので, 文が変わっていれば書き戻さない.
-服装・場面・部屋・足元などは複数の定義から組み立てているので書き戻さない (試し描きでだけ変えられる).
+服装・場面・部屋・足元などは複数の定義から組み立てているので書き戻さない (試し描きでだけ変えられる). ただし場面が
+行動の一時シーンの定義のまま (層に ov: 行動の id) なら, その定義 (actions の override) に書き戻す (act_ov. いま続いている一時シーンにも).
 記録に ref は持たせない: 開くたびに突き合わせる.
 
 組み込みの行動 (返信の自撮り・写メ・話している表情 …) の文は組み込みの絵のプロンプト (core/prompts.py) にあり, 層は key を持つ.
@@ -78,6 +79,11 @@ def resolve(app, part, cid, aid):
     rest = src.split(":", 1)[1].strip() if ":" in src else ""
     if part.get("key"):
         return _prompt_ref(app, part["key"])
+    if part.get("ov"):                        # 行動の一時シーン (ベッドに誘う など) の場面の層
+        a = next((x for x in app.actions if x.get("id") == part["ov"]), None)
+        if not a or not isinstance(a.get("override"), dict):
+            return None, CHANGED, None
+        return {"t": "act_ov", "id": a["id"]}, "行動「%s」の一時シーンの場面（このワールド）" % a.get("name", ""), _pn(a["override"])
     if part.get("pose"):
         o = app.posing.get(part["pose"])
         if not o:
@@ -136,6 +142,8 @@ def cond_of(app, part, aid):
         return (app.prompts.item(part["key"]) or {}).get("where") or ""
     if part.get("pose"):
         return "このポーズのとき"
+    if part.get("ov"):
+        return "行動のあと、一時シーンのあいだ"
     if head in ("共通", "キャラクター"):
         return "いつも"
     if head == "あなた":
@@ -229,7 +237,7 @@ def save(app, cid, items):
         acts, params, world = copy.deepcopy(app.actions), copy.deepcopy(app.params), copy.deepcopy(app.world)
         prompts, poses = [dict(x) for x in app.prompts.all()], [dict(x) for x in app.posing.all()]
         sets, char = {}, None
-        touched = set()
+        touched, live = set(), []
         for it in items:
             ref, was = it.get("ref") or {}, it.get("was") or {}
             pos, neg = (it.get("pos") or "").strip(), (it.get("neg") or "").strip()
@@ -271,6 +279,13 @@ def save(app, cid, items):
                 _check(d, was)
                 d["pos"], d["neg"] = pos, neg
                 touched.add("actions")
+            elif t == "act_ov":                  # 行動の一時シーンの場面
+                a = next((x for x in acts if x.get("id") == ref.get("id")), None)
+                d = (a or {}).get("override")
+                _check(d, was)
+                d["pos"], d["neg"] = pos, neg
+                touched.add("actions")
+                live.append((ref.get("id"), was, pos, neg))
             elif t in ("prompt", "pose"):
                 lst = prompts if t == "prompt" else poses
                 d = next((x for x in lst if x.get("id") == ref.get("id")), None)
@@ -290,6 +305,12 @@ def save(app, cid, items):
             app.save_params(params)
         if "actions" in touched:
             app.save_actions(acts)
+        for aid, was, pos, neg in live:      # いま続いているその一時シーンにも (直す前の文のままのものだけ)
+            for ocid in list(app.chars):
+                ov = app.state(ocid).get("override") or {}
+                if ov.get("from_action") == aid and _same(ov, was):
+                    ov["pos"], ov["neg"] = pos, neg
+                    app.save_state(ocid)
         if "prompt" in touched:
             app.prompts.save_all(prompts)
         if "pose" in touched:
