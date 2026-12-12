@@ -857,15 +857,7 @@ class IntimScene:
     # ------------------------------------------------------------------ 絵
     def _sig(self, c):
         her = ",".join(sorted(p for p, on in c["her"].items() if not on))
-        you = ",".join(sorted(p for p, on in c["you"].items() if not on))
-        return "|".join(str(x) for x in (c.get("act"), c.get("posture"), her, you, c.get("cond"), c.get("fin"), bool(c.get("climax_now"))))
-
-    def _you_layer(self, c):
-        if self.you_off(c, "under"):
-            return "intim.you.naked"
-        if self.you_off(c, "top"):
-            return "intim.you.half"
-        return None
+        return "|".join(str(x) for x in (c.get("act"), c.get("posture"), her, c.get("cond"), c.get("fin"), bool(c.get("climax_now"))))
 
     def _pic(self, char, st, c, t, force=False):
         """行為・体勢・服・達したところ が変わったら絵の記録を作る. 生成中なら作らず次に回す (前の絵のまま).
@@ -895,17 +887,14 @@ class IntimScene:
         return e
 
     def pic_act(self, c):
-        """絵に使う行動の形 (行為の層 + 体勢・一人称・あなたの服・避妊具・達した の層). 行為が無ければ None."""
+        """絵に使う行動の形 (行為の層 + 体勢・一人称・避妊具・達した の層). 行為が無ければ None. あなた (男) は描かない."""
         if not c.get("act"):
             return None
         a = self.acts()[c["act"]]
         more = []
         if c.get("posture"):
             more.append({"src": "体勢: " + self.postures()[c["posture"]]["label"], "key": "intim.posture." + c["posture"]})
-        more.append({"src": "一人称", "key": "intim.pov"})
-        yl = self._you_layer(c)
-        if yl:
-            more.append({"src": "あなたの服", "key": yl})
+        more.append({"src": "一人称", "key": "intim.pov"})          # 絵は相手だけ: あなた (男) は映さない. あなたの服も絵には出ない
         if c.get("act") == "insert" and c.get("cond") in ("mine", "hers") and not c.get("fin"):
             more.append({"src": "避妊具", "key": "intim.condom"})
         if c.get("fin"):

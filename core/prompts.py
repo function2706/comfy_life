@@ -7,6 +7,9 @@
 from . import store
 
 FILE = "prompts.json"
+# 既定から外した項目. 既定のまま (直していない) なら一覧からも消す (直したものは残す. 使われない).
+# intim.you.*: 大人の場面の絵にあなた (男) を描かないことにした (12/12 ユーザー「男は映さなくていい」)
+RETIRED = ("intim.you.half", "intim.you.naked")
 
 
 class Prompts:
@@ -14,7 +17,12 @@ class Prompts:
         self.items = None
 
     def load(self):
-        self.items = [self._norm(o) for o in store.sync_list_defaults(FILE)]
+        items = store.sync_list_defaults(FILE)
+        from . import defaults_sync
+        keep = [o for o in items if o.get("id") not in RETIRED or not defaults_sync.in_history("prompts", o["id"], o)]
+        if len(keep) != len(items):
+            store.save(store.dpath(FILE), keep)
+        self.items = [self._norm(o) for o in keep]
         return self.items
 
     def all(self):

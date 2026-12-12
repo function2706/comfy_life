@@ -163,9 +163,9 @@
  {
   "id": "intim.pov",
   "label": "大人の場面: 一人称",
-  "where": "大人の場面の絵すべてに付く（あなたの目線・男性のあなた）",
-  "pos": "nsfw, pov, 1boy, 1girl, hetero, bedroom, on bed, dim lighting",
-  "neg": ""
+  "where": "大人の場面の絵すべてに付く（あなたの目線。あなたは絵に映さない）",
+  "pos": "nsfw, pov, 1girl, solo focus, bedroom, on bed, dim lighting",
+  "neg": "male focus, faceless male, muscular male, male body"
  },
  {
   "id": "intim.act.gaze",
@@ -516,20 +516,6 @@
   "where": "大人の場面（NSFW モード）の相手の服の乱れ（部品で描けない服のときも、これで描き分ける）",
   "pos": "completely nude, breasts, nipples, pussy",
   "neg": "clothes, bra, panties"
- },
- {
-  "id": "intim.you.half",
-  "label": "大人の場面: あなたが上を脱いだ",
-  "where": "あなたの服（一人称で写るとき）",
-  "pos": "shirtless male, male chest",
-  "neg": ""
- },
- {
-  "id": "intim.you.naked",
-  "label": "大人の場面: あなたが脱いだ",
-  "where": "あなたの服（一人称で写るとき）",
-  "pos": "nude male, penis",
-  "neg": ""
  },
  {
   "id": "intim.condom",

@@ -99,8 +99,22 @@ def main():
             for lo in ("clothed", "panties", "bare"):
                 if u != "clothed" or lo != "clothed":
                     app.prompts.get("intim.cloth.%s_%s" % (u, lo))
-        for k in ("intim.pov", "intim.condom", "intim.fin.out", "intim.fin.condom", "intim.fin.in", "intim.her_climax", "intim.you.half", "intim.you.naked"):
+        for k in ("intim.pov", "intim.condom", "intim.fin.out", "intim.fin.condom", "intim.fin.in", "intim.her_climax"):
             app.prompts.get(k)
+        man = {"1boy", "2boys", "multiple boys", "hetero", "male", "shirtless male", "male chest", "nude male", "male focus"}
+        tags = lambda s: {t.strip().lower() for t in s.split(",")}
+        assert not any(tags(x["pos"]) & man for x in app.prompts.all() if x["id"].startswith("intim.")), "場面の絵に男を描くタグがある"
+        assert not any(x["id"].startswith("intim.you.") for x in app.prompts.all()), "あなたの服の層が残っている"
+        # 遡及: 以前の既定のままの「あなたの服」の層は一覧から消える・直したものは残る (core/prompts.py の RETIRED)
+        import json as _json
+        pf = store.dpath("prompts.json")
+        lst = _json.load(open(pf, encoding="utf-8"))
+        lst += [{"id": "intim.you.half", "label": "大人の場面: あなたが上を脱いだ", "where": "あなたの服（一人称で写るとき）", "pos": "shirtless male, male chest", "neg": ""},
+                {"id": "intim.you.naked", "label": "大人の場面: あなたが脱いだ", "where": "あなたの服（一人称で写るとき）", "pos": "my own edit", "neg": ""}]
+        _json.dump(lst, open(pf, "w", encoding="utf-8"), ensure_ascii=False)
+        ids = [x["id"] for x in app.prompts.load()]
+        assert "intim.you.half" not in ids and "intim.you.naked" in ids, ids[-3:]
+        app.prompts.save_all([x for x in app.prompts.all() if x["id"] != "intim.you.naked"])
         bad = {"toy", "anal", "feet", "hair", "rough", "pee", "fart", "urethra", "bind"}
         assert not any(set(a.get("tags") or []) & bad for a in acts.values())
         ak = keys.all_keys(app.actions, [], app.approaches)

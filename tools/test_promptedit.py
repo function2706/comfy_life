@@ -244,7 +244,8 @@ def main():
         core_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "core")
         src_all = "".join(open(os.path.join(core_dir, f), encoding="utf-8").read() for f in os.listdir(core_dir) if f.endswith(".py"))
         keys = {k for k in re.findall(r'"pkey": "([\w.]+)"', src_all) if not k.endswith(".")}
-        keys |= set(re.findall(r'"src": "[^"]*", "key": "([\w.]+)"', src_all)) | {"favor_done"}
+        keys |= {k for k in re.findall(r'"src": "[^"]*", "key": "([\w.]+)"', src_all) if not k.endswith(".")} | {"favor_done"}     # "intim.fin." + … は後ろが動く (下で数える)
+        keys |= {"intim.fin." + k for k in ("out", "condom", "in")}       # intimscene の c["fin"] に入る値
         keys |= {"face." + k for k in facetalk.LOOK}
         ids = {o["id"] for o in store.load(os.path.join(store.DEFAULTS, "prompts.json"))}
         assert keys <= ids, keys - ids
