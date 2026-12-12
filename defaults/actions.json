@@ -2746,7 +2746,7 @@
    "location": "寝室",
    "minutes": 60,
    "outfit": "",
-   "pos": "bedroom, dim lighting, under blanket",
+   "pos": "bedroom, dim lighting, on bed",
    "neg": "",
    "effects": {}
   },
@@ -2849,7 +2849,7 @@
    "location": "寝室",
    "minutes": 60,
    "outfit": "",
-   "pos": "bedroom, dim lighting, under blanket",
+   "pos": "bedroom, dim lighting, on bed",
    "neg": "",
    "effects": {}
   },
@@ -2877,6 +2877,102 @@
     "effects": {}
    }
   ],
+  "with_player": true
+ },
+ {
+  "id": "intim_tease",
+  "name": "ちょっかいを出す",
+  "icon": "🤭",
+  "category": "ふれあい",
+  "intim": "tease",
+  "pick": "intim_tease",
+  "when": "away=false, asleep=false",
+  "cooldown": 20,
+  "generate": false,
+  "no_llm": true,
+  "home_only": true,
+  "effects": {},
+  "pos": "",
+  "neg": "",
+  "reactions": [
+   {
+    "key": "eager",
+    "text": "……もう。……そういうの、きらいじゃないですけど。",
+    "when": "intim_feel=eager",
+    "pos": "",
+    "neg": "",
+    "priority": 1,
+    "effects": {
+     "heart": 5,
+     "mood": 3
+    }
+   },
+   {
+    "key": "shy",
+    "text": "ひゃっ……。……急に、びっくりするじゃないですか。",
+    "when": "intim_feel=shy",
+    "pos": "",
+    "neg": "",
+    "priority": 1,
+    "effects": {
+     "heart": 3,
+     "shyness": 8
+    }
+   },
+   {
+    "key": "reluctant",
+    "text": "……ちょっと。……いまは、そういう感じじゃ……。",
+    "when": "intim_feel=reluctant",
+    "pos": "",
+    "neg": "",
+    "priority": 1,
+    "effects": {
+     "shyness": 4,
+     "mood": -2
+    }
+   },
+   {
+    "key": "busy",
+    "text": "……いま、手が離せないって見てわかりますよね。",
+    "when": "intim_feel=refuse, intim_busy=true",
+    "pos": "",
+    "neg": "",
+    "priority": 4,
+    "override": true,
+    "effects": {
+     "mood": -4
+    }
+   },
+   {
+    "key": "refuse",
+    "text": "……やめてください。そういう気分じゃないです。",
+    "when": "intim_feel=refuse",
+    "pos": "",
+    "neg": "",
+    "priority": 3,
+    "override": true,
+    "effects": {
+     "shyness": 4,
+     "mood": -3
+    }
+   },
+   {
+    "key": "angry",
+    "text": "……だめって言ってるのに。……本当に、怒りますよ。",
+    "when": "intim_feel=angry",
+    "pos": "",
+    "neg": "",
+    "priority": 4,
+    "override": true,
+    "effects": {
+     "mood": -8,
+     "trust": -2
+    }
+   }
+  ],
+  "reason_good": "",
+  "reason_bad": "{call}に、いやなときにちょっかいを出された",
+  "skill": "touch",
   "with_player": true
  },
  {

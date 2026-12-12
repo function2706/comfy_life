@@ -530,6 +530,14 @@
   "ignore": {"effects": {"mood": -1}, "text": "（{name}はそっと袖を離した）"}
  },
  {
+  "id": "intim_tease_her", "intim": "tease_her", "label": "ちょっかいを出してきた", "icon": "🤭", "generate": false,
+  "when": "outing=false, asleep=false, away=false", "weight": 1, "cooldown_h": 8,
+  "text": "（{name}が、後ろからそっと腕を回してきた。指先が、いたずらっぽく服の上をなぞる）……ねえ、{call}。", "pos": "", "neg": "",
+  "accept": {"label": "受け入れる", "text": "（されるがままにしていると、{name}は小さく笑って、もう少しだけ体を寄せた）", "effects": {"heart": 6, "mood": 3, "loneliness": -5}},
+  "later": {"label": "いまはやめてと言う", "text": "……はーい。……ちぇっ。", "effects": {"mood": -1}},
+  "ignore": {"effects": {"mood": -2}, "text": "（反応がないので、{name}はつまらなそうに手を離した）"}
+ },
+ {
   "id": "intim_msg", "intim": "msg", "apart": true, "label": "今夜会えないかって", "icon": "🌙",
   "when": "phase=evening|night", "weight": 1, "cooldown_h": 24, "wait_minutes": 90,
   "text": "📱『……今夜、会えたりしませんか。なんとなく、{call}の顔が見たくて』",

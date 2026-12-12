@@ -39,6 +39,7 @@ from . import visitmark as visitmark_mod
 from . import bind as bind_mod
 from . import love as love_mod
 from . import intimacy as intimacy_mod
+from . import intimscene as intimscene_mod
 from . import peers as peers_mod
 from . import pairs as pairs_mod
 from . import facetalk as facetalk_mod
@@ -263,6 +264,7 @@ class App:
         self.bind = bind_mod.Bind(self)              # 相手の交友へのあなたの縛り: 前もって言う・行かないでほしい (嫉妬 段 3. A77)
         self.love = love_mod.Love(self)              # あなたとの恋愛: 付き合っている印・告白・一緒に住もう・別れ (A82)
         self.intimacy = intimacy_mod.Intimacy(self)  # NSFW モード (A90 段 1. 既定オフ. オフ・20 歳未満には何も出さない)
+        self.intimscene = intimscene_mod.IntimScene(self)   # NSFW モード 段 2: 行為の場面 (切れ目ごとに選ぶ)
         self.encounters = encounters_mod.Encounters(self)
         self.solo = solo_mod.Solo(self)
         self.outdoor = outdoor_mod.Outdoor(self)
@@ -824,6 +826,10 @@ class App:
         if go:
             s["outfit"], s["outfit_neg"], s["dress"] = go.get("pos", ""), go.get("neg", ""), go.get("label") or None
             s["remove_tags"] = go.get("remove") or []
+            return s
+        md = st.get("intim_dress")
+        if md and not s["outing"]:      # 大人の場面で脱いだまま / 終わったあとの乱れ (そのまま寝たら朝まで. A90 段 2. 脱衣ゲームと同じ形)
+            s["outfit"], s["outfit_neg"], s["dress"] = md.get("pos", ""), md.get("neg", ""), md.get("label") or None
             return s
         o = self.wardrobe.worn(char, st, outing=s["outing"])     # 着せた一式か, 部品の組み合わせ (S30)
         if o and s["outing"] and not o.get("outing_ok"):
@@ -2209,6 +2215,8 @@ class App:
             if a.get("category") != "system" and not opts.get("deliver") and not opts.get("approach") \
                     and not opts.get("appointment") and not opts.get("auto_weak") and not self.from_phone():
                 self.facetalk.interrupt(now, "other")       # 会って話している途中に, ほかのことを始めた: 話は終わる (core/facetalk.py)
+            if self.intimscene.active() and not opts.get("deliver") and not opts.get("appointment"):
+                self.intimscene.interrupt(now, "other")     # 二人で過ごしている途中に, ほかのコマンド: 途中で終わる (A90 段 2)
             hima = None
             if aid in ("talk", "food_talk") and not apart:      # 「話したい」・食べながら「料理の話をする」: 相手が乗ってくるか (メッセージ・電話と同じ判定. core/hima.py)
                 hima, hv = hima_mod.judge(self, char, st, now)
@@ -2424,6 +2432,7 @@ class App:
             if a.get("end_override") and not r.get("override") and not home_go:
                 st["override"] = None     # 「家に帰る」「切り上げる」: 一時的な過ごし方を終えて予定に戻る
             if dress is not None and not r.get("override"):
+                st.pop("intim_dress", None)           # 着替えてもらった: 大人の場面のあとの乱れは戻る (A90 段 2)
                 st["dress"] = ({"coord": coord, "t": now} if coord else {"id": dress, "t": now}) if dress else None
                 if st["dress"] and off:
                     st["dress"]["off"] = off
@@ -2691,6 +2700,7 @@ class App:
         if why and not self.call_now():
             raise ValueError(why)
         self.facetalk.interrupt(time.time(), "phone")                  # 会って話している途中なら, 話は終わる
+        self.intimscene.interrupt(time.time(), "phone")                # 二人で過ごしている途中なら, 途中で終わる (A90 段 2)
         r = self.act("call", cid)
         if not r.get("call_ok"):
             return r
@@ -2809,7 +2819,19 @@ class App:
         """ミニゲーム・一人のことを始められた: 会って話している途中なら, 話は終わる. result はそのまま返す."""
         with self.lock:
             self.facetalk.interrupt(time.time(), "other")
+            self.intimscene.interrupt(time.time(), "other")
         return result
+
+    # ------------------------------------------------------------------ 大人の場面 (A90 段 2. core/intimscene.py)
+    def intim_view(self, now=None):
+        """二人で過ごしている場面の様子. 見るたびに now まで進める (待つ秒が過ぎたら相手の番)."""
+        with self.lock:
+            self.intimscene.tick(now)
+            return self.intimscene.view(now)
+
+    def intim_move(self, kind, arg=None, beat=None):
+        with self.lock:
+            return self.intimscene.move(kind, arg, beat)
 
     def face_pitch(self, aid, fn, now=None, cid=None):
         """「話しかける」(褒める・お礼・話題を振る など. S56. core/facetalk.py). 判定・反応・効き目は fn (engine.act /
@@ -4424,13 +4446,14 @@ class App:
                 "street": street, "items": self.items.view(), "shop_done": shop_done, "cook_done": cook_done, "dine_done": dine_done, "dine": self.dine.view(now), "meal_done": meal_done, "meal_now": self.body.meal_view(now), "arrival": arrival, "workplace": workplace,
                 "appoints": self.appoint.view(), "appoint_events": appoint_events, "closed": closed, "plan": self.planner.view(now),
                 "side_job": self.task_ready(now), "task_active": self.task_active(),
-                "task_paused": bool(self.task_active()) and not self.task_running(), "blocked": self.blocked_view(), "on_call": self.call_view(now), "on_face": self.face_view(now), "ring": self.ring.view(now),
+                "task_paused": bool(self.task_active()) and not self.task_running(), "blocked": self.blocked_view(), "on_call": self.call_view(now), "on_face": self.face_view(now), "on_intim": self.intim_view(now), "intim_ended": self.intimscene.last_end(), "ring": self.ring.view(now),
                 "street_pending": self.street.view(), "street_join": self.street.join_view(), "street_auto": street_auto,
                 "offline_report": self.offline.report(),
                 "chat_unread": self.chat.unread_total(), "contacts": self._contacts_view(), "topics": self.topics.view(cid),
                 "picks": {"apology": "quiz", "thanks": "quiz",          # 謝る・お礼は記憶の問い (別の窓. core/memquiz.py)
                           "consult": [{"id": k, "label": w} for k, w, _ in msgpick_mod.CONSULT],
                           "movie_genre": [{"id": "", "label": "おまかせ"}] + [{"id": g[0], "label": g[1]} for g in topics_mod.MOVIE_GENRES],
+                          "intim_tease": [{"id": k["id"], "label": k["label"]} for k in self.intimacy.tease_kinds().values()] if self.intimacy.on() else [],
                           "tell_plan": self.rivalview.options(tid, now) if tid else {"people": [], "whats": []},
                           "peer": self.peers.options(tid) if tid else []},     # 〇〇のこと、どう思う？ (A76)     # 誰と・何をしに (A75)
                 "memos_today": [m["text"] for m in self.anniv.memos_on(datetime.fromtimestamp(now).date())],
@@ -5621,7 +5644,7 @@ class App:
 
     def boot_view(self):
         return {"settings": self.settings, "params": self.params, "worlds": self.worlds_view(), "relations": self.relations,
-                "others": self.others_list(), "defs": self.defs_list(), "people": self.street.unregistered(), "catalog": items_mod.Items.catalog(adult=self.intimacy.on()), "outfits": self.wardrobe.catalog_view(), "poses": self.posing.catalog_view(), "prompts": self.prompts.all(), "puzzles": puzzles.catalog(), "persona_likes": items_mod.PERSONA_LIKES,
+                "others": self.others_list(), "defs": self.defs_list(), "people": self.street.unregistered(), "catalog": items_mod.Items.catalog(adult=self.intimacy.on()), "outfits": self.wardrobe.catalog_view(), "poses": self.posing.catalog_view(), "prompts": [x for x in self.prompts.all() if self.intimacy.on() or not x["id"].startswith("intim.")], "puzzles": puzzles.catalog(), "persona_likes": items_mod.PERSONA_LIKES,
                 "routine": {"days": self.offline.cfg()["days"], "labels": offline_mod.DO_LABEL, "meal_how": offline_mod.MEAL_HOW, "meal_places": offline_mod.MEAL_PLACES}, "actions": [a for a in self.actions if not a.get("intim") or self.intimacy.on()], "world": self.world,
                 "characters": [{"id": c["id"], "name": c.get("name", "")} for c in self.chars.values()],
                 "character": self.char(), "placeholders": list(comfy.PLACEHOLDERS),

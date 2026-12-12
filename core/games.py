@@ -343,13 +343,10 @@ class Games:
         stages = stages or self._stages(g) or [{}]
         steps = list(stages[1:stage + 1])
         off = {x for s in steps for x in s.get("off") or []}
-        if off:      # 外す区分: 部品の組み合わせを着ていれば, その部品を外した服から
-            ward = app.wardrobe
-            coord = ward.as_coord(ward.worn(char, st)) or base.get("self_coord") or {}
-            if coord:
-                from .wardrobe import key_slot
-                v = ward.coord_view(char, {k: x for k, x in coord.items() if key_slot(k) not in off})
-                pos, neg = ward.resolve(char, v["pos"]), v["neg"]
+        if off:      # 外す区分: 部品の組み合わせを着ていれば, その部品を外した服から (大人の場面と同じ wardrobe.without)
+            v = app.wardrobe.without(char, st, off, base)
+            if v is not None:
+                pos, neg = v["pos"], v["neg"]
         gu = g.get("giveup") if g.get("stages") else self._default_def().get("giveup")
         if giveup and gu:
             steps.append(gu)

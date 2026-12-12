@@ -5,8 +5,8 @@ approaches の intim_*).
 年齢 19・空・20 の境目 / 出す条件の総当たり (一緒にいる形 × 体調 × ほかの人) と「画面で押せる = 本当にできる」/
 開放度の壁 (open + fam が届かなければ, どの点でも受けない) / 慣れ fam は cap を超えない (何十回でも)・下がる道がある /
 それでも頼む: 折れるのは壁の内側・angry でない・点が近いときだけ. 窓の外では押せない / 折れなかった代償で動くのは相手の値だけ /
-相手から誘う → 断る → 頼み込まれても断れば必ず止まる (場面は始まらない) / 受けたら場面 → 途中でやめる・過ごし終える
-(体力・清潔・避妊具) / 途中でモードを切る・年齢を変えると場面が終わる / 妊娠に関わる値がどこにも無い /
+相手から誘う → 断る → 頼み込まれても断れば必ず止まる (場面は始まらない) / 受けたら場面 (段 2 の core/intimscene.py) →
+途中でやめる・過ごし終える (体力・清潔・避妊具) / 途中でモードを切る・年齢を変えると場面が終わる / 妊娠に関わる値がどこにも無い /
 連絡を絶つと返信が止まる / 個人の値の散らばり (性格の違いより個人で大きく散る・誘わない人も毎日の人もいる).
 一時データで. 見込み 1 分ほど.
 
@@ -38,6 +38,38 @@ def warm(st, **kw):
     p.update(kw)
 
 
+def play_to_condom(app, limit=80):
+    """場面を, 脱ぐ → 避妊具を着けて入れる → 避妊具の中で終える まで進める (断られたら頼むのをやめて, ほかの手から). 終わりの結果."""
+    S = app.intimscene
+    for _ in range(limit):
+        v = app.intim_view()
+        if not v:
+            return S.last_end()
+        b = v["beat"]
+        if v.get("answers"):
+            ids = [x["id"] for x in v["answers"]]
+            ans = "drop" if "drop" in ids else "yes" if "yes" in ids else "out" if "out" in ids else ids[0]
+            r = app.intim_move("answer", ans, b["id"])
+        else:
+            o = v["opts"]
+            c = S.rec()
+            if [x for x in o["fin"] if x["id"] == "condom"]:
+                r = app.intim_move("finish", "condom", b["id"])
+            elif c.get("act") == "insert":
+                r = app.intim_move("lead", None, b["id"])         # 終えられるまで, 任せて続ける
+            elif o["self"]:
+                r = app.intim_move("self", o["self"][0]["id"], b["id"])
+            elif [x for x in o["acts"] if x["id"] == "insert:cond"]:
+                r = app.intim_move("act", "insert:cond", b["id"])
+            elif o["undress"]:
+                r = app.intim_move("undress", o["undress"][0]["id"], b["id"])
+            else:
+                r = app.intim_move("lead", None, b["id"])
+        if r.get("ended"):
+            return r["ended"]
+    return None
+
+
 def main():
     random.seed(90)
     tmp = tempfile.mkdtemp(prefix="kurashi_test_")
@@ -62,7 +94,7 @@ def main():
         for k in ("eager", "shy", "reluctant", "invited", "refuse", "angry"):
             assert k in keys.line_keys(A["intim_invite"]["reactions"]), k
         aps = [a for a in app.approaches if a.get("intim")]
-        assert {a["id"] for a in aps} == {"intim_ask", "intim_beg", "intim_hint", "intim_hint_night", "intim_msg"}
+        assert {a["id"] for a in aps} == {"intim_ask", "intim_beg", "intim_hint", "intim_hint_night", "intim_msg", "intim_tease_her"}
         assert all(a.get("generate") is False for a in aps if not a.get("apart"))
         ak = keys.all_keys(app.actions, [], app.approaches)
         for k in ("intim_invite.eager", "intim_press.no", "ap.intim_ask.call", "intim.after_glow", "intim.declined_final"):
@@ -142,6 +174,7 @@ def main():
                         assert did == shown, (mode, health, other, did, I.offer_why(char, st, t, cx))
                         I.rec(char, st).pop("cur", None)
                         I.rec(char, st).pop("refused", None)
+                        app.presence.rec().pop("intim", None)          # 受けて始まった場面 (段 2) を片付ける
                         st["override"] = None
                     finally:
                         app.bonds.company = orig
@@ -159,17 +192,12 @@ def main():
         for _ in range(300):
             assert I.feel(char, st, ctx, time.time(), record=False)["feel"] in ("refuse", "angry")
         char["intim"] = {"open": 4.5, "cap": 1.5, "casual": 1.0, "refract": 0.2}
-        app.items.add("condom", 12)
-        for i in range(40):
-            I.start(char, st, "eager", "you", time.time())
-            I.rec(char, st)["cur"]["stop"] = False
-            I.finish(char, st, time.time())
+        for i in range(40):                                     # よい経験 (二人とも満ちた) を何十回でも
+            I.after(char, st, time.time(), {"feel": "eager", "climax": True, "frac": 1.0, "scene": True})
             assert I.rec(char, st)["fam"] <= 1.5 + 1e-9
         assert I.rec(char, st)["fam"] > 1.0                     # 届く (頭打ち)
         f0 = I.rec(char, st)["fam"]
-        I.start(char, st, "eager", "you", time.time())
-        I.rec(char, st)["cur"]["stop"] = True
-        I.finish(char, st, time.time())
+        I.after(char, st, time.time(), {"feel": "eager", "stop": True, "frac": 0.5, "scene": True})
         assert I.rec(char, st)["fam"] < f0                      # 合図で下がる
         I.rec(char, st)["last"] = time.time() - 30 * DAY
         f1 = I.rec(char, st)["fam"]
@@ -234,7 +262,7 @@ def main():
             if ap.get("id") == "intim_beg":
                 begs += 1
                 app.answer_approach("later", cid)
-            assert not r.get("cur") and (st.get("override") or {}).get("activity") != "intim"
+            assert not r.get("cur") and (st.get("override") or {}).get("activity") != "intim" and not app.intimscene.active()
             assert not st.get("approach")
             stopped += 1
         assert begs > 0 and r["unmet"] > 0
@@ -247,23 +275,25 @@ def main():
         app.tick(cid)
         app.force_approach("intim_ask", cid)
         res = app.answer_approach("accept", cid)
-        assert r.get("cur") and st["override"]["activity"] == "intim", res
+        assert app.intimscene.active(cid) and st["override"]["activity"] == "intim", res
         assert "end_activity" in app.available(char, st, _dt.datetime.fromtimestamp(time.time()))
-        out = app.act("end_activity", cid)
-        assert not r.get("cur") and (st.get("override") or {}).get("activity") != "intim" and "「" in out["entry"]["text"], out["entry"]["text"]
+        app.act("end_activity", cid)                            # ほかのコマンド (切り上げる): 場面は途中で終わる
+        assert not app.intimscene.active() and (st.get("override") or {}).get("activity") != "intim"
+        assert any(e.get("action_name") == "二人で過ごした" for e in app.log(cid)[-3:])
         app.life.player_state()["stamina"] = 100.0
         stam0 = app.life.stamina()
+        app.items.add("condom", 3)
         n0 = app.items.count("condom")
-        char["intim"] = {"open": 8, "cap": 3, "casual": 1.0}
+        char["intim"] = {"open": 9.5, "cap": 3, "casual": 1.0}
         warm(st)
         r.update(want=80, pushed=[], asks=[], ref_until=0)
         app.act("intim_invite", cid)
-        if r.get("cur"):
-            r["cur"].update(until=time.time() - 1, stop=False, deep=True)
-            app.tick(cid)
-            assert not r.get("cur") and (st.get("override") or {}).get("activity") != "intim"
+        if app.intimscene.active():
+            ended = play_to_condom(app)
+            assert ended and ended["why"] == "fin" and not app.intimscene.active(), ended
+            assert (st.get("override") or {}).get("activity") != "intim"
             assert app.life.stamina() < stam0 and app.items.count("condom") == n0 - 1, (app.life.stamina(), stam0, app.items.count("condom"), n0)
-            print("受けて過ごす: OK (途中でやめる・過ごし終える・体力・避妊具)")
+            print("受けて過ごす: OK (途中でやめる・最後まで過ごす・体力・避妊具)")
         else:
             print("受けて過ごす: 途中でやめる OK (今回の誘いは断られた)")
 
@@ -276,14 +306,14 @@ def main():
             app.tick(cid)
             app.force_approach("intim_ask", cid)
             app.answer_approach("accept", cid)
-            assert r.get("cur")
+            assert app.intimscene.active(cid)
             if how == "mode":
                 app.save_settings({"nsfw": False})
             else:
                 c2 = dict(char, age=19)
                 app.save_character(c2)
                 char = app.chars[cid]
-            assert not r.get("cur") and (st.get("override") or {}).get("activity") != "intim", how
+            assert not app.intimscene.active() and (st.get("override") or {}).get("activity") != "intim", how
             assert "intim_invite" not in app.available(char, st, _dt.datetime.fromtimestamp(time.time()))
             app.save_settings({"nsfw": True})
             char = dict(app.chars[cid], age=24)

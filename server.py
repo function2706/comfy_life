@@ -176,7 +176,8 @@ def route(method, path, q, body):
             return a.push.view()
         if path == "/api/phone/live":           # 通話中の速い問い合わせ (相手のひとこと・待つ残り秒. 進めるのもここ)
             return {"call": a.call_view(), "ended": a.phonetalk.last_end(), "ring": a.ring_view(),
-                    "face": a.face_view(), "face_ended": a.facetalk.last_end()}
+                    "face": a.face_view(), "face_ended": a.facetalk.last_end(),
+                    "intim": a.intim_view(), "intim_ended": a.intimscene.last_end()}
         if path == "/api/phone/news":           # 届いたものの控え (通知から開いたスマホが取りに来る. core/remote.py)
             return {"news": a.remote.news_since(_q(q, "since", 0)), "unread": a.chat.unread_total()}
         if path == "/api/calendar":
@@ -296,6 +297,8 @@ def route(method, path, q, body):
             return {"face": a.face_think(b.get("n"))}
         if path == "/api/face/end":               # 話を切り上げる
             return {"ended": a.face_end()}
+        if path == "/api/intim/move":             # 二人で過ごしている場面で選ぶ (A90 段 2. core/intimscene.py). beat: 選んだときの切れ目 (二重に押さない)
+            return a.intim_move(b.get("kind"), b.get("arg"), b.get("beat"))
         if path == "/api/phone/reply":            # 通話中, いまの切れ目に返す (A23. core/phonetalk.py)
             return a.call_reply(b.get("kind"))
         if path == "/api/phone/pitch":            # 電話で振る (S84): メッセージの種類の判定を声で・聞く・お金の話

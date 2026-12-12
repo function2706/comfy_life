@@ -97,9 +97,8 @@
 
 | まとまり | 項目 | 重さ | 設計 | 順・前提 | 触る所の目安 |
 |---|---|---|---|---|---|
-| S117 NSFW モード 段 2（行為の場面・体勢・服の部品の着脱・途中でやめる / 合図・絵） | A90 段 2 | 重 | 済（12/08） | S101 は済（12/12）。段 1 の「ひとまとまり」（`intimacy.start` / `finish` / `cut`・`st["intim"]["cur"]`・override の activity `intim`）を、切れ目ごとに選ぶ場面に置き換える。S98（プロンプトの直書きをなくす）の残りが先だと絵のタグを置きやすい。S122（A101 一緒に入浴・就寝）は S101 の設計を使う（順は問わない） | `core/intimacy.py`・`defaults/intimacy.json`（行為・体勢）・`core/wardrobe.py`（部品 `slot`）・`core/forfeit.py`（脱ぐ段階と揃える）・`core/facetalk.py` / `core/phonetalk.py`（切れ目ごとに選ぶ形の手本）・`defaults/prompts.json`・`static/app.js`・`tools/test_focus_keep.py` |
-| S118 NSFW モード 段 3（主導 / 支配の好み・倒錯のタグ・知っていく・合意のうえの強引なプレイ） | A90 段 3 | 中〜重 | 済（12/08） | S117 のあと | `core/intimacy.py`・`defaults/intimacy.json`・`core/prefs.py`（`learn`）・`core/taste.py`（好物・苦手の作りの手本）・`core/traitvar.py` |
-| S119 NSFW モード 段 4（あとの関係・記念日・浮気と嫉妬・噂・道具） | A90 段 4 | 中〜重 | 済（12/08） | S118 のあと（道具だけは S117 のあとならいつでも） | `core/intimacy.py`・`core/anniv.py`・`core/circle.py`・`core/rumor.py`・`core/items.py`・`core/places.py` |
+| S118 NSFW モード 段 3（主導 / 支配の好み・倒錯のタグ・知っていく・合意のうえの強引なプレイ） | A90 段 3 | 中〜重 | 済（12/08） | 前提なし（S117 は済 12/12。場面は `core/intimscene.py`。タグの付いた行為は段 2 では入れていないので、ここで `defaults/intimacy.json` の `acts` に `tags` 付きで足し、好き / NG と一緒に出す） | `core/intimacy.py`・`defaults/intimacy.json`・`core/prefs.py`（`learn`）・`core/taste.py`（好物・苦手の作りの手本）・`core/traitvar.py` |
+| S119 NSFW モード 段 4（あとの関係・記念日・浮気と嫉妬・噂・道具） | A90 段 4 | 中〜重 | 済（12/08） | S118 のあと（道具だけはいつでも。S117 は済） | `core/intimacy.py`・`core/anniv.py`・`core/circle.py`・`core/rumor.py`・`core/items.py`・`core/places.py` |
 | S122 お泊りの夜に一緒に入浴・一緒に就寝 | A101 | 中 | 要（誘う / 誘われる・受ける見込み・絵の範囲・あなたも寝た扱いにする所） | S101 は済（12/12。同意の考え方と出す条件は `core/intimacy.py` の `offer_why`・`score` を使う。絵の範囲・NSFW モードがオフでも出せる範囲はここで決める）。寝具（S90）に弱いつながり。新しいセリフは全性格ぶん（別コミット） | `core/stay.py`（`bath_ask`・`_bath_offer`・`allows` の添い寝）・`core/solo.py`（`bath_at_host`・あなたの寝る）・`core/clean.py`・`defaults/actions.json`（`sleep_together`・`bath`）・`core/presence.py`（相手から誘う）・`core/visit.py`（`GUEST_NG`） |
 
 ## 修正
@@ -394,7 +393,13 @@
 
 ### A90 NSFW モード（20 歳以上のキャラと、大人の行為。あなたから持ちかける / 相手から持ち出す）— 重（段に分ける: S101・S117・S118・S119）
 
-- 状態: 追加 12/05。**設計済み 12/08**（ユーザーの構想を元に、話し合って決めた。下の「設計」）。**段 1（S101）は済 12/12**（下の「段 1 で作ったもの」）。段 2 = S117・段 3 = S118・段 4 = S119（群 10）。
+- 状態: 追加 12/05。**設計済み 12/08**（ユーザーの構想を元に、話し合って決めた。下の「設計」）。**段 1（S101）・段 2（S117）は済 12/12**（下の「段 1 / 段 2 で作ったもの」）。段 3 = S118・段 4 = S119（群 10）。
+
+**段 2 で作ったもの（12/12。段 3 / 4 はここから読む）**
+- `core/intimscene.py`（場面 `presence.rec()["intim"]`: 切れ目 `beat`（go / ask / refused / stop / beg / raw / done）・あなたの手 `move`・相手の番 `_her_turn` / `_her_pick`・一手 `_turn`（高まり・体力・清潔・相手が達する・合図）・頼む `_request` → `intimacy.feel(bold=, extra=)`・迫る `_press` → `intimacy.press` / `push_no`・達する `_finish_you`（`raw_p`・`log`）・中断 `interrupt` / `tick`・終わり `_end` → `intimacy.after` / `cut`・服 `dress_of` / `_set_dress` / `mess_tick`（`st["intim_dress"]`）・絵 `_pic`）。定義は `defaults/intimacy.json` の `scene` / `parts` / `groups` / `acts`（25・タグなし）/ `postures`（17）/ `tease`、絵のタグは `defaults/prompts.json` の `intim.*`。
+- 段 3 で足すとき: 行為の `lead` / `dom` は定義にあるが、まだ判定に使っていない（相手が選ぶ行為・体勢を `vals` の `lead` に少し寄せているだけ）。好みの点と幅で受ける点・相手の選び方に効かせ、タグの付いた行為（設計の一覧の `feet` `anal` `tease` `verbal` `show` など）を `acts` に足して NG を壁と同じく効かせる。合図の出やすさ `_turn` の `ps` に「NG に近い」を足す。
+- 段 4 で足すとき: 道具は `acts` に `item` を足し、持ち物にあるときだけ `options` に出す。場面の終わり `_end` / あとの値 `intimacy.after` が記念日・噂につなぐ所。
+- 詰めたこと（12/12）: 場面の中の要る点は `bold_need(need_bold) + need_k × (bold − min_bold)`（行為ごとに `bold_need` で測ると挿入が届かない点になるため。主な関門は開放度の壁）。あなたの合図と「やめる」は 1 つのボタンにした（どちらも相手は止まり、頼み込まれることがある）。非挿入の行為で達するのは「外で」だけ。下着は場面の中だけ上下に分けた（`wardrobe` の区分は変えない）。
 
 **段 1 で作ったもの（12/12。あとの段はここから読む）**
 - `core/intimacy.py`（個人の値 `vals`・状態 `rec` = `st["intim"]`・出す条件 `offer_why` / `avail`・受ける点 `score` / `feel`・ひとまとまり `start` / `tick` / `finish` / `cut`・迫る `press` / `push_no`・相手から `ap_ok` / `ask_w` / `hint_w` / `you_declined`・毎時 `step`・日締め `daily`・ふれあいで慣れる `touched`・片付け `sweep`）と `defaults/intimacy.json`（値）。行動 `intim_invite`（ベッドに誘う）・`intim_press`（それでも頼む）、働きかけ `intim_ask` / `intim_beg` / `intim_hint` / `intim_hint_night` / `intim_msg`、品 `condom`（`items.ADULT`）。差し込みは `engine.act`（`pre` / `post`・「切り上げる」の `intim_cut`）・`available`・`tick`・`reply_delay`（連絡を絶つ）・`boot_view` / `persona_full`（オフなら外す）・`presence._likes_ok` / `fire` の重み / `answer`（断ったとき）。
@@ -516,6 +521,7 @@
 - 無し（12/08 に一覧・入れないものの線・撮影と 3 人以上を外すことを確認済み）。大胆さの並びは着手のときに並べて見直す。
 - **各段（S101・S117〜S119）の実装のとき**: 設計で決めきれていない所・詰めることが出たら、進める前にユーザーに詳しく聞く（12/08 ユーザー「各段の実装時に詰めることがあればまた詳細に聞いて」）。
 - （12/08 に答えをもらって済: 絵の範囲・避妊・誘う頻度・付き合う前。上の「決まったこと」）
+- （12/12 S117 の着手で答えをもらって済）: 行為の一覧は**男性のあなた・女性の相手を前提の 1 つだけ**（設定の性別は見ない。説明書に書く）。**タグの付いた行為は段 3 で**好き / NG と一緒に出す（段 2 はタグの無い行為だけ）。絵は**行為・体勢・服のどれかが変わったとき**に作る（生成中なら前の絵のまま）。下着は**場面の中だけ上・下の 2 つ**に分けて扱う（`wardrobe` の区分は変えない。絵はタグで描き分ける）。
 
 **参考**: eraTheWorld は値の組み方の参考にだけ見る（あちらはモードを分けている。こちらは暮らしの中に混ぜるので、場面への入り方と中断は独自に作る）。
 

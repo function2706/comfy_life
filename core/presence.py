@@ -248,6 +248,8 @@ class Presence:
         last = st.get("ap_check") or now
         st["ap_check"] = now
         T = self.app.trace
+        if self.app.intimscene.active():           # 二人で過ごしている場面の途中 (A90 段 2): 誰からも働きかけない
+            return None
         if ap or now < st.get("ap_quiet_until", 0):
             if T.every("apskip:" + char["id"], 1800, now):
                 T.add("approach", "抽せんしない (%s)" % ("返事待ちの働きかけがある" if ap else "少し前に離れていった (quiet)"), char["id"], now,
@@ -647,6 +649,8 @@ class Presence:
         if out.get("reason_good") and deltas.get("mood", 0) > 0:
             self.app.life.add_reason(st, "player", "good", out["reason_good"].replace("{call}", self.app.pronouns(char)[2]),
                                      now, told=True, delta=deltas.get("mood", 0), action="_ap_" + a["id"])
+        if a.get("intim") == "tease_her":                # 相手からのちょっかい (A90 段 2): 受けたら, そのまま誘ってくることがある
+            self.app.intimacy.tease_her_answer(char, st, ans, now)
         e = self._entry(char, st, now, a, ans, out.get("text") or "", deltas, out if (out.get("pos") or out.get("neg")) else None,
                         gen=bool(out.get("pos") or out.get("neg")) and not a.get("apart"))
         if a.get("apart") and ans in ("accept", "later"):      # メッセージへの返事: トークにも

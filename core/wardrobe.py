@@ -849,6 +849,20 @@ class Wardrobe:
             return dict(o["coord"])
         return {"set": o["key"]} if o.get("slot") == "set" and o.get("group") else {}
 
+    def current_coord(self, char, st, base=None):
+        """いま着ている服を部品の組み合わせで ({} なら部品で表せない: 一式・文の服装). base: 場面 (本人が選んだ服 self_coord)."""
+        return self.as_coord(self.worn(char, st)) or (base or {}).get("self_coord") or {}
+
+    def without(self, char, st, off, base=None, coord=None):
+        """区分 off を外した服 {pos, neg, coord}. 部品で表せない服なら None (タグだけで描く). coord: 着ている組み合わせ (無ければいまの服).
+        脱衣ゲームの脱ぐ段階 (games.stage_outfit) と大人の場面 (core/intimscene.py) が同じこれを使う (片方だけの脱ぎ方を作らない)."""
+        coord = coord or self.current_coord(char, st, base)
+        if not coord:
+            return None
+        left = {k: x for k, x in coord.items() if key_slot(k) not in set(off or ())}
+        v = self.coord_view(char, left) if left else {"pos": "", "neg": ""}
+        return {"pos": self.resolve(char, v["pos"]), "neg": v["neg"], "coord": left}
+
     def preset_coord(self, char, p):
         """組み合わせのプリセット p を, その人の持っている部品の鍵で (足りない部品があれば None)."""
         out = {}

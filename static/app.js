@@ -1366,6 +1366,8 @@ function renderCommands() {
   const out = [];
   const why = (S.view.blocked || {}).social;
   if (why) out.push(h('div', { class: 'blocked-note' }, `⏸ ${why}`));
+  const intim = intimPanel();
+  if (intim) { box.replaceChildren(intim); return; }      // 二人で過ごしている途中 (A90 段 2): ほかのコマンドは出さない (選ぶのは欄の中だけ)
   const face = facePanel();
   if (face) out.push(face);
   const dn = S.view.dine;
@@ -3106,6 +3108,7 @@ async function askVisitNow(cid) {
 // 謝る理由は分類せず決まった順に 1 列 (どれのことかを自分で探して選ぶ)
 const PICK_TITLE = { apology: '何を謝る？', thanks: '何のお礼？', consult: '何を相談する？', stamp: 'どのスタンプ？',
   movie_genre: 'どんな映画を観る？（おまかせなら相手が選ぶ）', peer: '誰のことを聞く？',
+  intim_tease: '何をする？（相手が何かしている最中だと、邪魔に思われやすい）',
   late: 'どのくらい遅れる？（伝えた分は待ってくれる。そのうちに着けば、黙って遅れるより軽い）' };
 const PICK_KEY = { apology: 'reason', thanks: 'reason', consult: 'consult', stamp: 'stamp', late: 'late' };
 // 電話の対話 (A23 段 1. core/phonetalk.py): 通話中は, 相手のひとことに返し方を選んで返す. 返さずにいると「もしもし？」, それでも黙っていると相手から切れる.
@@ -3371,6 +3374,84 @@ async function faceSync(force) {
   const key = c ? [bid, (b || {}).stage, (c.log || []).length, c.mins, c.thinking, c.air].join('/') : '';
   if (force || key !== FACE.key || !c !== !document.querySelector('.face-panel')) { FACE.key = key; redrawFace(); }   // 変わったときだけ描き直す
 }
+// 二人で過ごしている場面 (A90 段 2. core/intimscene.py): 切れ目ごとに, 行為・体勢・服・達する・任せる・やめる から選ぶ.
+// 選ばずにいると (残り秒), 相手が自分で動く. 相手が何か聞いてきた・断った・合図した切れ目は, 答えのボタンだけ.
+// 押したときの切れ目 (beat) を送る (二重に押す・二つの画面で押すと「もう次に進んでいます」). 絵は行為・体勢・服が変わったときだけ
+const INT = { tab: 'acts', beat: null, entry: null, key: '' };
+const INT_TABS = [['acts', '行為'], ['postures', '体勢'], ['undress', '服'], ['fin', '達する']];
+function intimPanel() {
+  const c = (S.view || {}).on_intim;
+  if (!c) return null;
+  const b = c.beat || {};
+  const o = c.opts;
+  const state = `${c.act || 'まだ何も'}${c.posture ? '・' + c.posture : ''}｜${c.name}: ${(c.her_wear || []).join('・') || '何も着ていない'}｜あなた: ${(c.you_wear || []).join('・') || '何も着ていない'}`;
+  const body = [];
+  if (c.answers) {
+    body.push(h('div', { class: 'call-returns' }, ...c.answers.map((x) => h('button', { class: 'chat-kind', disabled: S.busy, onclick: () => intimMove('answer', x.id) }, x.label))));
+  } else if (o) {
+    const list = { acts: o.acts, postures: o.postures, undress: [...(o.undress || []), ...(o.self || [])], fin: o.fin };
+    const kind = { acts: 'act', postures: 'posture', fin: 'finish' };
+    const tabs = INT_TABS.filter(([k]) => (list[k] || []).length);
+    if (!tabs.some(([k]) => k === INT.tab)) INT.tab = (tabs[0] || ['acts'])[0];
+    body.push(h('div', { class: 'call-returns intim-tabs' }, ...tabs.map(([k, l]) =>
+      h('button', { class: 'chat-kind' + (INT.tab === k ? ' on' : ''), onclick: () => { INT.tab = k; redrawIntim(); } }, `${l}（${list[k].length}）`)),
+      h('button', { class: 'chat-kind', disabled: S.busy, title: '相手に任せる（相手が次にすることを選ぶ）', onclick: () => intimMove('lead') }, '🫶 任せる')));
+    let group = null;
+    const items = [];
+    for (const x of list[INT.tab] || []) {
+      if (INT.tab === 'acts' && x.group !== group) { group = x.group; items.push(h('div', { class: 'muted small intim-group' }, group)); }
+      const k = INT.tab === 'undress' ? ((o.self || []).includes(x) ? 'self' : 'undress') : kind[INT.tab];
+      items.push(h('button', { class: 'chat-kind', disabled: S.busy, onclick: () => intimMove(k, x.id) }, `${x.icon ? x.icon + ' ' : ''}${x.label}`));
+    }
+    body.push(h('div', { class: 'call-returns intim-list' }, ...items));
+  }
+  const left = b.left != null ? (b.kind === 'go' ? `選ばずにいると、${c.name}が動く: ${b.left}秒` : `返事を待っている: ${b.left}秒`) : null;
+  return h('div', { class: 'call-panel intim-panel' },
+    h('div', { class: 'call-head' },
+      h('span', {}, `🌙 ${c.name}と二人で（${c.mins}分）`),
+      h('button', { class: 'btn small', disabled: S.busy, title: 'ここでやめる（相手は止まります。もう少しだけと頼まれることがあります）', onclick: () => intimMove('stop') }, 'やめる')),
+    h('div', { class: 'muted small' }, state),
+    h('div', { class: 'call-log' }, ...(c.log || []).filter((x, i, a) => !(b.text && i === a.length - 1 && x.text === b.text)).slice(-8)      // いまの切れ目の言葉は下に大きく (ログに二度出さない)
+      .map((x) => h('div', { class: 'call-line ' + (x.who === 'her' ? 'her' : x.who === 'me' ? 'me' : 'note') }, x.text))),
+    b.text ? h('div', { class: 'call-beat' }, b.text) : null,
+    left ? h('div', { class: 'muted small' }, left) : null,
+    ...body);
+}
+function redrawIntim() {
+  const n = intimPanel();
+  const old = document.querySelector('.intim-panel');
+  if (old && n) old.replaceWith(n); else renderCommands();
+}
+function intimEnded(e) {
+  if (!e || NOTIFY.seen.has('intimend:' + e.id)) return;
+  NOTIFY.seen.add('intimend:' + e.id);
+  toast(`🌙 ${e.name}と過ごした（${e.mins}分ほど${e.note ? '。' + e.note : ''}）${e.last ? '「' + e.last + '」' : ''}`, 'ok');
+}
+async function intimMove(kind, arg) {
+  if (S.busy) return;
+  const c = (S.view || {}).on_intim;
+  S.busy = true;
+  try {
+    const r = await api('/api/intim/move', { kind, arg: arg == null ? null : arg, beat: c && c.beat ? c.beat.id : null });
+    if (r.ended) { intimEnded(r.ended); if (S.view) S.view.on_intim = null; } else if (S.view) S.view.on_intim = r.intim;
+  } catch (e) { toast(e.message, 'err'); }
+  finally { S.busy = false; await intimSync(true); }
+}
+// 新しい絵の記録はステージに (生成中なら前の絵のまま. できたら trackJob が差し替える). 切れ目が変わったときだけ描き直す
+async function intimSync(force) {
+  const c = (S.view || {}).on_intim;
+  if (c && c.entry && c.entry !== INT.entry) {
+    INT.entry = c.entry;
+    await refresh();
+    const e = (S.view.log || []).find((x) => x.id === INT.entry);
+    if (e) { showEntry(e, false); if (e.job) trackJob(e.job); }
+  }
+  const b = c && c.beat;
+  if (b && b.id !== INT.beat) { INT.beat = b.id; if (b.text) setDialogue(b.text, true, c.name); }
+  if (!c) { INT.entry = null; INT.beat = null; if (force) await refresh(); }
+  const key = c ? [b && b.id, b && b.left, (c.log || []).length, c.mins].join('/') : '';
+  if (force || key !== INT.key || !c !== !document.querySelector('.intim-panel')) { INT.key = key; if (c) redrawIntim(); else renderCommands(); }
+}
 // 着信 (A23 段 2. core/ring.py): 鳴っている間は画面の上に出し, 着信音をくり返す. 出る / 出ない. 鳴り終われば不在着信
 const RING = { id: null, left: null, at: 0, box: null };
 // 開いているモーダル (showModal) の順. モーダルの外は押せない (見えていても) ので, 着信の札はいちばん上のモーダルの中に置く (F22)
@@ -3483,9 +3564,13 @@ async function answerAsk(cid, yes) {
 }
 // 通話中・着信中は 1.5 秒おきに問い合わせる (相手のひとこと・待つ残り秒. 通話を進めるのもサーバのこの問い合わせ)
 setInterval(async () => {
-  if (PHONE || !S.view || !(S.view.on_call || S.view.ring || S.view.on_face) || S.busy || S.inactive) return;
+  if (PHONE || !S.view || !(S.view.on_call || S.view.ring || S.view.on_face || S.view.on_intim) || S.busy || S.inactive) return;
   try {
     const r = await api('/api/phone/live');
+    const hadIntim = !!S.view.on_intim;
+    S.view.on_intim = r.intim || null;
+    if (hadIntim && !r.intim) intimEnded(r.intim_ended);
+    if (hadIntim || r.intim) await intimSync(hadIntim && !r.intim);
     const hadFace = !!S.view.on_face;
     S.view.on_face = r.face || null;
     if (hadFace && !r.face) faceEnded(r.face_ended);

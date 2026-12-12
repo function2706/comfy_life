@@ -174,6 +174,7 @@ class Ring:
         if how == "switch":
             app.phonetalk.switch(now)
         app.facetalk.interrupt(now, "phone")            # 会って話している途中なら, 話は終わる (core/facetalk.py)
+        app.intimscene.interrupt(now, "phone")          # 二人で過ごしている途中なら, 途中で終わる (A90 段 2)
         if app.phonetalk.rec():
             app.presence.save()
             raise ValueError(app.call_block())

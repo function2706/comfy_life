@@ -159,5 +159,411 @@
   "where": "店でのやりとり（いまは文なし）",
   "pos": "",
   "neg": ""
+ },
+ {
+  "id": "intim.pov",
+  "label": "大人の場面: 一人称",
+  "where": "大人の場面の絵すべてに付く（あなたの目線・男性のあなた）",
+  "pos": "nsfw, pov, 1boy, 1girl, hetero, bedroom, on bed, dim lighting",
+  "neg": ""
+ },
+ {
+  "id": "intim.act.gaze",
+  "label": "大人の場面: 見つめ合う",
+  "where": "大人の場面（NSFW モード）の行為",
+  "pos": "looking at viewer, eye contact, face close-up, lying",
+  "neg": ""
+ },
+ {
+  "id": "intim.act.hair",
+  "label": "大人の場面: 髪を撫でる",
+  "where": "大人の場面（NSFW モード）の行為",
+  "pos": "headpat, hand on another's head, pov hands, smile",
+  "neg": ""
+ },
+ {
+  "id": "intim.act.sweet",
+  "label": "大人の場面: 甘い言葉をささやく",
+  "where": "大人の場面（NSFW モード）の行為",
+  "pos": "face close-up, ear, whispering, blush",
+  "neg": ""
+ },
+ {
+  "id": "intim.act.kiss_light",
+  "label": "大人の場面: 軽くキスする",
+  "where": "大人の場面（NSFW モード）の行為",
+  "pos": "kiss, pov kiss, closed eyes, face close-up",
+  "neg": ""
+ },
+ {
+  "id": "intim.act.kiss",
+  "label": "大人の場面: キスする",
+  "where": "大人の場面（NSFW モード）の行為",
+  "pos": "kiss, pov kiss, closed eyes, face close-up",
+  "neg": ""
+ },
+ {
+  "id": "intim.act.kiss_deep",
+  "label": "大人の場面: 深くキスする",
+  "where": "大人の場面（NSFW モード）の行為",
+  "pos": "french kiss, tongue, saliva, pov kiss, half-closed eyes",
+  "neg": ""
+ },
+ {
+  "id": "intim.act.neck",
+  "label": "大人の場面: 首筋にキスする",
+  "where": "大人の場面（NSFW モード）の行為",
+  "pos": "neck kiss, from side, closed eyes, blush",
+  "neg": ""
+ },
+ {
+  "id": "intim.act.lie_hug",
+  "label": "大人の場面: 抱き合って横になる",
+  "where": "大人の場面（NSFW モード）の行為",
+  "pos": "hug, lying, cuddling, face close-up",
+  "neg": ""
+ },
+ {
+  "id": "intim.act.touch_over",
+  "label": "大人の場面: 服の上から触れる",
+  "where": "大人の場面（NSFW モード）の行為",
+  "pos": "groping, pov hands, hand on hip, clothed",
+  "neg": ""
+ },
+ {
+  "id": "intim.act.caress",
+  "label": "大人の場面: 体を愛撫する",
+  "where": "大人の場面（NSFW モード）の行為",
+  "pos": "caressing, pov hands, hand on stomach, skin",
+  "neg": ""
+ },
+ {
+  "id": "intim.act.breast",
+  "label": "大人の場面: 胸を愛撫する",
+  "where": "大人の場面（NSFW モード）の行為",
+  "pos": "grabbing breasts, breast grab, pov hands",
+  "neg": ""
+ },
+ {
+  "id": "intim.act.nipple",
+  "label": "大人の場面: 胸に口づける",
+  "where": "大人の場面（NSFW モード）の行為",
+  "pos": "breast sucking, nipple licking, from above",
+  "neg": ""
+ },
+ {
+  "id": "intim.act.finger",
+  "label": "大人の場面: 下を指で触れる",
+  "where": "大人の場面（NSFW モード）の行為",
+  "pos": "fingering through panties, pov hands, spread legs",
+  "neg": ""
+ },
+ {
+  "id": "intim.act.finger_in",
+  "label": "大人の場面: 中に指を入れる",
+  "where": "大人の場面（NSFW モード）の行為",
+  "pos": "fingering, pov hands, spread legs, pussy juice",
+  "neg": ""
+ },
+ {
+  "id": "intim.act.cunni",
+  "label": "大人の場面: 口でする",
+  "where": "大人の場面（NSFW モード）の行為",
+  "pos": "cunnilingus, pov, between legs, spread legs, looking down at viewer",
+  "neg": ""
+ },
+ {
+  "id": "intim.act.hand",
+  "label": "大人の場面: 手でしてもらう",
+  "where": "大人の場面（NSFW モード）の行為",
+  "pos": "handjob, penis, pov, looking at viewer",
+  "neg": ""
+ },
+ {
+  "id": "intim.act.finger_lick",
+  "label": "大人の場面: 指を舐めてもらう",
+  "where": "大人の場面（NSFW モード）の行為",
+  "pos": "finger sucking, licking finger, pov hands, looking at viewer",
+  "neg": ""
+ },
+ {
+  "id": "intim.act.fella",
+  "label": "大人の場面: 口でしてもらう",
+  "where": "大人の場面（NSFW モード）の行為",
+  "pos": "fellatio, oral, penis, pov, looking up at viewer",
+  "neg": ""
+ },
+ {
+  "id": "intim.act.balls",
+  "label": "大人の場面: 袋を舐めてもらう",
+  "where": "大人の場面（NSFW モード）の行為",
+  "pos": "licking testicles, penis, pov, looking up at viewer",
+  "neg": ""
+ },
+ {
+  "id": "intim.act.paizuri",
+  "label": "大人の場面: 胸で挟んでもらう",
+  "where": "大人の場面（NSFW モード）の行為",
+  "pos": "paizuri, penis, breasts, pov, looking at viewer",
+  "neg": ""
+ },
+ {
+  "id": "intim.act.thighs",
+  "label": "大人の場面: 太ももで挟んでもらう",
+  "where": "大人の場面（NSFW モード）の行為",
+  "pos": "thigh sex, intercrural sex, penis between thighs, pov",
+  "neg": ""
+ },
+ {
+  "id": "intim.act.butt",
+  "label": "大人の場面: お尻でしてもらう",
+  "where": "大人の場面（NSFW モード）の行為",
+  "pos": "buttjob, penis, ass, pov, from behind, looking back",
+  "neg": ""
+ },
+ {
+  "id": "intim.act.mutual_hand",
+  "label": "大人の場面: 互いに手で",
+  "where": "大人の場面（NSFW モード）の行為",
+  "pos": "mutual masturbation, handjob, fingering, pov",
+  "neg": ""
+ },
+ {
+  "id": "intim.act.sixtynine",
+  "label": "大人の場面: 互いに口で",
+  "where": "大人の場面（NSFW モード）の行為",
+  "pos": "69, fellatio, cunnilingus, pov",
+  "neg": ""
+ },
+ {
+  "id": "intim.act.insert",
+  "label": "大人の場面: 入れる",
+  "where": "大人の場面（NSFW モード）の行為",
+  "pos": "sex, vaginal, penis, pov",
+  "neg": ""
+ },
+ {
+  "id": "intim.posture.sit",
+  "label": "大人の場面の体勢: 並んで座って",
+  "where": "大人の場面（NSFW モード）の体勢",
+  "pos": "sitting, on bed",
+  "neg": ""
+ },
+ {
+  "id": "intim.posture.lie",
+  "label": "大人の場面の体勢: 横になって",
+  "where": "大人の場面（NSFW モード）の体勢",
+  "pos": "lying, on side, on bed",
+  "neg": ""
+ },
+ {
+  "id": "intim.posture.her_back",
+  "label": "大人の場面の体勢: 相手が仰向けで",
+  "where": "大人の場面（NSFW モード）の体勢",
+  "pos": "lying on back, on bed, from above",
+  "neg": ""
+ },
+ {
+  "id": "intim.posture.kneel",
+  "label": "大人の場面の体勢: 相手がひざまずいて",
+  "where": "大人の場面（NSFW モード）の体勢",
+  "pos": "kneeling, from above, looking up",
+  "neg": ""
+ },
+ {
+  "id": "intim.posture.you_back",
+  "label": "大人の場面の体勢: あなたが仰向けで",
+  "where": "大人の場面（NSFW モード）の体勢",
+  "pos": "from below, straddling, on top",
+  "neg": ""
+ },
+ {
+  "id": "intim.posture.sixtynine",
+  "label": "大人の場面の体勢: 互い違いに",
+  "where": "大人の場面（NSFW モード）の体勢",
+  "pos": "69 position, from below",
+  "neg": ""
+ },
+ {
+  "id": "intim.posture.missionary",
+  "label": "大人の場面の体勢: 正常位",
+  "where": "大人の場面（NSFW モード）の体勢",
+  "pos": "missionary, lying on back, spread legs, from above",
+  "neg": ""
+ },
+ {
+  "id": "intim.posture.mating_press",
+  "label": "大人の場面の体勢: 屈曲位",
+  "where": "大人の場面（NSFW モード）の体勢",
+  "pos": "mating press, legs up, from above",
+  "neg": ""
+ },
+ {
+  "id": "intim.posture.cowgirl",
+  "label": "大人の場面の体勢: 騎乗位",
+  "where": "大人の場面（NSFW モード）の体勢",
+  "pos": "cowgirl position, girl on top, straddling, from below",
+  "neg": ""
+ },
+ {
+  "id": "intim.posture.reverse_cowgirl",
+  "label": "大人の場面の体勢: 背面騎乗位（近い構図で代用）",
+  "where": "大人の場面（NSFW モード）の体勢",
+  "pos": "reverse cowgirl position, girl on top, from behind, ass",
+  "neg": ""
+ },
+ {
+  "id": "intim.posture.doggy",
+  "label": "大人の場面の体勢: 後背位",
+  "where": "大人の場面（NSFW モード）の体勢",
+  "pos": "doggystyle, from behind, all fours, ass, looking back",
+  "neg": ""
+ },
+ {
+  "id": "intim.posture.standing_back",
+  "label": "大人の場面の体勢: 立ちバック",
+  "where": "大人の場面（NSFW モード）の体勢",
+  "pos": "standing sex, from behind, bent over, against wall, looking back",
+  "neg": ""
+ },
+ {
+  "id": "intim.posture.face_sit",
+  "label": "大人の場面の体勢: 対面座位",
+  "where": "大人の場面（NSFW モード）の体勢",
+  "pos": "upright straddle, sitting, face-to-face, hug",
+  "neg": ""
+ },
+ {
+  "id": "intim.posture.back_sit",
+  "label": "大人の場面の体勢: 背面座位（近い構図で代用）",
+  "where": "大人の場面（NSFW モード）の体勢",
+  "pos": "sitting on lap, reverse upright straddle, from behind",
+  "neg": ""
+ },
+ {
+  "id": "intim.posture.spoon",
+  "label": "大人の場面の体勢: 側位（近い構図で代用）",
+  "where": "大人の場面（NSFW モード）の体勢",
+  "pos": "spooning, lying on side, from behind",
+  "neg": ""
+ },
+ {
+  "id": "intim.posture.ekiben",
+  "label": "大人の場面の体勢: 駅弁（近い構図で代用）",
+  "where": "大人の場面（NSFW モード）の体勢",
+  "pos": "suspended congress, carrying, legs around waist, face-to-face",
+  "neg": ""
+ },
+ {
+  "id": "intim.posture.back_ekiben",
+  "label": "大人の場面の体勢: 背面駅弁（近い構図で代用）",
+  "where": "大人の場面（NSFW モード）の体勢",
+  "pos": "reverse suspended congress, carrying, from behind",
+  "neg": ""
+ },
+ {
+  "id": "intim.cloth.bra_clothed",
+  "label": "大人の場面の服: ブラと下の服",
+  "where": "大人の場面（NSFW モード）の相手の服の乱れ（部品で描けない服のときも、これで描き分ける）",
+  "pos": "bra, no shirt, skirt or pants",
+  "neg": "shirt"
+ },
+ {
+  "id": "intim.cloth.bare_clothed",
+  "label": "大人の場面の服: 上を脱いだ",
+  "where": "大人の場面（NSFW モード）の相手の服の乱れ（部品で描けない服のときも、これで描き分ける）",
+  "pos": "topless, breasts, nipples",
+  "neg": "shirt, bra"
+ },
+ {
+  "id": "intim.cloth.clothed_panties",
+  "label": "大人の場面の服: 上の服とショーツ",
+  "where": "大人の場面（NSFW モード）の相手の服の乱れ（部品で描けない服のときも、これで描き分ける）",
+  "pos": "panties, no pants",
+  "neg": "pants, skirt"
+ },
+ {
+  "id": "intim.cloth.clothed_bare",
+  "label": "大人の場面の服: 下を脱いだ",
+  "where": "大人の場面（NSFW モード）の相手の服の乱れ（部品で描けない服のときも、これで描き分ける）",
+  "pos": "bottomless, pussy",
+  "neg": "pants, skirt, panties"
+ },
+ {
+  "id": "intim.cloth.bra_panties",
+  "label": "大人の場面の服: 下着姿",
+  "where": "大人の場面（NSFW モード）の相手の服の乱れ（部品で描けない服のときも、これで描き分ける）",
+  "pos": "underwear only, bra, panties",
+  "neg": "shirt, pants, skirt"
+ },
+ {
+  "id": "intim.cloth.bare_panties",
+  "label": "大人の場面の服: ショーツだけ",
+  "where": "大人の場面（NSFW モード）の相手の服の乱れ（部品で描けない服のときも、これで描き分ける）",
+  "pos": "topless, panties only, breasts, nipples",
+  "neg": "shirt, bra, pants, skirt"
+ },
+ {
+  "id": "intim.cloth.bra_bare",
+  "label": "大人の場面の服: ブラだけ",
+  "where": "大人の場面（NSFW モード）の相手の服の乱れ（部品で描けない服のときも、これで描き分ける）",
+  "pos": "bra, bottomless, pussy",
+  "neg": "shirt, panties, pants, skirt"
+ },
+ {
+  "id": "intim.cloth.bare_bare",
+  "label": "大人の場面の服: 何も着ていない",
+  "where": "大人の場面（NSFW モード）の相手の服の乱れ（部品で描けない服のときも、これで描き分ける）",
+  "pos": "completely nude, breasts, nipples, pussy",
+  "neg": "clothes, bra, panties"
+ },
+ {
+  "id": "intim.you.half",
+  "label": "大人の場面: あなたが上を脱いだ",
+  "where": "あなたの服（一人称で写るとき）",
+  "pos": "shirtless male, male chest",
+  "neg": ""
+ },
+ {
+  "id": "intim.you.naked",
+  "label": "大人の場面: あなたが脱いだ",
+  "where": "あなたの服（一人称で写るとき）",
+  "pos": "nude male, penis",
+  "neg": ""
+ },
+ {
+  "id": "intim.condom",
+  "label": "大人の場面: 避妊具",
+  "where": "避妊具を着けて入れているとき",
+  "pos": "condom, condom on penis",
+  "neg": ""
+ },
+ {
+  "id": "intim.fin.out",
+  "label": "大人の場面: 外で",
+  "where": "あなたが達したとき（外で）",
+  "pos": "cum, cum on body, ejaculation, after sex",
+  "neg": ""
+ },
+ {
+  "id": "intim.fin.condom",
+  "label": "大人の場面: 避妊具の中で",
+  "where": "あなたが達したとき（避妊具の中で）",
+  "pos": "filled condom, after sex",
+  "neg": ""
+ },
+ {
+  "id": "intim.fin.in",
+  "label": "大人の場面: 中で",
+  "where": "あなたが達したとき（避妊具なしで中に）",
+  "pos": "cum in pussy, creampie, after sex",
+  "neg": ""
+ },
+ {
+  "id": "intim.her_climax",
+  "label": "大人の場面: 相手が達した",
+  "where": "相手が達したとき",
+  "pos": "orgasm, trembling, arched back, heavy breathing, half-closed eyes",
+  "neg": ""
  }
 ]

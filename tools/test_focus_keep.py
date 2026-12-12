@@ -170,6 +170,44 @@ f.onload = () => setTimeout(async () => {
       out.push('scroll-shoplist' + (want2 > 0 && Math.abs(now2 - want2) <= 1 ? ':OK' : ':NG(' + now2 + '/' + want2 + ')'));
       sl.style.height = ''; sl.close();
     }
+    // 4c4. 二人で過ごす場面の欄 (A90 段 2. S117): 欄は 1.5 秒ごとの問い合わせ・選んだあとに描き直す. 誰かとタブのスクロール位置が,
+    // その描き直しと 30 秒ごとの描き直しで先頭に戻らない. NSFW モード・20 歳・開放度を一時に入れ, 誘って場面に入る (あとで戻す)
+    {
+      try {
+        await w.api('/api/settings', { settings: { nsfw: true } });
+        await w.api('/api/save/set', { path: ['char', gcid, 'age'], value: 24 });
+        await w.api('/api/save/set', { path: ['char', gcid, 'intim'], value: { open: 9.5, cap: 3, casual: 1 } });
+        for (const [k, v] of Object.entries({ affection: 95, trust: 90, mood: 80, energy: 90, sleepiness: 5, hygiene: 90, health: 100 })) {
+          await w.api('/api/save/set', { path: ['state', gcid, 'params', k], value: v });
+        }
+        await w.refresh();
+        await w.api('/api/act', { action: 'intim_invite', character: gcid });
+        await w.refresh();
+      } catch (e) { out.push('isetup:' + e.message); }
+      if (!S.view.on_intim) out.push('scroll-intim:NONE');
+      else {
+        const low3 = d.createElement('style');
+        low3.textContent = '.tab-body{max-height:140px!important;overflow:auto!important}';
+        d.head.append(low3);
+        closeModal(); w.showTab('with');
+        const el = scrollers(d.querySelector('#tab-with'))[0];
+        if (el) {
+          el.scrollTop = 40;
+          const want = el.scrollTop;
+          w.redrawIntim(); await w.intimSync(true); await w.refresh(); w.redrawIntim();
+          const el2 = scrollers(d.querySelector('#tab-with'))[0];
+          out.push('scroll-intim' + (el2 && want > 0 && Math.abs(el2.scrollTop - want) <= 1 ? ':OK' : ':NG(' + (el2 ? el2.scrollTop : 'gone') + '/' + want + ')'));
+        } else out.push('scroll-intim:NONE');
+        low3.remove();
+        try {
+          await w.api('/api/intim/move', { kind: 'stop' });
+          const c = (await w.api('/api/phone/live')).intim;
+          if (c && c.beat) await w.api('/api/intim/move', { kind: 'answer', arg: 'no', beat: c.beat.id });
+        } catch (e) { out.push('iend:' + e.message); }
+      }
+      await w.api('/api/settings', { settings: { nsfw: false } });
+      await w.refresh();
+    }
     await keepAll(() => {
       closeModal(); w.showTab('with'); w.showSub('games');
       S.ff = { connect4: { open: true, stagesOpen: true, pens: ['money', 'date', 'callname', 'ban', 'strip'], form: 'first', n: 3, opt: { money: '1000', date: '', call: '', ban: 'phone' } } };
