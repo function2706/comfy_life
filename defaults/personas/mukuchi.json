@@ -5675,6 +5675,81 @@
   ],
   "intim.s.pose_refuse": [
    "……それは、いや。"
+  ],
+  "intim.s.offer_ask": [
+   "……ここ。……して。"
+  ],
+  "intim.s.offer_no": [
+   "……そう。……いい。"
+  ],
+  "intim.s.i.seme.her": [
+   "……今日は、{fp}がする。"
+  ],
+  "intim.s.i.seme.you": [
+   "……っ、……だめ。……そんなに。"
+  ],
+  "intim.s.i.service.her": [
+   "……{fp}が、したい。……じっとして。"
+  ],
+  "intim.s.i.service.you": [
+   "……丁寧。……うれしい。"
+  ],
+  "intim.s.i.force.her": [
+   "……言われたから。……する。"
+  ],
+  "intim.s.i.force.you": [
+   "……して。……ちゃんと。"
+  ],
+  "intim.s.w.whisper": [
+   "……耳。……もっと。"
+  ],
+  "intim.s.w.praise": [
+   "……そう。……うれしい。"
+  ],
+  "intim.s.w.tease": [
+   "……っ。……ずるい。"
+  ],
+  "intim.s.w.order": [
+   "……わかった。……する。"
+  ],
+  "intim.s.w.beg": [
+   "……お願い。……もっと。"
+  ],
+  "intim.s.w.edge": [
+   "……まだ。……我慢、する。"
+  ],
+  "intim.s.w_no": [
+   "……その言い方、いや。"
+  ],
+  "intim.s.wh.whisper": [
+   "……好き。"
+  ],
+  "intim.s.wh.praise": [
+   "……上手。"
+  ],
+  "intim.s.wh.tease": [
+   "……もう。……こんなに。"
+  ],
+  "intim.s.wh.order": [
+   "……動かないで。……いいと言うまで。"
+  ],
+  "intim.s.wh.beg": [
+   "……欲しいなら、言って。"
+  ],
+  "intim.s.wh.edge": [
+   "……まだ。……待って。"
+  ],
+  "intim.s.solo_show": [
+   "……見てて。"
+  ],
+  "intim.s.solo_made": [
+   "……見すぎ。"
+  ],
+  "intim.s.solo_order": [
+   "……自分で。……見せて。"
+  ],
+  "intim.s.solo_watch": [
+   "……そう、するんだ。……覚えた。"
   ]
  }
 }

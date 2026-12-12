@@ -5664,6 +5664,81 @@
   ],
   "intim.s.pose_refuse": [
    "……その格好は、いや。"
+  ],
+  "intim.s.offer_ask": [
+   "……ここも。……して。"
+  ],
+  "intim.s.offer_no": [
+   "……そう。……いいよ、別に。"
+  ],
+  "intim.s.i.seme.her": [
+   "……今日は{fp}がする。動かないで。"
+  ],
+  "intim.s.i.seme.you": [
+   "……っ、……そこまでされると、困る。"
+  ],
+  "intim.s.i.service.her": [
+   "……{fp}がしたいだけ。楽にしてて。"
+  ],
+  "intim.s.i.service.you": [
+   "……丁寧だね。……嫌いじゃない。"
+  ],
+  "intim.s.i.force.her": [
+   "……言われたから、する。それだけ。"
+  ],
+  "intim.s.i.force.you": [
+   "……ほら。ちゃんとして。"
+  ],
+  "intim.s.w.whisper": [
+   "……声、低くしないで。……落ち着かなくなる。"
+  ],
+  "intim.s.w.praise": [
+   "……そう。……悪くない気分。"
+  ],
+  "intim.s.w.tease": [
+   "……っ、……そういう言い方も、するんだ。"
+  ],
+  "intim.s.w.order": [
+   "……わかった。言うとおりにする。"
+  ],
+  "intim.s.w.beg": [
+   "……お願い。……もっと。"
+  ],
+  "intim.s.w.edge": [
+   "……ここで止めるの。……わかった。我慢する。"
+  ],
+  "intim.s.w_no": [
+   "……その言い方は、いや。"
+  ],
+  "intim.s.wh.whisper": [
+   "……好き。……一回しか言わない。"
+  ],
+  "intim.s.wh.praise": [
+   "……上手。……本当に。"
+  ],
+  "intim.s.wh.tease": [
+   "……もう、こんなに。……隠せてない。"
+  ],
+  "intim.s.wh.order": [
+   "……動かないで。いいと言うまで。"
+  ],
+  "intim.s.wh.beg": [
+   "……欲しいなら、言って。"
+  ],
+  "intim.s.wh.edge": [
+   "……まだ。……我慢して。"
+  ],
+  "intim.s.solo_show": [
+   "……見てて。目をそらさないで。"
+  ],
+  "intim.s.solo_made": [
+   "……見すぎ。……恥ずかしい。"
+  ],
+  "intim.s.solo_order": [
+   "……自分でするところ、見せて。"
+  ],
+  "intim.s.solo_watch": [
+   "……そうするんだ。……覚えた。"
   ]
  }
 }
