@@ -5390,6 +5390,102 @@
   ],
   "ap.intim_msg.ignore": [
    "（返事がないまま、{name}のメッセージは流れていった）"
+  ],
+  "intim.s.ok_eager": [
+   "……{fp}も、そうしてほしかったし。……言わせないでよ。"
+  ],
+  "intim.s.ok_shy": [
+   "……恥ずかしいんだけど。……いいわよ。"
+  ],
+  "intim.s.ok_reluctant": [
+   "……少しだけなら、いいけど。"
+  ],
+  "intim.s.refuse": [
+   "……それは、いや。ごめん。"
+  ],
+  "intim.s.refuse_angry": [
+   "いやだって言ったでしょ。……何回言わせるのよ。"
+  ],
+  "intim.s.gave_in": [
+   "……しょうがないわね。少しだけよ。"
+  ],
+  "intim.s.moan_low": [
+   "……ん……。"
+  ],
+  "intim.s.moan_high": [
+   "……っ、あ……そこ、だめ……。"
+  ],
+  "intim.s.climax": [
+   "……っ、……ぁ……！"
+  ],
+  "intim.s.more": [
+   "……はぁ……。……まだ、やめないで。……今のは聞かなかったことにして。"
+  ],
+  "intim.s.done": [
+   "……はぁ……。……今日は、もうおしまい。"
+  ],
+  "intim.s.her_lead": [
+   "……今度は、{fp}がしてあげる。……動かないでよ。"
+  ],
+  "intim.s.her_undress": [
+   "……これ、邪魔。脱ぐわ。"
+  ],
+  "intim.s.ask_posture": [
+   "……ねえ。こっちのほうがいいんだけど。"
+  ],
+  "intim.s.posture_no": [
+   "……あっそ。じゃあ、このままでいいわよ。"
+  ],
+  "intim.s.beg": [
+   "……え、もう？ ……もう少しだけ、だめ？"
+  ],
+  "intim.s.beg_no": [
+   "……わかったわよ。……ちょっと残念だけど。"
+  ],
+  "intim.s.raw_yes": [
+   "……いいわよ。今日は、そのまま。"
+  ],
+  "intim.s.raw_no": [
+   "……だめ。中は、だめ。"
+  ],
+  "intim.s.noticed": [
+   "っ、待って……！ 中はだめって言ったでしょ……！"
+  ],
+  "intim.s.stop_ok": [
+   "……ありがと。止めてくれて。"
+  ],
+  "intim.s.after_worry": [
+   "……さっきの、大丈夫かな。……なんでもないわよ。"
+  ],
+  "intim_tease.eager": [
+   "……もう。……いやじゃ、ないけど。"
+  ],
+  "intim_tease.shy": [
+   "ひゃっ……！ な、何するのよ、急に。"
+  ],
+  "intim_tease.reluctant": [
+   "……いまは、そういう気分じゃないの。"
+  ],
+  "intim_tease.busy": [
+   "……いま手が離せないの、見ればわかるでしょ。"
+  ],
+  "intim_tease.refuse": [
+   "……やめて。そういう気分じゃないの。"
+  ],
+  "intim_tease.angry": [
+   "……やめてって言ってるでしょ。……本気で怒るわよ。"
+  ],
+  "ap.intim_tease_her.call": [
+   "（{name}が、そっぽを向いたまま後ろから腕を回してきた。指先が、服の上をなぞる）……ねえ、{call}。"
+  ],
+  "ap.intim_tease_her.accept": [
+   "（されるがままにしていると、{name}は小さく笑って、もう少しだけ体を寄せた）"
+  ],
+  "ap.intim_tease_her.later": [
+   "……あっそ。わかったわよ。"
+  ],
+  "ap.intim_tease_her.ignore": [
+   "（反応がないので、{name}はつまらなそうに手を離した）"
   ]
  }
 }
