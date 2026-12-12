@@ -1,0 +1,20 @@
+[
+ {"id": "names", "label": "名前", "where": "新しく作る人の名前（このワールドのキャラと重ならないものから）",
+  "items": ["あかり", "さくら", "ゆい", "みさき", "ことね", "りん", "なつき", "しおり", "かえで", "まゆ", "あおい", "ちひろ",
+            "ほのか", "すず", "れいな", "いろは", "つむぎ", "ひより", "かのん", "めい"]},
+ {"id": "hair_color", "label": "髪の色", "where": "外見（Positive）に入る",
+  "items": ["black hair", "brown hair", "light brown hair", "blonde hair", "grey hair", "pink hair", "light blue hair", "red hair"]},
+ {"id": "hair_style", "label": "髪型", "where": "外見（Positive）に入る",
+  "items": ["long hair", "short hair", "short hair, bob cut", "medium hair, ponytail", "long hair, twintails", "long hair, braid",
+            "medium hair, hair bun", "long hair, low ponytail", "short hair, hairclip"]},
+ {"id": "eyes", "label": "目の色", "where": "外見（Positive）に入る",
+  "items": ["brown eyes", "blue eyes", "green eyes", "purple eyes", "orange eyes", "grey eyes", "red eyes"]},
+ {"id": "extra", "label": "そのほかの特徴", "where": "外見（Positive）に入る。（なし）の行の数で、何も付かない割合が決まる",
+  "items": ["", "", "", "glasses", "hair ribbon", "hairband", "mole under eye", "freckles", "ahoge", "earrings"]},
+ {"id": "outfit", "label": "普段の服装", "where": "予定で服装が空欄のときに着る服",
+  "items": ["casual, hoodie, jeans", "casual, blouse, flared skirt", "t-shirt, denim shorts", "sweater, pleated skirt",
+            "shirt, cardigan, long skirt", "sweater, oversized clothes, leggings"]},
+ {"id": "outing", "label": "お出かけ着", "where": "お出かけのときの服",
+  "items": ["coat, scarf, skirt, shoulder bag", "jacket, blouse, long skirt, handbag", "dress, cardigan, sandals",
+            "denim jacket, t-shirt, skirt, sneakers"]}
+]

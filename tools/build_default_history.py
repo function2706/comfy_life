@@ -25,7 +25,8 @@ def _by_id(items):
 
 
 LISTS = {"actions": "actions.json", "minigames": "minigames.json", "events": "events.json",
-         "approaches": "approaches.json", "params": "params.json", "outfits": "outfits.json", "poses": "poses.json", "prompts": "prompts.json"}
+         "approaches": "approaches.json", "params": "params.json", "outfits": "outfits.json", "poses": "poses.json", "prompts": "prompts.json",
+         "newface": "newface.json"}
 # 種類 → [(ファイル, 取り出し方)]
 SOURCES = {k: [("defaults/" + f, _by_id)] for k, f in LISTS.items()}
 SOURCES["phases"] = [("defaults/world.json", lambda w: _by_id((w or {}).get("phases")))]

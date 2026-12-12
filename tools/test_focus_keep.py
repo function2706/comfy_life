@@ -8,6 +8,7 @@
 - 予定の画面 (挿入する・置き換える・未指定時コマンド・自動の応答のタブの欄すべて. 左右の欄のスクロール位置も)・一人でタブのほかの欄・お金・ログ・関係性・
   持ち物のタブ・トークの約束の欄 (出ている欄はすべて)
 - 設定の「表示」の知らせの音の欄 (A33)
+- 設定の「ランダムな人のくじ」: 1 行 1 つの欄のフォーカス・打ちかけの空行が描き直しで消えない・スクロール位置 (12/12)
 - 設定の検索バー・組み込みの絵のプロンプトの絞り込みと文の欄・長い一覧と検索結果のスクロール位置・節で保存しても位置が残る (12/07)
 - トークの自撮りから開いた 🧩 の引き出しが, トークの描き直しで先頭へ戻らない (12/07)
 - 誰かとタブ・ステージの 🧩 の引き出し (描き直し・開き直し・新しい記録で差し替わる)・買うものリスト (＋ / − で描き直す) のスクロール位置 (F30・12/12)
@@ -425,6 +426,26 @@ f.onload = () => setTimeout(async () => {
         await sleep(2000);
         const now = d.getElementById('sbody').scrollTop;
         out.push('scroll-save' + (want > 0 && Math.abs(now - want) <= 1 ? ':OK' : ':NG(' + now + '/' + want + ')'));
+      }
+    }
+    closeModal();
+    // 4c3. 設定の「ランダムな人のくじ」(12/12): 1 行 1 つの欄のフォーカス・打ちかけの空行・スクロール位置
+    await keepAll(async () => { closeModal(); await w.openSettings('newface'); }, '#sbody .card', 'newface');
+    {
+      const ta = () => [...d.querySelectorAll('#sbody .card textarea')][1];
+      const t0 = ta();
+      if (!t0) out.push('newface-text:NONE');
+      else {
+        t0.focus(); t0.value = t0.value + '\n'; t0.dispatchEvent(new w.Event('input'));
+        await w.refresh(); await w.refresh();
+        out.push('newface-typing' + (ta() && ta().value.endsWith('\n') ? ':OK' : ':NG'));
+        if (d.activeElement && d.activeElement.blur) d.activeElement.blur();
+        const sb = d.getElementById('sbody');
+        sb.scrollTop = 200;
+        const want = sb.scrollTop;
+        await w.refresh(); await w.refresh();
+        const now = d.getElementById('sbody').scrollTop;
+        out.push('scroll-newface' + (want > 0 && Math.abs(now - want) <= 1 ? ':OK' : ':NG(' + now + '/' + want + ')'));
       }
     }
     closeModal();

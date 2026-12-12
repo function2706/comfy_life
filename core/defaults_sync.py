@@ -9,7 +9,7 @@
   開発側で tools/pull_edits.py が選んだものを defaults/ に書く. 手順は docs/WORKFLOW.md の「既定に取り込み」.
 
 対象: ワールドのコマンド・ミニゲーム・出来事・近づき方・パラメータ・時間帯 (world.json の phases),
-服・ポーズ・組み込みの絵のプロンプトの一覧, 共通プロンプト (settings.json の prompt), 性格 (data/personas. キーごと・セリフは場面ごと).
+服・ポーズ・組み込みの絵のプロンプト・ランダムな人のくじの一覧, 共通プロンプト (settings.json の prompt), 性格 (data/personas. キーごと・セリフは場面ごと).
 対象外: キャラの定義 (外見など. キャラ固有), 設定のほかの欄 (ComfyUI の場所・LLM の鍵など PC ごとのもの),
 world.json のほかの欄 (お金・株の値段など遊んでいる途中の値が混ざる). 消した項目は書き戻さない.
 """
@@ -25,11 +25,11 @@ from . import store
 # ワールドごとの一覧 (data/worlds/<w>/<file>) と, 全体の一覧 (data/<file>)
 WORLD_LISTS = {"actions": "actions.json", "minigames": "minigames.json", "events": "events.json",
                "approaches": "approaches.json", "params": "params.json"}
-GLOBAL_LISTS = {"outfits": "outfits.json", "poses": "poses.json", "prompts": "prompts.json"}
+GLOBAL_LISTS = {"outfits": "outfits.json", "poses": "poses.json", "prompts": "prompts.json", "newface": "newface.json"}
 KINDS = list(WORLD_LISTS) + list(GLOBAL_LISTS) + ["phases", "prompt", "personas"]
 LABEL = {"actions": "コマンド", "minigames": "ミニゲーム", "events": "出来事", "approaches": "近づき方",
          "params": "パラメータ", "outfits": "服", "poses": "ポーズ", "phases": "時間帯", "prompt": "共通プロンプト",
-         "prompts": "組み込みの絵のプロンプト", "personas": "性格"}
+         "prompts": "組み込みの絵のプロンプト", "newface": "ランダムな人のくじ", "personas": "性格"}
 ABOUT = ("kurashi の「直した既定」の書き出し (設定 → データ). 開発側の Claude Code のセッションに添付して取り込む: "
          "手順は docs/WORKFLOW.md の「既定に取り込み」(tools/pull_edits.py). items は既定と違う項目だけ "
          "(過去の既定のまま残っているものは除いてある). base は書き出したときの既定 (無ければ新しく足した項目).")

@@ -1041,6 +1041,29 @@
    "e48ca65b436887e8d8965f4e1abdfd8e"
   ]
  },
+ "newface": {
+  "extra": [
+   "aee288fce10bdb2023ebd37733b25489"
+  ],
+  "eyes": [
+   "1a7c4d6116c39d775fa363580f763f78"
+  ],
+  "hair_color": [
+   "798241e4691043e8e449461ca5dceaf5"
+  ],
+  "hair_style": [
+   "7b2d953d458f177b2897249ea832c9e3"
+  ],
+  "names": [
+   "b3f8acde97eb6cf55067cd99e6cda2e4"
+  ],
+  "outfit": [
+   "ae74812591f3b33a2e954b8cbc72a588"
+  ],
+  "outing": [
+   "fe5c307ef71a5430eeb6a1e6a5460b2e"
+  ]
+ },
  "outfits": {
   "angel": [
    "99725f7aa5d0a24eeb0bd33b7bbb8f6b",

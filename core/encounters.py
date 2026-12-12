@@ -8,6 +8,7 @@
   定義は全体に 1 つなので, ほかのワールドでも (そこに現れていなければ) 出会いの候補になる.
 """
 import json
+import os
 import random
 import time
 import uuid
@@ -20,23 +21,50 @@ DEFAULTS = {"start_contact": 0.4, "start_known": 0.35, "stranger_share": 0.5,
             "pending_hours": 72}
 WHERE = {"work": "職場", "out": "街", "outing": None}
 
-NAMES = ["あかり", "さくら", "ゆい", "みさき", "ことね", "りん", "なつき", "しおり", "かえで", "まゆ", "あおい", "ちひろ",
-         "ほのか", "すず", "れいな", "いろは", "つむぎ", "ひより", "かのん", "めい"]
-HAIR_COLOR = ["black hair", "dark brown hair", "light brown hair", "blonde hair", "silver hair", "pink hair",
-              "light blue hair", "red hair", "ash grey hair"]
-HAIR_STYLE = ["long hair", "short hair", "bob cut", "medium hair, ponytail", "long hair, twintails", "long hair, braid",
-              "medium hair, hair bun", "long hair, low ponytail", "short hair, hair clip"]
-EYES = ["brown eyes", "blue eyes", "green eyes", "purple eyes", "amber eyes", "grey eyes", "red eyes"]
-EXTRA = ["", "", "", "glasses", "hair ribbon", "hairband", "beauty mark", "freckles", "ahoge", "earrings"]
-OUTFIT = ["casual clothes, hoodie, jeans", "casual clothes, blouse, flared skirt", "t-shirt, denim shorts",
-          "sweater, pleated skirt", "shirt, cardigan, long skirt", "casual clothes, oversized sweater, leggings"]
-OUTING = ["coat, scarf, skirt, shoulder bag", "jacket, blouse, long skirt, handbag", "one-piece dress, cardigan, sandals",
-          "denim jacket, t-shirt, skirt, sneakers"]
+# 新しく作る人のくじの元 (名前・髪・目・特徴・服): defaults/newface.json (全体で 1 つ. 設定 → ランダムな人のくじ で直す).
+# [{id, label, where, items: [文]}]. items の "" は「何も付けない」(その数で割合が決まる). コードは id で引くだけ
+POOL_FILE = "newface.json"
+POOL_IDS = ("names", "hair_color", "hair_style", "eyes", "extra", "outfit", "outing")
+
+
+def load_pools():
+    return [_norm_pool(o) for o in store.sync_list_defaults(POOL_FILE)]
+
+
+def _norm_pool(o):
+    o = dict(o)
+    o["id"], o["label"], o["where"] = o.get("id") or "", o.get("label") or "", o.get("where") or ""
+    o["items"] = [str(x).strip() for x in (o.get("items") or [])]
+    return o
 
 
 class Encounters:
     def __init__(self, app):
         self.app = app
+        self._pools = None
+
+    def pools(self):
+        if self._pools is None:
+            self._pools = load_pools()
+        return self._pools
+
+    def pool(self, pid):
+        """くじの元 1 つの文の一覧. 空にしてあれば [""] (何も付けない). 名前だけは既定に戻す (名前の無い人は作れない)."""
+        o = next((x for x in self.pools() if x["id"] == pid), None)
+        items = (o or {}).get("items") or []
+        if not [x for x in items if x] and pid == "names":
+            d = next((x for x in store.load(os.path.join(store.DEFAULTS, POOL_FILE), []) or [] if x.get("id") == pid), {})
+            items = d.get("items") or ["あかり"]
+        return items or [""]
+
+    def save_pools(self, items):
+        out = [_norm_pool(o) for o in items]
+        ids = [o["id"] for o in out]
+        if not all(ids) or len(ids) != len(set(ids)):
+            raise ValueError("ランダムな人のくじの id が空か、重なっています")
+        store.save(store.dpath(POOL_FILE), out)
+        self._pools = out
+        return out
 
     def cfg(self):
         c = dict(DEFAULTS)
@@ -174,18 +202,19 @@ class Encounters:
         """新しい人を作る (名前・外見・性格をくじで)."""
         app = self.app
         used = {c.get("name") for c in app.chars.values()}
-        name = random.choice([n for n in NAMES if n not in used] or NAMES)
+        names = [n for n in self.pool("names") if n]
+        name = random.choice([n for n in names if n not in used] or names)
         ps = [p for p in app.personas.values() if not p.get("_custom")] or list(app.personas.values())
         if app.settings.get("unique_random_persona", True):
             # すでにいる性格 (全体の定義と, このワールドで出会ったまだ登録していない人) は避ける. 埋まっていたら, そのときだけ重なりを許す
             taken = self.taken_personas()
             ps = [p for p in ps if p.get("id") not in taken] or ps
         p = random.choice(ps) if ps else {}
-        look = ", ".join(x for x in ["1girl, solo", random.choice(HAIR_COLOR), random.choice(HAIR_STYLE), random.choice(EYES),
-                                     random.choice(EXTRA)] if x)
+        look = ", ".join(x for x in ["1girl, solo"] + [random.choice(self.pool(k)) for k in ("hair_color", "hair_style", "eyes", "extra")]
+                         if x)
         c = {"name": name, "player_call": "", "first_person": "", "persona_id": p.get("id", ""),
-             "persona": p.get("persona", ""), "pos": look, "neg": "", "outfit_default": random.choice(OUTFIT),
-             "outfit_outing": random.choice(OUTING), "clothes": self._starter_clothes(), "age": random.randint(19, 34),
+             "persona": p.get("persona", ""), "pos": look, "neg": "", "outfit_default": random.choice(self.pool("outfit")),
+             "outfit_outing": random.choice(self.pool("outing")), "clothes": self._starter_clothes(), "age": random.randint(19, 34),
              "prompt_history": []}
         # 暮らし方 (生活の型) は人ごとにくじで決め, 予定はそこから作る (以前は, そばにいる相手の予定をそのまま写していた)
         return lifetype.assign(c, p.get("traits") or {}, seed=uuid.uuid4().hex[:12])

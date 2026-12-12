@@ -7477,6 +7477,28 @@ SEC.builtin = () => {
   ];
 };
 
+/* ---- ランダムな人のくじ (core/encounters.py の pools. 全体で 1 つ): 出会いで新しく作る人の名前・外見・服 */
+const NEWFACE_NONE = '（なし）';
+SEC.newface = () => {
+  const items = SE.newface = SE.newface || clone(S.boot.newface || []);
+  const texts = SE.newfaceText = (SE.newface === SE.newfaceOf && SE.newfaceText) || {};     // 打ちかけの文 (空行など) を描き直しで消さない
+  SE.newfaceOf = items;
+  const show = (xs) => (xs || []).map((x) => x || NEWFACE_NONE).join('\n');
+  const parse = (s) => s.split('\n').map((x) => x.trim()).filter(Boolean).map((x) => (x === NEWFACE_NONE || x === '(なし)' ? '' : x));
+  return [
+    saveBar('ランダムな人のくじ', async () => { await api('/api/newface', { items }); SE.newface = null; await reloadAll('newface'); }),
+    h('p', { class: 'lead' }, '出会いで新しく知り合う人を作るときの、名前・外見・服のくじの元です（全ワールド共通）。1 行に 1 つ書き、作るときに各欄から 1 つずつ選ばれます。1 行の中にカンマで複数のタグを書けます。「' + NEWFACE_NONE + '」の行は何も付けない当たりで、その行の数で割合が決まります。すでにいる人の外見は変わりません（キャラクターの設定で直します）。'),
+    ...items.map((o) => {
+      if (texts[o.id] == null) texts[o.id] = show(o.items);
+      return h('div', { class: 'card' },
+        h('div', { class: 'card-head', style: 'flex-wrap:wrap' }, h('b', {}, o.label || o.id), h('code', { class: 'muted small' }, o.id),
+          h('span', { class: 'muted small' }, (o.items || []).length + ' 件')),
+        o.where ? h('p', { class: 'muted small', style: 'margin:2px 0 6px' }, o.where) : '',
+        inp(texts, o.id, { type: 'textarea', rows: Math.min(12, Math.max(3, (o.items || []).length)), onchange: (s) => { o.items = parse(s); } }));
+    }),
+  ];
+};
+
 /* ---- 設定を探す (左の一覧の上の検索バー): 節の名前と, 一覧の項目の名前・文から. 押すとその節を開き, その項目まで動かす */
 function secNameOf(sec) { const b = $(`#snav button[data-sec="${sec}"]`); return b ? b.textContent.trim() : sec; }
 function settingsIndex() {
@@ -7484,6 +7506,7 @@ function settingsIndex() {
   const add = (sec, name, ...texts) => { const x = { sec, name: name || '', text: texts.filter(Boolean).join(' / ') }; out.push(x); return x; };
   $$('#snav button').forEach((b) => add(b.dataset.sec, b.textContent.trim(), b.title));
   (B.prompts || []).forEach((o) => add('builtin', o.label, o.where, o.pos, o.neg));
+  (B.newface || []).forEach((o) => add('newface', 'ランダムな人: ' + (o.label || o.id), (o.items || []).join(' / ')));
   ((B.poses || {}).items || []).forEach((o) => add('poses', o.name, o.pos, o.neg));
   ((B.outfits || {}).items || []).forEach((o) => { add('outfits', o.name, o.pos).id = o.id; });
   (B.actions || []).forEach((o) => { add('actions', o.name, o.pos, o.selfie_pos, ...(o.reactions || []).map((r) => r.pos)).id = o.id; });

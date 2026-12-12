@@ -571,6 +571,9 @@ def route(method, path, q, body):
         if path == "/api/prompts":              # 組み込みの絵のプロンプト (全体の一覧)
             with a.lock:
                 return {"prompts": a.prompts.save_all(b["items"])}
+        if path == "/api/newface":              # ランダムな人のくじ (名前・外見・服. 全体の一覧)
+            with a.lock:
+                return {"newface": a.encounters.save_pools(b["items"])}
         if path == "/api/poses":
             with a.lock:
                 return {"poses": a.posing.save_all(b["items"])}
