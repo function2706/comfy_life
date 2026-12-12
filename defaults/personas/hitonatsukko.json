@@ -5477,6 +5477,84 @@
   ],
   "intim_pref.off": [
    "……えっ、いきなり？ ……いまはそういう話、やだな。"
+  ],
+  "intim_hotel.eager": [
+   "うん、行こう。{fp}ももっと一緒にいたかったし。"
+  ],
+  "intim_hotel.shy": [
+   "……うん。ちょっと照れるけど。"
+  ],
+  "intim_hotel.reluctant": [
+   "……うん、いいよ。"
+  ],
+  "intim_hotel.refuse": [
+   "ごめん、今日はそういうのはなしで。また遊ぼう。"
+  ],
+  "intim_hotel.angry": [
+   "……何回言っても同じだよ。行かないって。"
+  ],
+  "intim_hotel_night.eager": [
+   "泊まり？ いいよ、朝まで話そう。"
+  ],
+  "intim_hotel_night.shy": [
+   "……泊まりかあ。……うん、いいよ。"
+  ],
+  "intim_hotel_night.reluctant": [
+   "……うん。泊まっていこうか。"
+  ],
+  "intim_hotel_night.refuse": [
+   "ごめん、今日は帰るね。"
+  ],
+  "intim_hotel_night.angry": [
+   "……帰るって言ったよね。"
+  ],
+  "ap.intim_morning_glow.call": [
+   "（目を覚ますと、{name}がこちらを見ていた）……おはよう。寝顔、ずっと見てた。もうちょっとこうしてよう？"
+  ],
+  "ap.intim_morning_glow.accept": [
+   "……へへ。おはよう。"
+  ],
+  "ap.intim_morning_glow.later": [
+   "……もう起きるんだ。"
+  ],
+  "ap.intim_morning_quiet.call": [
+   "（{name}は先に起きていて、目が合うと、少しだけ視線をそらした）……おはよう。"
+  ],
+  "ap.intim_morning_quiet.accept": [
+   "……うん、大丈夫だよ。"
+  ],
+  "ap.intim_morning_quiet.later": [
+   "……。"
+  ],
+  "ap.intim_morning_awkward.call": [
+   "（{name}は先に起きて、もう着替えていた）……おはよう。昨日は、途中でごめんね。"
+  ],
+  "ap.intim_morning_awkward.accept": [
+   "……ありがとう。気にしてたんだ。"
+  ],
+  "ap.intim_morning_awkward.later": [
+   "……。"
+  ],
+  "ap.intim_heard.call": [
+   "ねえ、聞いたんだけどさ。断られたのに、無理に迫ったって。ほんと？"
+  ],
+  "ap.intim_heard.accept": [
+   "……そっか。そういうのは、よくないよ。"
+  ],
+  "ap.intim_heard.later": [
+   "……答えないんだ。"
+  ],
+  "ap.intim_morning_glow.ignore": [
+   "（{name}は、少しだけ名残惜しそうに体を起こした）"
+  ],
+  "ap.intim_morning_quiet.ignore": [
+   "（{name}は、黙って身支度を続けた）"
+  ],
+  "ap.intim_morning_awkward.ignore": [
+   "（{name}は、何か言いかけて、やめた）"
+  ],
+  "ap.intim_heard.ignore": [
+   "（{name}は、それ以上は何も言わなかった）"
   ]
  }
 }
