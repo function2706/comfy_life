@@ -8,6 +8,7 @@
 値を直す: 記録・状態・間柄・付き合い・個人の値 (空で元のくじに戻る)・判定の記録を消す・タグの好き / NG (段 3)・知ったことを消す /
 待ちを飛ばす: 相手の番になる / 絵の作り直し: 行為が決まる前は断る・自動生成がオフでも作る / 見る: 見込みの割合の合計が 100 前後・
 ゆらぎ 0 の内訳の合計が点と同じ・最後の判定が出る・いまの絵のプロンプトに体勢と一人称の層が入る /
+移動は一瞬: ラボの起動でだけ geo.INSTANT が立つ・仕事に出たらすぐ職場・写したセーブの移動の途中もすぐ着く・職場から帰るとすぐ家 /
 持ち帰り: どの道で直しても (🧩 の保存・組み込みの一覧・キャラ) 差分で拾う・元に戻した欄は持ち帰らない・持ち帰り待ちは実際の data/ にだけ置く /
 取り込み (ふだんの起動): 取り込んで消す・実際の側でも変わっていた欄は上書きせず飛ばす・ワールドが違えばワールドの欄は飛ばす・
 2 回目は何もしない.
@@ -18,6 +19,7 @@
 import json
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -26,6 +28,7 @@ BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, BASE)
 sys.path.insert(0, os.path.join(BASE, "tools"))
 from core import engine, nsfwlab, promptedit, store  # noqa: E402
+from core import geo as geo_mod, places as places_mod  # noqa: E402
 import nsfw_lab  # noqa: E402
 
 FAIL = []
@@ -105,6 +108,31 @@ def main():
         ctx = app.context(char, st, __import__("datetime").datetime.now())
         s = app.intimacy.score(char, st, ctx, time.time(), rng=nsfwlab._Mid())
         check(abs(sum(x for _, x in s["terms"]) - s["score"]) < 1e-6, "内訳: 足すと点と同じ (%.3f / %.3f)" % (sum(x for _, x in s["terms"]), s["score"]))
+
+        # 移動は一瞬 (geo.INSTANT は KURASHI_LAB=nsfw の起動で立つ. 12/12 ユーザー「仕事場から帰るのを待つのが面倒」)
+        for env_lab, want in (("nsfw", "True"), ("", "False")):
+            res_ = subprocess.run([sys.executable, "-c", "from core import geo; print(geo.INSTANT)"], cwd=BASE,
+                                  env=dict(os.environ, KURASHI_LAB=env_lab), capture_output=True, text=True)
+            check(res_.stdout.strip() == want, "移動は一瞬: KURASHI_LAB=%r なら INSTANT は %s (%s)" % (env_lab, want, res_.stdout.strip() or res_.stderr[-200:]))
+        inst, geo_mod.INSTANT = geo_mod.INSTANT, True
+        try:
+            app.world["economy"]["work_hours"] = [0, 24]
+            app.action("go_work")["when"] = "presence=here|idle|busy"
+            app.act("go_work")
+            p = app.presence.rec()
+            check(p.get("mode") == "work" and not p.get("travel"), "移動は一瞬: 仕事に出たらすぐ職場 (移動中にならない)")
+            t0 = time.time()
+            p["travel"] = {"from": places_mod.HOME_ME, "to": p.get("pos") or "office", "how": "transit", "t0": t0, "arr": t0 + 3600,
+                           "fare": 0, "dir": "go", "then": None, "note": ""}
+            app.geo.tick(t0 + 1)
+            check(not app.presence.rec().get("travel"), "移動は一瞬: 写したセーブで移動の途中だった分も, 次の心拍で着く")
+            app.presence.rec()["since"] -= 3600
+            app.come_back()
+            p = app.presence.rec()
+            check(p.get("mode") not in ("work", "out") and not p.get("travel") and app.geo.where() == places_mod.HOME_ME,
+                  "移動は一瞬: 職場から帰るとすぐ家 (%s)" % p.get("mode"))
+        finally:
+            geo_mod.INSTANT = inst
 
         # 20 歳未満
         young = dict(store.all_characters()[oid], age=17)

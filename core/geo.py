@@ -12,6 +12,7 @@
   pos (いまいる場所), travel ({from, to, how, t0, arr, fare, dir: go / home, then}), arrived (着いた時刻), left (出た時刻).
 """
 import math
+import os
 import random
 import time
 from datetime import datetime, timedelta
@@ -26,7 +27,8 @@ ROAD = 1.3                 # 道のり / 直線
 WALK_KMH = 4.5
 RUN_KMH = 8.0
 WALK_MAX_MIN = 180         # これより長く歩く道は選べない (始発を待つ)
-INSTANT = False            # テスト用: 移動に時間をかけない (tools/testclock.py. 移動そのものは tools/test_geo.py で)
+INSTANT = os.environ.get("KURASHI_LAB") == "nsfw"     # 移動に時間をかけない: NSFW の確かめ用の起動 (tools/nsfw_lab.py) と
+                                                     # テスト (tools/testclock.py. 移動そのものは tools/test_geo.py で)
 EV_DELAY, EV_DOZE, EV_JAM, EV_FLAT = 0.04, 0.15, 0.03, 0.015      # 途中の出来事の起きやすさ (1 回あたり. EV_DELAY は路線の遅れの倍率: transit.DELAY_DAY)
 FLAT_FIX = 1000
 HOW_LABEL = {"walk": "徒歩", "transit": "電車・バス", "run": "走って", "bike": "自転車", "car": "車", "taxi": "タクシー"}
@@ -1201,6 +1203,8 @@ class Geo:
         now = now or time.time()
         p = self.rec_p()
         tr = p.get("travel")
+        if tr and INSTANT and now < tr["arr"]:      # 確かめ用の起動: 写したセーブで移動の途中だった分も, すぐ着く
+            tr["arr"] = now
         if not tr or now < tr["arr"]:
             return None
         p.pop("travel", None)
