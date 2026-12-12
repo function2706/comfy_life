@@ -5658,6 +5658,12 @@
   ],
   "intim.s.kh.take": [
    "……ん……。……全部、入った。"
+  ],
+  "intim.s.pose_ok": [
+   "……こう。"
+  ],
+  "intim.s.pose_refuse": [
+   "……その格好は、いや。"
   ]
  }
 }
