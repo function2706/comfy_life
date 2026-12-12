@@ -229,8 +229,7 @@ class IntimScene:
         st.pop("intim_dress", None)
         ov = st.get("override") or {}
         if ov.get("activity") == "intim":
-            ov["until"] = now + float(self.sc("max_min", 180)) * 60
-            ov["pos"] = "bedroom, dim lighting, on bed"
+            ov["until"] = now + float(self.sc("max_min", 180)) * 60     # 場所の絵のタグは行動の定義 (intim_invite / intim_press の override) のまま
         app.presence.rec()[KEY] = c
         self._log(c, "note", self._fmt(char, "（{name}と、寝室で二人きりになった）"), now)
         if by == "her":                               # 相手から誘ってきた: 相手が先に動く

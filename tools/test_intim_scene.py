@@ -105,6 +105,8 @@ def main():
         tags = lambda s: {t.strip().lower() for t in s.split(",")}
         assert not any(tags(x["pos"]) & man for x in app.prompts.all() if x["id"].startswith("intim.")), "場面の絵に男を描くタグがある"
         assert not any(x["id"].startswith("intim.you.") for x in app.prompts.all()), "あなたの服の層が残っている"
+        src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "core", "intimscene.py"), encoding="utf-8").read()
+        assert "bedroom" not in src and "dim lighting" not in src, "場面のコードに絵のタグを直書きしている (定義から引く)"
         # 遡及: 以前の既定のままの「あなたの服」の層は一覧から消える・直したものは残る (core/prompts.py の RETIRED)
         import json as _json
         pf = store.dpath("prompts.json")
