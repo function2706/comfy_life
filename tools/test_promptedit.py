@@ -245,7 +245,8 @@ def main():
         src_all = "".join(open(os.path.join(core_dir, f), encoding="utf-8").read() for f in os.listdir(core_dir) if f.endswith(".py"))
         keys = {k for k in re.findall(r'"pkey": "([\w.]+)"', src_all) if not k.endswith(".")}
         keys |= {k for k in re.findall(r'"src": "[^"]*", "key": "([\w.]+)"', src_all) if not k.endswith(".")} | {"favor_done"}     # "intim.fin." + … は後ろが動く (下で数える)
-        keys |= {"intim.fin." + k for k in ("out", "condom", "in")}       # intimscene の c["fin"] に入る値
+        _fin = json.load(open(os.path.join(store.DEFAULTS, "intimacy.json"), encoding="utf-8"))["body"]["fin"]["outer"]
+        keys |= {"intim.fin." + k for k in _fin + ["condom", "vagina", "anus", "mouth", "onahole"]}     # intimscene の c["fin"] に入る値 (S123: 出す所)
         keys |= {"face." + k for k in facetalk.LOOK}
         ids = {o["id"] for o in store.load(os.path.join(store.DEFAULTS, "prompts.json"))}
         assert keys <= ids, keys - ids

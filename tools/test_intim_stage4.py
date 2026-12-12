@@ -57,8 +57,13 @@ def begin(app, char, st, feel="eager"):
     return app.intimscene.begin(char, st, feel, "you", time.time())
 
 
-def ask(app, aid, tries=8):
-    """あなたの番で aid を頼む. くじで断られたら, 頼むのをやめて頼み直す (受けるかの判定そのものは test_intim_scene で)."""
+SEX = "you.genital.vagina.insert"      # 行為の id (〈媒体〉で〈部位〉を〈型〉. S123)
+CARESS = "you.hand.belly.touch"
+ANAL_TOY, ANAL_FINGER, ENEMA, ROTOR = "you.anal_toy.anus.insert", "you.hand.anus.insert", "you.enema.anus.insert", "you.rotor.genital.touch"
+
+
+def ask(app, aid, tries=8, kind="act"):
+    """あなたの番で aid を頼む (kind: act / gear / costume). くじで断られたら, 頼むのをやめて頼み直す (受けるかの判定そのものは test_intim_scene で)."""
     for _ in range(tries):
         v = app.intim_view()
         if not v:
@@ -67,16 +72,20 @@ def ask(app, aid, tries=8):
             app.intim_move("answer", "drop" if v["beat"]["kind"] == "refused" else v["answers"][0]["id"], v["beat"]["id"])
             continue
         app.intimacy.rec(app.char(v["cid"]), app.state(v["cid"]))["asks"] = []
-        app.intim_move("act", aid, v["beat"]["id"])
+        app.intim_move(kind, aid, v["beat"]["id"])
         c = app.intimscene.rec()
-        if c and c.get("act") == aid.split(":")[0]:
+        if c and kind == "act" and c.get("act") == aid.split(":")[0]:
+            return True
+        if c and kind == "gear" and aid.split(":")[1] in c["gear"]["her"].values():
+            return True
+        if c and kind == "costume" and c.get("costume") == aid:
             return True
     return False
 
 
-def opt_ids(app):
+def opt_ids(app, col="acts"):
     v = app.intim_view()
-    return [x["id"] for x in v["opts"]["acts"]] if v and v.get("opts") else []
+    return [x["id"] for x in v["opts"][col]] if v and v.get("opts") else []
 
 
 def main():
@@ -123,7 +132,9 @@ def main():
         acts = S.acts()
         for a in acts.values():
             assert all(t in cfg["tags"] for t in a.get("tags") or []) and all(i in items_mod.CATALOG for i in a.get("items") or []), a["id"]
-            app.prompts.get("intim.act." + a["id"])
+            app.prompts.get("intim.n." + a["named"] if a.get("named") else "intim.k." + a["type"])
+        for g in S.body.gear():
+            assert g in items_mod.CATALOG and all(t in cfg["tags"] for t in S.body.gear()[g].get("tags") or []), g
         app.prompts.get("intim.posture.window")
         tags_now = cfg["tags"]
         for n in range(40):
@@ -139,16 +150,16 @@ def main():
         fresh(app, cid, char, st, tags={t: "like" for t in cfg["tags"]})
         begin(app, char, st)
         ids = opt_ids(app)
-        assert "blindfold" not in ids and "rotor" not in ids, ids
+        assert "on:blindfold:0" not in opt_ids(app, "gear") and ROTOR not in ids, ids
         try:
-            app.intim_move("act", "blindfold", app.intim_view()["beat"]["id"])
+            app.intim_move("gear", "on:blindfold:0", app.intim_view()["beat"]["id"])
             raise AssertionError("持っていない目隠しが使えた")
         except ValueError:
             pass
         app.items.add("blindfold", 1)
         app.items.add("lotion", items_mod.unit("lotion"))
-        assert "blindfold" in opt_ids(app)
-        assert ask(app, "blindfold")
+        assert "on:blindfold:0" in opt_ids(app, "gear")
+        assert ask(app, "on:blindfold:0", kind="gear")
         assert app.items.count("blindfold") == 1, "目隠しは減らない"
         app.intim_move("stop", None, None)
         if S.rec():
@@ -161,7 +172,7 @@ def main():
             c["her"][p] = False
         app.items.add("anal_toy", 1)
         n0 = app.items.count("lotion")
-        assert ask(app, "anal_toy") and ask(app, "anal_finger") and ask(app, "anal_toy")
+        assert ask(app, ANAL_TOY) and ask(app, ANAL_FINGER) and ask(app, ANAL_TOY)
         assert S.rec().get("lube") == "mine"
         assert app.items.count("lotion") == n0 - 1, (n0, app.items.count("lotion"))
         if S.rec():
@@ -173,7 +184,7 @@ def main():
         for p in ("bottom", "panties", "dress"):
             c["her"][p] = False
         ctx = app.context(char, st, _dt.datetime.now())
-        a = acts["anal_toy"]
+        a = acts[ANAL_TOY]
         base = I.score(char, st, ctx, time.time(), rng=random.Random(1), bold=a["bold"], extra=0, req=I.req_of(a, None))
         lacking = I.score(char, st, ctx, time.time(), rng=random.Random(1), bold=a["bold"], extra=-float(S.sc("lube_k", 14)), req=I.req_of(a, None))
         assert lacking["score"] < base["score"]
@@ -185,8 +196,8 @@ def main():
         c = begin(app, char, st)
         for p in ("bottom", "panties", "dress"):
             c["her"][p] = False
-        c["act"], c["posture"] = "caress", "sit"
-        S._apply(char, st, c, {"kind": "act", "act": "enema", "posture": "bathroom"}, time.time(), by="you")
+        c["act"], c["posture"] = CARESS, "sit"
+        S._apply(char, st, c, {"kind": "act", "act": ENEMA, "posture": "bathroom"}, time.time(), by="you")
         assert app.items.count("enema") == n0 - 1
         S.interrupt(time.time(), "other")
         # 相手の道具: 相手の家で, 相手の番に出してくる → 次からは頼める. あなたの家に来ているだけなら出ない
@@ -194,16 +205,16 @@ def main():
         app.items.add("rotor", -app.items.count("rotor"))
         c = begin(app, char, st)
         assert c["her_toys"] == ["rotor"] and c["closet"]
-        assert "rotor" not in opt_ids(app), "相手が出す前から, 相手の道具を頼めた"
+        assert ROTOR not in opt_ids(app) and "on:rotor:0" not in opt_ids(app, "gear"), "相手が出す前から, 相手の道具を頼めた"
         c["her"]["bottom"] = c["her"]["dress"] = False
-        S._apply(char, st, c, {"kind": "act", "act": "rotor", "posture": "lie"}, time.time(), by="her")
+        S._apply(char, st, c, {"kind": "act", "act": ROTOR, "posture": "lie"}, time.time(), by="her")
         assert "rotor" in (I.rec(char, st).get("toys_seen") or []) and any("自分のローター" in x["text"] for x in c["log"])
-        S._apply(char, st, c, {"kind": "act", "act": "caress", "posture": "lie"}, time.time(), by="you")
-        assert "rotor" in opt_ids(app), "出してきたあとも頼めない"
+        S._apply(char, st, c, {"kind": "act", "act": CARESS, "posture": "lie"}, time.time(), by="you")
+        assert ROTOR in opt_ids(app) and "on:rotor:0" in opt_ids(app, "gear"), "出してきたあとも頼めない"
         S.interrupt(time.time(), "other")
         fresh(app, cid, char, st, mode="guest", toys=["rotor"])
         c = begin(app, char, st)
-        assert c["her_toys"] == [] and "rotor" not in opt_ids(app), "あなたの家に来ているだけなのに相手の道具がある"
+        assert c["her_toys"] == [] and ROTOR not in opt_ids(app), "あなたの家に来ているだけなのに相手の道具がある"
         S.interrupt(time.time(), "other")
         # 相手の選び方: 持っていない道具の行為は選ばない
         fresh(app, cid, char, st, mode="guest", tags={t: "like" for t in cfg["tags"]})
@@ -221,7 +232,8 @@ def main():
         fresh(app, cid, char, st, tags={t: "like" for t in cfg["tags"]})
         app.items.add("gag", 1)
         c = begin(app, char, st)
-        c["act"], c["posture"], c["now"] = "gag", "her_back", "eager"
+        c["act"], c["posture"], c["now"] = CARESS, "her_back", "eager"
+        c["gear"]["her"]["mouth"] = "gag"
         old = S.sc
         S.sc = lambda k, d=0.0: 1.0 if k == "stop_base" else old(k, d)
         try:
@@ -239,26 +251,26 @@ def main():
         char["clothes"] = [x for x in char.get("clothes") or [] if x.get("id") != cos["id"]]
         fresh(app, cid, char, st, mode="visit", tags={t: "like" for t in cfg["tags"]})
         begin(app, char, st)
-        assert not [i for i in opt_ids(app) if i.startswith("cosplay:")], "持っていない衣装が出た"
+        assert not opt_ids(app, "dress"), "持っていない衣装が出た"
         S.interrupt(time.time(), "other")
         W.give_to(char, cos["id"], "test")
         fresh(app, cid, char, st, mode="visit", tags={t: "like" for t in cfg["tags"]})
         begin(app, char, st)
-        cos_ids = [i for i in opt_ids(app) if i.startswith("cosplay:")]
-        assert cos_ids, opt_ids(app)
-        assert ask(app, cos_ids[0])
+        cos_ids = opt_ids(app, "dress")
+        assert cos_ids, opt_ids(app, "dress")
+        assert ask(app, cos_ids[0], kind="costume")
         c = S.rec()
         assert c and c.get("costume") and c["base"]["pos"] == (W.get(cos["id"]) or {}).get("pos", c["base"]["pos"])
         assert any("に着替えた" in x["text"] for x in c["log"])
         S.interrupt(time.time(), "other")
         fresh(app, cid, char, st, mode="guest")
         begin(app, char, st)
-        assert not [i for i in opt_ids(app) if i.startswith("cosplay:")], "来ているだけなのに衣装が出た"
+        assert not opt_ids(app, "dress"), "来ているだけなのに衣装が出た"
         S.interrupt(time.time(), "other")
         print("コスプレ: OK (相手の家で持っている衣装だけ・着替えると絵の服が衣装に・来ているだけなら出ない)")
 
         # ---- 6. 窓際 (exhibit)
-        assert "window" in acts["insert"]["postures"] and "exhibit" in S.postures()["window"]["tags"]
+        assert "window" in acts[SEX]["postures"] and "exhibit" in S.postures()["window"]["tags"]
         print("窓際: OK")
 
         # ---- 7. ホテル
@@ -291,10 +303,10 @@ def main():
         c = S.rec()
         assert c and c["hotel"] and not c["closet"] and c["her_toys"] == [], c
         assert (st.get("override") or {}).get("place") == "love_hotel", "場面に入ったらホテルの一時シーンが消えた"
-        cos_ids = [i for i in opt_ids(app) if i.startswith("cosplay:")]
+        cos_ids = opt_ids(app, "dress")
         assert len(cos_ids) == len([o for o in W.all() if o.get("group") == "costume"]), "ホテルの貸し出しの衣装"
         m0 = app.life.player_state()["money"]
-        S._apply(char, st, c, {"kind": "act", "act": "cosplay", "posture": "sit", "costume": cos_ids[0].split(":", 1)[1]}, time.time(), by="you")
+        S._apply(char, st, c, {"kind": "costume", "costume": cos_ids[0]}, time.time(), by="you")
         assert app.life.player_state()["money"] == m0 - int(S.sc("costume_fee", 1000)), "衣装の貸し出し代"
         S.interrupt(time.time(), "other")
         assert (st.get("override") or {}).get("place") == "love_hotel" and app.bonds.mode(cid) == "meet", "場面が終わったら別れた"

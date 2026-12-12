@@ -247,7 +247,7 @@ def main():
             c = app.intimscene.rec()
         if not c.get("act"):
             opt = next((o for o in app.intimscene.options(app.chars[oid], app.state(oid), c).get("acts") or [] if not o.get("off")), None)
-            c["act"] = (opt or {}).get("id") or next(iter(app.intimscene.acts()))
+            c["act"] = ((opt or {}).get("id") or next(iter(app.intimscene.acts()))).split(":")[0]     # 入れる組は id の後ろに :cond / :raw
         c["posture"] = c.get("posture") or next(iter(app.intimscene.postures()))
         e = L.regen()
         check(bool(e.get("entry")), "絵の作り直し: 自動生成がオフでも作る")

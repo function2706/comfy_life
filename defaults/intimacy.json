@@ -5,15 +5,42 @@
   "min_bold": 4.0,
   "deep_bold": 7.0,
   "need_bold": 3.0,
-  "minutes": [40, 90],
-  "stop_minutes": [10, 25],
+  "minutes": [
+   40,
+   90
+  ],
+  "stop_minutes": [
+   10,
+   25
+  ],
   "you_stamina": 16,
   "you_clean": 18,
-  "her": {"energy": -16, "hygiene": -18, "sleepiness": 6},
-  "glow": {"heart": 12, "mood": 8, "affection": 2, "trust": 1, "stress": -10, "loneliness": -15},
-  "flat": {"heart": 6, "mood": 2, "loneliness": -8},
-  "quiet": {"mood": -4, "trust": -2},
-  "stop": {"mood": -3, "shyness": 4}
+  "her": {
+   "energy": -16,
+   "hygiene": -18,
+   "sleepiness": 6
+  },
+  "glow": {
+   "heart": 12,
+   "mood": 8,
+   "affection": 2,
+   "trust": 1,
+   "stress": -10,
+   "loneliness": -15
+  },
+  "flat": {
+   "heart": 6,
+   "mood": 2,
+   "loneliness": -8
+  },
+  "quiet": {
+   "mood": -4,
+   "trust": -2
+  },
+  "stop": {
+   "mood": -3,
+   "shyness": 4
+  }
  },
  "score": {
   "modesty_k": 1.0,
@@ -68,7 +95,10 @@
   "want_drop_flat": 12,
   "unmet_flat": 6,
   "unmet_keep": 0.4,
-  "refract_h": [0.5, 3.0]
+  "refract_h": [
+   0.5,
+   3.0
+  ]
  },
  "press": {
   "window_min": 10,
@@ -93,7 +123,10 @@
   "lover": -0.3,
   "leave": 0.35,
   "shut": 0.3,
-  "shut_days": [1, 4],
+  "shut_days": [
+   1,
+   4
+  ],
   "down": 0.07,
   "split": 0.1,
   "move_out": 0.12,
@@ -133,8 +166,11 @@
   "anniv": 0.6
  },
  "scene": {
-  "_about": "行為の場面 (段 2. core/intimscene.py). 切れ目ごとに選ぶ. wait: あなたの番を待つ秒 (過ぎると相手の番). idle: 何も選ばずにこれだけ過ぎたら終わる (閉じた・離れた). max_min: 長すぎる場面は終える.",
-  "wait": [10, 22],
+  "_about": "行為の場面 (段 2. core/intimscene.py). 切れ目ごとに選ぶ. wait: あなたの番を待つ秒 (過ぎると相手の番). idle: 何も選ばずにこれだけ過ぎたら終わる (閉じた・離れた). max_min: 長すぎる場面は終える. over_k: 服の上からするときの高まりの割り引き. her_named_k: 相手が自分から選ぶとき, 名前の付く組 (body.named) を選ぶ重み.",
+  "wait": [
+   10,
+   22
+  ],
   "idle_sec": 240,
   "max_min": 180,
   "you_stamina": 0.9,
@@ -142,7 +178,11 @@
   "her_energy": 0.9,
   "her_hygiene": 1.0,
   "climax_at": 100,
-  "feel_gain": {"eager": 1.25, "shy": 1.0, "reluctant": 0.45},
+  "feel_gain": {
+   "eager": 1.25,
+   "shy": 1.0,
+   "reluctant": 0.45
+  },
   "stop_base": 0.01,
   "stop_reluctant": 0.06,
   "stop_wall": 0.08,
@@ -167,11 +207,16 @@
   "notice_raw": 0.35,
   "worry": 0.6,
   "fin_turns": 2,
-  "mess_min": [20, 70],
+  "mess_min": [
+   20,
+   70
+  ],
   "lube_k": 14,
   "lube_stop": 0.05,
   "costume_k": 0.5,
-  "costume_fee": 1000
+  "costume_fee": 1000,
+  "over_k": 0.6,
+  "her_named_k": 2.5
  },
  "rumor": {
   "_about": "段 4 (S119): 迫って折れなかったとき, 相手が知っている人 (登録しているキャラ) に話す見込み base × 仲のよさ × 人付き合い × 重さ. 聞いた人は days 日, 受ける点から score × 回数 (2 まで), 誘う重みに ask の回数乗, 信頼・好意が下がる.",
@@ -187,166 +232,2421 @@
   "rest_h": 3,
   "checkout_h": 10
  },
- "parts": {
-  "_about": "場面の中の服の部品. her: 相手 (wardrobe の区分に写すのは wear. 下着は場面の中だけ上・下に分ける = bra / panties. どちらも外れたら lingerie を外す). after: これが外れてからでないと脱げない (dress が外れていれば top / bottom も外れている扱い). bold: 脱がせてと頼むときの大胆さ. you: あなた (抽象の 3 つ. 絵のタグと行為の needs にだけ効く).",
-  "her": [
-   {"id": "top", "label": "上の服", "bold": 4.0, "wear": ["top"]},
-   {"id": "bottom", "label": "下の服", "bold": 4.5, "wear": ["bottom"]},
-   {"id": "dress", "label": "服", "bold": 4.5, "wear": ["top", "bottom", "onepiece", "set"]},
-   {"id": "legwear", "label": "靴下", "bold": 3.8, "wear": ["legwear"]},
-   {"id": "bra", "label": "ブラ", "bold": 5.0, "after": ["top"]},
-   {"id": "panties", "label": "ショーツ", "bold": 5.5, "after": ["bottom"]}
+ "body": {
+  "_about": "行為の文法 (S123 = A103 段 1): 行為 = 〈媒体〉で〈部位〉を〈型〉する. 主導は媒体の持ち主 (who: you = あなたが媒体を持つ / her = 相手が). parts: 部位 21 (媒体にも対象にもなる). take / take_her / take_you = 受けられる型 (対象の性で違えば _her / _you), do / do_her / do_you = 媒体として出せる型. bold = 対象のときの大胆さ, bold_m = 媒体のときの足し, extra = 型ごとの足し, gain / gain_m = 相手の高まり (対象のとき / 相手が媒体のとき), zone = 感じやすい所 (pref.zones), only = 型ごとに使える媒体を絞る, inner = 体の内側 (服で覆われていれば, 服の上からできる型でも使えない), lube = ローションが要る型 (lube_free の媒体は要らない), risk = 合図の出やすさの足し, dom_t = 型ごとに媒体の側の支配の足し. types: 型 11 (through = 服の上からでもできる. play = 強引なプレイ). tools: 手で持つ道具 (item = 持ち物の品. 無ければ要らない. only = 使える部位). gear: 着ける道具 = 状態スロット (slots の部位を塞ぐ. bare = 服を脱いでから. gain = 着けている間の一手ごとの高まり. media = 着けた人の新しい媒体). garments: 服 (covers = 覆う部位. 覆われた部位は through の型だけ). named: 名前の付く組 (呼び名・地の文・絵の層 intim.n.<id>). tag_rules / like_only: 好み・NG のタグ (part = 媒体か対象のどちらか). post_rules / post_regions: 行為ごとに成り立つ体勢 (段 1 の仮. 段 2 で作り直す). fin: 達する所.",
+  "parts": [
+   {
+    "id": "hair",
+    "label": "髪",
+    "region": "head",
+    "bold": 1.0,
+    "gain": 2,
+    "gain_m": 1,
+    "take": [
+     "touch",
+     "lick",
+     "rub",
+     "look",
+     "smell"
+    ],
+    "do": [
+     "rub"
+    ]
+   },
+   {
+    "id": "eyes",
+    "label": "目",
+    "region": "head",
+    "bold": 1.0,
+    "gain": 2,
+    "take": [
+     "look"
+    ],
+    "do": [
+     "look"
+    ]
+   },
+   {
+    "id": "nose",
+    "label": "鼻",
+    "region": "head",
+    "bold": 2.0,
+    "gain": 1,
+    "take": [
+     "touch",
+     "lick",
+     "look"
+    ],
+    "do": [
+     "smell"
+    ],
+    "bold_m": 1.0
+   },
+   {
+    "id": "ears",
+    "label": "耳",
+    "region": "head",
+    "bold": 2.5,
+    "gain": 5,
+    "take": [
+     "touch",
+     "lick",
+     "look",
+     "smell"
+    ]
+   },
+   {
+    "id": "mouth",
+    "label": "口",
+    "region": "head",
+    "bold": 2.0,
+    "gain": 4,
+    "gain_m": 3,
+    "zone": "mouth",
+    "take": [
+     "touch",
+     "lick",
+     "insert",
+     "rub",
+     "pour",
+     "look"
+    ],
+    "do": [
+     "touch",
+     "lick",
+     "take",
+     "pour"
+    ],
+    "bold_m": 0.5,
+    "dom_t": {
+     "insert": 0.3,
+     "pour": 0.3
+    }
+   },
+   {
+    "id": "cheek",
+    "label": "頬",
+    "region": "head",
+    "bold": 1.5,
+    "gain": 2,
+    "take": [
+     "touch",
+     "lick",
+     "hit",
+     "hold",
+     "pour",
+     "look"
+    ],
+    "extra": {
+     "hit": 4.0,
+     "pour": 1.5
+    },
+    "dom_t": {
+     "hit": 0.2,
+     "hold": 0.3,
+     "pour": 0.3
+    }
+   },
+   {
+    "id": "neck",
+    "label": "首",
+    "region": "head",
+    "bold": 3.0,
+    "gain": 6,
+    "take": [
+     "touch",
+     "lick",
+     "look",
+     "smell"
+    ]
+   },
+   {
+    "id": "shoulder",
+    "label": "肩",
+    "region": "upper",
+    "bold": 2.0,
+    "gain": 2,
+    "take": [
+     "touch",
+     "lick",
+     "look"
+    ]
+   },
+   {
+    "id": "arm",
+    "label": "腕",
+    "region": "upper",
+    "bold": 1.5,
+    "gain": 2,
+    "take": [
+     "touch",
+     "lick",
+     "hold",
+     "look"
+    ],
+    "extra": {
+     "hold": 3.5
+    }
+   },
+   {
+    "id": "armpit",
+    "label": "脇",
+    "region": "upper",
+    "bold": 5.0,
+    "gain": 3,
+    "take": [
+     "touch",
+     "lick",
+     "look",
+     "smell"
+    ]
+   },
+   {
+    "id": "hand",
+    "label": "手",
+    "region": "upper",
+    "bold": 1.0,
+    "gain": 2,
+    "gain_m": 2,
+    "take": [
+     "touch",
+     "lick",
+     "hold",
+     "look"
+    ],
+    "do": [
+     "touch",
+     "insert",
+     "rub",
+     "hit",
+     "hold"
+    ],
+    "extra": {
+     "hold": 4.0
+    }
+   },
+   {
+    "id": "breast",
+    "label": "胸",
+    "region": "upper",
+    "bold": 4.5,
+    "gain": 10,
+    "gain_m": 3,
+    "zone": "breast",
+    "take": [
+     "touch",
+     "lick",
+     "rub",
+     "hit",
+     "pour",
+     "look"
+    ],
+    "do_her": [
+     "sandwich"
+    ],
+    "bold_m": 1.0
+   },
+   {
+    "id": "belly",
+    "label": "お腹",
+    "region": "upper",
+    "bold": 3.5,
+    "gain": 3,
+    "take": [
+     "touch",
+     "lick",
+     "pour",
+     "look"
+    ]
+   },
+   {
+    "id": "back",
+    "label": "背中",
+    "region": "upper",
+    "bold": 3.0,
+    "gain": 3,
+    "take": [
+     "touch",
+     "lick",
+     "hit",
+     "pour",
+     "look"
+    ]
+   },
+   {
+    "id": "butt",
+    "label": "お尻",
+    "region": "lower",
+    "bold": 4.5,
+    "gain": 5,
+    "gain_m": 3,
+    "take": [
+     "touch",
+     "lick",
+     "rub",
+     "hit",
+     "pour",
+     "look"
+    ],
+    "do": [
+     "hold",
+     "rub"
+    ],
+    "bold_m": 1.5,
+    "dom_t": {
+     "lick": -0.3
+    }
+   },
+   {
+    "id": "genital",
+    "label": "局部",
+    "region": "lower",
+    "bold": 5.5,
+    "gain": 14,
+    "gain_m": 12,
+    "zone": "clit",
+    "take_her": [
+     "touch",
+     "lick",
+     "rub",
+     "pour",
+     "look",
+     "smell"
+    ],
+    "take_you": [
+     "touch",
+     "lick",
+     "sandwich",
+     "rub",
+     "take",
+     "pour",
+     "look",
+     "hold"
+    ],
+    "do_you": [
+     "insert",
+     "rub"
+    ],
+    "do_her": [
+     "rub"
+    ],
+    "bold_m": 1.0,
+    "dom_t": {
+     "lick": -0.1
+    }
+   },
+   {
+    "id": "urethra",
+    "label": "尿道",
+    "region": "lower",
+    "bold": 8.5,
+    "gain": 5,
+    "take": [
+     "touch",
+     "insert",
+     "look"
+    ],
+    "do": [
+     "pour"
+    ],
+    "bold_m": 1.5,
+    "only": {
+     "insert": [
+      "hand",
+      "bougie"
+     ]
+    },
+    "lube": [
+     "insert"
+    ],
+    "risk": {
+     "touch": 0.03,
+     "insert": 0.03
+    },
+    "inner": true
+   },
+   {
+    "id": "vagina",
+    "label": "膣",
+    "region": "lower",
+    "sex": "her",
+    "bold": 5.5,
+    "gain": 16,
+    "gain_m": 16,
+    "zone": "vagina",
+    "take": [
+     "touch",
+     "lick",
+     "insert",
+     "pour",
+     "look"
+    ],
+    "do": [
+     "take"
+    ],
+    "bold_m": 1.5,
+    "inner": true
+   },
+   {
+    "id": "anus",
+    "label": "肛門",
+    "region": "lower",
+    "bold": 7.5,
+    "gain": 10,
+    "gain_m": 8,
+    "zone": "anal",
+    "take": [
+     "touch",
+     "lick",
+     "insert",
+     "pour",
+     "look"
+    ],
+    "do": [
+     "take"
+    ],
+    "bold_m": 2.0,
+    "lube": [
+     "insert"
+    ],
+    "lube_free": [
+     "hand"
+    ],
+    "dom_t": {
+     "lick": -0.4
+    },
+    "inner": true
+   },
+   {
+    "id": "legs",
+    "label": "脚",
+    "region": "lower",
+    "bold": 3.5,
+    "gain": 4,
+    "gain_m": 2,
+    "take": [
+     "touch",
+     "lick",
+     "rub",
+     "look"
+    ],
+    "do": [
+     "sandwich",
+     "rub"
+    ],
+    "bold_m": 1.0
+   },
+   {
+    "id": "feet",
+    "label": "足",
+    "region": "feet",
+    "bold": 5.5,
+    "gain": 4,
+    "gain_m": 2,
+    "zone": "feet",
+    "take": [
+     "touch",
+     "lick",
+     "rub",
+     "look",
+     "smell"
+    ],
+    "do": [
+     "rub",
+     "hold"
+    ],
+    "bold_m": 1.5,
+    "dom_t": {
+     "lick": -0.6,
+     "smell": -0.3
+    }
+   }
   ],
-  "you": [
-   {"id": "top", "label": "上"},
-   {"id": "bottom", "label": "下"},
-   {"id": "under", "label": "下着", "after": ["bottom"]}
-  ]
+  "types": [
+   {
+    "id": "touch",
+    "label": "触れる",
+    "pt": "に",
+    "te": "触れて",
+    "ta": "触れた",
+    "bold": 0.0,
+    "gain": 1.0,
+    "energy": 0.15,
+    "through": true,
+    "dom": 0.0,
+    "icon": "🫳"
+   },
+   {
+    "id": "lick",
+    "label": "舐める",
+    "pt": "を",
+    "te": "舐めて",
+    "ta": "舐めた",
+    "bold": 0.5,
+    "gain": 1.15,
+    "energy": 0.25,
+    "dom": -0.1,
+    "icon": "👅"
+   },
+   {
+    "id": "insert",
+    "label": "入れる",
+    "pt": "に",
+    "te": "入れて",
+    "ta": "入れた",
+    "bold": 0.5,
+    "gain": 1.1,
+    "energy": 0.4,
+    "dom": 0.2,
+    "icon": "💞"
+   },
+   {
+    "id": "sandwich",
+    "label": "挟む",
+    "pt": "を",
+    "te": "挟んで",
+    "ta": "挟んだ",
+    "bold": 1.0,
+    "gain": 0.8,
+    "energy": 0.35,
+    "dom": -0.1,
+    "icon": "🫶"
+   },
+   {
+    "id": "rub",
+    "label": "こする",
+    "pt": "を",
+    "te": "こすって",
+    "ta": "こすった",
+    "bold": 1.0,
+    "gain": 1.0,
+    "energy": 0.35,
+    "through": true,
+    "dom": 0.0,
+    "icon": "🤲"
+   },
+   {
+    "id": "hit",
+    "label": "叩く",
+    "pt": "を",
+    "te": "叩いて",
+    "ta": "叩いた",
+    "bold": 3.5,
+    "gain": 0.6,
+    "energy": 0.25,
+    "through": true,
+    "dom": 0.6,
+    "play": true,
+    "icon": "✋"
+   },
+   {
+    "id": "hold",
+    "label": "押さえる",
+    "pt": "を",
+    "te": "押さえて",
+    "ta": "押さえた",
+    "bold": 1.5,
+    "gain": 0.5,
+    "energy": 0.2,
+    "through": true,
+    "dom": 0.6,
+    "play": true,
+    "icon": "✊"
+   },
+   {
+    "id": "pour",
+    "label": "掛ける",
+    "pt": "に",
+    "te": "掛けて",
+    "ta": "掛けた",
+    "bold": 3.0,
+    "gain": 0.4,
+    "energy": 0.1,
+    "dom": 0.6,
+    "play": true,
+    "icon": "💧"
+   },
+   {
+    "id": "look",
+    "label": "見る",
+    "pt": "を",
+    "te": "見て",
+    "ta": "見た",
+    "bold": 0.0,
+    "gain": 0.5,
+    "energy": 0.05,
+    "through": true,
+    "dom": 0.3,
+    "icon": "👀"
+   },
+   {
+    "id": "smell",
+    "label": "嗅ぐ",
+    "pt": "を",
+    "te": "嗅いで",
+    "ta": "嗅いだ",
+    "bold": 1.0,
+    "gain": 0.4,
+    "energy": 0.05,
+    "through": true,
+    "dom": 0.1,
+    "icon": "👃"
+   },
+   {
+    "id": "take",
+    "label": "受け入れる",
+    "pt": "を",
+    "te": "受け入れて",
+    "ta": "受け入れた",
+    "bold": 0.5,
+    "gain": 1.0,
+    "energy": 0.45,
+    "dom": 0.0,
+    "icon": "💞"
+   }
+  ],
+  "tools": [
+   {
+    "id": "rotor",
+    "label": "ローター",
+    "do": [
+     "touch"
+    ],
+    "bold": 1.5,
+    "gain_k": 1.5,
+    "tags": [
+     "toy"
+    ],
+    "icon": "🔘"
+   },
+   {
+    "id": "denma",
+    "label": "電マ",
+    "do": [
+     "touch"
+    ],
+    "bold": 2.0,
+    "gain_k": 1.8,
+    "tags": [
+     "toy"
+    ],
+    "icon": "🎤"
+   },
+   {
+    "id": "vibe",
+    "label": "バイブ",
+    "do": [
+     "insert"
+    ],
+    "only": [
+     "vagina",
+     "anus",
+     "mouth"
+    ],
+    "bold": 2.0,
+    "gain_k": 1.3,
+    "tags": [
+     "toy"
+    ],
+    "icon": "🍆"
+   },
+   {
+    "id": "anal_toy",
+    "label": "後ろ用のおもちゃ",
+    "do": [
+     "insert"
+    ],
+    "only": [
+     "anus"
+    ],
+    "bold": 1.5,
+    "gain_k": 1.0,
+    "tags": [
+     "toy"
+    ],
+    "icon": "🔩"
+   },
+   {
+    "id": "bougie",
+    "label": "尿道ブジー",
+    "do": [
+     "insert"
+    ],
+    "only": [
+     "urethra"
+    ],
+    "bold": 2.0,
+    "gain_k": 1.0,
+    "tags": [
+     "toy"
+    ],
+    "risk": 0.03,
+    "icon": "🥢"
+   },
+   {
+    "id": "enema",
+    "label": "浣腸",
+    "do": [
+     "insert"
+    ],
+    "only": [
+     "anus"
+    ],
+    "bold": 2.5,
+    "gain_k": 0.3,
+    "tags": [
+     "enema"
+    ],
+    "use": true,
+    "postures": [
+     "bathroom"
+    ],
+    "icon": "💉"
+   },
+   {
+    "id": "whip",
+    "label": "鞭",
+    "do": [
+     "hit"
+    ],
+    "bold": 2.0,
+    "gain_k": 1.0,
+    "tags": [
+     "pain"
+    ],
+    "icon": "🪶"
+   },
+   {
+    "id": "candle",
+    "label": "低温ろうそく",
+    "do": [
+     "pour"
+    ],
+    "bold": 1.0,
+    "gain_k": 1.0,
+    "tags": [
+     "pain"
+    ],
+    "icon": "🕯"
+   },
+   {
+    "id": "onahole",
+    "label": "オナホール",
+    "do": [
+     "take"
+    ],
+    "only": [
+     "genital"
+    ],
+    "bold": 1.0,
+    "gain_k": 1.0,
+    "tags": [
+     "toy"
+    ],
+    "icon": "🥚"
+   },
+   {
+    "id": "camera",
+    "label": "スマホのカメラ",
+    "item": null,
+    "do": [
+     "look"
+    ],
+    "bold": 1.5,
+    "gain_k": 1.0,
+    "tags": [
+     "show"
+    ],
+    "icon": "📱"
+   }
+  ],
+  "gear": [
+   {
+    "id": "blindfold",
+    "label": "目隠し",
+    "slots": [
+     [
+      "eyes"
+     ]
+    ],
+    "bold": 7.5,
+    "tags": [
+     "blind"
+    ],
+    "icon": "🕶"
+   },
+   {
+    "id": "gag",
+    "label": "口枷",
+    "slots": [
+     [
+      "mouth"
+     ]
+    ],
+    "bold": 9.0,
+    "tags": [
+     "gag"
+    ],
+    "play": true,
+    "gag": true,
+    "icon": "🔴"
+   },
+   {
+    "id": "cuffs",
+    "label": "手錠",
+    "slots": [
+     [
+      "hand"
+     ]
+    ],
+    "bold": 8.0,
+    "tags": [
+     "bind"
+    ],
+    "play": true,
+    "icon": "⛓"
+   },
+   {
+    "id": "rope",
+    "label": "縄",
+    "slots": [
+     [
+      "arm",
+      "breast",
+      "back"
+     ]
+    ],
+    "bold": 8.5,
+    "tags": [
+     "bind"
+    ],
+    "play": true,
+    "icon": "🪢"
+   },
+   {
+    "id": "rotor",
+    "label": "ローター",
+    "slots": [
+     [
+      "genital"
+     ]
+    ],
+    "bold": 7.0,
+    "tags": [
+     "toy"
+    ],
+    "gain": 6,
+    "icon": "🔘"
+   },
+   {
+    "id": "vibe",
+    "label": "バイブ",
+    "slots": [
+     [
+      "vagina"
+     ],
+     [
+      "anus"
+     ]
+    ],
+    "bare": true,
+    "bold": 8.0,
+    "tags": [
+     "toy"
+    ],
+    "gain": 7,
+    "icon": "🍆"
+   },
+   {
+    "id": "anal_toy",
+    "label": "後ろ用のおもちゃ",
+    "slots": [
+     [
+      "anus"
+     ]
+    ],
+    "bare": true,
+    "bold": 8.5,
+    "tags": [
+     "toy"
+    ],
+    "gain": 4,
+    "icon": "🔩"
+   },
+   {
+    "id": "caps",
+    "label": "吸いつくキャップ",
+    "slots": [
+     [
+      "breast"
+     ]
+    ],
+    "bare": true,
+    "bold": 8.0,
+    "tags": [
+     "toy"
+    ],
+    "gain": 5,
+    "icon": "⭕"
+   },
+   {
+    "id": "nose_hook",
+    "label": "鼻フック",
+    "slots": [
+     [
+      "nose"
+     ]
+    ],
+    "bold": 10.0,
+    "tags": [
+     "humiliate"
+    ],
+    "play": true,
+    "icon": "🪝"
+   },
+   {
+    "id": "strapon",
+    "label": "ペニバン",
+    "slots": [
+     [
+      "genital"
+     ]
+    ],
+    "bare": true,
+    "bold": 9.5,
+    "tags": [
+     "strap"
+    ],
+    "media": {
+     "id": "strapon",
+     "label": "ペニバン",
+     "do": [
+      "insert"
+     ]
+    },
+    "icon": "🔗"
+   }
+  ],
+  "garments": {
+   "her": [
+    {
+     "id": "top",
+     "label": "上の服",
+     "bold": 4.0,
+     "wear": [
+      "top"
+     ],
+     "covers": [
+      "breast",
+      "belly",
+      "back",
+      "armpit"
+     ]
+    },
+    {
+     "id": "bottom",
+     "label": "下の服",
+     "bold": 4.5,
+     "wear": [
+      "bottom"
+     ],
+     "covers": [
+      "butt",
+      "genital",
+      "urethra",
+      "vagina",
+      "anus"
+     ]
+    },
+    {
+     "id": "dress",
+     "label": "服",
+     "bold": 4.5,
+     "wear": [
+      "top",
+      "bottom",
+      "onepiece",
+      "set"
+     ],
+     "covers": [
+      "breast",
+      "belly",
+      "back",
+      "armpit",
+      "butt",
+      "genital",
+      "urethra",
+      "vagina",
+      "anus"
+     ]
+    },
+    {
+     "id": "legwear",
+     "label": "靴下",
+     "bold": 3.8,
+     "wear": [
+      "legwear"
+     ],
+     "covers": [
+      "feet"
+     ]
+    },
+    {
+     "id": "bra",
+     "label": "ブラ",
+     "bold": 5.0,
+     "after": [
+      "top"
+     ],
+     "covers": [
+      "breast"
+     ]
+    },
+    {
+     "id": "panties",
+     "label": "ショーツ",
+     "bold": 5.5,
+     "after": [
+      "bottom"
+     ],
+     "covers": [
+      "butt",
+      "genital",
+      "urethra",
+      "vagina",
+      "anus"
+     ]
+    }
+   ],
+   "you": [
+    {
+     "id": "top",
+     "label": "上",
+     "covers": [
+      "breast",
+      "belly",
+      "back",
+      "armpit"
+     ]
+    },
+    {
+     "id": "bottom",
+     "label": "下",
+     "covers": [
+      "butt",
+      "genital",
+      "urethra",
+      "anus",
+      "legs"
+     ]
+    },
+    {
+     "id": "under",
+     "label": "下着",
+     "after": [
+      "bottom"
+     ],
+     "covers": [
+      "butt",
+      "genital",
+      "urethra",
+      "anus"
+     ]
+    }
+   ]
+  },
+  "named": [
+   {
+    "id": "kiss",
+    "who": "you",
+    "media": "mouth",
+    "target": "mouth",
+    "type": "touch",
+    "label": "キスする",
+    "do": "ゆっくりキスをした",
+    "her_do": "{name}から、ゆっくりキスをしてきた"
+   },
+   {
+    "id": "kiss_deep",
+    "who": "you",
+    "media": "mouth",
+    "target": "mouth",
+    "type": "lick",
+    "label": "深くキスする",
+    "do": "舌を絡めて、深くキスをした",
+    "her_do": "{name}が、舌を絡めて深くキスをしてきた"
+   },
+   {
+    "id": "kiss_neck",
+    "who": "you",
+    "media": "mouth",
+    "target": "neck",
+    "type": "touch",
+    "label": "首筋にキスする",
+    "do": "首筋から耳もとへ、唇を這わせた",
+    "her_do": "{name}が、首筋に唇を寄せてきた"
+   },
+   {
+    "id": "kiss_cheek",
+    "who": "you",
+    "media": "mouth",
+    "target": "cheek",
+    "type": "touch",
+    "label": "頬にキスする",
+    "do": "頬に、そっと口づけた",
+    "her_do": "{name}が、頬に口づけてきた"
+   },
+   {
+    "id": "gaze",
+    "who": "you",
+    "media": "eyes",
+    "target": "eyes",
+    "type": "look",
+    "label": "見つめ合う",
+    "do": "黙って見つめ合った",
+    "her_do": "{name}が、じっとこちらを見つめてきた"
+   },
+   {
+    "id": "headpat",
+    "who": "you",
+    "media": "hand",
+    "target": "hair",
+    "type": "touch",
+    "label": "髪を撫でる",
+    "do": "髪をゆっくり撫でた",
+    "her_do": "{name}が、髪を撫でてほしそうに頭を寄せてきた"
+   },
+   {
+    "id": "grope",
+    "who": "you",
+    "media": "hand",
+    "target": "breast",
+    "type": "touch",
+    "label": "胸を揉む",
+    "do": "胸に触れて、やさしく揉んだ",
+    "her_do": "{name}が、こちらの手を胸に導いた"
+   },
+   {
+    "id": "nipple",
+    "who": "you",
+    "media": "mouth",
+    "target": "breast",
+    "type": "lick",
+    "label": "胸の先を舐める",
+    "do": "胸の先に口づけて、舌で転がした",
+    "her_do": "{name}が、胸をこちらの口もとへ寄せてきた"
+   },
+   {
+    "id": "finger",
+    "who": "you",
+    "media": "hand",
+    "target": "genital",
+    "type": "touch",
+    "label": "指でなぞる",
+    "do": "指で、脚のあいだをなぞった",
+    "her_do": "{name}が、こちらの手をそっと脚のあいだへ導いた"
+   },
+   {
+    "id": "finger_in",
+    "who": "you",
+    "media": "hand",
+    "target": "vagina",
+    "type": "insert",
+    "label": "中に指を入れる",
+    "do": "指をゆっくり中へ入れた",
+    "her_do": "{name}が、脚を開いて、こちらの指を誘った"
+   },
+   {
+    "id": "cunni",
+    "who": "you",
+    "media": "mouth",
+    "target": "genital",
+    "type": "lick",
+    "label": "口でする",
+    "do": "脚のあいだに顔をうずめて、舌を這わせた",
+    "her_do": "{name}が、脚を開いて、こちらの頭をそっと引き寄せた"
+   },
+   {
+    "id": "sex",
+    "who": "you",
+    "media": "genital",
+    "target": "vagina",
+    "type": "insert",
+    "label": "入れる",
+    "do": "ゆっくりと、中へ入った",
+    "her_do": "{name}が、こちらを迎え入れた"
+   },
+   {
+    "id": "anal",
+    "who": "you",
+    "media": "genital",
+    "target": "anus",
+    "type": "insert",
+    "label": "後ろに入れる",
+    "do": "ゆっくりと、後ろへ入った",
+    "her_do": "{name}が、後ろで受け入れようと腰を浮かせた"
+   },
+   {
+    "id": "irrumatio",
+    "who": "you",
+    "media": "genital",
+    "target": "mouth",
+    "type": "insert",
+    "label": "口に入れる",
+    "do": "口もとへ押し当てて、中へ入れた",
+    "her_do": "{name}が、口を開けて、こちらを受け入れた"
+   },
+   {
+    "id": "paizuri_you",
+    "who": "you",
+    "media": "genital",
+    "target": "breast",
+    "type": "rub",
+    "label": "胸のあいだでこする",
+    "do": "胸のあいだに挟んで、腰を動かした",
+    "her_do": "{name}が、胸を寄せて、こちらを挟ませた"
+   },
+   {
+    "id": "sumata",
+    "who": "you",
+    "media": "genital",
+    "target": "genital",
+    "type": "rub",
+    "label": "こすりつける",
+    "do": "入れずに、脚のあいだにこすりつけた",
+    "her_do": "{name}が、脚のあいだにこちらを挟んで、腰を揺らした"
+   },
+   {
+    "id": "buttjob_you",
+    "who": "you",
+    "media": "genital",
+    "target": "butt",
+    "type": "rub",
+    "label": "お尻にこすりつける",
+    "do": "お尻の谷間にこすりつけた",
+    "her_do": "{name}が、お尻をこちらに押しつけてきた"
+   },
+   {
+    "id": "footlick",
+    "who": "you",
+    "media": "mouth",
+    "target": "feet",
+    "type": "lick",
+    "label": "足を舐める",
+    "do": "足をとって、指の先から舐めた",
+    "her_do": "{name}が、足をこちらへ差し出してきた"
+   },
+   {
+    "id": "rim",
+    "who": "you",
+    "media": "mouth",
+    "target": "anus",
+    "type": "lick",
+    "label": "後ろを舐める",
+    "do": "後ろに顔をうずめて、舌を這わせた",
+    "her_do": "{name}が、こちらへ腰を突き出してきた"
+   },
+   {
+    "id": "anal_finger",
+    "who": "you",
+    "media": "hand",
+    "target": "anus",
+    "type": "insert",
+    "label": "後ろに指を入れる",
+    "do": "後ろの入り口を、指でそっとほぐした",
+    "her_do": "{name}が、後ろも触ってほしいと腰を浮かせた"
+   },
+   {
+    "id": "spank",
+    "who": "you",
+    "media": "hand",
+    "target": "butt",
+    "type": "hit",
+    "label": "お尻を叩く",
+    "do": "お尻を、平手で叩いた",
+    "her_do": "{name}が、お尻を叩いてほしそうに突き出してきた"
+   },
+   {
+    "id": "slap",
+    "who": "you",
+    "media": "hand",
+    "target": "cheek",
+    "type": "hit",
+    "label": "頬を叩く",
+    "do": "軽く、頬を叩いた",
+    "her_do": "{name}が、頬を叩いてほしいと目で訴えてきた"
+   },
+   {
+    "id": "pin",
+    "who": "you",
+    "media": "hand",
+    "target": "hand",
+    "type": "hold",
+    "label": "手首を押さえる",
+    "do": "両方の手首をつかんで、押さえつけた",
+    "her_do": "{name}が、手首を押さえてほしそうに両手を差し出してきた"
+   },
+   {
+    "id": "pee_mouth",
+    "who": "you",
+    "media": "urethra",
+    "target": "mouth",
+    "type": "pour",
+    "label": "口に出す（尿）",
+    "do": "口を開けさせて、そのまま出した",
+    "her_do": "{name}が、口を開けて、待っていた"
+   },
+   {
+    "id": "rotor",
+    "who": "you",
+    "media": "rotor",
+    "target": "genital",
+    "type": "touch",
+    "label": "ローターを当てる",
+    "do": "ローターを、脚のあいだに当てた",
+    "her_do": "{name}が、ローターを当ててほしいと言ってきた"
+   },
+   {
+    "id": "denma",
+    "who": "you",
+    "media": "denma",
+    "target": "genital",
+    "type": "touch",
+    "label": "電マを当てる",
+    "do": "電マを、脚のあいだに押し当てた",
+    "her_do": "{name}が、電マを当ててほしいと言ってきた"
+   },
+   {
+    "id": "vibe",
+    "who": "you",
+    "media": "vibe",
+    "target": "vagina",
+    "type": "insert",
+    "label": "バイブを入れる",
+    "do": "バイブを、ゆっくり中へ入れた",
+    "her_do": "{name}が、バイブを入れてほしいと言ってきた"
+   },
+   {
+    "id": "whip",
+    "who": "you",
+    "media": "whip",
+    "target": "back",
+    "type": "hit",
+    "label": "背中を鞭で打つ",
+    "do": "背中を、鞭で打った",
+    "her_do": "{name}が、鞭を差し出して、背中を向けた"
+   },
+   {
+    "id": "candle",
+    "who": "you",
+    "media": "candle",
+    "target": "breast",
+    "type": "pour",
+    "label": "胸にろうを垂らす",
+    "do": "低温ろうそくを傾けて、胸にろうを垂らした",
+    "her_do": "{name}が、ろうを垂らしてほしいと言ってきた"
+   },
+   {
+    "id": "enema",
+    "who": "you",
+    "media": "enema",
+    "target": "anus",
+    "type": "insert",
+    "label": "浣腸をする",
+    "do": "浴室で、浣腸をした",
+    "her_do": "{name}が、浣腸を手にして、してほしいと言ってきた"
+   },
+   {
+    "id": "bougie",
+    "who": "you",
+    "media": "bougie",
+    "target": "urethra",
+    "type": "insert",
+    "label": "尿道ブジーを入れる",
+    "do": "ローションを付けたブジーを、ゆっくり差し入れた",
+    "her_do": "{name}が、ブジーを入れてほしいと言ってきた"
+   },
+   {
+    "id": "handjob",
+    "who": "her",
+    "media": "hand",
+    "target": "genital",
+    "type": "touch",
+    "label": "手でする",
+    "do": "手で、相手のものを握った",
+    "her_do": "{name}が、こちらのものに手を伸ばしてきた"
+   },
+   {
+    "id": "handjob_fast",
+    "who": "her",
+    "media": "hand",
+    "target": "genital",
+    "type": "rub",
+    "label": "手でしごく",
+    "do": "手で、相手のものをしごいた",
+    "her_do": "{name}が、こちらのものを手でしごいてきた"
+   },
+   {
+    "id": "fella",
+    "who": "her",
+    "media": "mouth",
+    "target": "genital",
+    "type": "lick",
+    "label": "口でする",
+    "her_do": "{name}が身をかがめて、こちらのものに舌を這わせた"
+   },
+   {
+    "id": "fella_deep",
+    "who": "her",
+    "media": "mouth",
+    "target": "genital",
+    "type": "take",
+    "label": "深く咥える",
+    "her_do": "{name}が、こちらのものを深く咥え込んだ"
+   },
+   {
+    "id": "paizuri",
+    "who": "her",
+    "media": "breast",
+    "target": "genital",
+    "type": "sandwich",
+    "label": "胸で挟む",
+    "her_do": "{name}が、胸でこちらのものを挟み込んだ"
+   },
+   {
+    "id": "thighjob",
+    "who": "her",
+    "media": "legs",
+    "target": "genital",
+    "type": "sandwich",
+    "label": "太ももで挟む",
+    "her_do": "{name}が、太もものあいだにこちらのものを挟んだ"
+   },
+   {
+    "id": "buttjob",
+    "who": "her",
+    "media": "butt",
+    "target": "genital",
+    "type": "rub",
+    "label": "お尻でこする",
+    "her_do": "{name}が、お尻をこちらのものに押し当てて動かした"
+   },
+   {
+    "id": "footjob",
+    "who": "her",
+    "media": "feet",
+    "target": "genital",
+    "type": "rub",
+    "label": "足でする",
+    "her_do": "{name}が、足の裏でこちらのものを撫でてきた"
+   },
+   {
+    "id": "step",
+    "who": "her",
+    "media": "feet",
+    "target": "genital",
+    "type": "hold",
+    "label": "足で踏む",
+    "her_do": "{name}が、足でこちらのものを踏みつけてきた"
+   },
+   {
+    "id": "hairjob",
+    "who": "her",
+    "media": "hair",
+    "target": "genital",
+    "type": "rub",
+    "label": "髪でする",
+    "her_do": "{name}が、自分の髪をこちらのものに巻きつけた"
+   },
+   {
+    "id": "ride",
+    "who": "her",
+    "media": "vagina",
+    "target": "genital",
+    "type": "take",
+    "label": "自分から腰を沈める",
+    "her_do": "{name}が、自分から腰を沈めてきた"
+   },
+   {
+    "id": "ride_anal",
+    "who": "her",
+    "media": "anus",
+    "target": "genital",
+    "type": "take",
+    "label": "後ろで受け入れる",
+    "her_do": "{name}が、後ろで受け入れようと腰を沈めてきた"
+   },
+   {
+    "id": "sumata_her",
+    "who": "her",
+    "media": "genital",
+    "target": "genital",
+    "type": "rub",
+    "label": "こすりつける",
+    "her_do": "{name}が、またがって、脚のあいだをこすりつけてきた"
+   },
+   {
+    "id": "facesit",
+    "who": "her",
+    "media": "butt",
+    "target": "cheek",
+    "type": "hold",
+    "label": "顔の上に座る",
+    "her_do": "{name}が、こちらの顔の上にまたがってきた"
+   },
+   {
+    "id": "facesit_lick",
+    "who": "her",
+    "media": "genital",
+    "target": "mouth",
+    "type": "rub",
+    "label": "口にこすりつける",
+    "her_do": "{name}が、こちらの口もとへ腰を下ろしてきた"
+   },
+   {
+    "id": "step_face",
+    "who": "her",
+    "media": "feet",
+    "target": "cheek",
+    "type": "hold",
+    "label": "顔を踏む",
+    "her_do": "{name}が、足でこちらの顔を踏んできた"
+   },
+   {
+    "id": "rim_her",
+    "who": "her",
+    "media": "mouth",
+    "target": "anus",
+    "type": "lick",
+    "label": "後ろを舐める",
+    "her_do": "{name}が、こちらの後ろにまで舌を這わせてきた"
+   },
+   {
+    "id": "kiss_her",
+    "who": "her",
+    "media": "mouth",
+    "target": "mouth",
+    "type": "touch",
+    "label": "キスする",
+    "her_do": "{name}から、ゆっくりキスをしてきた"
+   },
+   {
+    "id": "kiss_deep_her",
+    "who": "her",
+    "media": "mouth",
+    "target": "mouth",
+    "type": "lick",
+    "label": "深くキスする",
+    "her_do": "{name}が、舌を絡めて深くキスをしてきた"
+   },
+   {
+    "id": "kiss_neck_her",
+    "who": "her",
+    "media": "mouth",
+    "target": "neck",
+    "type": "touch",
+    "label": "首筋にキスする",
+    "her_do": "{name}が、首筋に唇を寄せてきた"
+   },
+   {
+    "id": "gaze_her",
+    "who": "her",
+    "media": "eyes",
+    "target": "eyes",
+    "type": "look",
+    "label": "見つめる",
+    "her_do": "{name}が、じっとこちらを見つめてきた"
+   },
+   {
+    "id": "onahole",
+    "who": "her",
+    "media": "onahole",
+    "target": "genital",
+    "type": "take",
+    "label": "オナホールでする",
+    "her_do": "{name}が、おもちゃを手に取って、こちらのものにかぶせてきた"
+   },
+   {
+    "id": "pegging",
+    "who": "her",
+    "media": "strapon",
+    "target": "anus",
+    "type": "insert",
+    "label": "ペニバンで後ろに入れる",
+    "her_do": "{name}が、ペニバンを着けたまま、こちらの後ろへ押し入ってきた"
+   },
+   {
+    "id": "pee_her_mouth",
+    "who": "her",
+    "media": "urethra",
+    "target": "mouth",
+    "type": "pour",
+    "label": "口に出す（尿）",
+    "her_do": "{name}が、こちらの顔の上にまたがって、そのまま出した"
+   }
+  ],
+  "tag_rules": [
+   {
+    "part": "feet",
+    "tags": [
+     "feet"
+    ]
+   },
+   {
+    "part": "anus",
+    "tags": [
+     "anal"
+    ]
+   },
+   {
+    "media": "hair",
+    "tags": [
+     "hair"
+    ]
+   },
+   {
+    "target": "hair",
+    "type": "rub",
+    "tags": [
+     "hair"
+    ]
+   },
+   {
+    "target": "urethra",
+    "tags": [
+     "urethra"
+    ]
+   },
+   {
+    "media": "urethra",
+    "tags": [
+     "pee"
+    ]
+   },
+   {
+    "type": "hit",
+    "tags": [
+     "pain"
+    ]
+   },
+   {
+    "type": "hold",
+    "tags": [
+     "restrain"
+    ]
+   },
+   {
+    "media": "mouth",
+    "type": "pour",
+    "tags": [
+     "humiliate"
+    ]
+   },
+   {
+    "media": "feet",
+    "type": "hold",
+    "tags": [
+     "humiliate"
+    ]
+   },
+   {
+    "type": "look",
+    "target": [
+     "genital",
+     "vagina",
+     "anus",
+     "urethra"
+    ],
+    "tags": [
+     "show"
+    ]
+   },
+   {
+    "media": "genital",
+    "target": "mouth",
+    "type": "insert",
+    "tags": [
+     "rough"
+    ]
+   },
+   {
+    "media": "strapon",
+    "tags": [
+     "strap"
+    ]
+   }
+  ],
+  "like_only": [
+   {
+    "type": "hit",
+    "target": "cheek"
+   }
+  ],
+  "post_rules": [
+   {
+    "media": "urethra",
+    "postures": [
+     "bathroom"
+    ]
+   },
+   {
+    "media": "enema",
+    "postures": [
+     "bathroom"
+    ]
+   },
+   {
+    "who": "you",
+    "media": "genital",
+    "target": "vagina",
+    "type": "insert",
+    "postures": [
+     "missionary",
+     "mating_press",
+     "cowgirl",
+     "reverse_cowgirl",
+     "doggy",
+     "standing_back",
+     "face_sit",
+     "back_sit",
+     "spoon",
+     "ekiben",
+     "back_ekiben",
+     "mirror",
+     "window"
+    ]
+   },
+   {
+    "who": "you",
+    "media": "genital",
+    "target": "anus",
+    "type": "insert",
+    "postures": [
+     "doggy",
+     "missionary",
+     "standing_back",
+     "spoon",
+     "cowgirl",
+     "mirror",
+     "window"
+    ]
+   },
+   {
+    "who": "her",
+    "media": "vagina",
+    "postures": [
+     "cowgirl",
+     "reverse_cowgirl",
+     "face_sit",
+     "back_sit"
+    ]
+   },
+   {
+    "who": "her",
+    "media": "anus",
+    "postures": [
+     "cowgirl",
+     "reverse_cowgirl",
+     "back_sit"
+    ]
+   },
+   {
+    "who": "her",
+    "media": "strapon",
+    "postures": [
+     "you_back",
+     "doggy"
+    ]
+   },
+   {
+    "target": "anus",
+    "postures": [
+     "all_fours",
+     "her_back"
+    ],
+    "who": "you"
+   },
+   {
+    "who": "you",
+    "media": "mouth",
+    "target": [
+     "mouth",
+     "neck",
+     "cheek",
+     "ears"
+    ],
+    "postures": [
+     "sit",
+     "lie"
+    ]
+   },
+   {
+    "who": "her",
+    "media": "mouth",
+    "target": [
+     "mouth",
+     "neck",
+     "cheek",
+     "ears"
+    ],
+    "postures": [
+     "sit",
+     "lie"
+    ]
+   },
+   {
+    "who": "you",
+    "media": "eyes",
+    "postures": [
+     "sit",
+     "lie",
+     "her_back"
+    ]
+   },
+   {
+    "who": "her",
+    "media": "eyes",
+    "postures": [
+     "sit",
+     "lie"
+    ]
+   }
+  ],
+  "post_regions": {
+   "you": {
+    "head>head": [
+     "sit",
+     "lie"
+    ],
+    "head>upper": [
+     "sit",
+     "lie",
+     "her_back"
+    ],
+    "head>lower": [
+     "her_back",
+     "sit"
+    ],
+    "head>feet": [
+     "sit",
+     "her_back"
+    ],
+    "upper>head": [
+     "sit",
+     "lie",
+     "her_back",
+     "kneel"
+    ],
+    "upper>upper": [
+     "sit",
+     "lie",
+     "her_back",
+     "window"
+    ],
+    "upper>lower": [
+     "sit",
+     "lie",
+     "her_back",
+     "all_fours",
+     "window"
+    ],
+    "upper>feet": [
+     "sit",
+     "her_back"
+    ],
+    "lower>head": [
+     "kneel",
+     "you_back"
+    ],
+    "lower>upper": [
+     "kneel",
+     "you_back",
+     "her_back"
+    ],
+    "lower>lower": [
+     "her_back",
+     "lie",
+     "all_fours"
+    ],
+    "lower>feet": [
+     "sit",
+     "her_back"
+    ],
+    "feet>head": [
+     "sit",
+     "kneel"
+    ],
+    "feet>upper": [
+     "sit",
+     "her_back"
+    ],
+    "feet>lower": [
+     "sit",
+     "her_back"
+    ],
+    "feet>feet": [
+     "sit",
+     "lie"
+    ]
+   },
+   "her": {
+    "head>head": [
+     "sit",
+     "lie"
+    ],
+    "head>upper": [
+     "sit",
+     "lie",
+     "you_back"
+    ],
+    "head>lower": [
+     "kneel",
+     "you_back"
+    ],
+    "head>feet": [
+     "kneel",
+     "you_back"
+    ],
+    "upper>head": [
+     "sit",
+     "lie"
+    ],
+    "upper>upper": [
+     "sit",
+     "lie",
+     "you_back"
+    ],
+    "upper>lower": [
+     "sit",
+     "lie",
+     "kneel",
+     "you_back"
+    ],
+    "upper>feet": [
+     "sit",
+     "you_back"
+    ],
+    "lower>head": [
+     "you_back"
+    ],
+    "lower>upper": [
+     "you_back",
+     "lie"
+    ],
+    "lower>lower": [
+     "you_back",
+     "lie",
+     "sixtynine"
+    ],
+    "lower>feet": [
+     "you_back"
+    ],
+    "feet>head": [
+     "you_back",
+     "sit"
+    ],
+    "feet>upper": [
+     "you_back",
+     "sit"
+    ],
+    "feet>lower": [
+     "sit",
+     "you_back"
+    ],
+    "feet>feet": [
+     "sit",
+     "lie"
+    ]
+   }
+  },
+  "fin": {
+   "_about": "あなたが達する所 (段 1). 局部が関わる行為を fin_turns 手より続けたら選べる. inner: いま局部が入っている所 (膣は避妊具の中か, 聞く / 聞かずに). outer: 外の部位の一覧.",
+   "outer": [
+    "cheek",
+    "mouth",
+    "breast",
+    "belly",
+    "back",
+    "butt",
+    "legs",
+    "feet",
+    "hair",
+    "hand"
+   ]
+  },
+  "lead": {
+   "you": -0.4,
+   "her": 0.4
+  },
+  "costume": {
+   "_about": "衣装を着てもらう (服の列. 段 4 のコスプレ): 大胆さ・役・タグ. 衣装の大胆さ (服の bold) × scene.costume_k を足す",
+   "bold": 6.0,
+   "lead": 0.2,
+   "dom": -0.3,
+   "tags": [
+    "cosplay"
+   ]
+  }
  },
- "groups": {"kiss": "キス・ふれあい", "you": "触れる", "her": "してもらう", "both": "互いに", "show": "見せる・言わせる", "in": "入れる", "play": "遊び・強引さ（好みが合うときだけ）", "toy": "道具"},
- "acts": [
-  {"id": "gaze", "label": "見つめ合う", "icon": "👀", "group": "kiss", "bold": 1.0, "lead": 0, "dom": 0, "her": [], "you": [], "postures": ["sit", "lie"], "energy": 0.1, "gain": 2, "do": "黙って見つめ合った", "her_do": "{name}が、じっとこちらを見つめてきた"},
-  {"id": "hair", "label": "髪を撫でる", "icon": "🫳", "group": "kiss", "bold": 1.0, "lead": -0.2, "dom": 0.1, "her": [], "you": [], "postures": ["sit", "lie"], "energy": 0.1, "gain": 2, "do": "髪をゆっくり撫でた", "her_do": "{name}が、髪を撫でてほしそうに頭を寄せてきた"},
-  {"id": "sweet", "label": "甘い言葉をささやく", "icon": "💬", "group": "kiss", "bold": 1.5, "lead": -0.2, "dom": 0, "her": [], "you": [], "postures": ["sit", "lie"], "energy": 0.1, "gain": 3, "do": "耳もとで、好きだとささやいた", "her_do": "{name}が、耳もとで小さく何かささやいた"},
-  {"id": "kiss_light", "label": "軽くキスする", "icon": "💋", "group": "kiss", "bold": 2.0, "lead": 0, "dom": 0, "her": [], "you": [], "postures": ["sit", "lie"], "energy": 0.1, "gain": 3, "do": "軽く唇を重ねた", "her_do": "{name}が、軽く唇を重ねてきた"},
-  {"id": "kiss", "label": "キスする", "icon": "💋", "group": "kiss", "bold": 2.5, "lead": 0, "dom": 0, "her": [], "you": [], "postures": ["sit", "lie"], "energy": 0.15, "gain": 4, "do": "ゆっくりキスをした", "her_do": "{name}から、ゆっくりキスをしてきた"},
-  {"id": "kiss_deep", "label": "深くキスする", "icon": "💋", "group": "kiss", "bold": 3.0, "lead": 0, "dom": 0, "her": [], "you": [], "postures": ["sit", "lie"], "energy": 0.2, "gain": 6, "do": "舌を絡めて、深くキスをした", "her_do": "{name}が、舌を絡めて深くキスをしてきた"},
-  {"id": "neck", "label": "首筋にキスする", "icon": "💋", "group": "kiss", "bold": 3.5, "lead": -0.3, "dom": 0.1, "her": [], "you": [], "postures": ["sit", "lie"], "energy": 0.2, "gain": 6, "do": "首筋から耳もとへ、唇を這わせた", "her_do": "{name}が、首筋に唇を寄せてきた"},
-  {"id": "lie_hug", "label": "抱き合って横になる", "icon": "🫂", "group": "kiss", "bold": 3.5, "lead": 0, "dom": 0, "her": [], "you": [], "postures": ["lie"], "energy": 0.1, "gain": 4, "do": "抱き合ったまま、横になった", "her_do": "{name}が、抱きついたまま横になった"},
-  {"id": "touch_over", "label": "服の上から触れる", "icon": "🫳", "group": "kiss", "bold": 4.0, "lead": -0.3, "dom": 0.1, "her": [], "you": [], "postures": ["sit", "lie"], "energy": 0.2, "gain": 7, "do": "服の上から、体の線をなぞった", "her_do": "{name}が、こちらの手を取って自分の体に当てた"},
-  {"id": "caress", "label": "体を愛撫する", "icon": "🫳", "group": "you", "bold": 4.0, "lead": -0.3, "dom": 0.1, "her": [], "you": [], "postures": ["sit", "lie", "her_back", "window"], "energy": 0.3, "gain": 8, "do": "肌に手を滑らせて、ゆっくり愛撫した", "her_do": "{name}が、もっと触ってほしいと体を預けてきた"},
-  {"id": "breast", "label": "胸を愛撫する", "icon": "🫳", "group": "you", "bold": 4.5, "lead": -0.3, "dom": 0.1, "her": ["top"], "you": [], "postures": ["sit", "lie", "her_back", "window"], "energy": 0.3, "gain": 10, "do": "胸に触れて、やさしく揉んだ", "her_do": "{name}が、こちらの手を胸に導いた"},
-  {"id": "nipple", "label": "胸に口づける", "icon": "👄", "group": "you", "bold": 5.0, "lead": -0.4, "dom": 0.1, "her": ["top", "bra"], "you": [], "postures": ["lie", "her_back"], "energy": 0.3, "gain": 12, "do": "胸の先に口づけて、舌で転がした", "her_do": "{name}が、胸をこちらの口もとへ寄せてきた"},
-  {"id": "finger", "label": "下を指で触れる", "icon": "🫳", "group": "you", "bold": 5.5, "lead": -0.4, "dom": 0.1, "her": ["bottom"], "you": [], "postures": ["sit", "lie", "her_back"], "energy": 0.3, "gain": 14, "do": "下着の上から、指でなぞった", "her_do": "{name}が、こちらの手をそっと脚のあいだへ導いた"},
-  {"id": "finger_in", "label": "中に指を入れる", "icon": "🫳", "group": "you", "bold": 6.0, "lead": -0.5, "dom": 0.2, "her": ["bottom", "panties"], "you": [], "postures": ["lie", "her_back", "window"], "energy": 0.4, "gain": 16, "do": "指をゆっくり中へ入れた", "her_do": "{name}が、脚を開いて、こちらの指を誘った"},
-  {"id": "cunni", "label": "口でする", "icon": "👅", "group": "you", "bold": 6.5, "lead": -0.6, "dom": 0.1, "her": ["bottom", "panties"], "you": [], "postures": ["her_back"], "energy": 0.4, "gain": 18, "do": "脚のあいだに顔をうずめて、舌を這わせた", "her_do": "{name}が、脚を開いて、こちらの頭をそっと引き寄せた"},
-  {"id": "hand", "label": "手でしてもらう", "icon": "✋", "group": "her", "bold": 5.0, "lead": 0.5, "dom": 0, "her": [], "you": ["bottom", "under"], "postures": ["sit", "lie", "kneel", "you_back"], "energy": 0.3, "gain": 4, "fin": true, "do": "手でしてほしいと頼んだ", "her_do": "{name}が、こちらのものに手を伸ばしてきた"},
-  {"id": "finger_lick", "label": "指を舐めてもらう", "icon": "👅", "group": "her", "bold": 5.0, "lead": 0.3, "dom": -0.2, "her": [], "you": [], "postures": ["sit", "lie"], "energy": 0.1, "gain": 4, "do": "指を、相手の唇に当てた", "her_do": "{name}が、こちらの指を口に含んだ"},
-  {"id": "fella", "label": "口でしてもらう", "icon": "👄", "group": "her", "bold": 6.5, "lead": 0.5, "dom": -0.4, "her": [], "you": ["bottom", "under"], "postures": ["kneel", "you_back"], "energy": 0.4, "gain": 5, "fin": true, "do": "口でしてほしいと頼んだ", "her_do": "{name}が身をかがめて、こちらのものを口に含んだ"},
-  {"id": "balls", "label": "袋を舐めてもらう", "icon": "👅", "group": "her", "bold": 6.5, "lead": 0.5, "dom": -0.3, "her": [], "you": ["bottom", "under"], "postures": ["kneel", "you_back"], "energy": 0.3, "gain": 4, "do": "下のほうも舐めてほしいと頼んだ", "her_do": "{name}が、根もとから下へと舌を這わせた"},
-  {"id": "paizuri", "label": "胸で挟んでもらう", "icon": "🫶", "group": "her", "bold": 6.5, "lead": 0.5, "dom": -0.1, "her": ["top", "bra"], "you": ["bottom", "under"], "postures": ["kneel", "you_back"], "energy": 0.4, "gain": 5, "fin": true, "do": "胸で挟んでほしいと頼んだ", "her_do": "{name}が、胸でこちらのものを挟み込んだ"},
-  {"id": "thighs", "label": "太ももで挟んでもらう", "icon": "🦵", "group": "her", "bold": 6.5, "lead": 0.3, "dom": 0, "her": ["bottom"], "you": ["bottom", "under"], "postures": ["lie", "you_back"], "energy": 0.4, "gain": 8, "fin": true, "do": "太もものあいだに挟んでもらった", "her_do": "{name}が、太もものあいだにこちらのものを挟んだ"},
-  {"id": "butt", "label": "お尻でしてもらう", "icon": "🍑", "group": "her", "bold": 7.0, "lead": 0.5, "dom": 0.1, "her": ["bottom"], "you": ["bottom", "under"], "postures": ["you_back"], "energy": 0.4, "gain": 6, "fin": true, "do": "お尻でこすってほしいと頼んだ", "her_do": "{name}が、お尻をこちらのものに押し当てて動かした"},
-  {"id": "mutual_hand", "label": "互いに手で", "icon": "🤲", "group": "both", "bold": 5.5, "lead": 0.1, "dom": 0, "her": ["bottom"], "you": ["bottom", "under"], "postures": ["sit", "lie"], "energy": 0.4, "gain": 12, "fin": true, "do": "互いのものに手を伸ばした", "her_do": "{name}が、こちらに触れながら、自分にも触れてほしいと身を寄せた"},
-  {"id": "sixtynine", "label": "互いに口で", "icon": "👅", "group": "both", "bold": 7.0, "lead": 0.2, "dom": 0, "her": ["bottom", "panties"], "you": ["bottom", "under"], "postures": ["sixtynine"], "energy": 0.5, "gain": 15, "fin": true, "do": "互い違いに重なって、互いを口で愛した", "her_do": "{name}が、互い違いに重なってきた"},
-  {"id": "insert", "label": "入れる", "icon": "💞", "group": "in", "bold": 7.0, "lead": 0, "dom": 0, "her": ["bottom", "panties"], "you": ["bottom", "under"], "postures": ["missionary", "mating_press", "cowgirl", "reverse_cowgirl", "doggy", "standing_back", "face_sit", "back_sit", "spoon", "ekiben", "back_ekiben", "mirror", "window"], "energy": 0.6, "gain": 16, "fin": true, "insert": true, "do": "ゆっくりと、中へ入った", "her_do": "{name}が、自分から腰を沈めてきた"},
-  {"id": "foot_lick", "label": "足を舐める", "icon": "👣", "group": "you", "bold": 6.5, "lead": -0.5, "dom": 0.4, "her": ["legwear"], "you": [], "postures": ["sit", "her_back"], "energy": 0.2, "gain": 6, "tags": ["feet"], "zone": "feet", "do": "足をとって、指の先から舐めた", "her_do": "{name}が、足をこちらへ差し出してきた"},
-  {"id": "anal_finger", "label": "後ろを指で触れる", "icon": "🫳", "group": "you", "bold": 8.5, "lead": -0.5, "dom": -0.2, "her": ["bottom", "panties"], "you": [], "postures": ["all_fours", "her_back"], "energy": 0.3, "gain": 10, "tags": ["anal"], "zone": "anal", "do": "後ろの入り口を、指でそっとほぐした", "her_do": "{name}が、後ろも触ってほしいと腰を浮かせた"},
-  {"id": "anal_lick", "label": "後ろを舐める", "icon": "👅", "group": "you", "bold": 9.0, "lead": -0.6, "dom": 0.0, "her": ["bottom", "panties"], "you": [], "postures": ["all_fours"], "energy": 0.3, "gain": 10, "tags": ["anal"], "zone": "anal", "do": "後ろに顔をうずめて、舌を這わせた", "her_do": "{name}が、四つん這いのまま、こちらへ腰を突き出してきた"},
-  {"id": "tip", "label": "先を責めてもらう", "icon": "✋", "group": "her", "bold": 6.0, "lead": 0.6, "dom": 0.4, "her": [], "you": ["bottom", "under"], "postures": ["sit", "lie", "you_back", "kneel"], "energy": 0.3, "gain": 4, "fin": true, "tags": ["tease"], "do": "先のほうばかり責めてほしいと頼んだ", "her_do": "{name}が、先のほうばかりを指先で弄んできた"},
-  {"id": "hairjob", "label": "髪でしてもらう", "icon": "💇", "group": "her", "bold": 7.5, "lead": 0.5, "dom": -0.2, "her": [], "you": ["bottom", "under"], "postures": ["kneel", "you_back"], "energy": 0.3, "gain": 3, "fin": true, "tags": ["hair"], "do": "長い髪を巻きつけてしてほしいと頼んだ", "her_do": "{name}が、自分の髪をこちらのものに巻きつけた"},
-  {"id": "footjob", "label": "足でしてもらう", "icon": "🦶", "group": "her", "bold": 7.5, "lead": 0.5, "dom": 0.5, "her": [], "you": ["bottom", "under"], "postures": ["sit", "you_back"], "energy": 0.3, "gain": 4, "fin": true, "tags": ["feet"], "do": "足でしてほしいと頼んだ", "her_do": "{name}が、足の裏でこちらのものを撫でてきた"},
-  {"id": "facesit", "label": "顔の上に座ってもらう", "icon": "🍑", "group": "her", "bold": 8.0, "lead": 0.7, "dom": 0.6, "her": ["bottom", "panties"], "you": [], "postures": ["you_back"], "energy": 0.4, "gain": 15, "zone": "clit", "do": "顔の上にまたがってほしいと頼んだ", "her_do": "{name}が、こちらの顔の上にまたがってきた"},
-  {"id": "rim_you", "label": "後ろを舐めてもらう", "icon": "👅", "group": "her", "bold": 9.0, "lead": 0.5, "dom": -0.3, "her": [], "you": ["bottom", "under"], "postures": ["you_back", "kneel"], "energy": 0.3, "gain": 4, "tags": ["anal"], "do": "後ろも舐めてほしいと頼んだ", "her_do": "{name}が、こちらの後ろにまで舌を這わせてきた"},
-  {"id": "deepthroat", "label": "喉の奥まで入れる", "icon": "👄", "group": "her", "bold": 8.5, "lead": -0.6, "dom": -0.7, "her": [], "you": ["bottom", "under"], "postures": ["kneel"], "energy": 0.5, "gain": 3, "fin": true, "tags": ["rough"], "you_only": true, "do": "頭に手を添えて、喉の奥まで押し入れた", "her_do": "{name}が、喉の奥まで受け入れた"},
-  {"id": "show_her", "label": "自分でするのを見せてもらう", "icon": "👀", "group": "show", "bold": 7.0, "lead": 0.4, "dom": -0.2, "her": ["bottom"], "you": [], "postures": ["her_back", "sit"], "energy": 0.3, "gain": 14, "tags": ["show"], "zone": "clit", "do": "自分でするところを見せてほしいと頼んだ", "her_do": "{name}が、こちらを見ながら、自分の脚のあいだに指を這わせた"},
-  {"id": "show_you", "label": "自分でするのを見せる", "icon": "🫣", "group": "show", "bold": 7.0, "lead": -0.2, "dom": 0.3, "her": [], "you": ["bottom", "under"], "postures": ["sit", "lie"], "energy": 0.2, "gain": 5, "fin": true, "tags": ["show"], "do": "見られながら、自分でした", "her_do": "{name}が、自分でしてみせて、と言ってきた"},
-  {"id": "spread", "label": "開いて見せてもらう", "icon": "🌸", "group": "show", "bold": 7.5, "lead": 0.2, "dom": -0.4, "her": ["bottom", "panties"], "you": [], "postures": ["her_back"], "energy": 0.1, "gain": 8, "tags": ["show"], "zone": "clit", "do": "自分で開いて見せてほしいと頼んだ", "her_do": "{name}が、自分の指で開いて見せてきた"},
-  {"id": "spread_back", "label": "後ろを開いて見せてもらう", "icon": "🍑", "group": "show", "bold": 8.5, "lead": 0.2, "dom": -0.5, "her": ["bottom", "panties"], "you": [], "postures": ["all_fours"], "energy": 0.1, "gain": 7, "tags": ["show", "anal"], "zone": "anal", "do": "後ろも開いて見せてほしいと頼んだ", "her_do": "{name}が、四つん這いのまま、自分の手で後ろを開いて見せてきた"},
-  {"id": "beg_her", "label": "おねだりさせる", "icon": "💬", "group": "show", "bold": 6.0, "lead": -0.3, "dom": -0.5, "her": [], "you": [], "postures": ["sit", "lie", "her_back"], "energy": 0.1, "gain": 6, "tags": ["verbal"], "do": "どうしてほしいか、自分の口で言わせた", "her_do": "{name}が、小さな声で、どうしてほしいかを口にした"},
-  {"id": "beg_you", "label": "おねだりする", "icon": "💬", "group": "show", "bold": 6.0, "lead": 0.3, "dom": 0.5, "her": [], "you": [], "postures": ["sit", "lie", "you_back"], "energy": 0.1, "gain": 5, "tags": ["verbal"], "do": "どうしてほしいか、自分から頼んだ", "her_do": "{name}が、どうしてほしいのか言ってみて、と促してきた"},
-  {"id": "anal_insert", "label": "後ろに入れる", "icon": "💞", "group": "in", "bold": 9.0, "lead": 0.0, "dom": -0.2, "her": ["bottom", "panties"], "you": ["bottom", "under"], "postures": ["doggy", "missionary", "standing_back", "spoon", "cowgirl", "mirror", "window"], "energy": 0.6, "gain": 14, "fin": true, "insert": true, "anal": true, "lube": true, "tags": ["anal"], "zone": "anal", "do": "ゆっくりと、後ろへ入った", "her_do": "{name}が、後ろで受け入れようと腰を沈めてきた"},
-  {"id": "push_down", "label": "押し倒す", "icon": "🛏", "group": "play", "bold": 7.0, "lead": -0.6, "dom": -0.7, "her": [], "you": [], "postures": ["her_back"], "energy": 0.3, "gain": 7, "play": true, "do": "肩を押して、ベッドに押し倒した", "her_do": "{name}が、押し倒してほしそうに身を預けてきた"},
-  {"id": "pushed_down", "label": "押し倒される", "icon": "🛏", "group": "play", "bold": 7.0, "lead": 0.7, "dom": 0.7, "her": [], "you": [], "postures": ["you_back"], "energy": 0.3, "gain": 7, "play": true, "do": "押し倒されるままに、身を任せた", "her_do": "{name}が、こちらの肩を押して、ベッドに押し倒してきた"},
-  {"id": "pin_wrists", "label": "手首を押さえる", "icon": "✊", "group": "play", "bold": 7.5, "lead": -0.5, "dom": -0.7, "her": [], "you": [], "postures": ["her_back"], "energy": 0.3, "gain": 8, "play": true, "tags": ["restrain"], "do": "両方の手首をつかんで、ベッドに押さえつけた", "her_do": "{name}が、手首を押さえてほしそうに両手を差し出してきた"},
-  {"id": "tease_her", "label": "焦らす", "icon": "⏳", "group": "play", "bold": 6.5, "lead": -0.4, "dom": -0.5, "her": [], "you": [], "postures": ["her_back", "lie"], "energy": 0.2, "gain": 9, "play": true, "tags": ["tease"], "do": "触れるか触れないかのところで、わざと焦らした", "her_do": "{name}が、焦らしてほしそうに、こちらの手を待っている"},
-  {"id": "teased", "label": "焦らされる", "icon": "⏳", "group": "play", "bold": 6.5, "lead": 0.4, "dom": 0.5, "her": [], "you": [], "postures": ["you_back", "lie"], "energy": 0.2, "gain": 6, "play": true, "tags": ["tease"], "do": "焦らされるままに、待った", "her_do": "{name}が、触れるか触れないかのところで、わざと焦らしてきた"},
-  {"id": "talk_her", "label": "言葉で責める", "icon": "🗯", "group": "play", "bold": 7.0, "lead": -0.4, "dom": -0.6, "her": [], "you": [], "postures": ["her_back", "lie", "sit"], "energy": 0.1, "gain": 8, "play": true, "tags": ["verbal"], "do": "耳もとで、意地の悪い言葉をささやいた", "her_do": "{name}が、何か言ってほしそうに、こちらを見上げた"},
-  {"id": "talked", "label": "言葉で責められる", "icon": "🗯", "group": "play", "bold": 7.0, "lead": 0.4, "dom": 0.6, "her": [], "you": [], "postures": ["you_back", "lie", "sit"], "energy": 0.1, "gain": 6, "play": true, "tags": ["verbal"], "do": "意地の悪い言葉を、黙って聞いた", "her_do": "{name}が、耳もとで、意地の悪い言葉をささやいてきた"},
-  {"id": "command_her", "label": "命令する", "icon": "👆", "group": "play", "bold": 7.5, "lead": -0.3, "dom": -0.8, "her": [], "you": [], "postures": ["her_back", "kneel", "sit"], "energy": 0.1, "gain": 7, "play": true, "tags": ["command"], "do": "どうするか、一つずつ言いつけた", "her_do": "{name}が、言いつけてほしそうに、こちらを見上げた"},
-  {"id": "commanded", "label": "命令される", "icon": "👆", "group": "play", "bold": 7.5, "lead": 0.3, "dom": 0.8, "her": [], "you": [], "postures": ["you_back", "sit"], "energy": 0.1, "gain": 6, "play": true, "tags": ["command"], "do": "言いつけられるとおりにした", "her_do": "{name}が、どうするかを一つずつ言いつけてきた"},
-  {"id": "serve_her", "label": "奉仕させる", "icon": "🙇", "group": "play", "bold": 7.0, "lead": 0.5, "dom": -0.6, "her": [], "you": [], "postures": ["you_back", "kneel"], "energy": 0.3, "gain": 4, "play": true, "tags": ["service"], "do": "体じゅうに口づけて尽くすよう言った", "her_do": "{name}が、こちらの体に唇を這わせて、尽くしてきた"},
-  {"id": "serve_you", "label": "奉仕する", "icon": "🙇", "group": "play", "bold": 7.0, "lead": -0.5, "dom": 0.6, "her": [], "you": [], "postures": ["her_back"], "energy": 0.3, "gain": 10, "play": true, "tags": ["service"], "do": "体じゅうに口づけて、尽くした", "her_do": "{name}が、体じゅうに口づけるよう言ってきた"},
-  {"id": "spank", "label": "お尻を叩く", "icon": "✋", "group": "play", "bold": 8.0, "lead": -0.4, "dom": -0.6, "her": ["bottom"], "you": [], "postures": ["all_fours"], "energy": 0.3, "gain": 8, "play": true, "tags": ["pain"], "do": "突き出されたお尻を、平手で叩いた", "her_do": "{name}が、お尻を叩いてほしそうに突き出してきた"},
-  {"id": "slap", "label": "軽く頬を叩く", "icon": "✋", "group": "play", "bold": 9.5, "lead": -0.4, "dom": -0.8, "her": [], "you": [], "postures": ["her_back"], "energy": 0.2, "gain": 6, "play": true, "tags": ["pain"], "like_only": true, "do": "軽く、頬を叩いた", "her_do": "{name}が、頬を叩いてほしいと目で訴えてきた"},
-  {"id": "bite", "label": "軽く噛む・跡を付ける", "icon": "🦷", "group": "play", "bold": 7.5, "lead": -0.3, "dom": -0.4, "her": [], "you": [], "postures": ["lie", "her_back"], "energy": 0.2, "gain": 8, "play": true, "tags": ["pain", "mark"], "do": "首筋に歯を立てて、跡を残した", "her_do": "{name}が、噛んでほしそうに首筋を差し出してきた"},
-  {"id": "doodle", "label": "体に落書きする", "icon": "🖊", "group": "play", "bold": 8.0, "lead": -0.3, "dom": -0.6, "her": ["top"], "you": [], "postures": ["her_back"], "energy": 0.1, "gain": 4, "play": true, "tags": ["mark"], "do": "肌に、ペンで落書きをした", "her_do": "{name}が、ペンを差し出して、体に書いてと言ってきた"},
-  {"id": "groom", "label": "毛を整える", "icon": "✂", "group": "play", "bold": 8.0, "lead": -0.3, "dom": -0.5, "her": ["bottom", "panties"], "you": [], "postures": ["her_back"], "energy": 0.1, "gain": 3, "play": true, "tags": ["groom"], "do": "下の毛を、丁寧に整えた", "her_do": "{name}が、下の毛を整えてほしいと言ってきた"},
-  {"id": "grovel_her", "label": "へりくだらせる", "icon": "🙇", "group": "play", "bold": 9.0, "lead": -0.2, "dom": -0.9, "her": [], "you": [], "postures": ["kneel"], "energy": 0.1, "gain": 5, "play": true, "tags": ["humiliate"], "do": "ひざまずいて、頭を下げて頼むよう言った", "her_do": "{name}が、ひざまずいて、頭を下げてきた"},
-  {"id": "grovel_you", "label": "へりくだる", "icon": "🙇", "group": "play", "bold": 9.0, "lead": 0.2, "dom": 0.9, "her": [], "you": [], "postures": ["sit"], "energy": 0.1, "gain": 6, "play": true, "tags": ["humiliate"], "do": "ひざまずいて、頭を下げて頼んだ", "her_do": "{name}が、ひざまずいて頼んでみて、と見下ろしてきた"},
-  {"id": "pee_her", "label": "放尿を見せてもらう", "icon": "💧", "group": "play", "bold": 9.5, "lead": 0.2, "dom": -0.4, "her": ["bottom", "panties"], "you": [], "postures": ["bathroom"], "energy": 0.1, "gain": 5, "play": true, "tags": ["pee"], "do": "用を足すところを見せてほしいと頼んだ", "her_do": "{name}が、見ていて、と言って、目の前で用を足した"},
-  {"id": "pee_you", "label": "放尿を見せる", "icon": "💧", "group": "play", "bold": 9.5, "lead": -0.2, "dom": 0.3, "her": [], "you": ["bottom", "under"], "postures": ["bathroom"], "energy": 0.1, "gain": 3, "play": true, "tags": ["pee"], "do": "見られながら、用を足した", "her_do": "{name}が、用を足すところを見せて、と言ってきた"},
-  {"id": "pee_on", "label": "掛ける", "icon": "💧", "group": "play", "bold": 10.0, "lead": -0.4, "dom": -0.8, "her": [], "you": ["bottom", "under"], "postures": ["bathroom"], "energy": 0.1, "gain": 3, "play": true, "tags": ["pee"], "do": "相手の体に、そのまま掛けた", "her_do": "{name}が、掛けてほしいと言って、目の前に座り込んだ"},
-  {"id": "pee_mouth", "label": "飲ませる", "icon": "💧", "group": "play", "bold": 10.0, "lead": -0.5, "dom": -0.9, "her": [], "you": ["bottom", "under"], "postures": ["bathroom"], "energy": 0.1, "gain": 3, "play": true, "tags": ["pee"], "do": "口を開けさせて、そのまま出した", "her_do": "{name}が、口を開けて、待っていた"},
-  {"id": "fart", "label": "顔の上でおならをしてもらう", "icon": "💨", "group": "play", "bold": 10.0, "lead": 0.5, "dom": 0.6, "her": ["bottom"], "you": [], "postures": ["you_back"], "energy": 0.1, "gain": 4, "play": true, "tags": ["fart"], "do": "顔の上で、してほしいと頼んだ", "her_do": "{name}が、こちらの顔の上にまたがって、おならをした"},
-  {"id": "blindfold", "label": "目隠しをする", "icon": "🕶", "group": "toy", "bold": 7.5, "lead": -0.4, "dom": -0.4, "her": [], "you": [], "postures": ["lie", "her_back", "sit"], "energy": 0.1, "gain": 7, "tags": ["blind"], "items": ["blindfold"], "do": "目隠しをして、どこに触れるか分からないようにした", "her_do": "{name}が、目隠しを取り出して、着けてほしいと言ってきた"},
-  {"id": "rotor", "label": "ローターを当てる", "icon": "🔘", "group": "toy", "bold": 7.0, "lead": -0.5, "dom": -0.1, "her": ["bottom"], "you": [], "postures": ["lie", "her_back", "sit"], "energy": 0.2, "gain": 16, "tags": ["toy"], "items": ["rotor"], "zone": "clit", "do": "下着の上から、ローターを当てた", "her_do": "{name}が、ローターを取り出して、当ててほしいと言ってきた"},
-  {"id": "denma", "label": "電マを当てる", "icon": "🎤", "group": "toy", "bold": 7.5, "lead": -0.5, "dom": -0.2, "her": ["bottom"], "you": [], "postures": ["lie", "her_back", "sit"], "energy": 0.3, "gain": 20, "tags": ["toy"], "items": ["denma"], "zone": "clit", "do": "電マを、脚のあいだに押し当てた", "her_do": "{name}が、電マを取り出して、当ててほしいと言ってきた"},
-  {"id": "vibe", "label": "バイブを入れる", "icon": "🍆", "group": "toy", "bold": 8.0, "lead": -0.5, "dom": -0.2, "her": ["bottom", "panties"], "you": [], "postures": ["her_back", "lie", "all_fours"], "energy": 0.3, "gain": 18, "tags": ["toy"], "items": ["vibe"], "zone": "vagina", "do": "バイブを、ゆっくり中へ入れた", "her_do": "{name}が、バイブを取り出して、入れてほしいと言ってきた"},
-  {"id": "caps", "label": "キャップを付ける", "icon": "⭕", "group": "toy", "bold": 8.0, "lead": -0.4, "dom": -0.3, "her": ["top", "bra"], "you": [], "postures": ["lie", "her_back", "sit"], "energy": 0.2, "gain": 12, "tags": ["toy"], "items": ["caps"], "zone": "breast", "do": "胸の先に、吸いつくキャップを付けた", "her_do": "{name}が、キャップを取り出して、付けてほしいと言ってきた"},
-  {"id": "anal_toy", "label": "後ろにおもちゃを入れる", "icon": "🔩", "group": "toy", "bold": 9.0, "lead": -0.5, "dom": -0.3, "her": ["bottom", "panties"], "you": [], "postures": ["all_fours", "her_back"], "energy": 0.3, "gain": 10, "tags": ["anal", "toy"], "items": ["anal_toy"], "lube": true, "zone": "anal", "do": "後ろに、おもちゃをゆっくり沈めた", "her_do": "{name}が、後ろ用のおもちゃを取り出して、入れてほしいと言ってきた"},
-  {"id": "double", "label": "おもちゃと二本同時に入れる", "icon": "💞", "group": "in", "bold": 10.0, "lead": -0.3, "dom": -0.4, "her": ["bottom", "panties"], "you": ["bottom", "under"], "postures": ["missionary", "doggy", "spoon"], "energy": 0.7, "gain": 20, "fin": true, "insert": true, "tags": ["anal", "toy"], "items": ["anal_toy"], "lube": true, "zone": "vagina", "do": "後ろにおもちゃを入れたまま、前へ入った", "her_do": "{name}が、後ろにおもちゃを入れたまま、こちらを迎え入れた"},
-  {"id": "onahole", "label": "おもちゃでしてもらう", "icon": "🥚", "group": "her", "bold": 7.5, "lead": 0.5, "dom": 0.2, "her": [], "you": ["bottom", "under"], "postures": ["sit", "lie", "you_back"], "energy": 0.3, "gain": 4, "fin": true, "tags": ["toy"], "items": ["onahole"], "do": "おもちゃを渡して、それでしてほしいと頼んだ", "her_do": "{name}が、おもちゃを手に取って、こちらのものにかぶせてきた"},
-  {"id": "strapon", "label": "ペニバンで責めてもらう", "icon": "🔗", "group": "her", "bold": 9.5, "lead": 0.8, "dom": 0.6, "her": [], "you": ["bottom", "under"], "postures": ["you_back"], "energy": 0.5, "gain": 8, "fin": true, "tags": ["strap", "anal"], "items": ["strapon"], "lube": true, "do": "ペニバンを着けて、後ろを責めてほしいと頼んだ", "her_do": "{name}が、ペニバンを着けて、こちらの脚を開かせた"},
-  {"id": "rope", "label": "縄で縛る", "icon": "🪢", "group": "play", "bold": 8.5, "lead": -0.6, "dom": -0.7, "her": ["top"], "you": [], "postures": ["her_back", "kneel"], "energy": 0.3, "gain": 8, "play": true, "tags": ["bind"], "items": ["rope"], "do": "縄を回して、体を縛った", "her_do": "{name}が、縄を差し出して、縛ってほしいと言ってきた"},
-  {"id": "cuffs", "label": "手錠をかける", "icon": "⛓", "group": "play", "bold": 8.0, "lead": -0.5, "dom": -0.7, "her": [], "you": [], "postures": ["her_back", "all_fours"], "energy": 0.2, "gain": 8, "play": true, "tags": ["bind"], "items": ["cuffs"], "do": "両手に、手錠をかけた", "her_do": "{name}が、両手を差し出して、手錠をかけてほしいと言ってきた"},
-  {"id": "gag", "label": "口枷をする", "icon": "🔴", "group": "play", "bold": 9.0, "lead": -0.4, "dom": -0.8, "her": [], "you": [], "postures": ["her_back", "kneel"], "energy": 0.2, "gain": 7, "play": true, "gag": true, "tags": ["gag"], "items": ["gag"], "do": "口枷を噛ませた。やめたいときは手で合図する、と決めた", "her_do": "{name}が、口枷を差し出してきた。やめたいときは手で合図する、と決めた"},
-  {"id": "whip", "label": "鞭で打つ", "icon": "🪶", "group": "play", "bold": 9.5, "lead": -0.4, "dom": -0.8, "her": ["top"], "you": [], "postures": ["all_fours", "kneel"], "energy": 0.3, "gain": 7, "play": true, "tags": ["pain"], "items": ["whip"], "do": "背中を、鞭で打った", "her_do": "{name}が、鞭を差し出して、打ってほしいと背中を向けた"},
-  {"id": "candle", "label": "ろうを垂らす", "icon": "🕯", "group": "play", "bold": 9.5, "lead": -0.4, "dom": -0.7, "her": ["top", "bra"], "you": [], "postures": ["her_back"], "energy": 0.2, "gain": 7, "play": true, "tags": ["pain"], "items": ["candle"], "do": "低温ろうそくを傾けて、肌にろうを垂らした", "her_do": "{name}が、ろうそくを差し出して、垂らしてほしいと言ってきた"},
-  {"id": "enema", "label": "浣腸をする", "icon": "💉", "group": "play", "bold": 10.0, "lead": -0.4, "dom": -0.7, "her": ["bottom", "panties"], "you": [], "postures": ["bathroom"], "energy": 0.3, "gain": 4, "play": true, "tags": ["enema"], "items": ["enema"], "use": ["enema"], "do": "浴室で、浣腸をした", "her_do": "{name}が、浣腸を手にして、してほしいと言ってきた"},
-  {"id": "nose_hook", "label": "鼻フックを付ける", "icon": "🪝", "group": "play", "bold": 10.0, "lead": -0.3, "dom": -0.9, "her": [], "you": [], "postures": ["kneel", "her_back"], "energy": 0.1, "gain": 4, "play": true, "tags": ["humiliate"], "items": ["nose_hook"], "do": "鼻フックを付けて、顔を上げさせた", "her_do": "{name}が、鼻フックを差し出して、付けてほしいと言ってきた"},
-  {"id": "urethra_finger", "label": "尿道を指でいじる", "icon": "🫳", "group": "toy", "bold": 10.0, "lead": -0.5, "dom": -0.4, "her": ["bottom", "panties"], "you": [], "postures": ["her_back"], "energy": 0.2, "gain": 6, "tags": ["urethra"], "items": ["lotion"], "lube": true, "risk": 0.03, "do": "ローションを付けた指先で、尿道の入り口をいじった", "her_do": "{name}が、そこも触ってほしいと、小さな声で言ってきた"},
-  {"id": "bougie", "label": "尿道ブジーを入れる", "icon": "🥢", "group": "toy", "bold": 10.5, "lead": -0.5, "dom": -0.6, "her": ["bottom", "panties"], "you": [], "postures": ["her_back"], "energy": 0.2, "gain": 5, "tags": ["urethra", "toy"], "items": ["bougie", "lotion"], "lube": true, "risk": 0.06, "do": "ローションを付けたブジーを、ゆっくり差し入れた", "her_do": "{name}が、ブジーを取り出して、入れてほしいと言ってきた"},
-  {"id": "cosplay", "label": "衣装を着てもらう", "icon": "🎭", "group": "show", "bold": 6.0, "lead": 0.2, "dom": -0.3, "her": [], "you": [], "postures": ["sit"], "energy": 0.1, "gain": 4, "tags": ["cosplay"], "cosplay": true, "do": "衣装に着替えてほしいと頼んだ", "her_do": "{name}が、衣装に着替えて戻ってきた"}
- ],
  "postures": [
-  {"id": "sit", "label": "並んで座って", "bold": 0, "lead": 0, "dom": 0, "pov": true, "energy": 0},
-  {"id": "lie", "label": "横になって", "bold": 0, "lead": 0, "dom": 0, "pov": true, "energy": 0},
-  {"id": "her_back", "label": "相手が仰向けで", "bold": 0.3, "lead": -0.3, "dom": -0.1, "pov": true, "energy": 0},
-  {"id": "kneel", "label": "相手がひざまずいて", "bold": 0.5, "lead": 0.2, "dom": -0.3, "pov": true, "energy": 0},
-  {"id": "you_back", "label": "あなたが仰向けで", "bold": 0.3, "lead": 0.4, "dom": 0.1, "pov": true, "energy": 0},
-  {"id": "sixtynine", "label": "互い違いに", "bold": 0.5, "lead": 0, "dom": 0, "pov": true, "energy": 0.1},
-  {"id": "missionary", "label": "正常位", "bold": 0, "lead": -0.3, "dom": 0, "pov": true, "energy": 0},
-  {"id": "mating_press", "label": "屈曲位", "bold": 1.0, "lead": -0.5, "dom": -0.3, "pov": true, "energy": 0.2},
-  {"id": "cowgirl", "label": "騎乗位", "bold": 1.0, "lead": 0.8, "dom": 0.3, "pov": true, "energy": 0.2},
-  {"id": "reverse_cowgirl", "label": "背面騎乗位", "bold": 1.5, "lead": 0.8, "dom": 0.1, "pov": false, "energy": 0.2},
-  {"id": "doggy", "label": "後背位", "bold": 1.0, "lead": -0.5, "dom": -0.3, "pov": true, "energy": 0.1},
-  {"id": "standing_back", "label": "立ちバック", "bold": 1.5, "lead": -0.5, "dom": -0.3, "pov": true, "energy": 0.3},
-  {"id": "face_sit", "label": "対面座位", "bold": 0.5, "lead": 0, "dom": 0, "pov": true, "energy": 0.1},
-  {"id": "back_sit", "label": "背面座位", "bold": 1.5, "lead": -0.3, "dom": -0.1, "pov": false, "energy": 0.1},
-  {"id": "spoon", "label": "側位", "bold": 0.5, "lead": 0, "dom": 0, "pov": false, "energy": 0},
-  {"id": "ekiben", "label": "駅弁", "bold": 2.0, "lead": -0.4, "dom": -0.3, "pov": false, "energy": 0.6},
-  {"id": "back_ekiben", "label": "背面駅弁", "bold": 2.5, "lead": -0.4, "dom": -0.4, "pov": false, "energy": 0.6},
-  {"id": "all_fours", "label": "相手が四つん這いで", "bold": 0.8, "lead": -0.3, "dom": -0.3, "pov": true, "energy": 0},
-  {"id": "mirror", "label": "鏡の前で", "bold": 1.5, "lead": -0.3, "dom": -0.2, "pov": true, "energy": 0.1, "tags": ["show"]},
-  {"id": "bathroom", "label": "浴室で", "bold": 0.5, "lead": 0, "dom": 0, "pov": true, "energy": 0},
-  {"id": "window", "label": "窓際で", "bold": 2.0, "lead": -0.2, "dom": -0.2, "pov": true, "energy": 0.2, "tags": ["exhibit"]}
+  {
+   "id": "sit",
+   "label": "並んで座って",
+   "bold": 0,
+   "lead": 0,
+   "dom": 0,
+   "pov": true,
+   "energy": 0
+  },
+  {
+   "id": "lie",
+   "label": "横になって",
+   "bold": 0,
+   "lead": 0,
+   "dom": 0,
+   "pov": true,
+   "energy": 0
+  },
+  {
+   "id": "her_back",
+   "label": "相手が仰向けで",
+   "bold": 0.3,
+   "lead": -0.3,
+   "dom": -0.1,
+   "pov": true,
+   "energy": 0
+  },
+  {
+   "id": "kneel",
+   "label": "相手がひざまずいて",
+   "bold": 0.5,
+   "lead": 0.2,
+   "dom": -0.3,
+   "pov": true,
+   "energy": 0
+  },
+  {
+   "id": "you_back",
+   "label": "あなたが仰向けで",
+   "bold": 0.3,
+   "lead": 0.4,
+   "dom": 0.1,
+   "pov": true,
+   "energy": 0
+  },
+  {
+   "id": "sixtynine",
+   "label": "互い違いに",
+   "bold": 0.5,
+   "lead": 0,
+   "dom": 0,
+   "pov": true,
+   "energy": 0.1
+  },
+  {
+   "id": "missionary",
+   "label": "正常位",
+   "bold": 0,
+   "lead": -0.3,
+   "dom": 0,
+   "pov": true,
+   "energy": 0
+  },
+  {
+   "id": "mating_press",
+   "label": "屈曲位",
+   "bold": 1.0,
+   "lead": -0.5,
+   "dom": -0.3,
+   "pov": true,
+   "energy": 0.2
+  },
+  {
+   "id": "cowgirl",
+   "label": "騎乗位",
+   "bold": 1.0,
+   "lead": 0.8,
+   "dom": 0.3,
+   "pov": true,
+   "energy": 0.2
+  },
+  {
+   "id": "reverse_cowgirl",
+   "label": "背面騎乗位",
+   "bold": 1.5,
+   "lead": 0.8,
+   "dom": 0.1,
+   "pov": false,
+   "energy": 0.2
+  },
+  {
+   "id": "doggy",
+   "label": "後背位",
+   "bold": 1.0,
+   "lead": -0.5,
+   "dom": -0.3,
+   "pov": true,
+   "energy": 0.1
+  },
+  {
+   "id": "standing_back",
+   "label": "立ちバック",
+   "bold": 1.5,
+   "lead": -0.5,
+   "dom": -0.3,
+   "pov": true,
+   "energy": 0.3
+  },
+  {
+   "id": "face_sit",
+   "label": "対面座位",
+   "bold": 0.5,
+   "lead": 0,
+   "dom": 0,
+   "pov": true,
+   "energy": 0.1
+  },
+  {
+   "id": "back_sit",
+   "label": "背面座位",
+   "bold": 1.5,
+   "lead": -0.3,
+   "dom": -0.1,
+   "pov": false,
+   "energy": 0.1
+  },
+  {
+   "id": "spoon",
+   "label": "側位",
+   "bold": 0.5,
+   "lead": 0,
+   "dom": 0,
+   "pov": false,
+   "energy": 0
+  },
+  {
+   "id": "ekiben",
+   "label": "駅弁",
+   "bold": 2.0,
+   "lead": -0.4,
+   "dom": -0.3,
+   "pov": false,
+   "energy": 0.6
+  },
+  {
+   "id": "back_ekiben",
+   "label": "背面駅弁",
+   "bold": 2.5,
+   "lead": -0.4,
+   "dom": -0.4,
+   "pov": false,
+   "energy": 0.6
+  },
+  {
+   "id": "all_fours",
+   "label": "相手が四つん這いで",
+   "bold": 0.8,
+   "lead": -0.3,
+   "dom": -0.3,
+   "pov": true,
+   "energy": 0
+  },
+  {
+   "id": "mirror",
+   "label": "鏡の前で",
+   "bold": 1.5,
+   "lead": -0.3,
+   "dom": -0.2,
+   "pov": true,
+   "energy": 0.1,
+   "tags": [
+    "show"
+   ]
+  },
+  {
+   "id": "bathroom",
+   "label": "浴室で",
+   "bold": 0.5,
+   "lead": 0,
+   "dom": 0,
+   "pov": true,
+   "energy": 0
+  },
+  {
+   "id": "window",
+   "label": "窓際で",
+   "bold": 2.0,
+   "lead": -0.2,
+   "dom": -0.2,
+   "pov": true,
+   "energy": 0.2,
+   "tags": [
+    "exhibit"
+   ]
+  }
  ],
- "pref": {"_about": "段 3 (S118): 主導 / 支配の好みと倒錯のタグ (core/intimacy.py). role_k: 頼んだ行為 + 体勢の役 (lead / dom) とその人の好みの点のずれを, 幅 width + role_w で割って比べた合い方 (1 = ぴったり) に掛ける点. like_k: 好きなタグの足し. play_match / play_margin: 強引なプレイ (play) が始まる合い方と, 要る点を上回る幅 (渋々では始まらない. 迫っても折れない). learn_*: 知る見込み. ask_*: 「どういうのが好き？」に答える見込み (場面の中のほうが答えやすい). kink_sd: タグのくじの個人の散らばり. trait_*: 恥じらい・遊び心でくじを少し寄せる. zones: 感じやすい所 (行為の zone. 高まりの上がりに掛ける).", "role_k": 8, "role_w": 0.3, "role_floor": -1.5, "like_k": 9, "play_match": 0.35, "play_margin": 12, "gain_role": 0.25, "gain_like": 0.35, "stop_tag": 0.03, "stop_role": 0.02, "learn_ng": 0.7, "learn_like_req": 0.3, "learn_like_her": 0.35, "learn_like_turn": 0.08, "ask_base": 0.15, "ask_scene": 0.3, "ask_aff": 0.25, "ask_trust": 0.2, "ask_lover": 0.15, "ask_mood": 0.15, "ask_arousal": 0.2, "ask_modesty": 0.03, "ask_open": 0.07, "ask_off": -0.05, "ask_cool_h": 20, "kink_sd": 0.6, "trait_ng_m": 0.012, "trait_ng_play": 0.06, "trait_like_m": 0.006, "trait_like_play": 0.05, "zones": ["mouth", "breast", "clit", "vagina", "anal", "feet"], "zone_sd": 0.25, "own_toys": {"rotor": 0.14, "vibe": 0.1, "denma": 0.08, "lotion": 0.12}},
+ "pref": {
+  "_about": "段 3 (S118): 主導 / 支配の好みと倒錯のタグ (core/intimacy.py). role_k: 頼んだ行為 + 体勢の役 (lead / dom) とその人の好みの点のずれを, 幅 width + role_w で割って比べた合い方 (1 = ぴったり) に掛ける点. like_k: 好きなタグの足し. play_match / play_margin: 強引なプレイ (play) が始まる合い方と, 要る点を上回る幅 (渋々では始まらない. 迫っても折れない). learn_*: 知る見込み. ask_*: 「どういうのが好き？」に答える見込み (場面の中のほうが答えやすい). kink_sd: タグのくじの個人の散らばり. trait_*: 恥じらい・遊び心でくじを少し寄せる. zones: 感じやすい所 (行為の zone. 高まりの上がりに掛ける).",
+  "role_k": 8,
+  "role_w": 0.3,
+  "role_floor": -1.5,
+  "like_k": 9,
+  "play_match": 0.35,
+  "play_margin": 12,
+  "gain_role": 0.25,
+  "gain_like": 0.35,
+  "stop_tag": 0.03,
+  "stop_role": 0.02,
+  "learn_ng": 0.7,
+  "learn_like_req": 0.3,
+  "learn_like_her": 0.35,
+  "learn_like_turn": 0.08,
+  "ask_base": 0.15,
+  "ask_scene": 0.3,
+  "ask_aff": 0.25,
+  "ask_trust": 0.2,
+  "ask_lover": 0.15,
+  "ask_mood": 0.15,
+  "ask_arousal": 0.2,
+  "ask_modesty": 0.03,
+  "ask_open": 0.07,
+  "ask_off": -0.05,
+  "ask_cool_h": 20,
+  "kink_sd": 0.6,
+  "trait_ng_m": 0.012,
+  "trait_ng_play": 0.06,
+  "trait_like_m": 0.006,
+  "trait_like_play": 0.05,
+  "zones": [
+   "mouth",
+   "breast",
+   "clit",
+   "vagina",
+   "anal",
+   "feet"
+  ],
+  "zone_sd": 0.25,
+  "own_toys": {
+   "rotor": 0.14,
+   "vibe": 0.1,
+   "denma": 0.08,
+   "lotion": 0.12
+  }
+ },
  "tags": {
-  "feet": {"label": "足", "like": 0.15, "ng": 0.25, "say_like": "足を触られるのは好き", "say_ng": "足は無理"},
-  "anal": {"label": "後ろ", "like": 0.1, "ng": 0.55, "say_like": "後ろでするのも、きらいじゃない", "say_ng": "後ろは無理"},
-  "tease": {"label": "焦らし", "like": 0.3, "ng": 0.1, "say_like": "焦らされるのが好き", "say_ng": "焦らされるのはだめ"},
-  "hair": {"label": "髪", "like": 0.1, "ng": 0.25, "say_like": "髪を使われるのは好き", "say_ng": "髪を使うのはだめ"},
-  "show": {"label": "見せる・見る", "like": 0.2, "ng": 0.3, "say_like": "見られながらするのが好き", "say_ng": "見せるのは無理"},
-  "verbal": {"label": "言葉", "like": 0.25, "ng": 0.2, "say_like": "言葉で言われるのが好き", "say_ng": "そういう言葉はだめ"},
-  "rough": {"label": "乱暴に", "like": 0.08, "ng": 0.55, "say_like": "少し乱暴にされるのも好き", "say_ng": "乱暴なのは無理"},
-  "restrain": {"label": "押さえつける", "like": 0.2, "ng": 0.25, "say_like": "押さえつけられるのが好き", "say_ng": "押さえつけられるのは無理"},
-  "command": {"label": "命令", "like": 0.2, "ng": 0.25, "say_like": "言いつけられるのが好き", "say_ng": "命令されるのはだめ"},
-  "service": {"label": "尽くす", "like": 0.25, "ng": 0.12, "say_like": "尽くすのも尽くされるのも好き", "say_ng": "尽くすとか、そういうのはだめ", "carer": 0.25},
-  "pain": {"label": "痛み", "like": 0.1, "ng": 0.55, "say_like": "少し痛いくらいが好き", "say_ng": "痛いのは無理"},
-  "mark": {"label": "跡", "like": 0.15, "ng": 0.35, "say_like": "跡を付けられるのが好き", "say_ng": "跡が残るのはだめ"},
-  "groom": {"label": "毛の手入れ", "like": 0.1, "ng": 0.4, "say_like": "毛を整えてもらうのは好き", "say_ng": "毛を触られるのは無理"},
-  "humiliate": {"label": "へりくだり", "like": 0.06, "ng": 0.7, "say_like": "見下されるのが好き", "say_ng": "見下すとか見下されるのは無理"},
-  "pee": {"label": "おしっこ", "like": 0.04, "ng": 0.8, "say_like": "おしっことかも、きらいじゃない", "say_ng": "おしっことかは無理"},
-  "fart": {"label": "おなら", "like": 0.03, "ng": 0.85, "say_like": "おならとかも、きらいじゃない", "say_ng": "おならとかは無理"},
-  "toy": {"label": "おもちゃ", "like": 0.22, "ng": 0.2, "say_like": "おもちゃを使うのも好き", "say_ng": "おもちゃは無理", "late": true},
-  "bind": {"label": "縛る", "like": 0.12, "ng": 0.35, "say_like": "縛られるのが好き", "say_ng": "縛られるのは無理", "late": true},
-  "blind": {"label": "目隠し", "like": 0.2, "ng": 0.2, "say_like": "目隠しされるのが好き", "say_ng": "目隠しはだめ", "late": true},
-  "gag": {"label": "口をふさぐ", "like": 0.05, "ng": 0.6, "say_like": "口をふさがれるのも、きらいじゃない", "say_ng": "口をふさがれるのは無理", "late": true},
-  "enema": {"label": "浣腸", "like": 0.03, "ng": 0.85, "say_like": "浣腸とかも、きらいじゃない", "say_ng": "浣腸とかは無理", "late": true},
-  "urethra": {"label": "尿道", "like": 0.02, "ng": 0.9, "say_like": "尿道をいじられるのも、きらいじゃない", "say_ng": "尿道は無理", "late": true},
-  "strap": {"label": "着けて責める", "like": 0.05, "ng": 0.7, "say_like": "着けて責めるのも好き", "say_ng": "着けて責めるのはだめ", "late": true},
-  "cosplay": {"label": "コスプレ", "like": 0.25, "ng": 0.15, "say_like": "衣装を着てするのも好き", "say_ng": "衣装を着てするのはだめ", "late": true},
-  "exhibit": {"label": "見られるかも", "like": 0.12, "ng": 0.45, "say_like": "見られるかもしれないところでするのが好き", "say_ng": "見られるかもしれないところは無理", "late": true}
+  "feet": {
+   "label": "足",
+   "like": 0.15,
+   "ng": 0.25,
+   "say_like": "足を触られるのは好き",
+   "say_ng": "足は無理"
+  },
+  "anal": {
+   "label": "後ろ",
+   "like": 0.1,
+   "ng": 0.55,
+   "say_like": "後ろでするのも、きらいじゃない",
+   "say_ng": "後ろは無理"
+  },
+  "tease": {
+   "label": "焦らし",
+   "like": 0.3,
+   "ng": 0.1,
+   "say_like": "焦らされるのが好き",
+   "say_ng": "焦らされるのはだめ"
+  },
+  "hair": {
+   "label": "髪",
+   "like": 0.1,
+   "ng": 0.25,
+   "say_like": "髪を使われるのは好き",
+   "say_ng": "髪を使うのはだめ"
+  },
+  "show": {
+   "label": "見せる・見る",
+   "like": 0.2,
+   "ng": 0.3,
+   "say_like": "見られながらするのが好き",
+   "say_ng": "見せるのは無理"
+  },
+  "verbal": {
+   "label": "言葉",
+   "like": 0.25,
+   "ng": 0.2,
+   "say_like": "言葉で言われるのが好き",
+   "say_ng": "そういう言葉はだめ"
+  },
+  "rough": {
+   "label": "乱暴に",
+   "like": 0.08,
+   "ng": 0.55,
+   "say_like": "少し乱暴にされるのも好き",
+   "say_ng": "乱暴なのは無理"
+  },
+  "restrain": {
+   "label": "押さえつける",
+   "like": 0.2,
+   "ng": 0.25,
+   "say_like": "押さえつけられるのが好き",
+   "say_ng": "押さえつけられるのは無理"
+  },
+  "command": {
+   "label": "命令",
+   "like": 0.2,
+   "ng": 0.25,
+   "say_like": "言いつけられるのが好き",
+   "say_ng": "命令されるのはだめ"
+  },
+  "service": {
+   "label": "尽くす",
+   "like": 0.25,
+   "ng": 0.12,
+   "say_like": "尽くすのも尽くされるのも好き",
+   "say_ng": "尽くすとか、そういうのはだめ",
+   "carer": 0.25
+  },
+  "pain": {
+   "label": "痛み",
+   "like": 0.1,
+   "ng": 0.55,
+   "say_like": "少し痛いくらいが好き",
+   "say_ng": "痛いのは無理"
+  },
+  "mark": {
+   "label": "跡",
+   "like": 0.15,
+   "ng": 0.35,
+   "say_like": "跡を付けられるのが好き",
+   "say_ng": "跡が残るのはだめ"
+  },
+  "groom": {
+   "label": "毛の手入れ",
+   "like": 0.1,
+   "ng": 0.4,
+   "say_like": "毛を整えてもらうのは好き",
+   "say_ng": "毛を触られるのは無理"
+  },
+  "humiliate": {
+   "label": "へりくだり",
+   "like": 0.06,
+   "ng": 0.7,
+   "say_like": "見下されるのが好き",
+   "say_ng": "見下すとか見下されるのは無理"
+  },
+  "pee": {
+   "label": "おしっこ",
+   "like": 0.04,
+   "ng": 0.8,
+   "say_like": "おしっことかも、きらいじゃない",
+   "say_ng": "おしっことかは無理"
+  },
+  "fart": {
+   "label": "おなら",
+   "like": 0.03,
+   "ng": 0.85,
+   "say_like": "おならとかも、きらいじゃない",
+   "say_ng": "おならとかは無理"
+  },
+  "toy": {
+   "label": "おもちゃ",
+   "like": 0.22,
+   "ng": 0.2,
+   "say_like": "おもちゃを使うのも好き",
+   "say_ng": "おもちゃは無理",
+   "late": true
+  },
+  "bind": {
+   "label": "縛る",
+   "like": 0.12,
+   "ng": 0.35,
+   "say_like": "縛られるのが好き",
+   "say_ng": "縛られるのは無理",
+   "late": true
+  },
+  "blind": {
+   "label": "目隠し",
+   "like": 0.2,
+   "ng": 0.2,
+   "say_like": "目隠しされるのが好き",
+   "say_ng": "目隠しはだめ",
+   "late": true
+  },
+  "gag": {
+   "label": "口をふさぐ",
+   "like": 0.05,
+   "ng": 0.6,
+   "say_like": "口をふさがれるのも、きらいじゃない",
+   "say_ng": "口をふさがれるのは無理",
+   "late": true
+  },
+  "enema": {
+   "label": "浣腸",
+   "like": 0.03,
+   "ng": 0.85,
+   "say_like": "浣腸とかも、きらいじゃない",
+   "say_ng": "浣腸とかは無理",
+   "late": true
+  },
+  "urethra": {
+   "label": "尿道",
+   "like": 0.02,
+   "ng": 0.9,
+   "say_like": "尿道をいじられるのも、きらいじゃない",
+   "say_ng": "尿道は無理",
+   "late": true
+  },
+  "strap": {
+   "label": "着けて責める",
+   "like": 0.05,
+   "ng": 0.7,
+   "say_like": "着けて責めるのも好き",
+   "say_ng": "着けて責めるのはだめ",
+   "late": true
+  },
+  "cosplay": {
+   "label": "コスプレ",
+   "like": 0.25,
+   "ng": 0.15,
+   "say_like": "衣装を着てするのも好き",
+   "say_ng": "衣装を着てするのはだめ",
+   "late": true
+  },
+  "exhibit": {
+   "label": "見られるかも",
+   "like": 0.12,
+   "ng": 0.45,
+   "say_like": "見られるかもしれないところでするのが好き",
+   "say_ng": "見られるかもしれないところは無理",
+   "late": true
+  }
  },
  "tease": {
-  "_about": "日常のちょっかい (段 2): 場面に入らず, 家で二人きりのときに軽く触れる / してほしいと頼む. kinds は行為の id と大胆さ (服の上から・ずらして なので行為の一覧より少し軽い). busy: 相手が何かしている最中 (料理・テレビなど) の邪魔の重さ (点から引く). scene_p: 受けたあと, 相手から「このまま…」と誘う見込み (高まり・欲求で増える).",
+  "_about": "日常のちょっかい (段 2): 場面に入らず, 家で二人きりのときに軽く触れる / してほしいと頼む. kinds は大胆さと高まりの上がり (gain) (服の上から・ずらして なので行為の一覧より少し軽い). busy: 相手が何かしている最中 (料理・テレビなど) の邪魔の重さ (点から引く). scene_p: 受けたあと, 相手から「このまま…」と誘う見込み (高まり・欲求で増える).",
   "kinds": [
-   {"id": "breast", "label": "胸に触れる", "act": "breast", "bold": 4.0},
-   {"id": "down", "label": "下に触れる", "act": "finger", "bold": 5.0},
-   {"id": "hand", "label": "手でしてほしいと頼む", "act": "hand", "bold": 5.0},
-   {"id": "mouth", "label": "口でしてほしいと頼む", "act": "fella", "bold": 6.0}
+   {
+    "id": "breast",
+    "label": "胸に触れる",
+    "bold": 4.0,
+    "gain": 10
+   },
+   {
+    "id": "down",
+    "label": "下に触れる",
+    "bold": 5.0,
+    "gain": 14
+   },
+   {
+    "id": "hand",
+    "label": "手でしてほしいと頼む",
+    "bold": 5.0,
+    "gain": 4
+   },
+   {
+    "id": "mouth",
+    "label": "口でしてほしいと頼む",
+    "bold": 6.0,
+    "gain": 5
+   }
   ],
   "busy": 14,
   "gain": 0.8,

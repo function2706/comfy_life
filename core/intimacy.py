@@ -94,7 +94,31 @@ LINES = {
     "intim.s.pref": "……{fp}ですか。……{ans}、です。",
     "intim.s.pref_dodge": "……そ、そんなの、いま言わせないでください。",
     "intim.s.pref_all": "……もう、だいたい知ってるじゃないですか。",
+    # 型ごとのひと言 (S123 = A103 段 1). k = あなたがした (相手がされた), kh = 相手がした
+    "intim.s.k.touch": "……ん。……手、あったかいですね。",
+    "intim.s.k.lick": "……っ、そこ……くすぐったい……。",
+    "intim.s.k.insert": "……ん、っ……ゆっくり、ですよ……。",
+    "intim.s.k.rub": "……ん……それ、なんか、ずるい……。",
+    "intim.s.k.hit": "……っ。……もう一回、いいですよ。",
+    "intim.s.k.hold": "……動けない、ですね。……ふふ。",
+    "intim.s.k.pour": "……っ、わ……。……もう。",
+    "intim.s.k.look": "……そんなに、じっと見ないでください……。",
+    "intim.s.k.smell": "……え、嗅がないで……恥ずかしい……。",
+    "intim.s.kh.touch": "……触っても、いいですよね。",
+    "intim.s.kh.lick": "……ん。……こういうの、どうですか？",
+    "intim.s.kh.insert": "……力、抜いててくださいね。",
+    "intim.s.kh.sandwich": "……こうやって、挟んでみたり。",
+    "intim.s.kh.rub": "……これ、気持ちいいですか？",
+    "intim.s.kh.hit": "……ふふ。いい音。",
+    "intim.s.kh.hold": "……今日は、{fp}の番ですから。",
+    "intim.s.kh.pour": "……ごめんなさい。……でも、止まらなくて。",
+    "intim.s.kh.look": "……ちゃんと、見せてください。",
+    "intim.s.kh.smell": "……ん。……好きな匂い。",
+    "intim.s.kh.take": "……っ、……ぜんぶ、入っちゃった……。",
 }
+TYPE_SCENE = {"touch": "触れる", "lick": "舐める", "insert": "入れる (指・道具・局部)", "sandwich": "挟む (胸・太もも)", "rub": "こする",
+              "hit": "叩く (強引な遊び)", "hold": "押さえる (手首・顔に座る・踏む など. 強引な遊び)", "pour": "掛ける (唾・尿・ろう. 強引な遊び)",
+              "look": "見る (視姦・カメラ)", "smell": "嗅ぐ", "take": "受け入れる (自分から咥える・腰を沈める)"}
 SCENE_LABEL = {
     "intim.after_glow": "誘いを受けて二人で過ごし終えて, 満ちたりて",
     "intim.after_ok": "二人で過ごし終えて, 満ちたりはしなかったが落ち着いて",
@@ -139,6 +163,10 @@ SCENE_LABEL = {
     "intim.s.pref_dodge": "場面の中で「どういうのが好き？」と聞かれて, 恥ずかしくてはぐらかす",
     "intim.s.pref_all": "場面の中で「どういうのが好き？」と聞かれたが, もう話したことでほとんど全部",
 }
+for _k, _v in TYPE_SCENE.items():
+    if "intim.s.k." + _k in LINES:              # あなたがする向きに無い型 (挟む・受け入れる) は無い
+        SCENE_LABEL["intim.s.k." + _k] = "場面の中で, あなたに%s ことをされて (受けたところで) のひと言" % _v
+    SCENE_LABEL["intim.s.kh." + _k] = "場面の中で, 自分から%s ことをしながらのひと言 (あなたに)" % _v
 NOTE = {   # ナレーション (性格のセリフではない)
     "condom": "（持っていた避妊具を使った）",
     "hers": "（{name}が持っていた避妊具を使った）",
@@ -735,10 +763,9 @@ class Intimacy:
         app = self.app
         T = self.cfg().get("tease") or {}
         kd = self.tease_kinds().get(kind or "") or {}
-        a = {x["id"]: x for x in self.cfg().get("acts") or []}.get(kd.get("act") or "") or {}
         r = self.rec(char, st)
         fg = ((self.cfg().get("scene") or {}).get("feel_gain") or {}).get(feel, 1.0)
-        r["arousal"] = min(95.0, r["arousal"] + float(a.get("gain", 6)) * float(T.get("gain", 0.8)) * fg * 2)
+        r["arousal"] = min(95.0, r["arousal"] + float(kd.get("gain", 6)) * float(T.get("gain", 0.8)) * fg * 2)
         if feel == "reluctant":
             self.app.regard.sign(char, st, "intim_cut", now, k=0.3)
         app.trace.add("intim", "ちょっかい", char["id"], now, kind=kind, feel=feel, by=by, arousal=round(r["arousal"], 1))

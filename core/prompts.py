@@ -12,6 +12,12 @@ FILE = "prompts.json"
 RETIRED = ("intim.you.half", "intim.you.naked")
 
 
+def retired(key):
+    """既定から外した id か. intim.act.* と intim.fin.in / out: 大人の場面の行為を「〈媒体〉で〈部位〉を〈型〉」に作り直した
+    (S123 = A103 段 1. 層は intim.n / intim.m / intim.t / intim.k / intim.gear / intim.fin.<部位>)."""
+    return key in RETIRED or key.startswith("intim.act.") or key in ("intim.fin.in", "intim.fin.out")
+
+
 class Prompts:
     def __init__(self):
         self.items = None
@@ -19,7 +25,7 @@ class Prompts:
     def load(self):
         items = store.sync_list_defaults(FILE)
         from . import defaults_sync
-        keep = [o for o in items if o.get("id") not in RETIRED or not defaults_sync.in_history("prompts", o["id"], o)]
+        keep = [o for o in items if not retired(o.get("id") or "") or not defaults_sync.in_history("prompts", o["id"], o)]
         if len(keep) != len(items):
             store.save(store.dpath(FILE), keep)
         self.items = [self._norm(o) for o in keep]

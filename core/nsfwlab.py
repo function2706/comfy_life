@@ -291,6 +291,7 @@ class NsfwLab:
         out = {"beat": b.get("kind"), "left": max(0, int(b.get("due", now) - now)) if b else None, "feel": c.get("now"),
                "act": c.get("act"), "posture": c.get("posture"), "cond": c.get("cond"), "fin": c.get("fin"),
                "her_off": sorted(p for p, on in c["her"].items() if not on), "you_off": sorted(p for p, on in c["you"].items() if not on),
+               "gear": sorted("%s=%s" % kv for kv in ((c.get("gear") or {}).get("her") or {}).items()),
                "turns": c.get("turns", 0), "pics": c.get("pics", 0), "entry": c.get("entry")}
         j = app.jobs.get(c.get("job") or "")
         out["job"] = j.get("status") if j else None

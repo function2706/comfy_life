@@ -38,6 +38,9 @@ def warm(st, **kw):
     p.update(kw)
 
 
+SEX = "you.genital.vagina.insert"      # 行為の id (〈媒体〉で〈部位〉を〈型〉. S123)
+
+
 def play_to_condom(app, limit=80):
     """場面を, 脱ぐ → 避妊具を着けて入れる → 避妊具の中で終える まで進める (断られたら頼むのをやめて, ほかの手から). 終わりの結果."""
     S = app.intimscene
@@ -55,12 +58,12 @@ def play_to_condom(app, limit=80):
             c = S.rec()
             if [x for x in o["fin"] if x["id"] == "condom"]:
                 r = app.intim_move("finish", "condom", b["id"])
-            elif c.get("act") == "insert":
+            elif c.get("act") == SEX:
                 r = app.intim_move("lead", None, b["id"])         # 終えられるまで, 任せて続ける
             elif o["self"]:
                 r = app.intim_move("self", o["self"][0]["id"], b["id"])
-            elif [x for x in o["acts"] if x["id"] == "insert:cond"]:
-                r = app.intim_move("act", "insert:cond", b["id"])
+            elif [x for x in o["acts"] if x["id"] == SEX + ":cond"]:
+                r = app.intim_move("act", SEX + ":cond", b["id"])
             elif o["undress"]:
                 r = app.intim_move("undress", o["undress"][0]["id"], b["id"])
             else:
