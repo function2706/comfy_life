@@ -347,6 +347,32 @@ class Items:
         w = self.lot_word(x)
         return w or ("冷凍してある" if any(y.get("z") for y in ls) else "")
 
+    def place_word(self, iid, keys, ps=None):
+        """置き場 (keys) ごとの食材の様子の言葉 (いちばん古く見えるまとまりで). 居場所によらない (買うものリストで, 外から家の分も見る)."""
+        ps = ps or self.ps()
+        ls = [x for k in keys for x in ps["lots"].get(k, {}).get(iid, [])]
+        if not ls:
+            return ""
+        return self.lot_word(min(ls, key=lambda y: y["nom"])) or ("冷凍してある" if any(y.get("z") for y in ls) else "")
+
+    def owned(self, ps=None):
+        """買うものリスト向けの持ち物の状況 {id: {home, bag, home_word, bag_word}}. 居場所によらず家とカバン (+ 外で買った物) の両方.
+        あなたは自分の家の中身を覚えている扱い. 0 のものは載せない (画面で 0 と出す)."""
+        ps = ps or self.ps()
+        out = {}
+        for i in set(ps["items"]) | set(ps["bag"]) | set(ps["bag_bought"]):
+            if i not in CATALOG:
+                continue
+            hn, bn = int(ps["items"].get(i, 0)), int(ps["bag"].get(i, 0)) + int(ps["bag_bought"].get(i, 0))
+            if hn <= 0 and bn <= 0:
+                continue
+            o = {"home": max(0, hn), "bag": max(0, bn)}
+            if i in PERISH:
+                o["home_word"] = self.place_word(i, ("items",), ps) if hn > 0 else ""
+                o["bag_word"] = self.place_word(i, ("bag", "bag_bought"), ps) if bn > 0 else ""
+            out[i] = o
+        return out
+
     @staticmethod
     def lot_word(x):
         nom = float(x["nom"])
@@ -870,6 +896,8 @@ class Items:
                             "fits": self.bag_load() + READING_SIZE <= BAG_CAP} if r else None,
                 "shop_list": [dict(CATALOG[i], want=n) for i, n in sorted(ps["shop_list"].items()) if i in CATALOG],
                 "stock": {i: n for i, n in ps["stock"].items() if i in CATALOG},
+                "owned": self.owned(ps),
+                "free_kinds": list(FREE_KINDS),
                 "in_debt": self.app.life.in_debt()}
 
     @staticmethod

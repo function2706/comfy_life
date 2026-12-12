@@ -1053,6 +1053,7 @@ a.btn { color: inherit; }
 .stage.alone .stage-tools, .stage.alone .chip.scene { display: none; }
 .stage.alone .gen-badge.idle { display: none; }
 .tabs button[hidden] { display: none; }
+.tabs button.tab-help { flex: 0 0 auto; padding: 9px 6px; }      /* タブの並びの右端の 📖 (A86): 見た目はタブのまま, 幅だけ詰める */
 .tabs button.dot::after { content: '•'; color: var(--accent); margin-left: 2px; }
 .with-body { padding-top: 0; }
 .with-card .who { padding: 10px 2px 8px; border-bottom: none; }

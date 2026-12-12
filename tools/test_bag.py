@@ -232,6 +232,30 @@ def main():
         ps["items"] = {"cookies": 3}
         assert I.count("cookies") == 3 and ps["bag"] == {} and ps["bag_bought"] == {}
         print("legacy: OK")
+
+        # ---- 買うものリストの持ち物の状況 (F33. view の owned): 居場所によらず家とカバンの数. 0 は載らない (画面で 0).
+        # 食材は置き場ごとの傷み具合 (4 段). 家にいるときは items の数・言葉と食い違わない
+        W = items_mod.FOOD_WORDS
+        for k, nom in enumerate((0.9, 0.2, -0.5, -2.0)):
+            for pname, enter in PLACES.items():
+                reset({"cabbage": 3, "bicycle": 1}, {"cabbage": 1}, {"tofu": 2})
+                ps["lots"] = {"items": {"cabbage": [{"n": 3, "nom": nom, "left": nom, "f": 1.0}]},
+                              "bag": {"cabbage": [{"n": 1, "nom": 0.9, "left": 0.9, "f": 1.0}]},
+                              "bag_bought": {"tofu": [{"n": 2, "nom": 0.9, "left": 0.9, "f": 1.0}]}}
+                enter()
+                v = I.view()
+                o = v["owned"]
+                assert o.get("cabbage") == {"home": 3, "bag": 1, "home_word": W[k], "bag_word": ""}, (pname, o.get("cabbage"))
+                tofu = {"home": 2, "bag": 0} if pname in HOME else {"home": 0, "bag": 2}     # 外で買った物は家に着くと片付く
+                assert o.get("tofu") == dict(tofu, home_word="", bag_word=""), (pname, o.get("tofu"))
+                assert o.get("bicycle") == {"home": 1, "bag": 0} and "vehicle" in v["free_kinds"], (pname, o.get("bicycle"))
+                assert "eggs" not in o, "持っていないものは載らない (画面で 0)"
+                if pname == "家":
+                    vi = {x["id"]: x for x in v["items"]}
+                    assert vi["cabbage"]["count"] == 4 and vi["tofu"]["count"] == 2, vi
+                    assert vi["cabbage"]["word"] == W[k], (vi["cabbage"]["word"], W[k])    # いちばん古いまとまりは家の分
+            ps["lots"] = {}
+        print("owned: OK")
         print("ALL OK")
     finally:
         app.stop() if hasattr(app, "stop") else None

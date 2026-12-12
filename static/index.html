@@ -75,6 +75,7 @@
       <button data-tab="people" title="知っている人との関係">関係性</button>
       <button data-tab="log" title="あなたの記録（人で絞り込めます）">ログ</button>
       <button data-tab="info" title="成績と記録（麻雀・ミニゲーム・暮らし）">情報</button>
+      <button class="tab-help" id="tab-help" title="いま開いているタブの説明（説明書）">📖</button>
     </nav>
     <div class="tab-body" id="tab-solo"></div>
     <div class="tab-body with-body" id="tab-with" hidden>
@@ -103,7 +104,7 @@
 <div class="away-overlay" id="away-overlay" hidden></div>
 
 <dialog class="modal task-dlg" id="task-dlg">
-  <div class="modal-head"><b>内職</b><span class="muted small" id="task-sub"></span><div class="spacer"></div><button class="btn ghost" id="task-chat" title="スマホを見る（内職の画面の上に開きます。閉じると内職に戻ります）">📱<span class="chat-badge" id="task-chat-badge" hidden></span></button><button class="btn ghost" id="task-close" title="一時停止して閉じる（やめるときは「やめる」）">✕</button></div>
+  <div class="modal-head"><b>内職</b><button class="btn ghost small help-btn" title="この画面の説明（説明書）" data-help-key="task">📖</button><span class="muted small" id="task-sub"></span><div class="spacer"></div><button class="btn ghost" id="task-chat" title="スマホを見る（内職の画面の上に開きます。閉じると内職に戻ります）">📱<span class="chat-badge" id="task-chat-badge" hidden></span></button><button class="btn ghost" id="task-close" title="一時停止して閉じる（やめるときは「やめる」）">✕</button></div>
   <div class="task-body" id="task-body"></div>
 </dialog>
 
@@ -137,7 +138,7 @@
 
 <div class="drawer" id="jobs-panel" hidden>
   <div class="drawer-head">
-    <b>生成ジョブ</b><span class="muted small" id="jp-worker"></span>
+    <b>生成ジョブ</b><button class="btn ghost small help-btn" title="この画面の説明（説明書）" data-help-key="jobs">📖</button><span class="muted small" id="jp-worker"></span>
     <div class="spacer"></div>
     <button class="btn ghost" id="jp-test" title="ComfyUI 接続テスト">接続テスト</button>
     <button class="btn ghost danger" id="jp-cancel-all">待ちを全部取消</button>
@@ -179,7 +180,7 @@
 </dialog>
 
 <dialog class="modal" id="gallery-dlg">
-  <div class="modal-head"><b>ギャラリー</b><span class="muted" id="gal-count"></span><div class="spacer"></div>
+  <div class="modal-head"><b>ギャラリー</b><button class="btn ghost small help-btn" title="この画面の説明（説明書）" data-help-key="gallery">📖</button><span class="muted" id="gal-count"></span><div class="spacer"></div>
     <select id="gal-who" title="誰の画像か"><option value="">全員</option></select>
     <div class="seg" id="gal-mode"><button data-mode="time" class="on">時系列</button><button data-mode="prompt">シチュエーション別</button></div><button class="btn ghost" data-close>✕</button></div>
   <div class="row gal-selbar" id="gal-selbar" hidden><span id="gal-selcount" class="muted small"></span><div class="spacer"></div>

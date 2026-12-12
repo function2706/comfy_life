@@ -276,7 +276,7 @@ async function openPhoneSetup() {
       : I.ios && !I.standalone ? 'iPhone・iPad では、ホーム画面に追加したアイコンから開いたときだけ通知を使えます（Safari の共有ボタン →「ホーム画面に追加」→ そのアイコンから開く）。'
         : !I.ok ? 'このブラウザは通知に対応していません。' : I.perm === 'denied' ? '通知が拒否されています。端末・ブラウザの設定で、このサイトの通知を許可してください。' : '';
     dlg.replaceChildren(h('div', { style: 'padding:16px' },
-      h('div', { class: 'row' }, h('h3', { style: 'margin:0' }, '🔔 通知'), h('div', { class: 'spacer' }),
+      h('div', { class: 'row' }, h('h3', { style: 'margin:0' }, '🔔 通知'), helpBtn('push'), h('div', { class: 'spacer' }),
         h('button', { class: 'btn ghost small', onclick: () => dlg.close() }, '✕')),
       h('div', { class: 'pgroup' }, h('h4', {}, 'この端末'),
         h('p', {}, I.sub ? '通知: オン（この端末で受け取ります）' : '通知: オフ'),
@@ -594,7 +594,7 @@ function clearStage() {
 function showTab(tab) {
   if (tab === 'with' && !T()) tab = 'solo';
   S.tab = tab;
-  $$('#tabs button').forEach((x) => x.classList.toggle('on', x.dataset.tab === tab));
+  $$('#tabs button[data-tab]').forEach((x) => x.classList.toggle('on', x.dataset.tab === tab));
   for (const t of ['solo', 'with', 'money', 'items', 'people', 'log', 'info']) $('#tab-' + t).hidden = t !== tab;
   if (tab === 'info') loadInfo();             // 開くたびに取り直す (成績は打ったあとに増える)
 }
@@ -948,7 +948,7 @@ async function quizDialog(cid, kind, title, onPick) {
   const close = () => { dlg.close(); dlg.remove(); };
   const list = q.choices || [];
   dlg.append(h('div', { style: 'padding:16px' },
-    h('h3', {}, title || ''), h('p', { class: 'muted small' }, kind === 'apology' ? 'どのことを謝る？' : '何のお礼を言う？'),
+    h('h3', {}, title || '', kind === 'apology' ? helpBtn('apology') : ''), h('p', { class: 'muted small' }, kind === 'apology' ? 'どのことを謝る？' : '何のお礼を言う？'),
     list.length ? h('div', { class: 'quiz-list' }, ...list.map((o) => h('button', { class: 'quiz-choice', onclick: () => { close(); onPick(o.id); } }, o.label)))
       : h('div', { class: 'muted small' }, kind === 'apology' ? '謝ることが思い浮かばない' : 'お礼を言うことが思い浮かばない'),
     h('div', { class: 'row', style: 'justify-content:flex-end;margin-top:10px' }, h('button', { class: 'btn', onclick: close }, 'やめる'))));
@@ -1078,7 +1078,7 @@ function openMeal() {
     const gl = [...new Map(ds.map((d) => [d.genre, d.genre_label])).entries()];
     const shown = ds.filter((d) => (!F.can || d.ok) && (!F.genre || d.genre === F.genre));
     dlg.replaceChildren(h('div', { style: 'padding:16px' },
-      h('div', { class: 'row' }, h('h3', { style: 'margin:0' }, '🍚 食べる'), h('div', { class: 'spacer' }), h('button', { class: 'btn ghost small', onclick: close }, '✕')),
+      h('div', { class: 'row' }, h('h3', { style: 'margin:0' }, '🍚 食べる'), helpBtn('meal'), h('div', { class: 'spacer' }), h('button', { class: 'btn ghost small', onclick: close }, '✕')),
       h('p', { class: 'muted small' }, `${M.hunger || ''}${(M.nutri || []).length ? '。' + M.nutri.join('。') : ''}`),
       M.place && S.view.dine ? h('div', { class: 'pgroup' }, h('h4', {}, `${M.place_label}で`),
         h('p', { class: 'muted small' }, '店に入っています（注文・食べている様子は、画面の「店で」の欄に出ます）。'))
@@ -1170,7 +1170,7 @@ async function cookPicker(a) {
       h('button', { class: 'btn small', disabled: S.busy || !d.ok, title: d.ok ? `二人ぶん作って一緒に食べます（レシピの目安 ${d.base}分。腕前で前後します）` : d.why, onclick: () => go(d) },
         d.ok ? `作る（${d.min}分ほど）` : '作れない'));
     dlg.replaceChildren(h('div', { style: 'padding:16px' },
-      h('div', { class: 'row' }, h('h3', { style: 'margin:0' }, `🍳 ${name}にご飯を作る`), h('div', { class: 'spacer' }), h('button', { class: 'btn ghost small', onclick: close }, '✕')),
+      h('div', { class: 'row' }, h('h3', { style: 'margin:0' }, `🍳 ${name}にご飯を作る`), helpBtn('cookfor'), h('div', { class: 'spacer' }), h('button', { class: 'btn ghost small', onclick: close }, '✕')),
       (M.hints || []).length ? h('p', { class: 'small' }, M.hints.join('。') + '。') : h('p', { class: 'muted small' }, `${name}の好みは、まだよく知らない。`),
       h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' },
         h('button', { class: 'btn small', disabled: S.busy || !M.can_ask, title: M.can_ask ? '' : 'さっき聞いたばかり', onclick: ask }, '💬 何が好き？と聞く')),
@@ -1210,7 +1210,7 @@ function drawHome() {
   const bar = (val) => h('div', { class: 'home-bar' }, h('div', { class: 'home-fill lv' + Math.min(4, Math.floor(val / 20)), style: `width:${Math.max(2, Math.min(100, val))}%` }));
   const guest = Object.entries(v.bonds || {}).find(([, b]) => b.mode === 'guest');
   S.homeDlg.replaceChildren(h('div', { style: 'padding:16px' },
-    h('div', { class: 'row' }, h('h3', { style: 'margin:0' }, '🏠 家の様子'), h('div', { class: 'spacer' }),
+    h('div', { class: 'row' }, h('h3', { style: 'margin:0' }, '🏠 家の様子'), helpBtn('home'), h('div', { class: 'spacer' }),
       h('button', { class: 'btn ghost small', onclick: () => S.homeDlg.close() }, '✕')),
     h('div', { class: 'home-sum lv' + (hm.level ?? 0) }, hm.label || '—',
       h('span', { class: 'muted small' }, `　散らかり具合 ${Math.round(hm.score || 0)} / 100（0 がいちばんきれい）`)),
@@ -1278,7 +1278,7 @@ async function openDiary() {
   const draw = async () => {
     const r = await api('/api/diary');
     dlg.replaceChildren(h('div', { style: 'padding:16px' },
-      h('h3', {}, '📓 日記'),
+      h('h3', {}, '📓 日記', helpBtn('diary')),
       h('div', { class: 'row', style: 'justify-content:flex-end' },
         h('button', { class: 'btn primary', onclick: async (ev) => {
           ev.target.disabled = true;
@@ -2459,6 +2459,15 @@ async function shopListSet(path, id, qty) {
   } catch (e) { toast(e.message, 'err'); }
   if (S.slDlg && S.slDlg.open) drawShopList();
 }
+// 買うものリストの 1 行の持ち物の状況 (F33): 家とカバンの数 (0 も. 外にいても家の分) と, 食材なら置き場ごとの傷み具合. 値段とは別の行に
+function slHave(it, iv) {
+  const o = (iv.owned || {})[it.id] || {};
+  const u = it.servings > 1 ? '回分' : '';
+  if ((iv.free_kinds || []).includes(it.kind)) return h('div', { class: 'small sl-have' }, `持っている ${o.home || 0}`);
+  const part = (icon, label, n, w) => h('span', {}, h('span', { style: 'white-space:nowrap' }, `${icon} ${label} ${n || 0}${n ? u : ''}`),
+    w ? h('span', { class: 'down' }, `（${w}）`) : '');      // 数は途中で折らない (傷みの言葉だけ折れてよい)
+  return h('div', { class: 'small sl-have' }, part('🏠', '家に', o.home, o.home_word), '・', part('🎒', 'カバンに', o.bag, o.bag_word));
+}
 function slRow(it, iv, opts = {}) {
   let sel = '';
   if (it.variants) {
@@ -2467,10 +2476,10 @@ function slRow(it, iv, opts = {}) {
   }
   const want = Object.fromEntries(iv.shop_list.map((x) => [x.id, x.want]));
   const stock = iv.stock || {};
-  const have = Object.fromEntries(iv.items.map((x) => [x.id, x.count]));
   return h('div', { class: 'row item-row' + (want[it.id] ? ' on' : ''), style: 'flex-wrap:wrap' },
     h('span', { style: 'flex:1;min-width:10em' }, `${it.icon} ${it.name}`,
-      h('span', { class: 'muted small' }, ` ${yen(it.price)}前後${it.servings > 1 ? `（${it.servings}回分）` : ''}${have[it.id] ? `・手元 ${have[it.id]}${it.servings > 1 ? '回分' : ''}` : ''}`),
+      h('span', { class: 'muted small' }, ` ${yen(it.price)}前後${it.servings > 1 ? `（${it.servings}回分）` : ''}`),
+      slHave(it, iv),
       opts.where === false ? '' : h('div', { class: 'muted small' }, it.places.map(PLACE_LABEL).join(' ')),
       iv.in_debt && !it.essential ? h('span', { class: 'muted small down' }, '（借金のあいだは買わない）') : ''),
     sel,
@@ -2583,7 +2592,7 @@ function drawShopList() {
       : [h('p', { class: 'muted' }, 'リストは空です。「店ごと」「種類ごと」から入れられます。')];
   }
   S.slDlg.replaceChildren(h('div', { style: 'padding:16px' },
-    h('div', { class: 'row' }, h('h3', { style: 'margin:0' }, '📝 買うものリスト'), h('div', { class: 'spacer' }),
+    h('div', { class: 'row' }, h('h3', { style: 'margin:0' }, '📝 買うものリスト'), helpBtn('shoplist'), h('div', { class: 'spacer' }),
       h('button', { class: 'btn ghost small', onclick: () => S.slDlg.close() }, '✕')),
     h('div', { class: 'row', style: 'gap:6px;margin:10px 0' }, tab('list', `リスト（${sm.list.length}）`), tab('store', '店ごと'), tab('kind', '種類ごと')),
     h('p', { class: 'hint' }, '買い物（とカフェ）に出たとき、その店で売っていれば買ってきます。品切れや値段の上下があり、お金が足りなければ買えません。「常備」はいつも置いておきたい数で、使って減って下回ると足りない分がリストに戻ります。'),
@@ -2713,7 +2722,7 @@ async function drawChat(auto) {
   const prevTop = keepScroll ? keepScroll.scrollTop : 0;      // 描き直す前に (外した要素の位置は 0 になる)
   const atBottom = !keepScroll || keepScroll.scrollTop + keepScroll.clientHeight >= keepScroll.scrollHeight - 30;
   const listEl = h('div', { class: 'chat-list' },
-    h('div', { class: 'chat-head' }, h('b', { title: '相手を選んで、メッセージか電話' }, '📱 スマホ'), h('div', { class: 'spacer' }),
+    h('div', { class: 'chat-head' }, h('b', { title: '相手を選んで、メッセージか電話' }, '📱 スマホ'), helpBtn('chat'), h('div', { class: 'spacer' }),
       h('button', { class: 'btn ghost small chat-close', onclick: () => dlg.close() }, '✕'),
       h('div', { class: 'chat-tools' },
         h('button', { class: 'btn ghost small' + (S.calOn && !S.chatCid ? ' on' : ''), title: '約束・頼まれごと・予定・知っている相手の予定を月の表で',
@@ -2983,7 +2992,7 @@ function calendarView(C, dlg) {
   return h('div', { class: 'chat-thread cal' },
     h('div', { class: 'chat-head' },
       h('button', { class: 'btn ghost small chat-back', onclick: () => { S.calOn = false; S.apForm = null; drawChat(); } }, '‹'),
-      h('b', {}, '🗓 カレンダー'), h('div', { class: 'spacer' }),
+      h('b', {}, '🗓 カレンダー'), helpBtn('cal'), h('div', { class: 'spacer' }),
       h('button', { class: 'btn ghost small chat-close', onclick: () => dlg.close() }, '✕')),
     h('div', { class: 'chat-body cal-body' },
       h('div', { class: 'row cal-nav' },
@@ -3609,7 +3618,7 @@ function renderOffline() {
   const dlg = h('dialog', { class: 'modal', style: 'width:min(640px,94vw);height:auto;max-height:86vh;overflow:auto' });
   const close = async () => { dlg.close(); dlg.remove(); try { await api('/api/offline/ack', {}); } catch (e) { /* noop */ } await refresh(); };
   dlg.append(h('div', { style: 'padding:16px' },
-    h('h3', {}, '🌙 画面を閉じていたあいだ'),
+    h('h3', {}, '🌙 画面を閉じていたあいだ', helpBtn('offline')),
     h('p', { class: 'muted small' }, `${t(rep.from)} 〜 ${t(rep.to)}`),
     h('div', { class: 'pgroup' }, h('h4', {}, 'どう過ごしたか'),
       (rep.timeline || []).length ? rep.timeline.map((x) => h('div', { class: 'small' + (x.skipped ? ' muted' : '') },
@@ -4404,7 +4413,7 @@ function renderMap() {
   const pv = (S.mapView || {}).preset;
   const pbtn = (k, label) => h('button', { class: 'btn small' + (pv === k ? ' primary' : ''), onclick: () => { mapPreset(k); renderMap(); } }, label);
   S.mapDlg.replaceChildren(h('div', { style: 'padding:12px' },
-    h('div', { class: 'row', style: 'flex-wrap:wrap;gap:6px' }, h('b', {}, '🗺 地図'),
+    h('div', { class: 'row', style: 'flex-wrap:wrap;gap:6px' }, h('b', {}, '🗺 地図'), helpBtn('map'),
       h('span', { class: 'muted small' }, `${(od.weather || {}).icon || ''}${(od.weather || {}).label || ''}${wxTemp(od.weather)}`),
       h('div', { class: 'spacer' }), h('button', { class: 'btn ghost small', onclick: close }, '✕')),
     status,
@@ -4563,7 +4572,7 @@ function renderMoney() {
       h('div', { class: 'muted small' }, `本業の時給 ${yen(EA.wage || 0)}${EA.wage !== EA.base_wage ? `（始め ${yen(EA.base_wage || 0)}）` : ''}・今月の本業 ${EA.month_h || 0}時間。月ごとの勤務で時給が見直され、6月・12月の10日に賞与が出ます（休みが多いと下がる・出ない）`),
       h('div', { class: 'muted small' }, '仕事に出られるのは 6〜21時（体力20以上）。給料は 6〜23時の分だけ、1日9時間まで。内職は体力10を使います'),
       partTimePanel(EA, v), sideWorkPanel(EA, v), qualsPanel(EA), fleaPanel(EA), lottoPanel(EA)),
-    h('div', { class: 'pgroup' }, h('h4', {}, '株'),
+    h('div', { class: 'pgroup' }, h('h4', {}, '株', helpBtn('stock')),
       h('div', { class: 'row', style: 'margin-bottom:4px' }, h('span', { class: 'tag' + (M.open ? ' bond' : '') }, M.open ? `📈 取引中（${M.until}まで）` : `🌙 取引時間外（次は ${M.next}）`),
         h('span', { class: 'muted small' }, `買付余力 ${yen(M.buy_power ?? L.my_money ?? 0)}`)),
       h('div', { class: 'muted small', style: 'margin-bottom:6px' }, '取引時間は平日の 9:00〜11:30 と 12:30〜15:00（土日・祝日・年末年始は休み）。値段はそのあいだだけ動き、時間外のニュースは次の取引開始の値段に効きます。時間外の売買は予約になります。ニュースは当たるとは限りません。銘柄を押すと、売買・指値・積立。'),
@@ -4703,7 +4712,7 @@ function kakeiboPanel() {
   const F = E.fixed || {};
   const sign = (n) => `${n > 0 ? '+' : ''}${yen(n)}`;
   const open = S.kbOpen || {};
-  return h('div', { class: 'pgroup kakeibo' }, h('h4', {}, '📒 家計簿'),
+  return h('div', { class: 'pgroup kakeibo' }, h('h4', {}, '📒 家計簿', helpBtn('kakeibo')),
     h('div', { class: 'muted small' }, K.last_written ? `最後につけたのは ${K.since_days === 0 ? '今日' : K.since_days + '日前'}（${fmtTime(K.last_written)}）`
       : 'まだつけていません（家事 → 家計簿をつける）'),
     h('div', { class: 'kb-est' },
@@ -5469,7 +5478,7 @@ function showSection(sec) {
   const body = $('#sbody');
   body.replaceChildren(...[SEC[sec]()].flat().filter((x) => x != null && x !== false));
   const head = $('.sbar h3', body);
-  if (head) head.after(h('button', { class: 'btn ghost', title: 'この画面の説明（説明書）', onclick: () => openManual('sec-' + sec) }, '📖'));
+  if (head) head.after(helpBtn('sec-' + sec));
   body.scrollTop = same ? top0 : 0;
 }
 async function reloadAll(sec) {
@@ -5603,6 +5612,19 @@ function touchTitles() {
   }, true);
 }
 
+// 画面・ダイアログ・まとまった欄 → 説明書の節 (A86). 表はここ 1 か所. 飛び先の id は test_help_anchors が manual.html で確かめる
+const HELP = {
+  tab_solo: 'solo', tab_commands: 'command', tab_dress: 'dress', tab_games: 'games', tab_status: 'params', tab_wmoney: 'bondmoney',
+  tab_money: 'money', tab_items: 'items', tab_people: 'people', tab_log: 'people', tab_info: 'info',
+  meal: 'food', cookfor: 'cookfor', home: 'home', diary: 'diary', shoplist: 'items', chat: 'chat', cal: 'calendar', map: 'places',
+  jobs: 'jobstage', task: 'naishoku', gallery: 'gallery', plan: 'plan', offline: 'offline', push: 'remote', apology: 'apology',
+  stock: 'stock', kakeibo: 'kakeibo',
+};
+// 📖 ボタン (設定の画面と同じ見た目). key は HELP の欄, または説明書の id をそのまま (設定の sec-…)
+function helpBtn(key) {
+  const anchor = HELP[key] || key;
+  return h('button', { class: 'btn ghost small help-btn', title: 'この画面の説明（説明書）', 'data-help': anchor, onclick: () => openManual(anchor) }, '📖');
+}
 function openManual(anchor) {
   const url = '/static/manual.html' + (anchor ? '#' + anchor : '');
   $('#manual-frame').src = url;
@@ -6002,7 +6024,7 @@ function drawPlan(partial) {
   }
   const marks = scrollMarks();            // 30 秒ごとの描き直しでも, 左右の欄のスクロール位置を残す (tools/test_focus_keep.py)
   dlg.replaceChildren(
-    h('div', { class: 'modal-head' }, h('b', {}, '🗓 予定（画面を閉じている間）'),
+    h('div', { class: 'modal-head' }, h('b', {}, '🗓 予定（画面を閉じている間）'), helpBtn('plan'),
       h('span', { class: 'muted small' }, `${P.horizon}日先まで（段取りのスキル ${P.skill}）。時刻は、そこにいる時間です。約束が先。画面を開いている間は、時刻になっても知らせるだけです。`),
       h('button', { class: 'btn small ghost', style: 'margin-left:auto', onclick: () => dlg.close() }, '✕ 閉じる')),
     h('div', { class: 'plan-body' }, left, right));
@@ -7608,7 +7630,10 @@ function worldManager() {
 
 /* ================================================================= events */
 function bind() {
-  $$('#tabs button').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
+  $$('#tabs button[data-tab]').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
+  // 📖: タブの並びの右端は, 押した時点のタブ (「誰かと」はサブタブ) の節. 画面に書いてある 📖 は HELP の欄 (A86)
+  $('#tab-help').addEventListener('click', () => openManual(HELP['tab_' + (S.tab === 'with' ? S.sub || 'commands' : S.tab || 'solo')]));
+  $$('[data-help-key]').forEach((b) => { b.dataset.help = HELP[b.dataset.helpKey]; b.addEventListener('click', () => openManual(b.dataset.help)); });
   $$('#subtabs button').forEach((b) => b.addEventListener('click', () => showSub(b.dataset.sub)));
   $('#near-chip').addEventListener('click', () => showTab(T() ? 'with' : 'solo'));
   $('#weather-chip').addEventListener('click', (ev) => { const c = ev.currentTarget; if (c.textContent) toast(c.textContent + (c.title ? '（' + c.title + '）' : '')); });   // スマホ幅では札が切れ, title も出ないので押して見る
