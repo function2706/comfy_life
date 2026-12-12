@@ -94,11 +94,12 @@ def main():
 
         # ---- 1. 定義 (行為の文法 S123: 〈媒体〉で〈部位〉を〈型〉. core/intimbody.py)
         acts = S.acts()
+        cat = S.body.catalog()          # 二人のあいだの組 (文法の総当たり). 自分が自分に (S125) は acts に入る別の一覧
         B = S.body
         P, K = B.parts(), B.types()
-        pos = set(p for a in acts.values() for p in a["postures"])
-        assert len(P) == 21 and len(K) == 11 and len(acts) >= 300 and len(B.poses()) == 7, (len(P), len(K), len(acts))
-        for a in acts.values():
+        pos = set(p for a in cat.values() for p in a["postures"])
+        assert len(P) == 21 and len(K) == 11 and len(cat) >= 300 and len(B.poses()) == 7, (len(P), len(K), len(cat))
+        for a in cat.values():
             assert all(t in cfg["tags"] for t in a.get("tags") or []), a["id"]      # タグは定義の一覧にあるものだけ (段 3)
             assert a["postures"] and all(S.pos_of(a, p) for p in a["postures"]), a["id"]       # 体勢は二人の姿勢の組 (S124)
             app.prompts.get("intim.n." + a["named"] if a.get("named") else "intim.k." + a["type"])
@@ -116,21 +117,21 @@ def main():
                 for tid in P:
                     for k in K:
                         ok = k in mdo and k in B.take(tgt, tid) and (not (P[tid].get("only") or {}).get(k) or mid in P[tid]["only"][k])                             and (m["kind"] != "tool" or not m["def"].get("only") or tid in m["def"]["only"])
-                        assert ok == ("%s.%s.%s.%s" % (who, mid, tid, k) in acts), (who, mid, tid, k, ok)
+                        assert ok == ("%s.%s.%s.%s" % (who, mid, tid, k) in cat), (who, mid, tid, k, ok)
                         n_all += ok
-        assert n_all == len(acts)
+        assert n_all == len(cat)
         # 体は男女で違う: 膣は相手だけ (あなたの膣は無い)・局部の出せる型 / 受けられる型が違う
         assert not B.has_part("you", "vagina") and B.has_part("her", "vagina")
-        assert not any(a["target"] == "vagina" for a in acts.values() if a["who"] == "her")
-        assert not any(a["media"] == "vagina" for a in acts.values() if a["who"] == "you")
+        assert not any(a["target"] == "vagina" for a in cat.values() if a["who"] == "her")
+        assert not any(a["media"] == "vagina" for a in cat.values() if a["who"] == "you")
         assert "insert" in B.does("you", "genital") and "insert" not in B.does("her", "genital")
         assert "take" in B.take("you", "genital") and "take" not in B.take("her", "genital")
         # 体液は媒体にしない: 精液・潮の行為は無い (尿 = 尿道で掛ける・唾 = 口で掛ける)
-        assert not any(x in a["id"] for a in acts.values() for x in ("semen", "cum", "squirt"))
-        assert "you.urethra.mouth.pour" in acts and "you.mouth.breast.pour" in acts
-        assert all(a["fin"] == ((a["who"] == "you" and a["media"] == "genital") or (a["who"] == "her" and a["target"] == "genital")) for a in acts.values())
+        assert not any(x in a["id"] for a in cat.values() for x in ("semen", "cum", "squirt"))
+        assert "you.urethra.mouth.pour" in cat and "you.mouth.breast.pour" in cat
+        assert all(a["fin"] == ((a["who"] == "you" and a["media"] == "genital") or (a["who"] == "her" and a["target"] == "genital")) for a in cat.values())
         for n in cfg["body"]["named"]:                          # 名前の付く組は, どれも成り立つ組
-            assert "%s.%s.%s.%s" % (n["who"], n["media"], n["target"], n["type"]) in acts, n["id"]
+            assert "%s.%s.%s.%s" % (n["who"], n["media"], n["target"], n["type"]) in cat, n["id"]
         for k in K:
             app.prompts.get("intim.k." + k)
         for g in B.gear():
@@ -138,14 +139,14 @@ def main():
         for p in cfg["body"]["fin"]["outer"] + ["vagina", "anus", "mouth", "onahole", "condom"]:
             app.prompts.get("intim.fin." + p)
         assert not any(x["id"].startswith("intim.act.") for x in app.prompts.all()), "古い行為の層が残っている"
-        for a in acts.values():                                 # 体勢の絵の層はどれも定義にある (名前の付く組・二人の姿勢・後ろから・場所)
+        for a in cat.values():                                 # 体勢の絵の層はどれも定義にある (名前の付く組・二人の姿勢・後ろから・場所)
             for p in a["postures"]:
                 for at in [None] + list(B.places()):
                     if B.place_ok(at, p):
                         for k in S.pos_of(a, p, at)["pic"]:
                             app.prompts.get(k)
         for n in cfg["body"]["pose_names"]:                     # 名前の付く組は, どれかの行為で出る
-            assert any(B.pose_name(a, p) is n for a in acts.values() for p in a["postures"]), n["id"]
+            assert any(B.pose_name(a, p) is n for a in cat.values() for p in a["postures"]), n["id"]
         for k, _ in B.free():
             assert S.pos_of(None, k)
         from core import prompts as prompts_mod
@@ -229,13 +230,19 @@ def main():
                     aa = acts[aid]
                     assert aa["who"] == "you" and S.needs_ok(c, aa) and S.items_ok(char, st, c, aa), aid
                     assert all(o["labels"][x][aa[y]] for x, y in (("m", "media"), ("t", "target"), ("k", "type")))
-                for a in acts.values():               # 出ていないあなたの組は, 成り立たないもの (取りこぼしが無い)
+                for a in cat.values():                # 出ていないあなたの組は, 成り立たないもの (取りこぼしが無い)
                     if a["who"] == "you" and a["id"] != c.get("act") and a["id"] not in shown:
                         assert not (S.needs_ok(c, a) and S.items_ok(char, st, c, a)), a["id"]
-                hidden = [a for a in acts.values() if a["id"] != c.get("act") and a["id"] not in shown]
+                solo = {x["id"] for x in o["solo"]}  # 自分が自分に (S125): 出ている = 服・道具で成り立つ (両方の向き)
+                for a in acts.values():
+                    if a.get("solo") and a["id"] != c.get("act"):
+                        assert (a["id"] in solo) == (S.needs_ok(c, a) and S.items_ok(char, st, c, a)), a["id"]
+                assert {x["id"] for x in o["words"]} == set(S.body.words())     # 言葉はいつも全部 (嫌がるかは相手しだい)
+                hidden = [a for a in cat.values() if a["id"] != c.get("act") and a["id"] not in shown] \
+                    + [a for a in acts.values() if a.get("solo") and a["id"] not in solo and a["id"] != c.get("act")]
                 for a in random.sample(hidden, min(4, len(hidden))):     # 出ていない行為 (相手の向きの組も) は, 押しても必ず断られる
                     try:
-                        app.intim_move("act", a["id"] + (":raw" if a.get("insert") else ""), b["id"])
+                        app.intim_move("solo" if a.get("solo") else "act", a["id"] + (":raw" if a.get("insert") else ""), b["id"])
                         raise AssertionError("出ていない行為ができた: %s" % a["id"])
                     except ValueError:
                         refused_err += 1
@@ -257,9 +264,11 @@ def main():
                 cols = [[("act", x["id"]) for x in o["acts"]], [("posture", x["id"]) for x in o["postures"]],
                         [("undress", x["id"]) for x in o["undress"]], [("self", x["id"]) for x in o["self"]],
                         [("gear", x["id"]) for x in o["gear"]], [("costume", x["id"]) for x in o["dress"]],
-                        [("finish", x["id"]) for x in o["fin"] if x["id"] != "raw"], [("lead", None)]]
+                        [("finish", x["id"]) for x in o["fin"] if x["id"] != "raw"], [("lead", None)],
+                        [("solo", x["id"]) for x in o["solo"]], [("word", None)]]
                 k, arg = random.choice(random.choice([x for x in cols if x]))     # 列を等しく (行為の数に埋もれない)
-                r = app.intim_move(k, arg, b["id"])   # ValueError にならない
+                w = random.choice(o["words"])["id"] if k == "word" or random.random() < 0.3 else None     # 言葉は, どの手にも重ねられる
+                r = app.intim_move(k, arg, b["id"], w)   # ValueError にならない
                 checked += 1
                 if r.get("ended"):
                     break
@@ -632,13 +641,12 @@ def main():
         c = S.rec()
         if c["beat"]["kind"] == "go":
             assert "on:gag:0" in {x["id"] for x in S.options(char, st, c)["gear"]} and not S.gear_at(c, "her", "mouth")
-        # 着けている間は, 行為が無くても一手ごとに高まる (ローター)
+        # 着けている間は, 行為が無くても心拍ごとに高まる (ローター. S125 で一手ごと → 心拍ごと)
         c["gear"]["her"] = {"genital": "rotor"}
         c["act"] = None
         I.rec(char, st)["arousal"] = 0
-        S._new_beat(c, "go", time.time())
-        S._turn(char, st, c, time.time())
-        assert I.rec(char, st)["arousal"] > 0 or c["her_climax"]
+        c["heart_t"] = time.time() - 61
+        assert S._heart(char, st, c, time.time()) and I.rec(char, st)["arousal"] > 0
         # 塞がった部位に行為を頼むことはできない / いまの行為の部位が塞がったら, 行為は止まる
         c["gear"]["her"] = {}
         c["act"] = NIPPLE

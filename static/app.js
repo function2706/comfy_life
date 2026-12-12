@@ -3380,8 +3380,8 @@ async function faceSync(force) {
 // 二人で過ごしている場面 (A90 段 2. core/intimscene.py): 切れ目ごとに, 行為・体勢・服・達する・任せる・やめる から選ぶ.
 // 選ばずにいると (残り秒), 相手が自分で動く. 相手が何か聞いてきた・断った・合図した切れ目は, 答えのボタンだけ.
 // 押したときの切れ目 (beat) を送る (二重に押す・二つの画面で押すと「もう次に進んでいます」). 絵は行為・体勢・服が変わったときだけ
-const INT = { tab: 'acts', beat: null, entry: null, key: '', m: null, t: null, side: 'you' };     // side: 🧪 の確かめ用で, 相手の手を選ぶとき 'her'
-const INT_TABS = [['acts', '行為'], ['postures', '体勢'], ['undress', '服'], ['gear', '道具'], ['fin', '達する'], ['more', 'ほか']];
+const INT = { tab: 'acts', beat: null, entry: null, key: '', m: null, t: null, side: 'you', word: null };     // word: 次の手に重ねる言葉 (S125)     // side: 🧪 の確かめ用で, 相手の手を選ぶとき 'her'
+const INT_TABS = [['acts', '行為'], ['solo', 'ひとりで'], ['postures', '体勢'], ['undress', '服'], ['gear', '道具'], ['fin', '達する'], ['more', 'ほか']];
 // 行為は「〈媒体〉で〈部位〉を〈型〉する」(S123): 媒体 → 部位 → 型 の順に選ぶ (成り立つ組だけ来る). 印は知った好き / NG
 function intimActPicker(o, pick) {
   const acts = o.acts || [];
@@ -3435,7 +3435,7 @@ function intimPanel() {
         side('you', '👤 あなた', 'あなたの手を選ぶ（ふだんどおり）'), side('her', '💞 相手', '相手の番にして、相手がすることを選ぶ（ふだんの相手の番と同じ道で進む）')));
     }
     const list = her ? { acts: ho.acts, postures: ho.postures, undress: ho.undress, more: ho.more }
-      : { acts: o.acts, postures: o.postures, undress: [...(o.undress || []), ...(o.self || []), ...(o.dress || [])], gear: o.gear, fin: o.fin };
+      : { acts: o.acts, solo: o.solo, postures: o.postures, undress: [...(o.undress || []), ...(o.self || []), ...(o.dress || [])], gear: o.gear, fin: o.fin };
     const move = her ? labHer : intimMove;
     const tabs = INT_TABS.filter(([k]) => (list[k] || []).length);
     if (!tabs.some(([k]) => k === INT.tab)) INT.tab = (tabs[0] || ['acts'])[0];
@@ -3444,13 +3444,21 @@ function intimPanel() {
       her ? null : h('button', { class: 'chat-kind', disabled: S.busy, title: '相手に任せる（相手が次にすることを選ぶ）', onclick: () => intimMove('lead') }, '🫶 任せる'),
       !her && o.ask ? h('button', { class: 'chat-kind', disabled: S.busy, title: 'どういうのが好きか聞く（この場面で一度だけ。答えてくれるかは相手しだい）', onclick: () => intimMove('ask') }, '💭 どういうのが好き？') : null));
     const MARK = { like: '♡ ', ng: '✕ ' };      // 知った好き / NG (A90 段 3. 知らなければ印は無い)
+    if (her || !(o.words || []).some((w) => w.id === INT.word)) INT.word = null;
+    if (!her && (o.words || []).length) {        // 言葉 (S125): 選ぶと次の手に重ねて言う. 言葉だけでも言える
+      body.push(h('div', { class: 'call-returns intim-words' }, h('span', { class: 'muted small' }, '💬 言葉:'),
+        ...o.words.map((w) => h('button', { class: 'chat-kind' + (INT.word === w.id ? ' on' : ''), disabled: S.busy,
+          title: INT.word === w.id ? 'もう一度押すと取り消す' : '選ぶと、次に選ぶ手に重ねて言う',
+          onclick: () => { INT.word = INT.word === w.id ? null : w.id; redrawIntim(); } }, `${w.mark ? MARK[w.mark] : ''}${w.icon ? w.icon + ' ' : ''}${w.label}`)),
+        INT.word ? h('button', { class: 'chat-kind', disabled: S.busy, title: '手は変えずに、言葉だけ言う', onclick: () => intimMove('word') }, '言葉だけ言う') : null));
+    }
     let items = [];
     if (INT.tab === 'acts') items = intimActPicker(her ? ho : o, move);
     else {
       for (const x of list[INT.tab] || []) {
         const k = her ? { postures: 'posture', undress: 'undress', more: 'more' }[INT.tab]
           : INT.tab === 'undress' ? ((o.self || []).includes(x) ? 'self' : (o.dress || []).includes(x) ? 'costume' : 'undress')
-          : { postures: 'posture', gear: 'gear', fin: 'finish' }[INT.tab];
+          : { postures: 'posture', gear: 'gear', fin: 'finish', solo: 'solo' }[INT.tab];
         items.push(h('button', { class: 'chat-kind', disabled: S.busy, title: x.mark === 'ng' ? 'いやがることだと知っている' : x.mark === 'like' ? '好きなことだと知っている' : '',
           onclick: () => move(k, x.id) }, `${x.mark ? MARK[x.mark] : ''}${x.icon ? x.icon + ' ' : ''}${x.label}`));
       }
@@ -3485,7 +3493,9 @@ async function intimMove(kind, arg, path) {
   const c = (S.view || {}).on_intim;
   S.busy = true;
   try {
-    const r = await api(path || '/api/intim/move', { kind, arg: arg == null ? null : arg, beat: c && c.beat ? c.beat.id : null });
+    const word = !path && kind !== 'answer' && kind !== 'stop' ? INT.word : null;     // 選んだ言葉を, この手に重ねる (S125)
+    const r = await api(path || '/api/intim/move', { kind, arg: arg == null ? null : arg, beat: c && c.beat ? c.beat.id : null, word });
+    if (word) INT.word = null;
     if (r.ended) { intimEnded(r.ended); if (S.view) S.view.on_intim = null; } else if (S.view) S.view.on_intim = r.intim;
   } catch (e) { toast(e.message, 'err'); }
   finally { S.busy = false; await intimSync(true); }
@@ -3523,7 +3533,8 @@ const LAB_FEEL = { eager: '乗り気', shy: '照れながら', reluctant: '渋�
 const LAB_REC = { want: '欲求', arousal: '高まり', fam: '慣れ', unmet: '満たされなさ' };
 const LAB_VAL = { libido: '欲の強さ', open: '開放度', cap: '慣れの伸びしろ', refract: '戻りの早さ', invite: '自分から誘う', raw: '着けなくても',
   casual: '付き合う前でも', lead: '主導したい', dom: '強気', width: '幅', carry: '避妊具を持ち歩く', stress_k: 'ストレスの効き方', bother: '邪魔に思う' };
-const LAB_BEAT = { go: 'あなたの番', ask: '体勢を変えたいと言われた', refused: '断られた', stop: '相手の合図', beg: '頼み込まれた', raw: '中はだめと言われた', done: '終わりたいと言われた' };
+const LAB_INTERP = { seme: '責め', service: '奉仕', force: '強要', show: '見せつける', made: '見せさせる' };
+const LAB_BEAT = { go: 'あなたの番', offer: '相手から迫った', ask: '体勢を変えたいと言われた', refused: '断られた', stop: '相手の合図', beg: '頼み込まれた', raw: '中はだめと言われた', done: '終わりたいと言われた' };
 
 function labInit() {
   $('#btn-lab').hidden = false;
@@ -3638,6 +3649,7 @@ function labInfo(v) {
   const s = v.scene;
   if (s) {
     out.push(h('div', { class: 'pgroup' }, h('h4', {}, '場面'),
+      h('p', { class: 'small' }, `始めた ${s.init === 'her' ? '相手' : s.init === 'you' ? 'あなた' : '—'}・解釈 ${LAB_INTERP[s.interp] || s.interp || '—'}・寸止め ${s.edged} 回・苦痛 ${s.pain}・羞恥 ${s.shame}・不安 ${s.anx}（快感への傾き 苦痛 ${s.lean.pain}・羞恥 ${s.lean.show}）${(s.no_acts || []).length ? '・断った迫り ' + s.no_acts.length + ' 件' : ''}`),
       h('p', { class: 'small' }, `${LAB_BEAT[s.beat] || s.beat || '—'}${s.left != null ? `（あと ${s.left} 秒で相手の番）` : ''}・受け方 ${LAB_FEEL[s.feel] || s.feel}・行為 ${s.act || 'まだ'}・体勢 ${s.posture || '—'}・避妊具 ${s.cond || '—'}`
         + `・相手が脱いだ ${s.her_off.join('、') || 'なし'}・あなたが脱いだ ${s.you_off.join('、') || 'なし'}・着けた道具 ${(s.gear || []).join('、') || 'なし'}・絵 ${s.pics} 枚${s.job ? '（' + (JOB_ST[s.job] || s.job) + '）' : ''}`),
       h('div', { class: 'row' },

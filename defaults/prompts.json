@@ -1050,6 +1050,20 @@
   "neg": ""
  },
  {
+  "id": "intim.solo.her",
+  "label": "大人の場面: 相手が自分で",
+  "where": "大人の場面（NSFW モード）で、相手が自分で自分にしている（見せつける / 見せてもらう）",
+  "pos": "masturbation, solo, looking at viewer, embarrassed",
+  "neg": ""
+ },
+ {
+  "id": "intim.solo.you",
+  "label": "大人の場面: あなたが自分で（相手が見ている）",
+  "where": "大人の場面（NSFW モード）で、あなたが自分でしているのを相手が見ている（あなたは絵に映さない）",
+  "pos": "looking at viewer, watching, blush, sitting, hand on own cheek",
+  "neg": ""
+ },
+ {
   "id": "intim.gear.blindfold",
   "label": "大人の場面の着けた道具: 目隠し",
   "where": "大人の場面（NSFW モード）で相手に着けている道具",

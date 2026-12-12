@@ -2848,9 +2848,9 @@ class App:
             self.intimscene.tick(now)
             return self.intimscene.view(now)
 
-    def intim_move(self, kind, arg=None, beat=None):
+    def intim_move(self, kind, arg=None, beat=None, word=None):
         with self.lock:
-            return self.intimscene.move(kind, arg, beat)
+            return self.intimscene.move(kind, arg, beat, word=word)
 
     def face_pitch(self, aid, fn, now=None, cid=None):
         """「話しかける」(褒める・お礼・話題を振る など. S56. core/facetalk.py). 判定・反応・効き目は fn (engine.act /

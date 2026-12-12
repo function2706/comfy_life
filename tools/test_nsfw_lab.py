@@ -279,6 +279,14 @@ def main():
             L.start(oid, how)
             return S_.rec()
 
+        def her_act(aid, beat):
+            """相手の手で行為を選ぶ: ふだんと同じく迫ってくる (応じる / 断る. S125) → 応じる."""
+            r = S_.her_move("act", aid, beat)
+            if r.get("ended") or not S_.rec():
+                return r
+            check(S_.rec()["beat"]["kind"] == "offer", "相手の手: 行為は迫る切れ目になる (%s)" % aid) if aid == ho["acts"][0]["id"] else None
+            return S_.move("answer", "yes", S_.rec()["beat"]["id"])
+
         c = fresh()
         ho = (S_.view() or {}).get("her_opts")
         check(bool(ho) and ho["acts"] and ho["undress"] and ho["more"], "相手の手: あなたの番の view に相手の手が出る (ラボのときだけ)")
@@ -304,7 +312,7 @@ def main():
             if x["id"] not in hx:
                 bad.append("%s: 始め直すと出ない" % x["id"])
                 continue
-            r = S_.her_move("act", x["id"], c["beat"]["id"])
+            r = her_act(x["id"], c["beat"]["id"])
             c = S_.rec()
             a = S_.acts()[x["id"]]
             if r.get("ended") or not c or c.get("act") != x["id"] or not S_.needs_ok(c, a)                     or not any(e["text"] == S_._fmt(app.chars[oid], "（%s）" % a["her_do"]) for e in c["log"]):
@@ -316,7 +324,7 @@ def main():
         print("     （行為の総当たり %.1f 秒）" % (time.time() - t0))
         c = fresh()
         cur = S_.rec()["act"]
-        r = S_.her_move("act", ho["acts"][0]["id"], c["beat"]["id"])
+        r = her_act(ho["acts"][0]["id"], c["beat"]["id"])
         c = S_.rec()
         hx = S_.her_options(app.chars[oid], app.state(oid), c)
         check(c["act"] not in {y["id"] for y in hx["acts"]}, "相手の手: いまの行為は出さない")
@@ -347,7 +355,7 @@ def main():
         # ほか: 続ける・達する・合図・終えたい
         c = fresh()
         check("climax" not in {y["id"] for y in S_.her_options(app.chars[oid], app.state(oid), c)["more"]}, "相手の手: 行為の前は「達する」を出さない")
-        S_.her_move("act", ho["acts"][0]["id"], c["beat"]["id"])
+        her_act(ho["acts"][0]["id"], c["beat"]["id"])
         c = S_.rec()
         n0 = c["turns"]
         S_.her_move("more", "keep", c["beat"]["id"])
@@ -359,7 +367,7 @@ def main():
         if c["beat"]["kind"] != "go":
             S_.move("answer", "press", c["beat"]["id"]) if c["beat"]["kind"] == "done" else None
             c = fresh()
-            S_.her_move("act", ho["acts"][0]["id"], c["beat"]["id"])
+            her_act(ho["acts"][0]["id"], c["beat"]["id"])
             c = S_.rec()
         S_.her_move("more", "stop", c["beat"]["id"])
         c = S_.rec()
@@ -369,7 +377,8 @@ def main():
         check(S_.rec()["beat"]["kind"] == "done", "相手の手: もう終えたいと言う")
         c = fresh()
         res, code = server.call_api("POST", "/api/lab/her", {}, {"kind": "act", "arg": ho["acts"][0]["id"], "beat": c["beat"]["id"]})
-        check(code == 200 and S_.rec()["act"] == ho["acts"][0]["id"], "相手の手: /api/lab/her から選べる (%s)" % code)
+        check(code == 200 and S_.rec()["beat"]["kind"] == "offer" and S_.rec()["beat"]["pick"]["act"] == ho["acts"][0]["id"],
+              "相手の手: /api/lab/her から選べる (迫る切れ目になる. %s)" % code)
         app.intimscene.end()
 
         # ---------------------------------------------------------------- 持ち帰り

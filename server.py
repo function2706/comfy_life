@@ -342,7 +342,7 @@ def route(method, path, q, body):
                 return lab.her_move(b.get("kind"), b.get("arg"), b.get("beat"))
             raise LookupError(path)
         if path == "/api/intim/move":             # 二人で過ごしている場面で選ぶ (A90 段 2. core/intimscene.py). beat: 選んだときの切れ目 (二重に押さない)
-            return a.intim_move(b.get("kind"), b.get("arg"), b.get("beat"))
+            return a.intim_move(b.get("kind"), b.get("arg"), b.get("beat"), b.get("word") or None)
         if path == "/api/phone/reply":            # 通話中, いまの切れ目に返す (A23. core/phonetalk.py)
             return a.call_reply(b.get("kind"))
         if path == "/api/phone/pitch":            # 電話で振る (S84): メッセージの種類の判定を声で・聞く・お金の話

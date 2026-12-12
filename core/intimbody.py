@@ -55,6 +55,21 @@ class Body:
     def places(self):
         return {p["id"]: p for p in self.cfg.get("places") or []}
 
+    def words(self):
+        """言葉の軸 (S125): {id: 定義}. 行為と同じ番に重ねて言う."""
+        return {w["id"]: w for w in self.cfg.get("words") or []}
+
+    def solos(self):
+        """自分が自分に (S125 の特例): 行為と同じ形の {id: 行為}. id は "solo.<定義の id>". 媒体も対象も, する人 (who) の体.
+        solo = True. ask = 見せてと頼むときの呼び名. 一度だけ作る."""
+        if getattr(self, "_solo", None) is None:
+            self._solo = {}
+            for s in self.cfg.get("solo") or []:
+                a = self._solo_act(s)
+                if a:
+                    self._solo[a["id"]] = a
+        return self._solo
+
     def has_part(self, who, pid):
         p = self.parts().get(pid) or {}
         return bool(p) and p.get("sex") in (None, SEX[who])
@@ -102,6 +117,12 @@ class Body:
 
     def get(self, aid):
         return self.catalog().get(aid)
+
+    def every(self):
+        """二人のあいだの組 (catalog) と 自分が自分に (solos) を合わせた一覧 (場面が引く. 一度だけ作る)."""
+        if getattr(self, "_every", None) is None:
+            self._every = dict(self.catalog(), **self.solos())
+        return self._every
 
     def _build(self):
         out = {}
@@ -188,6 +209,29 @@ class Body:
             a["label"] = nm["label"] if nm else "%sでこちらの%s%s%s" % (ml, tl, kd.get("pt", "を"), kl)
             a["do"] = (nm or {}).get("do") or ""
             a["her_do"] = (nm or {}).get("her_do") or "{name}が、%sでこちらの%s%s%sきた" % (ml, tl, kd.get("pt", "を"), kd.get("te", kl))
+        return a
+
+    def _solo_act(self, s):
+        P, K = self.parts(), self.types()
+        who, mid, tid, k = s["who"], s["media"], s["target"], s["type"]
+        m = self.media_of(mid)
+        if not m or tid not in P or k not in K or not self.has_part(who, tid):
+            return None
+        kd, md = K[k], m["def"]
+        role = (self.cfg.get("solo_role") or {}).get(who) or {}
+        a = {"id": "solo." + s["id"], "solo": True, "who": who, "media": mid, "target": tid, "type": k, "mkind": m["kind"], "named": None,
+             "bold": float(s.get("bold", 6)), "gain": float(s.get("gain", 3)),
+             "energy": float(kd.get("energy", 0.2)), "lead": float(role.get("lead", 0)), "dom": float(role.get("dom", 0)),
+             "zone": (P[tid].get("zone") if who == "her" else None), "through": bool(s.get("through", kd.get("through"))),
+             "play": False, "tags": list(s.get("tags") or []), "like_only": bool(s.get("like_only")),
+             "fin": who == "you" and tid == "genital" and k == "rub", "hole": None, "insert": False, "anal": False, "lube": False,
+             "risk": 0.0, "items": [mid] if m["kind"] == "tool" and md.get("item", mid) else [], "use": [], "gear_media": None,
+             "at": s.get("at"), "m_label": self.m_label(mid), "t_label": P[tid]["label"], "k_label": kd["label"],
+             "icon": md.get("icon") or kd.get("icon", ""), "label": s["label"], "ask": s.get("ask") or s["label"]}
+        a["postures"] = [x for x in (self._mt(who, p) for p in ((self.cfg.get("solo_poses") or {}).get(who) or ["sit/sit"]))
+                         if self.place_ok(a["at"], x)]
+        a["do"] = s.get("do") or a["label"]              # あなたが始めた (見せてもらった / 自分で見せた) ときの地の文
+        a["her_do"] = s.get("her_do") or a["label"]      # 相手が始めた (見せつけてきた / 見せてと言われた) ときの地の文
         return a
 
     @staticmethod

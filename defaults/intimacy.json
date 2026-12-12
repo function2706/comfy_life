@@ -166,7 +166,7 @@
   "anniv": 0.6
  },
  "scene": {
-  "_about": "行為の場面 (段 2. core/intimscene.py). 切れ目ごとに選ぶ. wait: あなたの番を待つ秒 (過ぎると相手の番). idle: 何も選ばずにこれだけ過ぎたら終わる (閉じた・離れた). max_min: 長すぎる場面は終える. over_k: 服の上からするときの高まりの割り引き. her_named_k: 相手が自分から選ぶとき, 名前の付く組 (body.named) を選ぶ重み.",
+  "_about": "行為の場面 (段 2. core/intimscene.py). 切れ目ごとに選ぶ. wait: あなたの番を待つ秒 (過ぎると相手の番). idle: 何も選ばずにこれだけ過ぎたら終わる (閉じた・離れた). max_min: 長すぎる場面は終える. over_k: 服の上からするときの高まりの割り引き. her_named_k: 相手が自分から選ぶとき, 名前の付く組 (body.named) を選ぶ重み. S125: heart_* = 着けた道具の寄与の心拍 (秒・一度に進める上限・高まりの係数)・*_decay = 外したあとの戻り・pain_joy / shame_joy = 好みしだいで快感になる分・anx_sense = 不安で感じやすく・stop_pain / stop_shame = いやな人の合図・offer_* = 相手から迫って断ったときの重さ・her_word = 相手が言葉を添える見込み・word_* = 言葉・her_pose_move = 相手が自分で体勢を動かす見込み・interp_* / force_at / seme_tension = 解釈 (責め / 奉仕 / 強要). her_solo_k: 相手が自分から選ぶとき, 自分が自分に (body.solo. 見せつける / 見せてと言う) を選ぶ重み (二人の組の数に埋もれないように).",
   "wait": [
    10,
    22
@@ -216,7 +216,46 @@
   "costume_k": 0.5,
   "costume_fee": 1000,
   "over_k": 0.6,
-  "her_named_k": 2.5
+  "her_named_k": 2.5,
+  "heart_sec": 30,
+  "heart_max": 20,
+  "heart_gain_k": 0.5,
+  "pain_decay": 0.85,
+  "shame_decay": 0.9,
+  "anx_decay": 0.8,
+  "pain_joy": 0.12,
+  "shame_joy": 0.1,
+  "anx_sense": 0.4,
+  "stop_pain": 0.12,
+  "stop_shame": 0.06,
+  "lean_sd": 0.35,
+  "offer_bother": 0.5,
+  "offer_unmet": 3,
+  "her_word": 0.22,
+  "word_stop": 0.05,
+  "word_k": 0.5,
+  "edge_hold": 3,
+  "her_pose_move": 0.25,
+  "interp_tension": 0.4,
+  "interp_close": 0.3,
+  "force_at": 0.35,
+  "seme_tension": 0.4,
+  "interp_tags": {
+   "seme": [],
+   "service": [
+    "service"
+   ],
+   "force": [
+    "command"
+   ],
+   "show": [
+    "show"
+   ],
+   "made": [
+    "command"
+   ]
+  },
+  "her_solo_k": 2.0
  },
  "rumor": {
   "_about": "段 4 (S119): 迫って折れなかったとき, 相手が知っている人 (登録しているキャラ) に話す見込み base × 仲のよさ × 人付き合い × 重さ. 聞いた人は days 日, 受ける点から score × 回数 (2 まで), 誘う重みに ask の回数乗, 信頼・好意が下がる.",
@@ -973,7 +1012,11 @@
     "tags": [
      "blind"
     ],
-    "icon": "🕶"
+    "icon": "🕶",
+    "feel": {
+     "anx": 6,
+     "shame": 1
+    }
    },
    {
     "id": "gag",
@@ -989,7 +1032,11 @@
     ],
     "play": true,
     "gag": true,
-    "icon": "🔴"
+    "icon": "🔴",
+    "feel": {
+     "shame": 5,
+     "pain": 1
+    }
    },
    {
     "id": "cuffs",
@@ -1004,7 +1051,11 @@
      "bind"
     ],
     "play": true,
-    "icon": "⛓"
+    "icon": "⛓",
+    "feel": {
+     "pain": 2,
+     "shame": 2
+    }
    },
    {
     "id": "rope",
@@ -1021,7 +1072,11 @@
      "bind"
     ],
     "play": true,
-    "icon": "🪢"
+    "icon": "🪢",
+    "feel": {
+     "pain": 3,
+     "shame": 3
+    }
    },
    {
     "id": "rotor",
@@ -1055,7 +1110,10 @@
      "toy"
     ],
     "gain": 7,
-    "icon": "🍆"
+    "icon": "🍆",
+    "feel": {
+     "shame": 1
+    }
    },
    {
     "id": "anal_toy",
@@ -1071,7 +1129,11 @@
      "toy"
     ],
     "gain": 4,
-    "icon": "🔩"
+    "icon": "🔩",
+    "feel": {
+     "pain": 1,
+     "shame": 2
+    }
    },
    {
     "id": "caps",
@@ -1087,7 +1149,10 @@
      "toy"
     ],
     "gain": 5,
-    "icon": "⭕"
+    "icon": "⭕",
+    "feel": {
+     "pain": 3
+    }
    },
    {
     "id": "nose_hook",
@@ -1102,7 +1167,11 @@
      "humiliate"
     ],
     "play": true,
-    "icon": "🪝"
+    "icon": "🪝",
+    "feel": {
+     "shame": 8,
+     "pain": 1
+    }
    },
    {
     "id": "strapon",
@@ -2576,7 +2645,280 @@
     ],
     "at": "bathroom"
    }
-  ]
+  ],
+  "words_about": "言葉の軸 (S125 = A103 段 3): 行為と同じ番に重ねて言う / 言葉だけでも言える. 相手も自分の番で言う. dom は言った人の側の力 (キャラ側の役には, あなたが言えば引き・相手が言えば足す). tags は判定の好き / NG (いやなタグ・壁の外の大胆さなら, 乗らずに 嫌がる). gain は相手の高まりの上がり. edge: 寸止め (あなたが言うと, 相手は達する手前で止まる).",
+  "words": [
+   {
+    "id": "whisper",
+    "label": "ささやく",
+    "icon": "💬",
+    "bold": 1.0,
+    "gain": 2.0,
+    "dom": 0.0,
+    "tags": [],
+    "note": "耳元で、甘い言葉をささやいた"
+   },
+   {
+    "id": "praise",
+    "label": "褒める",
+    "icon": "🌸",
+    "bold": 1.0,
+    "gain": 2.0,
+    "dom": -0.1,
+    "tags": [],
+    "note": "褒めた"
+   },
+   {
+    "id": "tease",
+    "label": "言葉で責める",
+    "icon": "🗯",
+    "bold": 4.0,
+    "gain": 3.0,
+    "dom": 0.5,
+    "tags": [
+     "verbal"
+    ],
+    "note": "言葉で責めた"
+   },
+   {
+    "id": "order",
+    "label": "命じる",
+    "icon": "☝",
+    "bold": 4.0,
+    "gain": 2.0,
+    "dom": 0.6,
+    "tags": [
+     "command"
+    ],
+    "note": "言うとおりにするよう、命じた"
+   },
+   {
+    "id": "beg",
+    "label": "おねだりさせる",
+    "icon": "🙏",
+    "bold": 4.5,
+    "gain": 3.0,
+    "dom": 0.4,
+    "tags": [
+     "verbal",
+     "tease"
+    ],
+    "note": "欲しいなら、ねだってみせて、と言った"
+   },
+   {
+    "id": "edge",
+    "label": "寸止めを言いつける",
+    "icon": "✋",
+    "bold": 5.0,
+    "gain": 2.0,
+    "dom": 0.6,
+    "tags": [
+     "tease",
+     "command"
+    ],
+    "edge": true,
+    "note": "まだだめ、と寸止めを言いつけた"
+   }
+  ],
+  "solo_about": "自分が自分に (S125 の特例): 見せつける (本人が始める. 相手なら自律, あなたならコマンド) / 見せさせる (もう片方が始める. 相手にさせるのはあなたのコマンド, あなたにさせるのは相手の自律). who = する人 (媒体も対象もその人). label は呼び名, ask は 見せてと頼むときの呼び名. gain は相手の高まりの上がり (相手がするなら自分で感じる分・あなたがするなら見ている分). like_only: 好きな人だけが選ぶ・受ける (おしっこ).",
+  "solo": [
+   {
+    "id": "her_breast",
+    "who": "her",
+    "media": "hand",
+    "target": "breast",
+    "type": "touch",
+    "label": "自分で胸に触れる",
+    "ask": "自分で胸に触れて見せてもらう",
+    "bold": 5.0,
+    "gain": 4.0,
+    "tags": [
+     "show"
+    ],
+    "do": "{name}に、自分で胸に触れるところを見せてもらった",
+    "her_do": "{name}が、こちらを見ながら自分の胸に触れはじめた"
+   },
+   {
+    "id": "her_rub",
+    "who": "her",
+    "media": "hand",
+    "target": "genital",
+    "type": "rub",
+    "label": "自分で局部をこする",
+    "ask": "自分でするところを見せてもらう",
+    "bold": 6.5,
+    "gain": 7.0,
+    "tags": [
+     "show"
+    ],
+    "do": "{name}に、自分でするところを見せてもらった",
+    "her_do": "{name}が、こちらに見えるように自分で触れはじめた"
+   },
+   {
+    "id": "her_finger",
+    "who": "her",
+    "media": "hand",
+    "target": "vagina",
+    "type": "insert",
+    "label": "自分で指を入れる",
+    "ask": "自分で指を入れて見せてもらう",
+    "bold": 7.0,
+    "gain": 8.0,
+    "tags": [
+     "show"
+    ],
+    "do": "{name}に、自分で指を入れるところを見せてもらった",
+    "her_do": "{name}が、こちらを見ながら自分で指を入れはじめた"
+   },
+   {
+    "id": "her_open",
+    "who": "her",
+    "media": "hand",
+    "target": "genital",
+    "type": "look",
+    "label": "開いて見せる",
+    "ask": "開いて見せてもらう",
+    "bold": 7.0,
+    "gain": 3.0,
+    "tags": [
+     "show"
+    ],
+    "through": false,
+    "do": "{name}に、開いて見せてもらった",
+    "her_do": "{name}が、自分から脚を開いて見せてきた"
+   },
+   {
+    "id": "her_rotor",
+    "who": "her",
+    "media": "rotor",
+    "target": "genital",
+    "type": "touch",
+    "label": "自分でローターを当てる",
+    "ask": "自分でローターを当てて見せてもらう",
+    "bold": 7.5,
+    "gain": 8.0,
+    "tags": [
+     "show",
+     "toy"
+    ],
+    "do": "{name}に、自分でローターを当てるところを見せてもらった",
+    "her_do": "{name}が、自分でローターを当てはじめた"
+   },
+   {
+    "id": "her_vibe",
+    "who": "her",
+    "media": "vibe",
+    "target": "vagina",
+    "type": "insert",
+    "label": "自分でバイブを入れる",
+    "ask": "自分でバイブを入れて見せてもらう",
+    "bold": 8.0,
+    "gain": 9.0,
+    "tags": [
+     "show",
+     "toy"
+    ],
+    "do": "{name}に、自分でバイブを入れるところを見せてもらった",
+    "her_do": "{name}が、自分でバイブを入れはじめた"
+   },
+   {
+    "id": "her_pee",
+    "who": "her",
+    "media": "urethra",
+    "target": "urethra",
+    "type": "pour",
+    "label": "見せながら用を足す",
+    "ask": "用を足すところを見せてもらう",
+    "bold": 9.5,
+    "gain": 2.0,
+    "tags": [
+     "show",
+     "pee"
+    ],
+    "at": "bathroom",
+    "do": "{name}に、用を足すところを見せてもらった",
+    "her_do": "{name}が、見ていて、と言って用を足しはじめた",
+    "like_only": true
+   },
+   {
+    "id": "you_rub",
+    "who": "you",
+    "media": "hand",
+    "target": "genital",
+    "type": "rub",
+    "label": "自分でするところを見せる",
+    "ask": "自分でするところを見せて、と言う",
+    "bold": 6.0,
+    "gain": 2.5,
+    "tags": [
+     "show"
+    ],
+    "do": "自分でするところを、{name}に見せた",
+    "her_do": "{name}に、自分でするところを見せて、と言われた",
+    "through": false
+   },
+   {
+    "id": "you_open",
+    "who": "you",
+    "media": "genital",
+    "target": "genital",
+    "type": "look",
+    "label": "局部を見せつける",
+    "ask": "見せて、と言う",
+    "bold": 5.5,
+    "gain": 1.5,
+    "tags": [
+     "show"
+    ],
+    "do": "{name}の前で、局部をさらして見せた",
+    "her_do": "{name}に、見せて、と言われた",
+    "through": false
+   },
+   {
+    "id": "you_pee",
+    "who": "you",
+    "media": "urethra",
+    "target": "urethra",
+    "type": "pour",
+    "label": "見せながら用を足す",
+    "ask": "用を足すところを見せて、と言う",
+    "bold": 9.0,
+    "gain": 0.5,
+    "tags": [
+     "show",
+     "pee"
+    ],
+    "at": "bathroom",
+    "do": "{name}の前で、用を足して見せた",
+    "her_do": "{name}に、用を足すところを見せて、と言われた",
+    "like_only": true
+   }
+  ],
+  "solo_poses": {
+   "her": [
+    "sit/sit",
+    "back/sit",
+    "kneel/sit",
+    "stand/sit",
+    "fours/sit"
+   ],
+   "you": [
+    "sit/sit",
+    "stand/sit",
+    "kneel/sit"
+   ]
+  },
+  "solo_role": {
+   "her": {
+    "lead": 0.4,
+    "dom": -0.2
+   },
+   "you": {
+    "lead": 0.0,
+    "dom": 0.1
+   }
+  },
+  "gear_about": "着ける道具 (状態スロット): 着けている間, 心拍 (scene.heart_sec) ごとに gain (高まり) と feel (苦痛 pain・羞恥 shame・不安 anx. 場面の中だけの値) を動かす (S125)."
  },
  "pref": {
   "_about": "段 3 (S118): 主導 / 支配の好みと倒錯のタグ (core/intimacy.py). role_k: 頼んだ行為 + 体勢の役 (lead / dom) とその人の好みの点のずれを, 幅 width + role_w で割って比べた合い方 (1 = ぴったり) に掛ける点. like_k: 好きなタグの足し. play_match / play_margin: 強引なプレイ (play) が始まる合い方と, 要る点を上回る幅 (渋々では始まらない. 迫っても折れない). learn_*: 知る見込み. ask_*: 「どういうのが好き？」に答える見込み (場面の中のほうが答えやすい). kink_sd: タグのくじの個人の散らばり. trait_*: 恥じらい・遊び心でくじを少し寄せる. zones: 感じやすい所 (行為の zone. 高まりの上がりに掛ける).",

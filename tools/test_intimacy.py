@@ -59,7 +59,9 @@ def play_to_condom(app, limit=80):
             if [x for x in o["fin"] if x["id"] == "condom"]:
                 r = app.intim_move("finish", "condom", b["id"])
             elif c.get("act") == SEX:
-                r = app.intim_move("lead", None, b["id"])         # 終えられるまで, 任せて続ける
+                rr = app.intimacy.rec(app.chars[c["cid"]], app.state(c["cid"]))
+                rr["arousal"] = min(rr["arousal"], 50.0)                  # 確かめたいのはあなたが終えるところ (相手が先に達して終えたがらないように)
+                r = app.intim_move("word", None, b["id"], "whisper")     # 終えられるまで, ささやきながら続ける (任せると相手が別の行為へ移ることがある. S125)
             elif o["self"]:
                 r = app.intim_move("self", o["self"][0]["id"], b["id"])
             elif [x for x in o["acts"] if x["id"] == SEX + ":cond"]:
