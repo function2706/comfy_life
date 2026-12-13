@@ -75,17 +75,15 @@ MONEY = (500, 1000, 3000, 5000, 10000)
 DATE_PLACES = ("cafe", "eat_out", "aquarium", "amusement", "beach", "picnic", "stargazing", "date")
 BANS = {"phone": "スマホ", "snack": "おやつ"}
 CALLS = ("名前で呼び捨て", "{player}さま", "先輩", "ご主人さま", "{player}くん", "{player}ちゃん")
-SKIN = {"hug": ("ハグ", "hugging, embrace, close-up, blush"), "lap": ("膝枕", "lap pillow, lying on lap, smile, blush"),
-        "aan": ("あーん", "feeding, holding spoon, say ah, blush"), "pat": ("頭をなでる", "headpat, hand on head, blush, smile")}
-PHOTO_POS = ("making a funny face, silly face, puffed cheeks, tongue out", "funny face, cross-eyed, pulling cheeks",
-             "cosplay, cat ears, embarrassed, blush, peace sign")
-TICKET_REQ = {     # 券であなたが頼めること: (名前, 重さ, 効き目, 絵)
-    "lap": ("膝枕して", 0.45, {"heart": 6, "shyness": 8}, "lap pillow, lying on lap, looking down at viewer, smile"),
-    "cook": ("手料理を作って", 0.25, {"heart": 3, "energy": -6}, "cooking, kitchen, apron, smile"),
-    "massage": ("肩をもんで", 0.2, {"heart": 2, "energy": -3}, "massaging shoulders, from behind, smile"),
-    "dress": ("好きな服で一日過ごして", 0.5, {"shyness": 10, "heart": 3}, "posing, showing outfit, blush"),
-    "secret": ("本音をひとつ聞かせて", 0.45, {"shyness": 6, "trust": 1}, "embarrassed, looking away, blush"),
-    "date": ("一日付き合って（デート）", 0.35, {"heart": 3}, ""),
+SKIN = {"hug": "ハグ", "lap": "膝枕", "aan": "あーん", "pat": "頭をなでる"}   # 絵の文は組み込みの絵のプロンプト forfeit.skin.<id>
+PHOTO_KEYS = ("forfeit.photo.1", "forfeit.photo.2", "forfeit.photo.3")
+TICKET_REQ = {     # 券であなたが頼めること: (名前, 重さ, 効き目). 絵の文は forfeit.ticket.<id> (date は絵なし)
+    "lap": ("膝枕して", 0.45, {"heart": 6, "shyness": 8}),
+    "cook": ("手料理を作って", 0.25, {"heart": 3, "energy": -6}),
+    "massage": ("肩をもんで", 0.2, {"heart": 2, "energy": -3}),
+    "dress": ("好きな服で一日過ごして", 0.5, {"shyness": 10, "heart": 3}),
+    "secret": ("本音をひとつ聞かせて", 0.45, {"shyness": 6, "trust": 1}),
+    "date": ("一日付き合って（デート）", 0.35, {"heart": 3}),
 }
 HER_TICKET = {     # 相手があなたに使う券の中身: (名前, あなたが払うもの)
     "massage": ("肩をもんで", {"tire": 6}), "treat": ("今度おごって", {"treat": True}),
@@ -511,14 +509,14 @@ class Forfeit:
     def _note(self, char, st, now, text, deltas=None, icon="🎯"):
         return self.app.note_entry(char, st, now, "_forfeit", "罰ゲーム", icon, text, deltas)
 
-    def _image(self, cid, char, st, g, now, text, pos, eff=None):
-        """絵のある罰 (着せ替え・スキンシップ・写真): ゲームの記録と同じ作り方."""
+    def _image(self, cid, char, st, g, now, text, layers, eff=None):
+        """絵のある罰 (着せ替え・スキンシップ・写真): ゲームの記録と同じ作り方. layers は絵の層 (key / pose で書き戻せる)."""
         app = self.app
         deltas = {}
         if eff:
             eff, _ = app.bonds.realize(char, st, eff, None, now)
             deltas = app.apply_effects(st, app.trait_effects(char, eff))
-        e, _ = app.games._record(cid, char, st, g, {"text": text}, {}, pos, None, "（罰ゲーム）")
+        e, _ = app.games._record(cid, char, st, g, {"text": text}, {}, layers, None, "（罰ゲーム）")
         e["deltas"] = deltas
         return e
 
@@ -594,9 +592,11 @@ class Forfeit:
         app = self.app
         if who == "her":
             cands = [o for o in app.posing.all("pose") if int(o.get("bold") or 0) <= 1 and o.get("pos")]
-            o = random.choice(cands) if cands else {"name": "ポーズ", "pos": "posing, peace sign, blush"}
-            self._image(cid, char, st, g, now, "%s\n（罰ゲームで、%sが「%s」をした）" % (say, name, o.get("name", "")),
-                        "%s, embarrassed, blush" % o["pos"], {"shyness": 10, "heart": 3})
+            o = random.choice(cands) if cands else None
+            layers = (app.posing.layers(o) if o else [{"src": "罰ゲーム: ポーズ", "key": "forfeit.pose_fallback"}]) + \
+                [{"src": "罰ゲーム: ポーズの照れ", "key": "forfeit.pose_embarrassed"}]
+            self._image(cid, char, st, g, now, "%s\n（罰ゲームで、%sが「%s」をした）" % (say, name, (o or {}).get("name", "ポーズ")),
+                        layers, {"shyness": 10, "heart": 3})
         else:
             d = app.apply_effects(st, app.trait_effects(char, {"mood": 4}))
             self._note(char, st, now, "%s\n（罰ゲームで、言われたとおりのポーズをとった）" % say, d, "📸")
@@ -610,9 +610,10 @@ class Forfeit:
 
     def _pay_skinship(self, cid, char, st, g, who, opt, now, say, name):
         k = random.choice(list(SKIN))
-        lbl, pos = SKIN[k]
+        lbl = SKIN[k]
         text = "（罰ゲームで、%s）" % ("%sが%sをしてくれた" % (name, lbl) if who == "her" else "あなたが%sに%sをした" % (name, lbl))
-        self._image(cid, char, st, g, now, "%s\n%s" % (say, text), pos, {"heart": 6, "shyness": 8})
+        self._image(cid, char, st, g, now, "%s\n%s" % (say, text),
+                    [{"src": "罰ゲーム: " + lbl, "key": "forfeit.skin." + k}], {"heart": 6, "shyness": 8})
 
     def _pay_callname(self, cid, char, st, g, who, opt, now, say, name):
         r = self.rec(st)
@@ -647,7 +648,8 @@ class Forfeit:
     def _pay_photo(self, cid, char, st, g, who, opt, now, say, name):
         app = self.app
         if who == "her":
-            self._image(cid, char, st, g, now, "%s\n（罰ゲームの写真を撮った）" % say, random.choice(PHOTO_POS), {"shyness": 8, "mood": 1})
+            self._image(cid, char, st, g, now, "%s\n（罰ゲームの写真を撮った）" % say,
+                        [{"src": "罰ゲームの写真", "key": random.choice(PHOTO_KEYS)}], {"shyness": 8, "mood": 1})
         else:
             d = app.apply_effects(st, app.trait_effects(char, {"mood": 5}))
             self._note(char, st, now, "%s\n（%sに、変顔の写真を撮られた）" % (say, name), d, "🤪")
@@ -731,7 +733,7 @@ class Forfeit:
                 raise ValueError("頼むことを選んでください")
             if not app.bonds.together(cid):
                 raise ValueError("%sはそばにいません（会っているときに使えます）" % char.get("name", ""))
-            name, w, eff, pos = TICKET_REQ[req]
+            name, w, eff = TICKET_REQ[req]
             if req in ("lap", "dress") and not (app.games.spot(cid, now) or {}).get("private"):
                 raise ValueError("「%s」は、二人きりの家で頼めます" % name)
             c = _clamp(self.readiness(char, st, now) + 0.55 - 0.6 * w, 0.05, 0.97)      # 券があるぶん, ふだんより受けやすい
@@ -751,7 +753,8 @@ class Forfeit:
                 d = app.apply_effects(st, app.trait_effects(char, eff))
                 e = self._note(char, st, now, "%s\n%s" % (say, self.line(char, key)), d, "🎫")
             else:
-                e = self._image(cid, char, st, {"id": "ticket", "name": "券", "icon": "🎫"}, now, say, pos, eff)
+                e = self._image(cid, char, st, {"id": "ticket", "name": "券", "icon": "🎫"}, now, say,
+                                [{"src": "券: " + name, "key": "forfeit.ticket." + req}], eff)
             app.save_state(cid)
             app.save_log(cid)
             return {"entry": e, "accepted": True}

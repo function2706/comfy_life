@@ -248,10 +248,17 @@ def main():
         _fin = json.load(open(os.path.join(store.DEFAULTS, "intimacy.json"), encoding="utf-8"))["body"]["fin"]["outer"]
         keys |= {"intim.fin." + k for k in _fin + ["condom", "vagina", "anus", "mouth", "onahole"]}     # intimscene の c["fin"] に入る値 (S123: 出す所)
         keys |= {"face." + k for k in facetalk.LOOK}
+        from core import forfeit as forfeit_mod
+        keys |= {"forfeit.skin." + k for k in forfeit_mod.SKIN} | set(forfeit_mod.PHOTO_KEYS)
+        keys |= {"forfeit.ticket." + k for k in forfeit_mod.TICKET_REQ if k != "date"}
+        keys |= {"forfeit.pose_fallback", "forfeit.pose_embarrassed"}
         ids = {o["id"] for o in store.load(os.path.join(store.DEFAULTS, "prompts.json"))}
         assert keys <= ids, keys - ids
         bad = re.findall(r'\{"id": "_\w+"[^}\n]*"pos": "[a-z(]', src_all)
         assert not bad, bad
+        forfeit_src = open(os.path.join(core_dir, "forfeit.py"), encoding="utf-8").read()
+        for tag in ("hugging, embrace", "lap pillow", "making a funny face", "posing, peace sign"):
+            assert tag not in forfeit_src, tag
         print("キーが全部定義にある (%d) / 組み込みの行動に文の直書きが無い: OK" % len(keys))
 
         # 3. まとめて削除

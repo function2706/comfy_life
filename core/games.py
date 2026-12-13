@@ -210,8 +210,11 @@ class Games:
         scene = self.app.scene_at(char, st, dt)
         text = self._fmt(self._text(char, line), char, scene, dt, extra)
         pseudo = {"id": "_game_" + g["id"], "name": "%s%s" % (g.get("name", ""), label),
-                  "icon": g.get("icon", "🎲"), "pos": ", ".join(x for x in (g.get("pos", ""), act_pos) if x),
+                  "icon": g.get("icon", "🎲"),
+                  "pos": ", ".join(x for x in (g.get("pos", ""), act_pos if isinstance(act_pos, str) else "") if x),
                   "neg": g.get("neg", "")}
+        if isinstance(act_pos, list):       # 絵の層 (罰ゲーム: key / pose で 🧩 から書き戻せる)
+            pseudo["more"] = act_pos
         pos, neg, parts = self.app.build_prompt(char, st, dt, pseudo, line)
         st["last_interaction"] = now
         entry = self.app._new_entry(cid, now, pseudo, text, deltas, scene, dt, pos, neg, parts)
