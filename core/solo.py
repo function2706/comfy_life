@@ -594,9 +594,15 @@ class Solo:
         if pr.get("mode") != "out" or app.geo.moving(now) or d.get("kind") != "front" \
                 or app.geo.where(now) != "home:" + str(d.get("cid")):
             raise ValueError("相手の家の前にいるときに鳴らせます")
+        was = {k: pr.get(k) for k in ("mode", "solo", "since")}
         pr["mode"] = "none"                    # 玄関先から訪ねる (arrive_then の visit と同じ. 出てこなければ drop_in がまた外出にする)
         pr.pop("solo", None)
-        return app.drop_in(d["cid"], now)
+        try:
+            return app.drop_in(d["cid"], now)
+        except Exception:                      # 途中で落ちたら玄関先に戻す (戻さないと「家にいる」になり, 自宅へ移ったように見えた)
+            pr.update(was)
+            app.presence.save()
+            raise
 
     def bath_at_host(self):
         """相手の家に泊まっていて, お風呂を借りた (core/stay.py が頼み・答えを済ませてから). 声はもうかけてある."""

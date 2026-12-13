@@ -1438,7 +1438,12 @@ class App:
         if not (act and act.get("replace_scene")):
             sp = {"src": "場面: " + scene["label"], "pos": scene["pos"], "neg": scene["neg"]}
             ov = st.get("override") or {}
-            ova = (self.action(ov["from_action"]) or {}).get("override") if scene.get("source") == "override" and ov.get("from_action") else None
+            ova = None
+            if scene.get("source") == "override" and ov.get("from_action"):
+                try:
+                    ova = self.action(ov["from_action"]).get("override")
+                except KeyError:            # 行動の表に無い内部の上書き (自分で入るお風呂 _clean_bath・街で合流 _join など)
+                    ova = None
             if ova and (ova.get("pos") or "") == (scene["pos"] or "") and (ova.get("neg") or "") == (scene["neg"] or ""):
                 sp["ov"] = ov["from_action"]        # 行動の一時シーンの定義のまま: 🧩 でその定義に書き戻せる (promptedit の act_ov)
             parts.append(sp)
