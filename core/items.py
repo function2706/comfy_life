@@ -16,6 +16,7 @@
 """
 import random
 import time
+from datetime import datetime
 
 from . import places as places_mod
 
@@ -826,9 +827,10 @@ class Items:
                     missed.append("免許がないので、%sは買えなかった" % it["name"])
                     continue
                 want = 1
+            out_now = self.sold_out(place, iid, t)            # 品切れ: 品ごとに一度だけ (個数ぶんは引かない). その日は覚えておく
             for _ in range(int(want)):
-                if random.random() < 0.12:
-                    alt = self._substitute(it, place) if random.random() < 0.15 + 0.45 * thrift and it["kind"] != "appliance" else None
+                if out_now:
+                    alt = self._substitute(it, place, t) if random.random() < 0.15 + 0.45 * thrift and it["kind"] != "appliance" else None
                     if alt and ps["money"] >= alt["price"]:          # 品切れ: 代わりの品を選ぶ (同じ使い道のもの)
                         ps["money"] -= alt["price"]
                         self.app.life.ledger(t, -alt["price"], "food" if alt["kind"] in FOOD_KINDS else "shopping", alt["name"])
@@ -876,12 +878,29 @@ class Items:
             self.app.life.train("groom", 0.8)                 # 服を選ぶ
         return bought, missed
 
-    def _substitute(self, it, place):
-        """品切れの品の代わり: 同じ種類 (食材なら同じ分類: 野菜なら別の野菜) で, この店に売っている別の品."""
+    def sold_out(self, place, iid, t=None):
+        """その店でその品が品切れか. 店の欠品しやすさ (places.short_rate. 仕入れの絞り方は店のやり方) で, その日の最初に見たとき一度だけ決め,
+        切れていたらその日のうちは覚えておく (買い足し・出直しで棚に戻らない). 日が変われば入荷する."""
+        ps = self.ps()
+        day = datetime.fromtimestamp(t or time.time()).strftime("%Y-%m-%d")
+        so = ps.get("sold_out") or {}
+        if so.get("day") != day:
+            so = ps["sold_out"] = {"day": day, "out": []}
+        key = "%s|%s" % (place, iid)
+        if key in so["out"]:
+            return True
+        if random.random() < places_mod.short_rate(place):
+            so["out"].append(key)
+            return True
+        return False
+
+    def _substitute(self, it, place, t=None):
+        """品切れの品の代わり: 同じ種類 (食材なら同じ分類: 野菜なら別の野菜) で, この店に売っている別の品 (その日に切れていないもの)."""
         for c in CATALOG.values():
             if c["id"] == it["id"] or not sold_at(c, place):
                 continue
-            if (it.get("fcat") and c.get("fcat") == it.get("fcat")) or (not it.get("fcat") and c["kind"] == it["kind"] and c["kind"] != "goods"):
+            if ((it.get("fcat") and c.get("fcat") == it.get("fcat")) or (not it.get("fcat") and c["kind"] == it["kind"] and c["kind"] != "goods")) \
+                    and not self.sold_out(place, c["id"], t):
                 return dict(c, price=int(round(c["price"] * places_mod.price_rate(place) * random.uniform(0.9, 1.1) / 10.0)) * 10)
         return None
 

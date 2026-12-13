@@ -163,7 +163,7 @@ WORLD_SHOPS = {}                    # いまのワールドのくじの店 (geo.
 VARIANTS = {
     "super_town": {"hours": {"open": "09:30", "close": "21:30"}, "crowd": 0.9},
     "super_discount": {"label": "安売りの店", "hours": {"open": "09:00", "close": "20:00"}, "price": 0.85,
-                       "lacks": ["tea_leaves", "coffee_beans", "fruit", "pudding", "cookies"], "crowd": 1.3},
+                       "lacks": ["tea_leaves", "coffee_beans", "fruit", "pudding", "cookies"], "crowd": 1.3, "short": 0.05},
     "super_24h": {"label": "24時間店", "hours": "24h", "price": 1.03, "crowd": 0.7},
     "office_meal": {"hours": {"open": "11:00", "close": "20:00", "closed_days": [5, 6]}, "crowd": 1.2},
     "office_cafe": {"hours": {"open": "07:30", "close": "19:00", "closed_days": [5, 6]}, "crowd": 1.1},
@@ -257,6 +257,8 @@ def _shop_def(w):
         d["hours"] = v["hours"]
     if v.get("lacks"):
         d["lacks"] = list(v["lacks"])
+    if v.get("short"):
+        d["short"] = v["short"]
     return d
 
 
@@ -374,6 +376,14 @@ def price_rate(pid):
     if b and not b.get("world"):
         return float(b.get("price", 1.0))
     return float((b or {}).get("price", 1.0)) * KIND_PRICE.get(kind_of(pid), 1.0)
+
+
+SHORT_RATE = 0.02     # 品切れのしやすさ (品ごと・その日に一度. 店の仕入れのやり方. 安売りの店のように絞る店は short で高め)
+
+
+def short_rate(pid):
+    """その店で, ある品がその日に品切れになっている見込み (店のやり方. 品の性質では決めない)."""
+    return float((BRANCHES.get(pid) or {}).get("short", SHORT_RATE))
 
 
 def lacks(pid):
