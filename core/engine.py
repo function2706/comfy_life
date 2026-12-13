@@ -5668,7 +5668,7 @@ class App:
         return {"lab": bool(self.lab), "lab_applied": applied, "settings": self.settings, "params": self.params, "worlds": self.worlds_view(), "relations": self.relations,
                 "others": self.others_list(), "defs": self.defs_list(), "people": self.street.unregistered(), "catalog": items_mod.Items.catalog(adult=self.intimacy.on()), "outfits": self.wardrobe.catalog_view(), "poses": self.posing.catalog_view(), "prompts": [x for x in self.prompts.all() if self.intimacy.on() or not x["id"].startswith("intim.")], "newface": self.encounters.pools(), "puzzles": puzzles.catalog(), "persona_likes": items_mod.PERSONA_LIKES,
                 "routine": {"days": self.offline.cfg()["days"], "labels": offline_mod.DO_LABEL, "meal_how": offline_mod.MEAL_HOW, "meal_places": offline_mod.MEAL_PLACES}, "actions": [a for a in self.actions if not a.get("intim") or self.intimacy.on()], "world": self.world,
-                "characters": [{"id": c["id"], "name": c.get("name", "")} for c in self.chars.values()],
+                "characters": [{"id": c["id"], "name": c.get("name", ""), "persona_id": c.get("persona_id") or ""} for c in self.chars.values()],
                 "character": self.char(), "placeholders": list(comfy.PLACEHOLDERS),
                 "has_workflow": os.path.exists(store.dpath("workflow.json")), "minigames": self.minigames, "stage_slots": self.games.stage_slots(),
                 "events": self.events, "approaches": [a for a in self.approaches if not a.get("intim") or self.intimacy.on()],
@@ -6214,8 +6214,12 @@ class App:
             self.state(char["id"])["override"] = None
             self.save_state(char["id"])
 
-    def album(self, cid=None, key=None):
-        """アルバム: シチュエーション (= 合成後のプロンプト) ごとのまとまり. key を指定すればその中の画像."""
+    def album(self, cid=None, key=None, path=None):
+        """アルバム: シチュエーション (= 合成後のプロンプト) ごとのまとまり. key を指定すればその中の画像.
+        path (表示中の画像): その画像と同じプロンプトのまとまり (誰の画像かは問わない. 見つからなければ空)."""
+        if path and not key:
+            im = next((im for c in self.chars for e in self.log(c) for im in e.get("images") or [] if im.get("path") == path), None)
+            key = self.prompt_key(im.get("pos", ""), im.get("neg", "")) if im else "-"
         groups = {}
         for e in (e for c in ([cid] if cid in self.chars else list(self.chars)) for e in self.log(c)):   # 全員分 (cid で絞れる)
             for im in e.get("images") or []:

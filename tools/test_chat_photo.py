@@ -5,6 +5,7 @@
 - 以前の返事 (selfie の印が無く, 文字だけ) にも, 記録に画像があれば付く (遡及). 電話での返事 (📞) にも
 - 自撮りでない返事には付けない. 別の時刻の記録の画像を取り違えない
 - ギャラリー: 画像のある人だけ選べる (枚数. ファイルが消えた画像は数えない). 時系列・シチュエーション別とも人で絞れる
+- 画像のパスから, その画像と同じプロンプトのまとまりが引ける (無い画像なら空)
 
     python tools/test_chat_photo.py
 """
@@ -153,6 +154,14 @@ def main():
             assert len(al) == 1 and al[0]["cover"] == "test/other.png", al
             assert all(g["cover"] != "test/other.png" for g in app.album(cid)["groups"])
             assert app.album(o2, al[0]["key"])["items"][0]["path"] == "test/other.png"
+        # 表示中の画像 (パス) から, 同じプロンプトのまとまりへ (ステージ・拡大表示の 🗂. 誰の画像かは問わない. 12/13)
+        gs = app.album(None)["groups"]
+        assert gs
+        for g in gs:
+            byp = app.album(None, None, g["cover"])
+            assert byp["key"] == g["key"] and len(byp["items"]) == g["count"] and g["cover"] in [x["path"] for x in byp["items"]], (g, byp)
+        assert app.album(None, None, "test/nothing.png")["items"] == []
+        print("パスから同じプロンプトのまとまりへ: OK", len(gs))
         print("ギャラリーの人ごと: OK", app.gallery_people()["people"])
         print("ALL OK")
     finally:
