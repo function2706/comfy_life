@@ -111,7 +111,7 @@ MATCH_DEP = 0.6                       # 依存度 (attach.factor) がここま�
 # 試す・引っ込める (A15 段 5). 思われていないと感じている度合い hold がこれ以上のときだけ
 TEST_HOLD = 0.3
 TEST = {"tsundere": 1.0, "sadist": 0.8, "ojousama": 0.8, "kedakai": 0.6, "amaenbo": 0.7, "itazura": 0.6,
-        "hikutsu": 0.15, "uchiki": 0.15, "fushigi": 0.0, "tenshin": 0.0}   # わざと返事を遅らせる性格の係数. ほかは TEST_BASE
+        "hikutsu": 0.15, "uchiki": 0.15, "fushigi": 0.0, "tenshin": 0.0, "mujaki": 0.6}   # わざと返事を遅らせる性格の係数. ほかは TEST_BASE
 TEST_BASE = 0.25
 TEST_P = 0.5                          # 見込み = これ × hold × 係数 (上限 0.6)
 TEST_GAP = 2 * 86400                  # 一度試したら, これだけあける
@@ -151,7 +151,7 @@ READING = {
     "shikkari": (0.0, 1.1), "yareyare": (0.0, 1.0), "fushigi": (0.0, 0.7), "tsundere": (0.0, 0.55), "ottori": (0.1, 1.0),
     "boyish": (0.1, 1.0), "otokomae": (0.1, 1.1), "aneki": (0.2, 1.1), "osananajimi": (0.2, 1.2), "itazura": (0.2, 1.0),
     "genki": (0.3, 1.0), "tenshin": (0.3, 0.9), "hitonatsukko": (0.3, 1.0), "rakuten": (0.4, 1.0), "ojousama": (0.5, 1.1),
-    "kedakai": (0.5, 1.1), "sadist": (0.6, 1.1),
+    "kedakai": (0.5, 1.1), "sadist": (0.6, 1.1), "mujaki": (0.2, 0.8),
 }
 
 
