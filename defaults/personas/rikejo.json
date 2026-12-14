@@ -4002,20 +4002,38 @@
   "ap.leave_tired.call": [
    "ごめん、ちょっと疲れた。今日はこのへんで帰ってもいい？"
   ],
+  "ap.leave_tired.call_meal": [
+   "ごめん、まだ途中だけど、ちょっと疲れた。今日はこのへんで帰ってもいい？"
+  ],
   "ap.leave_sleepy.call": [
    "ごめん、眠くなってきた。頭が回らなくなる前に、今日はこのへんにしない？"
+  ],
+  "ap.leave_sleepy.call_meal": [
+   "途中でごめん、眠くて手が止まってきた。今日はこのへんにしない？"
   ],
   "ap.leave_sick.call": [
    "ごめん、少し体調がよくない。先に帰る"
   ],
+  "ap.leave_sick.call_meal": [
+   "食べてる途中にごめん。少し体調がよくない。先に帰る"
+  ],
   "ap.leave_early.call": [
    "明日の朝が早い。睡眠時間を確保したいから、そろそろ帰る"
+  ],
+  "ap.leave_early.call_meal": [
+   "途中でごめん。明日の朝が早いから、睡眠時間を考えると、もう帰らないと"
   ],
   "ap.leave_call.call": [
    "ごめん、今連絡が来た。急いで戻らないといけない"
   ],
+  "ap.leave_call.call_meal": [
+   "食べてる途中にごめん、今連絡が来た。急いで戻らないといけない"
+  ],
   "ap.leave_mood.call": [
    "……今日は、もう帰ってもいい？"
+  ],
+  "ap.leave_mood.call_meal": [
+   "……途中だけど、今日は、もう帰ってもいい？"
   ],
   "leave.stay": [
    "……もう少しだけね"
