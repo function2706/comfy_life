@@ -551,7 +551,7 @@ python tools/nsfw_lab.py --port 8796 --no-browser
 - 予定どおりにいかない（`_skip`）: 雨・雪で（屋外を歩く）外出をやめる、疲れて家事・研鑽を飛ばす、疲れきって出かけない。
 - 体力: 寝る（`stamina_recover_sleep`）・休む（`stamina_recover_rest`）・家で（`stamina_recover`）で戻り、仕事・外出・家事で減る。
 - 離れているキャラ（連絡先以上）から、働きかけ（`"apart": true`）がメッセージとして届くことがある。返事の遅れで機嫌が下がる量は `absence` × (1.3 − 信頼/100)。開いてから 30 分は返事ができる。
-- 結果は `player.json` の `offline_report`（`timeline` に時系列、`works`・`bought`・`meets`・`messages`）。`state_view.offline_report` で一度だけ表示、`POST /api/offline/ack` で既読。画面を開いたまま放置している間は、いまは流れに沿わない。
+- 結果は `player.json` の `offline_report`（`timeline` に時系列、`works`・`bought`・`meets`・`messages`）。`state_view.offline_report` で一度だけ表示（`renderOffline`: 上にまとめのカードと返事待ち、日ごとの過ごし方は列に揃えて古い日を畳み、長い結果は押して開く。S132）、`POST /api/offline/ack` で既読。画面を開いたまま放置している間は、いまは流れに沿わない。
 
 ### 行き先の表
 

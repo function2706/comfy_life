@@ -88,6 +88,29 @@ f.onload = () => setTimeout(async () => {
     await w.openGallery();
     await keep(d.querySelector('#gal-who'), 'gal-who');
     d.getElementById('gallery-dlg').close();
+    // 1c. 留守中の報告 (S132): 数日ぶんを日ごとに畳み, 古い日と長い行を開いたまま描き直しても閉じず, スクロールが戻らない
+    {
+      const day = 86400, now = Math.floor(Date.now() / 1000);
+      const item = (t, label, text, skipped) => ({ t, end: t + 3600, do: 'work', label, text, skipped: !!skipped, plan: null });
+      S.view.offline_report = { from: now - 4 * day, to: now, pay: 12000, wage: 20000, stamina: [40, 85], works: [], meets: [], calls: [],
+        messages: [{ cid: 'x', name: '誰か', t: now - 3600, text: '返事ちょうだい', mood: 0 }],
+        timeline: [item(now - 4 * day, '仕事', '長い結果の文。'.repeat(12)), item(now - 3 * day, '外出', '買い物', true),
+          item(now - 2 * day, '仕事', '仕事（20,000円）'), item(now - day, '食事', '家で食べた'), item(now - 3600, '休む', '家で休んでいた')] };
+      S.view.approaches = [{ cid: 'x', choices: [{}] }];
+      S.offlineShown = null; closeModal(); w.renderOffline();
+      const dlg = d.querySelector('dialog.off-dlg');
+      const days = dlg ? [...dlg.querySelectorAll('.off-day')] : [];
+      const folded = days.length === 5 && !days[0].open && !days[2].open && days[3].open && days[4].open;
+      const waitFirst = !!dlg && dlg.textContent.indexOf('返事を待たれている') < dlg.textContent.indexOf('どう過ごしたか')
+        && !!dlg.querySelector('.off-wait button');
+      days[0].open = true;
+      const longRow = dlg.querySelector('details.off-row'); if (longRow) longRow.open = true;
+      dlg.scrollTop = 60; const want = dlg.scrollTop;
+      await w.refresh(); await w.refresh();
+      out.push('offline-report' + (dlg.open && folded && waitFirst && days[0].open && (!longRow || longRow.open)
+        && Math.abs(dlg.scrollTop - want) <= 2 ? ':OK' : ':NG'));
+      dlg.close(); dlg.remove(); S.offlineShown = null;
+    }
     // 2. 予定の画面 (一人でタブの「予定を組む」で開く): 予定を入れる (すること・いる時間の始まりと終わり)・未指定時コマンド・自動の応答のタブごとに, 出ている欄すべて
     for (const md of ['add', 'fallback', 'auto']) {
       await keepAll(() => { closeModal(S.planDlg); w.showTab('solo'); S.planMode = md; S.planF = { from: '09:00', to: '11:00', do: 'out', place: 'mall' }; w.openPlan(); },
