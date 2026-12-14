@@ -137,7 +137,7 @@ MY_KIND_ICON = {"rest": "🛋", "chores": "🧹", "practice": "📚", "out": "�
                 "back": "🏠", "side_job": "🧵", "invest": "📈", "offline": "🌙"}
 PERSONA_ORDER = ["teinei", "osananajimi", "aneki", "ottori", "ojousama", "kedakai", "tsundere", "sadist", "itazura", "cool", "mukuchi", "jimuteki",
                  "rikejo", "otokomae", "genki", "tenshin", "fushigi", "hitonatsukko", "uchiki", "hikutsu", "byoujaku", "boyish", "shikkari", "yareyare", "rakuten", "seijitsu",
-                 "amaenbo", "mujaki"]
+                 "amaenbo", "mujaki", "wagamama"]
 
 
 def hm(s):

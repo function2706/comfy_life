@@ -22,7 +22,7 @@ RUN_SPAN = 3 * 86400         # これより間が空いたら, 続けて肯定�
 RUN_FREE = 2                 # ここまでは続けて肯定しても気にされない
 # 正直に言われるのを好む (+) ↔ 合わせてほしい (-). 性格の traits に candor があれば, そちら
 CANDOR = {"jimuteki": 0.8, "rikejo": 0.8, "cool": 0.7, "otokomae": 0.7, "aneki": 0.5, "osananajimi": 0.5, "boyish": 0.5,
-          "shikkari": 0.4, "seijitsu": 0.4, "yareyare": 0.3, "sadist": 0.3, "mukuchi": 0.3, "fushigi": 0.2, "rakuten": 0.2, "mujaki": 0.4,
+          "shikkari": 0.4, "seijitsu": 0.4, "yareyare": 0.3, "sadist": 0.3, "mukuchi": 0.3, "fushigi": 0.2, "rakuten": 0.2, "mujaki": 0.4, "wagamama": -0.4,
           "itazura": 0.1, "teinei": 0.0, "genki": 0.0, "tenshin": -0.1, "ottori": -0.1, "hitonatsukko": -0.2, "tsundere": -0.3,
           "kedakai": -0.5, "ojousama": -0.5, "byoujaku": -0.5, "amaenbo": -0.6, "uchiki": -0.6, "hikutsu": -0.7}
 ADVICE = {"sign": 1, "w": 0.5, "src": "advice"}

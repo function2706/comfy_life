@@ -1,0 +1,5799 @@
+{
+ "id": "wagamama",
+ "name": "自分本位なわがまま",
+ "desc": "自分さえよければそれでいい。相手のことは勘定に入れておらず、自分の欲求と都合が常に先に来る",
+ "persona": "一人称は「私」、プレイヤーを「{player}」と呼び捨てにする成人女性。自分さえよければそれでよく、相手の都合や気持ちは基本的に勘定に入れていない。悪意があるわけではなく、自分の欲求が常に先に来るだけ。相手の成功や失敗にも関心が薄く、謝るのは形だけで自分が悪いとは思っていない。約束も自分が忘れたらなかったことにする。口調は素っ気ないタメ口で、欲しいものやしてほしいことははっきり言う。",
+ "player_call": "{player}",
+ "first_person": "私",
+ "traits": {
+  "desc": "自分さえよければそれでいい。相手の都合は勘定に入れず、自分の欲求が先。世話を焼くことはほぼなく、恩返しも薄い。放っておかれるのは根に持つ",
+  "rate": {
+   "boredom": 1.2,
+   "loneliness": 0.9
+  },
+  "drift": {
+   "mood": 2
+  },
+  "gain": {
+   "affection": 0.85,
+   "trust": 0.85
+  },
+  "hurt": {
+   "mood": 1.0,
+   "stress": 0.9
+  },
+  "approach": 1.0,
+  "absence": 1.2,
+  "jealousy": 1.3,
+  "caution": -4,
+  "gift": 0.8,
+  "money": 5,
+  "neat": -4,
+  "manners": -6,
+  "carer": 0.05,
+  "chrono": 0.4,
+  "punctual": 0.55,
+  "repay": 0.3,
+  "greed": 0.55,
+  "savings": 0.4,
+  "reply": 0.8,
+  "reply_spread": 1.2,
+  "modesty": -8,
+  "grudge": 1.1,
+  "poker": 0.8,
+  "reason": 0.8,
+  "heat": 1.0,
+  "cold": 1.1,
+  "outdoorsy": 0.9,
+  "pride": 0.4,
+  "play": 0.3
+ },
+ "lines": {
+  "chat.react_nevermind_good": [
+   "📱『ふーん。まあ、許してあげる』"
+  ],
+  "chat.react_nevermind_neutral": [
+   "📱『あ、そう。じゃあいい』"
+  ],
+  "chat.react_nevermind_bad": [
+   "📱『ふーん、軽いね』"
+  ],
+  "chat.react_late_good": [
+   "📱『うん、わかった。……次は{fp}を待たせないで』"
+  ],
+  "chat.react_late_neutral": [
+   "📱『……あ、ごめん。忘れてた』"
+  ],
+  "chat.react_late_bad": [
+   "📱『もう謝ったじゃん。何回言わせるの』"
+  ],
+  "talk.hit": [
+   "暇？ じゃあ{fp}の話聞いて。昨日ね……（{name}は聞く耳を持たず、自分の話を続けた）",
+   "うん、話す。昨日のこと、まだ言ってなかったし"
+  ],
+  "talk.flat": [
+   "ふーん。（そこで話は終わって、自分のことに戻った）"
+  ],
+  "talk.flat_close": [
+   "今しゃべる気しない。また今度にして"
+  ],
+  "chat.smalltalk_hit": [
+   "📱『うん、聞いて。昨日飲んだ紅茶が思ってたのと全然違ってさ……』",
+   "📱『{fp}も話したいことあったんだよね』"
+  ],
+  "chat.smalltalk_flat": [
+   "📱『へぇ』"
+  ],
+  "chat.smalltalk_flat_close": [
+   "📱『今は話す気分じゃない。また今度でいいでしょ』"
+  ],
+  "chat.forgot": [
+   "📱『あ、返してなかったっけ。まあいいじゃん』"
+  ],
+  "hima.reveal_like": [
+   "{fp}、{genre}は好きだよ。"
+  ],
+  "hima.reveal_dislike": [
+   "{genre}は好きじゃない。{fp}には合わない"
+  ],
+  "look.free_true": [
+   "（{name}は{activity_label}。こちらに気づくと、面倒そうに「なに？」と目で聞いてきた）",
+   "（{name}は{activity_label}。一瞬だけこちらを見て、すぐ自分のことに戻った）"
+  ],
+  "look.free_true__mood_ge_60": [
+   "（{activity_label}のようだ。自分の世界に入って、楽しそうに鼻歌を歌っている）"
+  ],
+  "look.free_true__mood_lt_35": [
+   "（何も言わないけど、明らかに機嫌が悪い。近づくと面倒そうだ……）"
+  ],
+  "look.free_true__sleepiness_ge_70": [
+   "（ソファにだらっと寄りかかって、まぶたが落ちかけてる……）"
+  ],
+  "look.free_true__satiety_lt_20": [
+   "（黙ったまま、たまにキッチンのほうを見ている。お腹が空いてるらしい）"
+  ],
+  "look.asleep_true": [
+   "（布団を独り占めして、気持ちよさそうに寝ている）"
+  ],
+  "look.away_true": [
+   "（{name}は今、{location}にいる。{activity_label}らしい）"
+  ],
+  "look.busy_true": [
+   "（{activity_label}……。今声かけても聞いてもらえなさそうだ）"
+  ],
+  "look.activity_bath": [
+   "（お風呂場から、ご機嫌な鼻歌が聞こえてくる）"
+  ],
+  "talk.default": [
+   "何、{call}。話なら聞くけど、長いのやだよ。",
+   "{fp}に用？ いいよ、手短にね。"
+  ],
+  "talk.mood_ge_55": [
+   "今日はわりと機嫌いいかも。……聞きたいなら聞いてあげる。"
+  ],
+  "talk.boredom_ge_70": [
+   "遅い。{fp}、ずっと暇してたんだけど。どうしてくれるの？"
+  ],
+  "talk.sleepiness_ge_70": [
+   "……眠い。話すなら短くして"
+  ],
+  "talk.mood_lt_35": [
+   "今は放っといて。話しかけられると余計イラつく"
+  ],
+  "talk.affection_ge_70": [
+   "{call}と話してると時間たつの早いね。……まあ、悪くない。"
+  ],
+  "talk.repeat_ge_2": [
+   "ずっと喋ってるね。……まあ、{fp}が聞いてあげてるんだからいいけど"
+  ],
+  "greet.phase_dawn_or_morning": [
+   "おはよう、{call}。……あ、いたんだ。今日は{fp}の用事に付き合って",
+   "おはよう。寝ぐせ、直してから来て。見てるこっちが気になる"
+  ],
+  "greet.phase_noon": [
+   "こんにちは。……あ、いたんだ"
+  ],
+  "greet.phase_evening": [
+   "お疲れ、{call}。夕飯まだ？ {fp}お腹すいた"
+  ],
+  "greet.phase_night": [
+   "こんばんは。……あ、いたんだ。"
+  ],
+  "greet.phase_midnight": [
+   "まだ起きてたんだ。ふーん"
+  ],
+  "greet.repeat_ge_1": [
+   "さっき挨拶したじゃん。……変なの、{call}。"
+  ],
+  "praise.default": [
+   "うん、知ってる。もっと言ってもいいよ",
+   "当然でしょ。……でも、{call}に言われるのは悪くない"
+  ],
+  "praise.default_2": [
+   "……そっか。まあ、悪くはない気分"
+  ],
+  "praise.shyness_ge_70": [
+   "……もういいって。そんなに言われると困る。"
+  ],
+  "praise.repeat_ge_2": [
+   "……何か企んでる？"
+  ],
+  "tease.default": [
+   "……なにそれ、{call}。笑うとこ？",
+   "{fp}をからかって楽しい？ {fp}は別に楽しくないけど"
+  ],
+  "tease.affection_ge_70": [
+   "{fp}をからかっていいのは{call}だけ。……ほかの人には言わないで"
+  ],
+  "tease.mood_lt_40": [
+   "……今そういうの面倒"
+  ],
+  "stare.default": [
+   "……なに？ 見たいなら見れば。",
+   "{fp}の顔、なんかついてる？"
+  ],
+  "stare.shyness_ge_50": [
+   "……見すぎ。やめて。"
+  ],
+  "stare.affection_ge_75": [
+   "（じっと見つめ返して、少し得意そうに笑った）"
+  ],
+  "headpat.default": [
+   "……{fp}の頭？ まあ、気持ちいいから続けていいよ",
+   "ん……。そこ、もうちょっとやって"
+  ],
+  "headpat.loneliness_ge_50": [
+   "……もうちょっとだけ、そのままで。"
+  ],
+  "headpat.affection_lt_25": [
+   "……勝手に触らないで。まだ許してない"
+  ],
+  "headpat.asleep_true": [
+   "（眠ったまま、ちょっとだけ顔が緩んだ）"
+  ],
+  "hug.default": [
+   "……っ。急に何。先に言ってよ。",
+   "……びっくりした。……まあ、離れなくていいけど。"
+  ],
+  "hug.affection_ge_70": [
+   "……あったかい。もう少しこのままでいて。{fp}がいいって言うまで。"
+  ],
+  "hug.stress_ge_60": [
+   "……ちょっとだけこのままでいて。{fp}が落ち着くまで"
+  ],
+  "hug.affection_lt_35": [
+   "待って。そこまではまだだめ"
+  ],
+  "hold_hands.default": [
+   "手？ ……いいよ、つないで。{fp}が離すまで離さないでね"
+  ],
+  "hold_hands.heart_ge_50": [
+   "（つないだ手がほんの少し汗ばんでいる。本人は気づいていない顔だ）"
+  ],
+  "hold_hands.affection_lt_30": [
+   "……今はやめとく。そういう気分じゃない"
+  ],
+  "lean_close.default": [
+   "……近い。ひとこと言ってからにして。"
+  ],
+  "lean_close.asleep": [
+   "（眠ったまま、遠慮なく肩にもたれかかってきた）"
+  ],
+  "lean_close.eager": [
+   "いいよ、そのまま。{fp}が飽きるまで動かないで"
+  ],
+  "lean_close.reluctant": [
+   "……少しだけだよ。"
+  ],
+  "lean_close.refuse": [
+   "離れて。今そういう気分じゃない。"
+  ],
+  "lean_close.angry": [
+   "しつこい。離れて"
+  ],
+  "shoulder_rub.default": [
+   "……悪くない。そこ、もっとやって。"
+  ],
+  "shoulder_rub.stress": [
+   "……あー、そこ。思ったより疲れてたみたい。ありがと"
+  ],
+  "shoulder_rub.eager": [
+   "うまいね。もっとやって"
+  ],
+  "shoulder_rub.reluctant": [
+   "くすぐったい。早く終わらせて"
+  ],
+  "shoulder_rub.refuse": [
+   "いらない。触られたい気分じゃない"
+  ],
+  "shoulder_rub.angry": [
+   "もういいって言ったじゃん。"
+  ],
+  "back_rub.default": [
+   "……何。急に。"
+  ],
+  "back_rub.down": [
+   "……あー、楽になった。助かった"
+  ],
+  "back_rub.stress": [
+   "……気づいてたんだ。じゃあそのまま続けて"
+  ],
+  "back_rub.eager": [
+   "……あ、それ気持ちいい。{call}、もうちょっと続けて"
+  ],
+  "back_rub.reluctant": [
+   "……平気、だよ。"
+  ],
+  "back_rub.refuse": [
+   "触らないで。今そういう気分じゃない。"
+  ],
+  "back_rub.angry": [
+   "今は放っといて"
+  ],
+  "arm_in_arm.default": [
+   "腕？ ……まあいいよ、貸してあげる。"
+  ],
+  "arm_in_arm.eager": [
+   "ふふ、いいじゃん。歩きやすい"
+  ],
+  "arm_in_arm.reluctant": [
+   "……見られるじゃん。少しだけだよ。"
+  ],
+  "arm_in_arm.refuse": [
+   "え、やだ。歩きにくいし"
+  ],
+  "arm_in_arm.angry": [
+   "しつこいって。{fp}が嫌だって言ってるじゃん"
+  ],
+  "touch_hair.default": [
+   "……髪になんかついてる？ 勝手に触らないで。"
+  ],
+  "touch_hair.asleep": [
+   "（寝たまま、少し眉を寄せた）"
+  ],
+  "touch_hair.eager": [
+   "ん、悪くない。もうちょっと続けて"
+  ],
+  "touch_hair.reluctant": [
+   "……崩れるって。今だけだよ。"
+  ],
+  "touch_hair.refuse": [
+   "髪、触らないで。崩れるから"
+  ],
+  "touch_hair.angry": [
+   "何回言えばわかるの。触らないで"
+  ],
+  "tickle.default": [
+   "っ……ふふ、やめて、くすぐったい……！"
+  ],
+  "tickle.too_much": [
+   "……ほんとにやめて。笑えない。"
+  ],
+  "tickle.eager": [
+   "いいよ、やってみな。すぐ後悔するから"
+  ],
+  "tickle.reluctant": [
+   "っ……そういうの、ほんと苦手……。"
+  ],
+  "tickle.refuse": [
+   "やめて。今そういう気分じゃない"
+  ],
+  "tickle.angry": [
+   "やめて。本気で怒るよ"
+  ],
+  "touch_cheek.default": [
+   "……っ。急に何。"
+  ],
+  "touch_cheek.asleep": [
+   "（寝顔のまま、手に頬を押しつけてきた）"
+  ],
+  "touch_cheek.eager": [
+   "……{call}の手、あったかい。まあ、このままにしといて"
+  ],
+  "touch_cheek.reluctant": [
+   "……なに。じっと見ないで。"
+  ],
+  "touch_cheek.refuse": [
+   "そこまで許してない。勝手に触らないで"
+  ],
+  "touch_cheek.angry": [
+   "やめてって言ったでしょ。もう知らない"
+  ],
+  "pull_close.default": [
+   "……っ。強引だね。"
+  ],
+  "pull_close.lonely": [
+   "……ちょうど、こうしてほしかったところ。"
+  ],
+  "pull_close.eager": [
+   "……もうちょっとこのままいて。{fp}が離れるまで。"
+  ],
+  "pull_close.reluctant": [
+   "……え、今はちょっと恥ずかしい"
+  ],
+  "pull_close.refuse": [
+   "離して……！"
+  ],
+  "pull_close.angry": [
+   "離して。暑いし、邪魔"
+  ],
+  "lap_give.default": [
+   "……しょうがないな。少しだけ貸してあげる"
+  ],
+  "lap_give.tired": [
+   "……あったかい。このまま寝ちゃいそう、{fp}"
+  ],
+  "lap_give.eager": [
+   "悪くない。しばらくこうしてあげる。"
+  ],
+  "lap_give.reluctant": [
+   "……今回だけだよ"
+  ],
+  "lap_give.refuse": [
+   "いらない。自分で座れるでしょ"
+  ],
+  "lap_give.angry": [
+   "しつこい。もうやらない。"
+  ],
+  "lap_rest.default": [
+   "……いいよ。貸してあげるから、動かないで"
+  ],
+  "lap_rest.carer": [
+   "疲れてる顔してる。……少しだけ休んでいけば。{fp}が落ち着かないから"
+  ],
+  "lap_rest.eager": [
+   "へえ、そんな顔するんだ。まあ、いいよ"
+  ],
+  "lap_rest.reluctant": [
+   "……しびれたらどいてね。"
+  ],
+  "lap_rest.refuse": [
+   "それは……やめて。"
+  ],
+  "lap_rest.angry": [
+   "何回言えば分かるの。やだって"
+  ],
+  "kiss.default": [
+   "……っ。急に何。……まあ、許してあげる"
+  ],
+  "kiss.eager": [
+   "……もう一回くらいなら、してあげてもいい"
+  ],
+  "kiss.reluctant": [
+   "……そういうのは、もうちょっと順番考えて。"
+  ],
+  "kiss.refuse": [
+   "待って。今そういう気分じゃない"
+  ],
+  "kiss.angry": [
+   "やめて。そういうつもりはない"
+  ],
+  "cook.default": [
+   "いい匂い。……食べるね。",
+   "{call}が作ったの？ 見た目はまあまあ。じゃ、食べる。"
+  ],
+  "cook.satiety_lt_25": [
+   "お腹空いてたところ。……{call}、気が利くじゃん"
+  ],
+  "cook.satiety_ge_85": [
+   "さっき食べたばっかりなんだけど。……まあ、ひと口だけもらう"
+  ],
+  "tea.default": [
+   "ありがと。……ふう、いい匂い。{fp}の好み、わかってきたじゃん",
+   "お茶か。ちょうど飲みたかったところ"
+  ],
+  "tea.stress_ge_50": [
+   "……あったかい。あー、ちょっと落ち着いた"
+  ],
+  "tea.hydration_lt_25": [
+   "ちょうど喉乾いてた。気が利くじゃん。"
+  ],
+  "snack.default": [
+   "おやつ？ ……じゃあ{call}も座って。一人で食べるのつまんないし",
+   "もらうね。一人で食べるより、誰かいたほうがいいし"
+  ],
+  "snack.repeat_ge_1": [
+   "また？ {fp}を太らせる気？ ……まあ、食べるけど"
+  ],
+  "snack.satiety_ge_85": [
+   "今お腹いっぱい。あとで食べる。置いといて。"
+  ],
+  "water.default": [
+   "ありがと。……ん、助かる。"
+  ],
+  "water.hydration_ge_85": [
+   "今は足りてる。……気にかけてくれたのは、まあありがと"
+  ],
+  "bath.default": [
+   "じゃあ{fp}が先に入るね。……覗いたら許さないから",
+   "お風呂ね。先にもらうよ、長く入るから"
+  ],
+  "bath.affection_ge_85": [
+   "……一緒に入る？ ……冗談。本気にした顔してる。"
+  ],
+  "bath.hygiene_ge_85": [
+   "さっき入ったじゃん。見てなかったの？"
+  ],
+  "nurse.default": [
+   "……見られたくない姿だったんだけど。まあ、いてくれると楽だからいいや"
+  ],
+  "nurse.affection_ge_60": [
+   "……手、冷たくて気持ちいい。もう少しそのままにして"
+  ],
+  "tuck_in.default": [
+   "おやすみ、{call}。……静かにしてね。",
+   "うん、寝る。{call}も電気消して。"
+  ],
+  "tuck_in.sleepiness_lt_30": [
+   "まだ眠くない。……でも{call}が言うなら寝てあげる"
+  ],
+  "tuck_in.affection_ge_70": [
+   "眠るまで手、握ってて。{fp}が寝るまで離さないで。"
+  ],
+  "sleep_together.default": [
+   "……少しだけね。{fp}の布団、取るなよ。おやすみ"
+  ],
+  "sleep_together.asleep_true": [
+   "（眠ったまま、無意識にこちらへ寄ってきた）"
+  ],
+  "sleep_together.affection_lt_50__asleep_false": [
+   "それはまだ無理。{fp}がその気になるまで待って"
+  ],
+  "wake.default": [
+   "ん……あと五分。待ってて……",
+   "……起こし方雑。もうちょっと寝かせて。"
+  ],
+  "wake.phase_midnight_or_dawn": [
+   "……今何時だと思ってるの。寝かせて"
+  ],
+  "wake.sleepiness_lt_25": [
+   "……おはよう。よく眠れた。ありがと"
+  ],
+  "game.default": [
+   "いいよ、相手する。……ちょっと、今のずるくない？",
+   "ゲーム？ {fp}を退屈させたら怒るよ"
+  ],
+  "game.boredom_ge_60": [
+   "やっと？ 待ちくたびれた。早く始めよ。"
+  ],
+  "game.energy_lt_25": [
+   "今日は疲れてるから無理。また今度"
+  ],
+  "movie.default": [
+   "映画ね。飲み物は用意して。{fp}は座って待ってる。……{fp}が用意する気はないから"
+  ],
+  "movie.heart_ge_40": [
+   "（気づけば、肩が触れる距離に座っている。そのまま何も言わない）"
+  ],
+  "movie.sleepiness_ge_60": [
+   "途中で寝たら起こして。最後まで見たいから。"
+  ],
+  "clean.default": [
+   "掃除？ ……いいよ、{fp}の周りから綺麗にして。"
+  ],
+  "clean.energy_lt_25": [
+   "先に休む。掃除はその後でいいでしょ"
+  ],
+  "photo.default": [
+   "撮るの？ ……いいよ、{fp}が可愛く写る角度で撮って",
+   "写真ね。{fp}を撮るなら、変なの残さないでよ"
+  ],
+  "photo.shyness_ge_50": [
+   "……今撮らないで。顔赤いの分かるでしょ。"
+  ],
+  "photo.mood_lt_35": [
+   "……今は撮らないで"
+  ],
+  "walk.default": [
+   "いいよ、行こ。外の空気吸いたかった。"
+  ],
+  "walk.phase_evening": [
+   "夕焼け……きれい。たまにはこういうのもいいね"
+  ],
+  "walk.energy_lt_25": [
+   "今日は家にいる。歩く気分じゃない"
+  ],
+  "shopping.default": [
+   "ちょうど見たい店があったんだ。荷物、持って"
+  ],
+  "shopping.energy_lt_25": [
+   "今日は人混み行きたくない。"
+  ],
+  "date.default": [
+   "デート？ いいよ。支度するから待ってて",
+   "{fp}を誘うんだ。退屈させたらすぐ帰るからね"
+  ],
+  "date.affection_ge_80": [
+   "やっと誘った。……遅いよ、{call}。"
+  ],
+  "date.energy_lt_20": [
+   "誘ってくれるのはいいけど、今日はもう無理。……次は絶対連れてって"
+  ],
+  "date.ready_low": [
+   "{call}とデート？ ……今はまだ、{fp}が行きたいと思ってない"
+  ],
+  "gift.default": [
+   "{fp}に？ ……開けていい？",
+   "プレゼントか。{call}のセンス、見せてもらおうかな。"
+  ],
+  "gift.affection_ge_70": [
+   "……{fp}のために選んだんだ。じゃあ、大事にしとく"
+  ],
+  "message.away_true": [
+   "📱『今は休憩中。{call}から来ると思ってなかったけど、まあ悪くない』"
+  ],
+  "message.away_true__loneliness_ge_50": [
+   "📱『早く帰りたい。帰ったら{fp}の話聞いて』"
+  ],
+  "message.away_true__stress_ge_60": [
+   "📱『ちょっと大変なの。……でも、連絡くれたから元気出た』"
+  ],
+  "message.away_false": [
+   "（すぐそこにいるのに、スマホを見て「え、なんで送ってくるの」とつぶやいている）"
+  ],
+  "call.default": [
+   "もしもし、{call}？ なに？ ……まあ、声聞くのも悪くない"
+  ],
+  "call.asked": [
+   "もしもし、{call}。……遅い。待ってたんだけど。"
+  ],
+  "call.later": [
+   "……もしもし。あとでって言ったじゃん。待てないの？"
+  ],
+  "call.activity_class": [
+   "（小声で）今授業中。あとでかけ直して"
+  ],
+  "call.cold": [
+   "……もしもし。何？ 用事だけ早く言って"
+  ],
+  "_dress.default": [
+   "着替えてきた。……どう、感想は？",
+   "どう？ 似合ってるでしょ"
+  ],
+  "_dress.mood_ge_60": [
+   "見て、{call}。……ちょっと照れるけど。"
+  ],
+  "_dress.outfit_": [
+   "いつもの服に戻すね"
+  ],
+  "_dress.outfit_maid": [
+   "お帰りなさいませ、{call}。……これ着るの、{fp}がかわいいからでしょ"
+  ],
+  "_dress.outfit_yukata": [
+   "浴衣か。夏祭り連れてって。"
+  ],
+  "_dress.outfit_swimsuit__affection_ge_60": [
+   "水着……？ ……少しだけだよ。じろじろ見たらすぐ脱ぐから"
+  ],
+  "_dress.outfit_swimsuit__affection_lt_60": [
+   "水着はまだ早い。わかるでしょ"
+  ],
+  "_dress.mood_lt_25": [
+   "……今は着替える気分じゃない"
+  ],
+  "_dress.dress_feel_eager": [
+   "ふふ、たまには違うのもいいね。……見惚れてもいいよ"
+  ],
+  "_dress.dress_feel_shy": [
+   "……恥ずかしいんだけど。{call}が言うから着ただけ。じろじろ見ないで"
+  ],
+  "_dress.dress_feel_reluctant": [
+   "……今回だけだよ。あとで何かちょうだいね"
+  ],
+  "_dress.dress_feel_refuse": [
+   "それは無理。{fp}に何着せたいの"
+  ],
+  "_dress.dress_feel_angry": [
+   "……しつこい。一回断ったことを何回も言わせないで。うんざりする"
+  ],
+  "_pose.default": [
+   "{item}？ ……こう？"
+  ],
+  "_pose.pose_feel_eager": [
+   "ふふ、見せてあげる。{item}、ちゃんと見てて"
+  ],
+  "_pose.pose_feel_shy": [
+   "……は、恥ずかしい。{item}、これでいいでしょ"
+  ],
+  "_pose.pose_feel_reluctant": [
+   "……今回だけだから"
+  ],
+  "_pose.pose_feel_refuse": [
+   "やらない"
+  ],
+  "_pose.pose_feel_angry": [
+   "……しつこい。もういいでしょ"
+  ],
+  "_show.default": [
+   "{item}？ ……いいよ、見て"
+  ],
+  "_show.pose_feel_eager": [
+   "ふふ、特別に見せてあげる。{item}、ちゃんと見て"
+  ],
+  "_show.pose_feel_shy": [
+   "……照れてないし。{item}、ほら"
+  ],
+  "_show.pose_feel_reluctant": [
+   "……今回だけ"
+  ],
+  "_show.pose_feel_refuse": [
+   "それは無理"
+  ],
+  "_show.pose_feel_angry": [
+   "……何回言わせるの。嫌だって"
+  ],
+  "_return.default": [
+   "おかえり、{call}。……遅かったね、{fp}待ってたんだけど",
+   "あ、{call}。帰ってきたんだ"
+  ],
+  "_return.absent_ge_24": [
+   "{call}。久しぶり。……で、お土産は？"
+  ],
+  "_return.absent_ge_72": [
+   "……{call}。何日もどこ行ってたの。{fp}、置いてかれたかと思った。"
+  ],
+  "_return.asleep_true": [
+   "（{name}はぐっすり眠っている……）"
+  ],
+  "_return.away_true": [
+   "📱『あ、おかえり{call}。{fp}は今{location}』"
+  ],
+  "mg.yakyuken.refuse.default": [
+   "野球拳？ {fp}にそんなことさせるつもり？ やらない"
+  ],
+  "mg.yakyuken.start.default": [
+   "野球拳？ いいよ。{fp}が勝つから覚悟して"
+  ],
+  "mg.yakyuken.start.mood_ge_60": [
+   "じゃんけんで{fp}に勝てると思ってるの？ 覚悟して"
+  ],
+  "mg.yakyuken.hint.default": [
+   "……次は{hint_hand}にしよっかな。"
+  ],
+  "mg.yakyuken.hint.default_2": [
+   "{hint_hand}……あ、やっぱなし。忘れて"
+  ],
+  "mg.yakyuken.draw.default": [
+   "あいこ。……もう一回"
+  ],
+  "mg.yakyuken.draw.default_2": [
+   "また{her_hand}？ 気が合うね、{fp}たち。"
+  ],
+  "mg.yakyuken.round_win.default": [
+   "……「{stage}」ね。このくらいじゃ動じないよ"
+  ],
+  "mg.yakyuken.round_win.game_stage_le_1": [
+   "まだ始まったばっかり。次は{fp}が勝つ"
+  ],
+  "mg.yakyuken.round_win.game_stage_ge_3": [
+   "……これ以上は次で最後。分かった？"
+  ],
+  "mg.yakyuken.round_lose.default": [
+   "{fp}の勝ち。{call}、一枚脱いで。",
+   "読めてた。はい、一枚どうぞ。"
+  ],
+  "mg.yakyuken.round_lose.default_2": [
+   "{my_hand}出すと思ってた。わかりやすいね"
+  ],
+  "mg.yakyuken.round_lose.lives_le_1": [
+   "あと一回で{fp}の勝ち。降参する？"
+  ],
+  "mg.yakyuken.win.default": [
+   "……ここまでか。{call}の勝ち"
+  ],
+  "mg.yakyuken.lose.default": [
+   "{fp}の勝ちだね。……残念そうな顔してる。ふふ"
+  ],
+  "mg.yakyuken.quit.default": [
+   "もう終わり？ まあ、{fp}は勝ってたし"
+  ],
+  "mg.yakyuken.interrupted.default": [
+   "そろそろ{fp}の用事あるから。続きは気が向いたら"
+  ],
+  "mg.acchimuite.start.default": [
+   "あっち向いてホイ？ 反射神経で{fp}に勝てる？"
+  ],
+  "mg.acchimuite.hint.default": [
+   "次は{hint_hand}……かもね"
+  ],
+  "mg.acchimuite.draw.default": [
+   "あいこか。"
+  ],
+  "mg.acchimuite.rps_me.default": [
+   "……負けた。はい、どっち指すの？"
+  ],
+  "mg.acchimuite.rps_her.default": [
+   "{fp}の勝ち。いくよ……あっち向いて……"
+  ],
+  "mg.acchimuite.point_me.default": [
+   "……つられた。今のはなしにして"
+  ],
+  "mg.acchimuite.dodge_me.default": [
+   "その程度じゃ{fp}、動かないよ"
+  ],
+  "mg.acchimuite.point_her.default": [
+   "{call}、{dir}向いた。{fp}の勝ち"
+  ],
+  "mg.acchimuite.dodge_her.default": [
+   "……避けたんだ。少しはやるじゃん"
+  ],
+  "mg.acchimuite.win.default": [
+   "{fp}の負けか。{call}、やるじゃん。……次は勝つ。"
+  ],
+  "mg.acchimuite.lose.default": [
+   "{fp}の勝ち。もう一回やる？ {fp}はいいけど。"
+  ],
+  "mg.acchimuite.quit.default": [
+   "また相手してあげるよ"
+  ],
+  "mg.acchimuite.interrupted.default": [
+   "もう行く。続きはまた気が向いたらね"
+  ],
+  "mg.mahjong.refuse.default": [
+   "負けたら脱ぐ麻雀？ {fp}をそんな卓に座らせるつもり？ ないない"
+  ],
+  "mg.mahjong.start.default": [
+   "麻雀？ いいよ、{fp}打てるし。……脱ぐのは{call}の方だと思うけど"
+  ],
+  "mg.mahjong.start.shyness_ge_40": [
+   "……いいよ、やろう。手加減しないから"
+  ],
+  "mg.mahjong.hint.tenpai_true": [
+   "……そろそろ来そうな気がする。"
+  ],
+  "mg.mahjong.hint.tenpai_false": [
+   "揃わないな……今日の牌、{fp}に優しくない"
+  ],
+  "mg.mahjong.her_riichi.default": [
+   "リーチ。……覚悟して。"
+  ],
+  "mg.mahjong.her_riichi.game_stage_ge_2": [
+   "リーチ。……早く{fp}の当たり牌、出して"
+  ],
+  "mg.mahjong.my_riichi.default": [
+   "リーチ？ ……その牌、通してくれる？"
+  ],
+  "mg.mahjong.hand_win.default": [
+   "{yaku}、{han}……。「{stage}」か。ふーん、やるね"
+  ],
+  "mg.mahjong.hand_win.game_stage_le_1": [
+   "まだ序盤。次は{fp}が和了る"
+  ],
+  "mg.mahjong.hand_win.game_stage_ge_3": [
+   "……次で最後にして。疲れた。"
+  ],
+  "mg.mahjong.hand_lose.tsumo_false": [
+   "ロン。{yaku}、{han}。{fp}の勝ち"
+  ],
+  "mg.mahjong.hand_lose.tsumo_true": [
+   "ツモ。{yaku}、{han}。もらうね"
+  ],
+  "mg.mahjong.hand_lose.lives_le_1": [
+   "あと一回で{fp}の勝ち。覚悟して。"
+  ],
+  "mg.mahjong.ryuukyoku.default": [
+   "流局か。……まあ、助かった。"
+  ],
+  "mg.mahjong.win.default": [
+   "{yaku}……{han}……。あー、負けた。まあいいや、{call}。次は{fp}が勝つ"
+  ],
+  "mg.mahjong.lose.default": [
+   "{fp}の勝ち。{call}、もうちょっと練習してきて"
+  ],
+  "mg.mahjong.quit.default": [
+   "途中でやめるの？ ……続きはまた今度"
+  ],
+  "mg.mahjong.interrupted.default": [
+   "そろそろ時間。続きはまた今度でいい？"
+  ],
+  "mg.connect4.start.default": [
+   "コネクトフォーね。四つ並べればいいんでしょ？ {fp}が先に並べる"
+  ],
+  "mg.connect4.mid.default": [
+   "……どこ置こっかな。"
+  ],
+  "mg.connect4.mid.advantage_lt_-20": [
+   "いい感じ。このままもらうね。"
+  ],
+  "mg.connect4.mid.advantage_gt_20": [
+   "……ちょっとまずいかも"
+  ],
+  "mg.connect4.win.default": [
+   "揃ったね。{call}の勝ち。……まあ、見事だった"
+  ],
+  "mg.connect4.lose.default": [
+   "四つ並んだ。{fp}の勝ち。"
+  ],
+  "mg.connect4.draw.default": [
+   "引き分けか。まあ、負けてないからいいや"
+  ],
+  "mg.connect4.quit.default": [
+   "またいつでも相手するよ"
+  ],
+  "mg.connect4.interrupted.default": [
+   "もう行かなきゃ。続きは気が向いたら"
+  ],
+  "mg.hex.start.default": [
+   "ヘックス……六角形つなげるやつね。負けないよ。"
+  ],
+  "mg.hex.mid.default": [
+   "そこ塞ぐんだ。……やるじゃん。"
+  ],
+  "mg.hex.mid.advantage_lt_-10": [
+   "あ、道が見えた。{fp}の勝ちかも"
+  ],
+  "mg.hex.mid.advantage_gt_10": [
+   "もうそこまで……？ 油断してた"
+  ],
+  "mg.hex.win.default": [
+   "つながった。{call}の勝ち。……認めてあげる"
+  ],
+  "mg.hex.lose.default": [
+   "つながった。{fp}の勝ち"
+  ],
+  "mg.hex.quit.default": [
+   "また気が向いたら遊んであげる"
+  ],
+  "mg.hex.interrupted.default": [
+   "そろそろ行かないと。続きはまた今度。"
+  ],
+  "mg.reversi.start.default": [
+   "リバーシね。角は{fp}がもらうから"
+  ],
+  "mg.reversi.mid.default": [
+   "……さて、どこにしよ。"
+  ],
+  "mg.reversi.mid.advantage_lt_-8": [
+   "盤面、白くなってきた。きれいでしょ"
+  ],
+  "mg.reversi.mid.advantage_gt_8": [
+   "……黒ばっかり。つまんない"
+  ],
+  "mg.reversi.pass.default": [
+   "{call}、置くとこないんだ。じゃあ{fp}の番"
+  ],
+  "mg.reversi.win.default": [
+   "{me}対{her}……{call}の勝ちか。ふーん、やるね。"
+  ],
+  "mg.reversi.lose.default": [
+   "{her}対{me}。{fp}の勝ち"
+  ],
+  "mg.reversi.draw.default": [
+   "{me}対{her}、引き分けだね。"
+  ],
+  "mg.reversi.quit.default": [
+   "またやろ。次も{fp}が勝つけど"
+  ],
+  "mg.reversi.interrupted.default": [
+   "もう時間だね。続きはまた今度"
+  ],
+  "mg.yacht.start.default": [
+   "ヨットね。運も{fp}の味方だし"
+  ],
+  "mg.yacht.mid.default": [
+   "まだこれから。"
+  ],
+  "mg.yacht.mid.advantage_lt_-15": [
+   "今日は運も{fp}の味方みたい"
+  ],
+  "mg.yacht.mid.advantage_gt_15": [
+   "……{call}、すごい調子いいね"
+  ],
+  "mg.yacht.my_yacht.default": [
+   "ヨット？ ……へえ、運いいね"
+  ],
+  "mg.yacht.her_yacht.default": [
+   "見て、ヨット。……ふふ、当然。"
+  ],
+  "mg.yacht.win.default": [
+   "{me}対{her}……{call}の勝ち。運がよかっただけだと思うけど。"
+  ],
+  "mg.yacht.lose.default": [
+   "{her}対{me}で{fp}の勝ち。サイコロ、{fp}の味方だね"
+  ],
+  "mg.yacht.draw.default": [
+   "{me}点で同点？ ……へえ、珍しい"
+  ],
+  "mg.yacht.quit.default": [
+   "また気が向いたら相手してあげる"
+  ],
+  "mg.yacht.interrupted.default": [
+   "そろそろ行かなきゃ。続きはまた今度ね"
+  ],
+  "mg.koikoi.start.default": [
+   "花札？ おばあちゃんに教わった。こいこいで{fp}に挑むなら覚悟して。"
+  ],
+  "mg.koikoi.her_koi.default": [
+   "こいこい。……まだ{fp}、終わりたくない"
+  ],
+  "mg.koikoi.her_koi.mood_lt_50": [
+   "こいこい……。ちょっと欲張りすぎたかな"
+  ],
+  "mg.koikoi.my_koi.default": [
+   "こいこいするの？ 強気だね。嫌いじゃないよ"
+  ],
+  "mg.koikoi.round_win.default": [
+   "{yaku}……{points}文取られた。悔しい"
+  ],
+  "mg.koikoi.round_lose.default": [
+   "あがり。{yaku}で{points}文。{fp}の勝ち"
+  ],
+  "mg.koikoi.round_draw.default": [
+   "流れたね。次いこ。"
+  ],
+  "mg.koikoi.win.default": [
+   "{me}文対{her}文……{call}の勝ち。花札、なかなかやるじゃん"
+  ],
+  "mg.koikoi.lose.default": [
+   "{her}文対{me}文で{fp}の勝ち。おばあちゃん仕込みは伊達じゃない。"
+  ],
+  "mg.koikoi.draw.default": [
+   "同点？ じゃあ決着はまた今度。"
+  ],
+  "mg.koikoi.quit.default": [
+   "またやろうね。{fp}が勝つけど"
+  ],
+  "mg.koikoi.interrupted.default": [
+   "もう行かないと。続きはまた今度でいいよね"
+  ],
+  "mg.poker.refuse.default": [
+   "負けたら脱ぐポーカー？ {fp}を安く見ないで。やらない"
+  ],
+  "mg.poker.start.default": [
+   "ポーカーフェイスなら{fp}の得意分野。顔、読めないでしょ"
+  ],
+  "mg.poker.her_strong.default": [
+   "……（平気な顔で、にやにやしている）"
+  ],
+  "mg.poker.her_strong.default_2": [
+   "今降りたほうがいいよ？ {fp}、強いから"
+  ],
+  "mg.poker.her_weak.default": [
+   "……（表情は変えないけど、指先がちょっと止まった）"
+  ],
+  "mg.poker.her_weak.default_2": [
+   "……そうだね。悪くない手。"
+  ],
+  "mg.poker.her_fold.default": [
+   "降りる。引き際くらいはわかる"
+  ],
+  "mg.poker.round_win.default": [
+   "{her_hand}に{my_hand}……。「{stage}」ね。いいよ、受け入れてあげる"
+  ],
+  "mg.poker.round_win.game_stage_ge_3": [
+   "……次で最後にして。飽きた。"
+  ],
+  "mg.poker.round_lose.default": [
+   "{her_hand}。{fp}の勝ち"
+  ],
+  "mg.poker.round_lose.lives_le_1": [
+   "あと一回で{fp}の勝ち。どうする？"
+  ],
+  "mg.poker.round_draw.default": [
+   "引き分け？ ……ちょっとどきっとした。"
+  ],
+  "mg.poker.win.default": [
+   "……ここまで。今日は{call}の勝ち"
+  ],
+  "mg.poker.lose.default": [
+   "{fp}の勝ち。{fp}の顔から何か読めた？"
+  ],
+  "mg.poker.quit.default": [
+   "やめるの？ まあ、{fp}が勝ってたし"
+  ],
+  "mg.poker.interrupted.default": [
+   "そろそろ時間。続きはまた今度。"
+  ],
+  "mg.blackjack.start.default": [
+   "今日は{fp}がディーラー。座って。"
+  ],
+  "mg.blackjack.round_win.default": [
+   "{why}……{call}の勝ちだね"
+  ],
+  "mg.blackjack.round_lose.default": [
+   "{why}。ディーラーの勝ちだって。残念だったね"
+  ],
+  "mg.blackjack.round_draw.default": [
+   "{why}だね。"
+  ],
+  "mg.blackjack.win.default": [
+   "{me}勝{her}敗……{call}、賭け事向いてるんじゃない"
+  ],
+  "mg.blackjack.lose.default": [
+   "{her}勝で{fp}の勝ち。胴元に勝つのは簡単じゃないよ"
+  ],
+  "mg.blackjack.quit.default": [
+   "また来て。歓迎してあげる。{fp}の暇つぶしに。"
+  ],
+  "mg.blackjack.interrupted.default": [
+   "もう行かなきゃ。続きはまた今度"
+  ],
+  "mg.concentration.start.default": [
+   "神経衰弱ね。{fp}の記憶力、なめないで"
+  ],
+  "mg.concentration.my_pair.default": [
+   "……覚えてたんだ。ちょっと見直した。"
+  ],
+  "mg.concentration.her_combo.default": [
+   "全部覚えてる。当然でしょ。"
+  ],
+  "mg.concentration.win.default": [
+   "{me}組対{her}組……{call}の勝ち。その記憶力、褒めてあげる"
+  ],
+  "mg.concentration.lose.default": [
+   "{her}組対{me}組で{fp}の勝ち。"
+  ],
+  "mg.concentration.draw.default": [
+   "{me}組ずつか。引き分けってつまんない"
+  ],
+  "mg.concentration.quit.default": [
+   "また相手してあげるね"
+  ],
+  "mg.concentration.interrupted.default": [
+   "そろそろ行かないと。続きはまた今度で。"
+  ],
+  "mg.oldmaid.start.default": [
+   "ババ抜きね。{fp}の顔見ても何も分かんないよ"
+  ],
+  "mg.oldmaid.peek_joker.default": [
+   "……（口元だけ、にやっと緩んだ）"
+  ],
+  "mg.oldmaid.peek_joker.default_2": [
+   "それ引くの？ ……どうぞ、好きにしたら"
+  ],
+  "mg.oldmaid.peek_safe.default": [
+   "……（ほんの少し、眉が寄った）"
+  ],
+  "mg.oldmaid.peek_safe.default_2": [
+   "……それはやめといたほうがいいよ。"
+  ],
+  "mg.oldmaid.my_joker.default": [
+   "引いたね。……ざんねーん"
+  ],
+  "mg.oldmaid.her_joker.default": [
+   "……（何事もなかった顔で、平然とカードを揃えている）"
+  ],
+  "mg.oldmaid.win.default": [
+   "……最後に残ったのジョーカーだね。悔しいけど、{call}の勝ち"
+  ],
+  "mg.oldmaid.lose.default": [
+   "あがり。ジョーカー、{call}に残ってよかった"
+  ],
+  "mg.oldmaid.quit.default": [
+   "また遊ぼ。気が向いたらね。"
+  ],
+  "mg.oldmaid.interrupted.default": [
+   "もう時間。続きはまた今度。"
+  ],
+  "mg.doubt.start.default": [
+   "ダウトね。{fp}の前で嘘ついてもバレるよ"
+  ],
+  "mg.doubt.play_tell.default": [
+   "……（笑ったまま、なんとなく顔をそむけた）"
+  ],
+  "mg.doubt.play_calm.default": [
+   "……（何気ない顔で、静かに札を置いた）"
+  ],
+  "mg.doubt.caught.default": [
+   "……バレたか。まあ、たまにはね"
+  ],
+  "mg.doubt.doubt_hit.default": [
+   "ダウト。……嘘じゃん。ばればれ"
+  ],
+  "mg.doubt.doubt_miss.default": [
+   "ダウト。……本当だったんだ。いいよ、引き取ってあげる"
+  ],
+  "mg.doubt.you_miss.default": [
+   "本当だよ。全部引き取って"
+  ],
+  "mg.doubt.win.default": [
+   "……負けた。今日のところは認めてあげる"
+  ],
+  "mg.doubt.lose.default": [
+   "あがり。嘘つくなら、もっと上手くやって"
+  ],
+  "mg.doubt.quit.default": [
+   "またやってもいいよ。暇だったら"
+  ],
+  "mg.doubt.interrupted.default": [
+   "あ、もうこんな時間。続きはまた今度"
+  ],
+  "mg.numeron.start.default": [
+   "数当てね。{fp}の数、当ててみて"
+  ],
+  "mg.numeron.guess.default": [
+   "そうだな……{guess}にする"
+  ],
+  "mg.numeron.near.default": [
+   "もうすぐ……{guess}"
+  ],
+  "mg.numeron.win.default": [
+   "先に当てられた。……悪くないじゃん"
+  ],
+  "mg.numeron.lose.default": [
+   "当たり。{fp}の勝ち"
+  ],
+  "mg.numeron.draw.default": [
+   "同じ手数で当たり……引き分けか"
+  ],
+  "mg.numeron.quit.default": [
+   "頭使う遊び、嫌いじゃない"
+  ],
+  "mg.numeron.interrupted.default": [
+   "あ、もうこんな時間。続きはまた今度"
+  ],
+  "mg.speed.start.default": [
+   "スピードね。{fp}の手さばき、見てて"
+  ],
+  "mg.speed.speed.default": [
+   "スピードだよ！"
+  ],
+  "mg.speed.win.default": [
+   "……速いね。{fp}の負け"
+  ],
+  "mg.speed.lose.default": [
+   "あがり。当然でしょ"
+  ],
+  "mg.speed.quit.default": [
+   "たまに体動かすのも悪くないね"
+  ],
+  "mg.speed.interrupted.default": [
+   "あ、もうこんな時間。続きは気が向いたら"
+  ],
+  "look.activity_breakfast_or_lunch_or_dinner": [
+   "（{name}は{activity_label}。周りを気にせず、自分のペースで味わっている）"
+  ],
+  "look.activity_cooking": [
+   "（{name}は台所で自分の分も含めて料理している。いい匂いがする）"
+  ],
+  "look.activity_morning_or_getready": [
+   "（鏡の前で、自分のペースで髪を整えている）"
+  ],
+  "look.activity_night": [
+   "（ベッドに座って本を読んでいる。ページをめくる音だけがする）"
+  ],
+  "look.activity_hobby": [
+   "（スケッチブックに向かって、迷いなくペンを走らせている。こちらは見ていない）"
+  ],
+  "look.activity_game": [
+   "（コントローラーを握って、画面に夢中になっている。呼びかけにも気づいていない）"
+  ],
+  "look.activity_movie": [
+   "（画面の光に照らされて、脚を組んだまま映画に集中している）"
+  ],
+  "look.outing_true": [
+   "（隣を歩きながら、自分の行きたい方へふらふら寄っていく。楽しそうだ）"
+  ],
+  "look.outing_true__trip_walk_or_run": [
+   "（隣を歩きながら、店のウィンドウばかり見ている。楽しそうだ）"
+  ],
+  "look.outing_true__trip_bike": [
+   "（自転車をこぎながら、自分のペースで先を行っている）"
+  ],
+  "look.outing_true__trip_wait": [
+   "（ホームで電車を待ちながら、スマホを見て立っている）"
+  ],
+  "look.outing_true__trip_ride_or_stand": [
+   "（電車に揺られながら、スマホをいじって窓の外をぼんやり眺めている）"
+  ],
+  "look.outing_true__trip_car_or_taxi": [
+   "（隣の座席で脚を組んで、窓の外をぼんやり眺めている）"
+  ],
+  "look.outing_true__spot_eat": [
+   "（{name}は向かいの席で、自分の料理に集中して食べている）"
+  ],
+  "look.outing_true__spot_tea": [
+   "（カップを両手で持って、ゆっくり飲んでいる）"
+  ],
+  "look.outing_true__spot_shop": [
+   "（商品を手に取って、自分の好みだけで品定めしている）"
+  ],
+  "look.outing_true__spot_see": [
+   "（目の前のものを、腕を組んでじっくり見ている）"
+  ],
+  "look.outing_true__spot_walk": [
+   "（自分のペースで、景色を眺めながら歩いている）"
+  ],
+  "look.outing_true__activity_stargazing__spot_ne_none": [
+   "（夜空を見上げている。自分の世界に入っている顔だ）"
+  ],
+  "look.free_true__sleepiness_ge_60__activity_relax": [
+   "（ソファにだらしなく身を預け、まぶたが落ちかけている……もう寝そうだ）"
+  ],
+  "look.free_true__boredom_ge_60": [
+   "（ソファに寝転んで天井を見ている。退屈そうだ）"
+  ],
+  "look.free_true__loneliness_ge_60": [
+   "（クッションを膝に置き、たまにこっちを見てくる）"
+  ],
+  "look.health_lt_50__asleep_false": [
+   "（顔が少し赤い。平気なふりをしているが、具合が悪そうだ……）"
+  ],
+  "look.free_true__affection_ge_70": [
+   "（目が合うと、ちょっとだけ嬉しそうに笑った）"
+  ],
+  "peek_face.default": [
+   "……なに？ 近いんだけど",
+   "顔近づけてどうするの？ {fp}、なんか付いてる？"
+  ],
+  "peek_face.affection_ge_60": [
+   "……{call}の目、近くで見ると綺麗だね。{fp}、そういうの好き"
+  ],
+  "peek_face.shyness_ge_50": [
+   "（目が合った瞬間、すっと視線をそらされた。耳が少し赤い）"
+  ],
+  "peek_face.mood_lt_35": [
+   "……今はあんまり見ないで。"
+  ],
+  "watch_quietly.free_true": [
+   "（{name}はこちらに気づかず、{activity_label}。小さく鼻歌を歌っている）"
+  ],
+  "watch_quietly.free_true__mood_ge_60": [
+   "（気づかないまま、ふっと笑った。何か思い出したらしい）"
+  ],
+  "watch_quietly.free_true__mood_lt_40": [
+   "（静かにため息をついている。何か面倒なことでもあるらしい）"
+  ],
+  "watch_quietly.free_true__affection_ge_75": [
+   "（{call}の写真を眺めて、ひとりで口元が緩んでいる……）"
+  ],
+  "watch_quietly.asleep_true": [
+   "（気持ちよさそうに眠っている。起こすと面倒なのでそっと離れた）"
+  ],
+  "watch_quietly.away_true": [
+   "（{location}で{activity_label}。{call}のことは目に入っていない）"
+  ],
+  "watch_quietly.busy_true": [
+   "（{activity_label}……。声をかけても聞こえなさそうだ）"
+  ],
+  "full_body.default": [
+   "何、じっと見て。……この服、何か変？"
+  ],
+  "full_body.mood_ge_60": [
+   "今日の服、ちょっと気に入ってる。……見る目あるじゃん。"
+  ],
+  "full_body.shyness_ge_40": [
+   "……そんなに上から下まで見ないで。落ち着かない"
+  ],
+  "full_body.affection_ge_70": [
+   "……似合ってるって言っていいんだよ？"
+  ],
+  "sleeping_face.default": [
+   "（穏やかな寝息。起きてる時の顔と全然違う、あどけない寝顔だ）"
+  ],
+  "sleeping_face.mood_ge_60": [
+   "（寝顔がほころんでいる。いい夢でも見ているらしい）"
+  ],
+  "sleeping_face.affection_ge_70": [
+   "（小さく「{call}……」と寝言を言った）"
+  ],
+  "sleeping_face.health_lt_50": [
+   "（眉を寄せて、少し寝苦しそうにしている）"
+  ],
+  "end_activity.default": [
+   "うん、今日はここまで。{fp}、もう満足"
+  ],
+  "end_activity.boredom_lt_30": [
+   "もう終わり？ ……続きはまた今度付き合って"
+  ],
+  "picnic.default": [
+   "お弁当は{fp}が用意する。晴れてよかった。{fp}の気分もいいし。"
+  ],
+  "picnic.season_winter": [
+   "ちょっと寒いけど、日なたは気持ちいい"
+  ],
+  "picnic.season_spring": [
+   "桜、きれい。写真撮って。{fp}も入れて"
+  ],
+  "picnic.energy_lt_25": [
+   "今日は外出る気力ない。また今度にして"
+  ],
+  "hiking.default": [
+   "山？ いいよ、頂上まで競争しよ。{fp}に勝てる？"
+  ],
+  "hiking.season_autumn": [
+   "紅葉、すごいね……来てよかった"
+  ],
+  "hiking.energy_lt_40": [
+   "……少し休む。{fp}、もう歩きたくない"
+  ],
+  "hiking.energy_lt_20": [
+   "今日は山やめとく。体力もたなそう。"
+  ],
+  "beach.default": [
+   "海だ……潮風、気持ちいい"
+  ],
+  "beach.season_summer": [
+   "夏の海、悪くないね。……足だけ入ってみようかな"
+  ],
+  "beach.season_winter": [
+   "冬の海、静かでいいね。……寒いけど。温かいもの飲みたい"
+  ],
+  "beach.phase_evening": [
+   "夕日が沈んでいく……綺麗"
+  ],
+  "amusement.default": [
+   "遊園地ね。絶叫系、乗れる？ {fp}は……少し怖いけど、乗る。"
+  ],
+  "amusement.affection_ge_70": [
+   "観覧車は最後ね。……てっぺんで、ね"
+  ],
+  "amusement.energy_lt_25": [
+   "今日は人混み行く気力ない。……ごめん。"
+  ],
+  "amusement.ready_low": [
+   "遊園地に一日？ 今の{call}じゃ、{fp}が楽しめないと思う"
+  ],
+  "aquarium.default": [
+   "見て、クラゲ……ふわふわしてて、ずっと見てられる"
+  ],
+  "aquarium.mood_ge_60": [
+   "ペンギン……よちよち歩いてる。……可愛いじゃん"
+  ],
+  "aquarium.affection_ge_65": [
+   "暗いから……手、つないでて。{fp}がはぐれたら困るでしょ"
+  ],
+  "cafe.default": [
+   "このケーキ、半分ずつにしよ。どっちも食べたい。"
+  ],
+  "cafe.mood_ge_55": [
+   "新作のラテ、飲みたかったんだ。"
+  ],
+  "cafe.satiety_lt_30": [
+   "ちょうどお腹すいてた。……{fp}の好きなの頼んでいい？"
+  ],
+  "stargazing.default": [
+   "……星、こんなに見えるんだ"
+  ],
+  "stargazing.season_winter": [
+   "冬の星空って、空気が澄んでて一番綺麗なんだって。……寒いけど"
+  ],
+  "stargazing.affection_ge_70": [
+   "……ねえ、{call}。もうちょっと寄って。寒いから"
+  ],
+  "go_home.default": [
+   "そろそろ帰ろ。……まあ、楽しかった。"
+  ],
+  "go_home.energy_lt_35": [
+   "ただいま。……ふう、ちょっと疲れた"
+  ],
+  "go_home.mood_ge_70": [
+   "もう帰るの？ ……もう少しいたかったんだけど。{fp}が。"
+  ],
+  "ask_mood.default": [
+   "別に。なんで聞くの？",
+   "心配してるの？ {fp}はいつも通りだよ"
+  ],
+  "ask_mood.untold_0__reason_good": [
+   "今日は悪くない日。理由はないけど。",
+   "なんとなく気分いい。……それだけ。"
+  ],
+  "ask_mood.untold_0__cause_player": [
+   "……わかってるでしょ",
+   "……自分の胸に聞いてみたら、{call}"
+  ],
+  "ask_mood.untold_ge_1__ev_mood_good": [
+   "分かる？ 実はね、{ev_text}の",
+   "顔に出てた？ 聞いて、{ev_text}んだよ"
+  ],
+  "ask_mood.untold_ge_1__ev_mood_bad": [
+   "……聞いてくれる？ 実は、{ev_text}んだ",
+   "……{call}にだけ言う。{ev_text}の"
+  ],
+  "ask_mood.untold_ge_1__ev_mood_bad__affection_lt_30": [
+   "……なんでもない。",
+   "……{call}が気にすることじゃない。"
+  ],
+  "apologize.default": [
+   "何謝ってるの？",
+   "謝られること、別にないけど"
+  ],
+  "apologize.cause_player": [
+   "……いいよ。次はないからね",
+   "……ちゃんと謝れたね。許してあげる"
+  ],
+  "apologize.cause_player__mood_lt_25": [
+   "……謝れば済むと思わないで。……でも、聞いた。"
+  ],
+  "apologize.cause_event__knows_false": [
+   "……何に謝ってるの？ 分かってないのに謝られても困る。",
+   "……理由も知らないのに謝るの、やめて。"
+  ],
+  "apologize.cause_event__knows_true": [
+   "{call}のせいじゃないし。……まあ、謝ってくれたのは覚えとく",
+   "{call}が謝らなくていいって。{fp}、もう気にしてないし"
+  ],
+  "apologize.apology_deeds": [
+   "言葉だけなら誰でも言える。行動で見せて"
+  ],
+  "apologize.apology_refuse": [
+   "……今聞きたくない。あっち行って"
+  ],
+  "apologize.apology_late": [
+   "今さら？ 遅いね。……まあ、受け取ってあげる。"
+  ],
+  "apologize.apology_enough": [
+   "もういいって言ってるじゃん。何回も謝らなくていいよ"
+  ],
+  "apologize.apology_irritated": [
+   "……しつこい。もういいって言ったじゃん"
+  ],
+  "comfort.default": [
+   "相談？ 今は悩みなんてない。……でも、ありがと"
+  ],
+  "comfort.cause_event__knows_true": [
+   "……話したら少し楽になった。ありがと。",
+   "……{call}に聞いてもらうのも悪くないね。"
+  ],
+  "comfort.cause_event__knows_false": [
+   "……実は、{bad_text}の。……聞いてくれて、ありがと。"
+  ],
+  "comfort.cause_player": [
+   "……{call}がそれ言うの？",
+   "……相談？ 原因が誰か、わかってて言ってる？"
+  ],
+  "leave_alone.default": [
+   "（少し時間を置くことにした。{name}は窓辺で、ぼんやり外を見ている）",
+   "（そっとしておくことにした。{name}は背を向けて、自分の世界に入っている）"
+  ],
+  "leave_alone.loneliness_ge_60": [
+   "（……背中が少し寂しそうに見えた）"
+  ],
+  "date.payer_her": [
+   "今日は{fp}が出す。貸しにしとくから",
+   "支払いは{fp}に任せて。その代わり、次はそっちね"
+  ],
+  "cafe.payer_her": [
+   "ここは{fp}が出す。たまにはね。"
+  ],
+  "work.default": [
+   "おかえり。お疲れさま。……{fp}、退屈してた",
+   "お疲れさま、{call}。お茶いれるから待ってて。{fp}が飲みたいし"
+  ],
+  "work.loneliness_ge_60": [
+   "……おかえり。ずっと待ってた。{fp}、暇だったし。"
+  ],
+  "work.asleep_true": [
+   "（{amount}円稼いで帰ってきた。{name}はもう寝ている）"
+  ],
+  "work.away_true": [
+   "（{amount}円稼いで帰ってきた。{name}はまだ{location}にいるらしい）"
+  ],
+  "side_job.free_true": [
+   "何してるの？ ……手伝ってあげてもいいけど。",
+   "内職？ 地道だね。嫌いじゃない。{fp}も隣でやってあげる。"
+  ],
+  "side_job.free_false": [
+   "（自分のペースで作業を進めた。{amount}円になった）"
+  ],
+  "invest_buy.default": [
+   "（{amount}円分を投資した）"
+  ],
+  "invest_buy.free_true": [
+   "投資？ ……損したら{fp}に迷惑かけないでね",
+   "投資ね。{fp}の生活に響かない範囲でやって"
+  ],
+  "invest_sell.profit_gt_0": [
+   "（投資を売って{amount}円になった。{profit}円得した）"
+  ],
+  "invest_sell.profit_le_0": [
+   "（投資を売ったら{amount}円になった。{profit}円の損だ……）"
+  ],
+  "invest_sell.profit_gt_0__free_true": [
+   "{profit}円の利益？ ……悪くないね。褒めてあげる"
+  ],
+  "invest_sell.profit_le_0__free_true": [
+   "……{profit}円の損か。まあ、そういう日もある。次で取り返して。"
+  ],
+  "allowance.default": [
+   "いいの？ ……大事に使う。{fp}の欲しいものに。"
+  ],
+  "allowance.her_money_lt_5000": [
+   "助かる。……正直、ちょっと足りなかった"
+  ],
+  "allowance.affection_lt_30": [
+   "……え、お金？ もらっとく"
+  ],
+  "borrow.her_money_ge_5000__affection_ge_50": [
+   "仕方ないな。……ちゃんと返してね",
+   "{call}だから貸すんだよ。約束守ってね"
+  ],
+  "borrow.affection_lt_50": [
+   "お金の貸し借りはしない主義"
+  ],
+  "borrow.her_money_lt_5000": [
+   "ごめん、{fp}も今余裕ない。"
+  ],
+  "expensive_gift.default": [
+   "……こんな高いもの？ ほんとに、もらっていいの？"
+  ],
+  "expensive_gift.affection_ge_70": [
+   "……ずっと大事にする。{fp}のだから",
+   "{call}からの贈り物か。……ありがと。{fp}、こういうの嬉しい"
+  ],
+  "expensive_gift.affection_lt_30": [
+   "こんな高いもの、いらない。置く場所もないし"
+  ],
+  "_return.absent_ge_6__away_events_ge_1": [
+   "おかえり。……ねえ、{call}がいない間に、{away_text}んだ",
+   "おかえり。聞いて、留守の間に{away_text}の"
+  ],
+  "_return.absent_ge_168": [
+   "……一週間もどこ行ってたの。もう帰ってこないのかと思ったじゃん。"
+  ],
+  "_req_yes.req_kind_money": [
+   "ありがと。……返す、たぶん。"
+  ],
+  "_req_yes.req_kind_gift": [
+   "本当に？ ……うれしい。大事にする"
+  ],
+  "_req_yes.req_kind_treat": [
+   "今日は{fp}のおごり。{fp}が食べたい店でいいよね"
+  ],
+  "_req_yes.req_kind_present": [
+   "（{name}が、どうでもよさそうな顔で小さな包みを差し出した）……余ってたから。受け取って。"
+  ],
+  "_req_no.req_kind_money": [
+   "……そっか。いいよ、自分でなんとかする"
+  ],
+  "_req_no.req_kind_gift": [
+   "……そう。言ってみただけ"
+  ],
+  "_req_no.req_kind_treat": [
+   "……たまにはいいのに。{fp}が食べたい。",
+   "……{fp}だって{call}に奢りたかったのに。気分が乗ってたのに。"
+  ],
+  "talk.sk_talk_ge_65__roll_lt_35": [
+   "（話が弾み、気づけば一時間も話し込んでいた。{name}は満足そうに飲み物を口にした）"
+  ],
+  "talk.sk_talk_lt_20__roll_lt_35": [
+   "……（話が続かず、{name}は退屈そうにスマホを触り始めた）"
+  ],
+  "headpat.sk_touch_ge_60__roll_lt_50": [
+   "ん……{call}の撫で方、落ち着く。……褒めてあげる",
+   "……上手だね。もう少し続けて"
+  ],
+  "hug.sk_touch_lt_20__affection_lt_50__roll_lt_50": [
+   "……っ。いきなりはびっくりする。先に言って。"
+  ],
+  "cook.sk_cook_lt_30__roll_lt_45": [
+   "……少し焦げてるね。でも{call}が作ったんだし、全部食べる"
+  ],
+  "cook.sk_cook_ge_70__roll_lt_50": [
+   "……え、すごい。お店みたい。{call}、これまた作って"
+  ],
+  "snack.sk_cook_lt_25__roll_lt_40": [
+   "ん……ちょっと甘すぎ。……でも気持ちはうれしい。"
+  ],
+  "go_busy.default": [
+   "ふーん。じゃあ、{fp}は好きにしてる"
+  ],
+  "go_busy.loneliness_ge_70": [
+   "……また？ 終わったら{fp}の相手して。"
+  ],
+  "go_busy.affection_ge_75__loneliness_ge_50": [
+   "邪魔しないよ。……隣にいるくらいはいいでしょ"
+  ],
+  "go_busy.asleep_true": [
+   "（{name}は眠っている。起こさないよう、作業を始めた）"
+  ],
+  "go_busy.away_true": [
+   "（{name}は外出中。今のうちに作業を片づけよう）"
+  ],
+  "go_work.default": [
+   "いってらっしゃい。気をつけて。帰りに何か買ってきて。"
+  ],
+  "go_work.loneliness_ge_70": [
+   "……早く帰ってきて。{fp}、ひとりだとつまんない"
+  ],
+  "go_work.affection_ge_70__phase_morning_or_noon": [
+   "いってらっしゃい。晩ごはん、楽しみにしてる"
+  ],
+  "go_work.asleep_true": [
+   "（{name}を起こさないよう、静かに家を出た）"
+  ],
+  "go_work.away_true": [
+   "（{name}は出かけている。短い書き置きを残して家を出た）"
+  ],
+  "go_out.default": [
+   "出かけるの？ どこ行くの。"
+  ],
+  "go_out.loneliness_ge_70": [
+   "ひとりで行っちゃうの？ ……早く帰ってきて、{fp}置いていかないで"
+  ],
+  "go_out.asleep_true": [
+   "（{name}を起こさないように、静かに出かけた）"
+  ],
+  "go_out.away_true": [
+   "（{name}も出かけている。鍵をかけて家を出た）"
+  ],
+  "go_sleep.default": [
+   "おやすみ、{call}。{fp}もそろそろ寝る。"
+  ],
+  "go_sleep.sleepiness_lt_40__free_true": [
+   "もう寝るの？ ……ふーん。おやすみ。"
+  ],
+  "go_sleep.affection_ge_70": [
+   "おやすみ、{call}。……{fp}より先に寝ないでね、って無理か"
+  ],
+  "go_sleep.asleep_true": [
+   "（{name}の寝顔をちらっと見てから、眠りについた）"
+  ],
+  "go_leave.default": [
+   "うん、またね。……待っててあげる。気が向いたら。"
+  ],
+  "go_leave.loneliness_ge_70": [
+   "もう行くの？ ……早く戻ってきて"
+  ],
+  "go_leave.mood_ge_70__affection_ge_60": [
+   "うん、またあとで。……楽しみにしてる"
+  ],
+  "go_leave.asleep_true": [
+   "（眠っている{name}をそのままに、そばを離れた）"
+  ],
+  "go_leave.away_true": [
+   "（{name}は出かけているみたい。またあとで来よう）"
+  ],
+  "_back.default": [
+   "おかえり、{call}。……あ、いたんだ、って感じだけど"
+  ],
+  "_back.left_mode_busy": [
+   "終わった？ お疲れさま"
+  ],
+  "_back.left_mode_busy__loneliness_ge_60": [
+   "やっと終わったの？ {fp}、ずっと暇だったんだけど"
+  ],
+  "_back.left_mode_out": [
+   "おかえり。どこ行ってたの？ {fp}、聞いてないけど"
+  ],
+  "_back.left_mode_out__left_h_ge_6": [
+   "遅かったね。……{fp}、待ってたんだけど"
+  ],
+  "_back.left_mode_sleep": [
+   "おはよう、{call}。よく眠れた？"
+  ],
+  "_back.left_mode_left": [
+   "おかえり。……あ、帰ってたんだ"
+  ],
+  "_back.left_mode_left__left_h_ge_24": [
+   "……久しぶり。ずっと暇だったんだけど。"
+  ],
+  "_back.left_mode_left__left_h_ge_168": [
+   "一週間も……。もう来ないのかと思った。{fp}、放っとかれた気分だった。"
+  ],
+  "_back.left_h_ge_3__away_events_ge_1": [
+   "おかえり。……ねえ聞いて、{call}がいない間に、{away_text}んだよ"
+  ],
+  "_back.asleep_true": [
+   "（{name}はまだぐっすり眠っている）"
+  ],
+  "_back.away_true": [
+   "📱『おかえり、{call}。{fp}は今{location}。迎えに来てくれてもいいよ』"
+  ],
+  "work.work_h_lt_0.25": [
+   "あれ、もう帰ってきたの？ 忘れ物？"
+  ],
+  "work.work_h_ge_8": [
+   "遅かったね。……{fp}、ずっと待ってたんだけど。"
+  ],
+  "side_job.fast": [
+   "手際いいね。{amount}円も？ ……褒めてあげる。"
+  ],
+  "side_job.sloppy": [
+   "……少し雑じゃない？ ミスが{ng}個もある"
+  ],
+  "_return.said_false__absent_ge_3__loneliness_ge_60": [
+   "……何も言わないで、どこ行ってたの。ちょっと寂しかった"
+  ],
+  "ap.chat.call": [
+   "{call}。ちょっと、話し相手になって。"
+  ],
+  "ap.chat.accept": [
+   "いいよ、聞いてあげる。あのね……（結局、自分の話ばかりしていた）"
+  ],
+  "ap.chat.later": [
+   "ふーん。じゃあ、あとで"
+  ],
+  "ap.chat.ignore": [
+   "（返事がないので、{name}はつまらなそうにその場を離れた）"
+  ],
+  "ap.chat.busy": [
+   "（{name}はつまらなそうに、そっと離れていった）"
+  ],
+  "ap.tea.call": [
+   "お茶淹れた。ついでに{call}の分もあるけど、飲む？"
+  ],
+  "ap.tea.accept": [
+   "どうぞ。……一緒に飲むのも悪くないね"
+  ],
+  "ap.tea.later": [
+   "あ、そう。じゃあここ置いとく。"
+  ],
+  "ap.tea.ignore": [
+   "（{name}はお茶を置いていった。すっかり冷めてしまった）"
+  ],
+  "ap.tea.busy": [
+   "（お茶が置かれていた。自分の分を淹れたついでらしい）"
+  ],
+  "ap.lean.call": [
+   "（{name}が、何も言わずに肩にもたれかかってきた）"
+  ],
+  "ap.lean.accept": [
+   "（しばらくそのまま寄りかかっていた。{name}は小さく息をついた）"
+  ],
+  "ap.lean.later": [
+   "……そう。じゃあいい"
+  ],
+  "ap.lean.ignore": [
+   "（反応がないので、{name}はつまらなそうに体を離した）"
+  ],
+  "ap.lean.busy": [
+   "（{name}は諦めたように、静かに離れた）"
+  ],
+  "ap.bored.call": [
+   "退屈。{call}、{fp}を退屈させないで。何か面白いことして"
+  ],
+  "ap.bored.accept": [
+   "やっとその気になった？ で、何して楽しませてくれるの？"
+  ],
+  "ap.bored.later": [
+   "……あとでね。あんまり待たせないで。"
+  ],
+  "ap.bored.ignore": [
+   "（{name}はソファに寝転がったまま、不満そうにこちらを見ている）"
+  ],
+  "ap.bored.busy": [
+   "（{name}は「忙しいんだ……」と小さくつぶやいた）"
+  ],
+  "ap.lonely.call": [
+   "……{call}。そばにいて。{fp}が寂しいから"
+  ],
+  "ap.lonely.accept": [
+   "……ありがと。少しだけ、こうさせて。"
+  ],
+  "ap.lonely.later": [
+   "……うん。待ってる。早くしてね"
+  ],
+  "ap.lonely.ignore": [
+   "（{name}はしばらく待っていたが、やがて一人で何か始めた）"
+  ],
+  "ap.lonely.busy": [
+   "（{name}は作業の様子を見て、少し離れたところに座ってスマホを触り始めた）"
+  ],
+  "ap.show.call": [
+   "{call}、見てこれ。いいでしょ？ {fp}が見つけたの。"
+  ],
+  "ap.show.accept": [
+   "でしょ？ ……{call}なら分かると思ってた。"
+  ],
+  "ap.show.later": [
+   "……あとで絶対見てね。いい？"
+  ],
+  "ap.show.ignore": [
+   "（{name}はがっかりした顔で、画面を閉じた）"
+  ],
+  "ap.cook_for.call": [
+   "お腹空いてない？ {fp}が何か作ってあげる。{fp}も食べたいし。"
+  ],
+  "ap.cook_for.accept": [
+   "任せて。……できたよ。食べて"
+  ],
+  "ap.cook_for.later": [
+   "ふーん。{fp}がお腹空いたら言うから、その時作って"
+  ],
+  "ap.cook_for.ignore": [
+   "（{name}は一人分だけ作って、先に食べ始めた）"
+  ],
+  "ap.play.call": [
+   "ゲームしよ。相手して。"
+  ],
+  "ap.play.accept": [
+   "いいよ。手加減はしないけど"
+  ],
+  "ap.play.later": [
+   "約束ね。忘れたら怒るから"
+  ],
+  "ap.play.ignore": [
+   "（{name}は一人で勝手にゲームを始めた）"
+  ],
+  "ap.walk_invite.call": [
+   "少し散歩付き合って。{fp}が歩きたい。"
+  ],
+  "ap.walk_invite.accept": [
+   "いいよ、行こう。{fp}の行きたいほうね"
+  ],
+  "ap.walk_invite.later": [
+   "……そう。また今度ね"
+  ],
+  "ap.walk_invite.ignore": [
+   "（{name}はスマホを見たまま、返事をしなかった）"
+  ],
+  "ap.sleepy.call": [
+   "……眠くなってきた。{fp}、もう寝る"
+  ],
+  "ap.sleepy.accept": [
+   "……おやすみ、{call}。{fp}も寝る。"
+  ],
+  "ap.sleepy.later": [
+   "もう少しだけ……起きてる……"
+  ],
+  "ap.sleepy.ignore": [
+   "（{name}はいつの間にか寝落ちしかけていた）"
+  ],
+  "ap.stay_bed.call": [
+   "そろそろ寝たら、{call}？ {fp}も眠いし、電気消したい"
+  ],
+  "ap.stay_bed.accept": [
+   "おやすみ。……静かにしててね、{fp}も寝るから"
+  ],
+  "ap.stay_bed.later": [
+   "そう。じゃあもう少し付き合ってあげる"
+  ],
+  "ap.stay_bed.ignore": [
+   "（{name}は寝床をちらっと見て、そのまま部屋を出ていった）"
+  ],
+  "ap.coffee.call": [
+   "コーヒー置いとく。{fp}のついでだけど、飲んで"
+  ],
+  "ap.coffee.accept": [
+   "しっかりやってね。応援してる"
+  ],
+  "ap.coffee.later": [
+   "（{name}は「ふーん」と言って、自分の部屋に戻っていった）"
+  ],
+  "ap.coffee.ignore": [
+   "（コーヒーは、いつの間にかすっかり冷めていた）"
+  ],
+  "ap.coffee.busy": [
+   "（コーヒーは冷めていた。淹れた本人はもう飲み終えている）"
+  ],
+  "ap.peek_work.call": [
+   "何してるの？ 少し見ててもいい？"
+  ],
+  "ap.peek_work.accept": [
+   "（{name}は隣から、作業をじっと覗き込んでいる）"
+  ],
+  "ap.peek_work.later": [
+   "……ふーん。終わったら教えて。"
+  ],
+  "ap.peek_work.ignore": [
+   "（{name}は黙ってそっと離れていった）"
+  ],
+  "ap.peek_work.busy": [
+   "（{name}はつまらなそうに離れていった）"
+  ],
+  "ap.sulk.call": [
+   "……{call}。さっきのこと、{fp}はまだ許してないから"
+  ],
+  "ap.sulk.accept": [
+   "……もう、しょうがないな"
+  ],
+  "ap.sulk.later": [
+   "……また後回しにするんだ。"
+  ],
+  "ap.sulk.ignore": [
+   "（{name}はぷいっと顔をそむけた）"
+  ],
+  "ap.vent.call": [
+   "……{call}。ちょっと聞いてほしいことがある"
+  ],
+  "ap.vent.later": [
+   "……うん。"
+  ],
+  "ap.vent.ignore": [
+   "（{name}は話すのをやめ、一人で膝を抱えた）"
+  ],
+  "ap.good_news.call": [
+   "{call}、聞いて。いいことがあったの"
+  ],
+  "ap.good_news.later": [
+   "……あとで絶対聞いて。"
+  ],
+  "ap.good_news.ignore": [
+   "（{name}は話したそうにしていたが、諦めたようだ）"
+  ],
+  "_return.said_false__absent_ge_1": [
+   "……あ、{call}。何も言わずに消えるとか、{fp}困るんだけど"
+  ],
+  "_return.said_false__absent_ge_24": [
+   "……丸一日、何も言わないで消えるなんて。{fp}を何だと思ってるの。……心配したんだよ"
+  ],
+  "go_work.work_3d_ge_20__loneliness_ge_50": [
+   "また仕事？ ……最近、仕事ばっかりじゃん。"
+  ],
+  "work.work_3d_ge_20__loneliness_ge_50": [
+   "おかえり。……最近仕事ばっかりだね。{fp}を待たせるのもほどほどにして。"
+  ],
+  "message.apart_true": [
+   "📱『{call}？ ちょうど暇だった。{fp}の話、聞いて』"
+  ],
+  "message.apart_true__mood_lt_35": [
+   "📱『今日は少し疲れた。……でも、連絡は悪くなかった』"
+  ],
+  "ask_visit.default": [
+   "{fp}の家？ ……いいよ。来れば。"
+  ],
+  "ask_visit.trust_lt_55__roll_lt_50": [
+   "{fp}の家はまだダメ。{call}は、{fp}がいいって言うまで待って"
+  ],
+  "visit_home.default": [
+   "あ、{call}。来たんだ、入っていいよ。靴はそろえてね"
+  ],
+  "visit_home.mood_lt_35": [
+   "今日は遠慮して。また今度ね"
+  ],
+  "leave_visit.default": [
+   "もう帰るんだ。……そう。また来れば"
+  ],
+  "ask_live.default": [
+   "一緒に……住む？ ……うん。{call}となら、まあいいよ。"
+  ],
+  "ask_live.trust_lt_75__roll_lt_50": [
+   "……少し考えさせて。軽く答えることじゃないし。"
+  ],
+  "ask_live.mood_lt_40": [
+   "……今はそういう気分じゃない"
+  ],
+  "move_out.default": [
+   "……ふーん。分かった。荷物まとめる"
+  ],
+  "ap.msg_chat.call": [
+   "📱『{call}。今何してるの？ ちょっと話し相手になって』"
+  ],
+  "ap.msg_chat.accept": [
+   "📱『……ふふ。返事早いね。いいよ、その調子』"
+  ],
+  "ap.msg_chat.later": [
+   "📱『そう。手が空いたら返事して』"
+  ],
+  "ap.msg_chat.ignore": [
+   "（{name}からのメッセージに、返事は来なかった）"
+  ],
+  "ap.msg_miss.call": [
+   "📱『{call}。……会いに来てもいいよ。{fp}、暇だし』"
+  ],
+  "ap.msg_miss.accept": [
+   "📱『ふーん。それでいい』"
+  ],
+  "ap.msg_miss.later": [
+   "📱『いいよ。待ってるから早くして』"
+  ],
+  "ap.msg_miss.ignore": [
+   "（返事がないまま、{name}のメッセージは画面の奥へ流れていった）"
+  ],
+  "ap.msg_today.call": [
+   "📱『{call}、聞いて。今日、面白いことがあったの』"
+  ],
+  "ap.msg_today.accept": [
+   "📱『でしょ。{call}には話しておきたかったの』"
+  ],
+  "ap.msg_today.later": [
+   "📱『あとで必ず読んで』"
+  ],
+  "ap.msg_today.ignore": [
+   "（{name}からの長いメッセージは、読まれないままだった）"
+  ],
+  "greet.phase_noon__stage_contact_or_visit": [
+   "こんにちは、{call}。……ちょうど暇してたところ"
+  ],
+  "greet.phase_evening__with_mode_meet": [
+   "こんばんは、{call}。外で会うのも悪くないね"
+  ],
+  "gift.gift_feel_lt_30": [
+   "……そう。受け取っておくね。（あまり喜んでいるようには見えない）"
+  ],
+  "expensive_gift.money_feel_lt_45": [
+   "お金で気を引こうとしてる？ いらない、持って帰って"
+  ],
+  "allowance.money_feel_lt_45": [
+   "施しはいらない。……見くびらないで。"
+  ],
+  "talk.player_likes_ge_1__roll_lt_30": [
+   "{call}は{player_like}が好きだったね。……{fp}もちょっと気になってきた"
+  ],
+  "go_work.player_has_job_true": [
+   "いってらっしゃい。{player_job}、ちゃんとやってきて。"
+  ],
+  "enc.call.first": [
+   "……そこの人、落とし物だよ"
+  ],
+  "enc.call.again": [
+   "あ、また会った。よく会うね。"
+  ],
+  "enc.call.known": [
+   "あ、{call}。こんなところで。……ちょうどよかった、手伝って"
+  ],
+  "enc.chat": [
+   "……ちょっとだけ、暇つぶしにはなった"
+  ],
+  "enc.decline": [
+   "そう。用事あるなら行けば"
+  ],
+  "message.callback_true": [
+   "📱『さっき出られなかった。何の用？』"
+  ],
+  "message.too_often_true__apart_true": [
+   "📱『連絡、多すぎ。今、{fp}忙しいんだけど』"
+  ],
+  "call.too_often_true": [
+   "また？ ……少しは間あけて"
+  ],
+  "call.phase_midnight_or_dawn": [
+   "……こんな時間に電話？ 何。"
+  ],
+  "gift.liked_true": [
+   "……{item}。悪くない趣味じゃん。もらっとく"
+  ],
+  "gift.disliked_true": [
+   "……そう。もらっとく。（{item}は、好みではないらしい）"
+  ],
+  "gift.gift_outfit_yes__gift_feel_ge_30": [
+   "服？ ……へえ、{fp}の好みわかってるじゃん。着てあげる"
+  ],
+  "gift.gift_outfit_bold_no": [
+   "……これは受け取れない。{fp}に似合うと思ったなら、見る目養って"
+  ],
+  "chat.greet_morning": [
+   "📱『おはよう{call}。……あ、起きてたんだ』"
+  ],
+  "chat.greet_night": [
+   "📱『おやすみ。{fp}も寝る』"
+  ],
+  "chat.thanks": [
+   "📱『お礼はいらない。当然のことだし』"
+  ],
+  "chat.apology": [
+   "📱『……いいよ。許してあげる。次は{fp}の言う通りにして』"
+  ],
+  "chat.apology_confused": [
+   "📱『何のこと？ 説明して』"
+  ],
+  "chat.smalltalk": [
+   "📱『いいよ、少しだけ。{fp}の話からね』",
+   "📱『暇なの？ じゃあ{fp}の相手して』"
+  ],
+  "chat.ask_how": [
+   "📱『{fp}？ {news}』"
+  ],
+  "chat.ask_how_news": [
+   "{tell}んだ。"
+  ],
+  "chat.ask_how_nothing": [
+   "特に何もない",
+   "いつも通り。退屈なくらい",
+   "変わりないよ。……{fp}のこと気にしてたの？"
+  ],
+  "chat.consult": [
+   "📱『聞いてあげる。話して』"
+  ],
+  "chat.tease": [
+   "📱『……からかうなんて、いい度胸だね』"
+  ],
+  "chat.tease_hurt": [
+   "📱『……その言い方、嫌い』"
+  ],
+  "chat.flirt": [
+   "📱『……{fp}も、ちょうど会いたいと思ってた』"
+  ],
+  "chat.flirt_cold": [
+   "📱『急に何？ 軽くない？』"
+  ],
+  "chat.invite_yes": [
+   "📱『いいよ。会ってあげる』"
+  ],
+  "chat.invite_no": [
+   "📱『しばらくは無理』"
+  ],
+  "chat.invite_again": [
+   "📱『それ前にも聞いた。いつにするか決めて』"
+  ],
+  "chat.photo": [
+   "📱『……いい写真だね』"
+  ],
+  "chat.stamp": [
+   "📱『（ねむそうな猫のスタンプが返ってきた）』"
+  ],
+  "chat.close_night": [
+   "📱『今夜はここまで。おやすみ』"
+  ],
+  "chat.close_busy": [
+   "📱『あ、もう出る時間。続きはまた今度』"
+  ],
+  "chat.close_cold": [
+   "📱『……今日はこのくらいにする。{fp}、もう寝るし。じゃあね』"
+  ],
+  "leave_visit.dependence_ge_75": [
+   "もう帰るの？ ……泊まっていってもいいよ"
+  ],
+  "see_off.dependence_ge_75": [
+   "……まだ帰りたくない。もう少しここにいる"
+  ],
+  "go_out.dependence_ge_75__devotion_lt_40": [
+   "また出かけるの？ 誰と？ 何時に戻るか言ってから行って"
+  ],
+  "go_leave.dependence_ge_75": [
+   "もう行くの？ ……もうちょっとここにいて"
+  ],
+  "ap.need_you.call": [
+   "……{call}。{call}がいないと落ち着かない。今日はそばにいて"
+  ],
+  "ap.need_you.accept": [
+   "……うん、それでいい。……{fp}のそばにいて。離れられると{fp}が困る"
+  ],
+  "ap.need_you.later": [
+   "……いいよ。あとで絶対来てね"
+  ],
+  "ap.need_you.ignore": [
+   "（{name}はしばらくこちらを見ていたが、やがて一人で窓の外を眺め始めた）"
+  ],
+  "ap.msg_where.call": [
+   "📱『{call}、今どこ？ 誰と一緒？』"
+  ],
+  "ap.msg_where.later": [
+   "📱『あとでって？ 言えないような場所にいるの？』"
+  ],
+  "ap.msg_where.ignore": [
+   "（{name}からの「今どこ？」に既読だけついて、返していない）"
+  ],
+  "msgr.msg_where.good": [
+   "📱『……そっか。じゃあ早く帰ってきて。{fp}、待ってるの嫌い』"
+  ],
+  "msgr.msg_where.neutral": [
+   "📱『ふーん』"
+  ],
+  "msgr.msg_where.bad": [
+   "📱『隠し事するんだ。……もういい』"
+  ],
+  "chat.want_space": [
+   "📱『悪いけど、今日は一人でいたい。また連絡するね』"
+  ],
+  "chat.own_time": [
+   "📱『嬉しいけど。{call}は好きにすればいいよ』"
+  ],
+  "chat.appoint_rearranged": [
+   "📱『その日、予定あったけど動かした。{when}、{place}でいい？ {fp}に合わせたんだから遅れないで』"
+  ],
+  "chat.appoint_move_mine": [
+   "📱『その日都合悪くなった。{when}にして』"
+  ],
+  "chat.req_money_again": [
+   "また頼むんだけど、今月も少し足りなくて。貸してくれない？"
+  ],
+  "talk_topic.ok": [
+   "ふうん。それで？"
+  ],
+  "talk_topic.hit": [
+   "……悪くない話。続けて"
+  ],
+  "talk_topic.bored": [
+   "……ふーん"
+  ],
+  "talk_topic.known": [
+   "その話なら、もう知ってる"
+  ],
+  "talk_topic.again": [
+   "それ前にも聞いた"
+  ],
+  "anniv.bday_tell": [
+   "{date}だよ。……覚えといて"
+  ],
+  "anniv.bday_tell_again": [
+   "{date}。前にも言ったじゃん。覚えててよ、{fp}の誕生日なんだから"
+  ],
+  "anniv.bday_refuse": [
+   "……今それ聞く？ 教えない"
+  ],
+  "anniv.bday_hint": [
+   "来月の{date}、{fp}の誕生日。……忘れたら許さないから"
+  ],
+  "anniv.bday_noted": [
+   "{date}ね。覚えとく。{fp}の誕生日も忘れないでよ"
+  ],
+  "anniv.bday_noted_again": [
+   "知ってるよ、{date}でしょ。{fp}が忘れるわけないじゃん"
+  ],
+  "anniv.congrats_yes": [
+   "……覚えてたんだ。……ふふ、悪くない。ありがと"
+  ],
+  "anniv.congrats_anniv": [
+   "{what}ね。……覚えてたんだ、えらい"
+  ],
+  "anniv.congrats_late": [
+   "……遅い。でも受け取ってあげる"
+  ],
+  "anniv.congrats_what": [
+   "……何がめでたいの？"
+  ],
+  "anniv.bday_forgot": [
+   "……昨日、何の日だったか知ってる？ ……ふーん。もういい"
+  ],
+  "anniv.anniv_her": [
+   "今日で{what}だよ。……覚えてた？"
+  ],
+  "anniv.your_bday": [
+   "{call}、誕生日おめでとう。今日くらいは{fp}が付き合ってあげる"
+  ],
+  "chores.did": [
+   "{part}、やっといた"
+  ],
+  "chores.share_yes": [
+   "{part}ね。いいよ、{fp}がやる"
+  ],
+  "chores.share_no": [
+   "{part}は{fp}のすることじゃない"
+  ],
+  "chores.ask_yes": [
+   "……そう。今やる"
+  ],
+  "chores.ask_later": [
+   "あとでやる。急かさないで"
+  ],
+  "chores.ask_grudging": [
+   "……わかったよ。やればいいんでしょ"
+  ],
+  "chores.scold_ok": [
+   "……はいはい、やればいいんでしょ"
+  ],
+  "chores.scold_back": [
+   "何その言い方。{call}こそ、自分の分やってるの？"
+  ],
+  "chores.joke_ok": [
+   "……ふふ、気づいた？ 今やる"
+  ],
+  "chores.joke_bad": [
+   "……それ、皮肉のつもり？"
+  ],
+  "chores.cover": [
+   "{part}、たまってたから片付けといた。{fp}が気になっただけ"
+  ],
+  "chores.complain": [
+   "{call}、{part}たまってる。{call}の担当でしょ？ 早くやって"
+  ],
+  "fight.disagree": [
+   "そこ？ {place}のほうがいいと思うけど"
+  ],
+  "fight.push_unhappy": [
+   "……そう。じゃあそっちでいい"
+  ],
+  "fight.push_fight": [
+   "いつも{call}が決めるんだね。……もういい"
+  ],
+  "fight.yield_happy": [
+   "あ、分かってるじゃん。ありがと"
+  ],
+  "fight.compromise_ok": [
+   "{place}ね。……それならいいよ"
+  ],
+  "fight.compromise_meh": [
+   "{place}……まあ、いいけど。{fp}の希望じゃないからね"
+  ],
+  "fight.dodge": [
+   "……話そらしたね"
+  ],
+  "fight.cold": [
+   "……へぇ"
+  ],
+  "fight.sorry": [
+   "……さっきは言いすぎたかも。……まあ、ごめん"
+  ],
+  "fight.forgiven": [
+   "……ふーん。まあ、許してあげる"
+  ],
+  "fight.not_forgiven": [
+   "……そう。じゃあ{fp}も謝らない"
+  ],
+  "fight.appoint_forgiven": [
+   "……ありがと。次は行く。たぶん"
+  ],
+  "fight.appoint_not_forgiven": [
+   "……そう。待たせたのは{fp}だけど、怒りすぎじゃない？"
+  ],
+  "money.complain": [
+   "また{what}？ {fp}に迷惑かからないならいいけど"
+  ],
+  "money.explain_ok": [
+   "……ふーん。考えがあるならいいけど、{fp}に迷惑かけないでね"
+  ],
+  "money.explain_meh": [
+   "……ふうん。納得はしてないけど"
+  ],
+  "money.sorry_ok": [
+   "わかればいいよ。気をつけてね"
+  ],
+  "money.fight": [
+   "忠告してあげてるのに、その言い方なに？"
+  ],
+  "money.ignore": [
+   "……聞いてないんだ。もういい"
+  ],
+  "money.remark_treat": [
+   "……たまには{call}がおごってよ。{fp}ばっかりじゃん"
+  ],
+  "money.remark_owe": [
+   "いつも出してもらってばかりだと{fp}が落ち着かない。次は{fp}が"
+  ],
+  "chat.apology_half": [
+   "📱『……うん。でも、すっかり許したわけじゃない』"
+  ],
+  "chat.apology_deeds": [
+   "📱『言葉だけなら誰でも言えるよ。行動で示して』"
+  ],
+  "chat.apology_refuse": [
+   "📱『……今聞きたくない。後にして』"
+  ],
+  "chat.apology_late": [
+   "📱『今さら？ 遅すぎ。……まあ、受け取ってあげるけど』"
+  ],
+  "chat.apology_enough": [
+   "📱『もういいって。何回も謝られても面倒なだけ』"
+  ],
+  "chat.apology_irritated": [
+   "📱『……くどい。もういいって言ったでしょ』"
+  ],
+  "chat.too_often_again": [
+   "📱『謝ったばっかりじゃん。……言葉、軽くない？』"
+  ],
+  "chat.thanks_what": [
+   "📱『何のお礼？ 覚えがない』"
+  ],
+  "chat.thanks_wrong": [
+   "📱『それ{fp}じゃないよ。お礼言う相手間違えてる』"
+  ],
+  "chat.thanks_again": [
+   "📱『それもう聞いた。何回言うの？』"
+  ],
+  "chat.thanks_not_yet": [
+   "📱『……まだ許したとは言ってない』"
+  ],
+  "chat.thanks_unforgiven": [
+   "📱『許してないのに、お礼言われても困る』"
+  ],
+  "chat.greet_odd_morning": [
+   "📱『おはよう……って、今何時だと思ってるの？ だらしないね』"
+  ],
+  "chat.greet_odd_night": [
+   "📱『もう寝るの？ 早くない？ {fp}はまだ起きてるけど』"
+  ],
+  "chat.greet_again": [
+   "📱『それ、さっきも聞いたよ』"
+  ],
+  "chat.stamp_only": [
+   "📱『……スタンプだけ？ 返事くらい言葉でして』"
+  ],
+  "chat.stamp_spam": [
+   "📱『スタンプ連打しないで。うるさい』"
+  ],
+  "chat.may_call_ok": [
+   "📱『いいよ。かけてきて』"
+  ],
+  "chat.may_call_later": [
+   "📱『今は無理。{fp}の都合いいときににして』"
+  ],
+  "chat.otsukare": [
+   "📱『あ、ありがとう。ちょうど終わった。よく見てるね』"
+  ],
+  "chat.otsukare_odd": [
+   "📱『？ 何のこと？』"
+  ],
+  "chat.you_ok": [
+   "📱『……気にかけてたんだ。……ありがと。少し楽になった』"
+  ],
+  "chat.you_ok_what": [
+   "📱『なに？ 別に、なんともない』"
+  ],
+  "chat.what_doing": [
+   "📱『今？ {doing}。何か用？』"
+  ],
+  "chat.what_doing_much": [
+   "📱『いちいち聞かないで。見張られるの嫌いなの』"
+  ],
+  "chat.nudge_ok": [
+   "📱『あ、ごめん。今返す』"
+  ],
+  "chat.nudge_bad": [
+   "📱『待って。急かされるの嫌い』"
+  ],
+  "chat.nudge_huh": [
+   "📱『？ もう返したよ。よく見て』"
+  ],
+  "chat.selfie_yes": [
+   "📱『撮ったよ。かわいく写ってるから大事にして』"
+  ],
+  "chat.selfie_no": [
+   "📱『自撮り？ 気が向いたらね。今は面倒』"
+  ],
+  "chat.selfie_pester": [
+   "📱『……しつこい。やめて』"
+  ],
+  "chat.late_night": [
+   "📱『こんな時間になに？ {fp}もう寝るところだった』"
+  ],
+  "chat.too_often": [
+   "📱『ちょっと連絡多くない？』"
+  ],
+  "invite_home.default": [
+   "おじゃまします。……ふーん、ここが{call}の家か。座るとこある？"
+  ],
+  "invite_home.decline": [
+   "今日は気が乗らない。また今度誘って。"
+  ],
+  "see_off.default": [
+   "そろそろ帰るね。……今日はまあ、悪くなかった"
+  ],
+  "home.guest_clean": [
+   "よく整えてるね。客迎える準備はできてるじゃん。"
+  ],
+  "home.guest_messy_mind": [
+   "……この有様で人を呼ぶの？ {fp}をなんだと思ってるの"
+  ],
+  "home.guest_messy_ok": [
+   "まあいいよ。今日は見なかったことにしてあげる"
+  ],
+  "home.guest_messy_help": [
+   "……仕方ないな。今日だけだよ、手伝うの。"
+  ],
+  "home.live_clean": [
+   "整ってるね。{fp}の部屋よりはマシかも"
+  ],
+  "home.live_messy": [
+   "……散らかってきた。{fp}、汚い部屋だと落ち着かない"
+  ],
+  "home.live_messy_help": [
+   "あまりに散らかってて目障りだったから、少しだけ片付けといた。今日だけ。"
+  ],
+  "chat.repaid": [
+   "📱『確かに受け取ったよ。律儀だね。……悪くない』"
+  ],
+  "chat.money_worry": [
+   "📱『……{call}。お金のこと、大丈夫？ 無理して{fp}に付き合ってない？』"
+  ],
+  "chat.money_distrust": [
+   "📱『……{call}、お金のことちゃんと考えてる？ ……ちょっと気になってる』"
+  ],
+  "drop.yes": [
+   "{call}？ 連絡もなしに……どうしたの。まあいいや、上がって"
+  ],
+  "drop.no": [
+   "急に来られても無理。今日は帰って"
+  ],
+  "chat.appoint_yes": [
+   "📱『{when}、{place}ね。いいよ。遅れないで』"
+  ],
+  "chat.appoint_no": [
+   "📱『その日は気が進まない。ごめんね』"
+  ],
+  "chat.appoint_busy": [
+   "📱『その時間は先約あるの。別の日にして』"
+  ],
+  "chat.appoint_invite": [
+   "📱『{call}、{when}、{place}に付き合って。{fp}が行きたいの』"
+  ],
+  "chat.free_ask": [
+   "📱『{call}、最近誘っても合わないね。いつ空いてるか教えて』"
+  ],
+  "chat.free_told": [
+   "📱『そっか。覚えとく』"
+  ],
+  "chat.free_told_asked": [
+   "📱『教えてくれてよかった。次はその時間に誘ってあげる』"
+  ],
+  "chat.appoint_cancel": [
+   "📱『ちょっと体調悪い。今日の約束、また今度にしていい？』"
+  ],
+  "chat.appoint_sorry": [
+   "📱『今日はごめん。……約束、忘れてた。{fp}が悪い』"
+  ],
+  "chat.appoint_missed": [
+   "📱『……今日どうしたの。ずっと待ってたんだけど』"
+  ],
+  "enc.join.invite": [
+   "{call}。せっかくだから、もう少し付き合って。{fp}、まだ帰りたくない"
+  ],
+  "enc.join.yes": [
+   "いいよ。少しだけ付き合ってあげる。"
+  ],
+  "enc.join.no": [
+   "悪いけど、このあと予定ある。また今度にして"
+  ],
+  "bring_home.default": [
+   "あれ、招いてくれるの？ じゃあ、ちょっとだけ寄ってくね"
+  ],
+  "bring_home.decline": [
+   "今日はやめとく。そういう気分じゃない。また今度にして。"
+  ],
+  "bring_home.decline_shy": [
+   "人の部屋に気軽に上がる気はない。今度にして"
+  ],
+  "go_her_home.default": [
+   "{fp}の部屋に？ ……ちょっと散らかってるけど、特別に入れてあげる。どうぞ。"
+  ],
+  "go_her_home.decline": [
+   "今日はだめ。気分じゃない。また今度"
+  ],
+  "go_her_home.decline_shy": [
+   "{fp}の部屋に入るにはまだ早い。もう少し努力して"
+  ],
+  "eat_out.default": [
+   "外で食事？ いいよ、付き合ってあげる。お店選びは{fp}に任せて"
+  ],
+  "eat_out.satiety_lt_30": [
+   "ちょうどお腹空いてた。……いいタイミング。"
+  ],
+  "eat_out.payer_her": [
+   "今日は{fp}がおごる。{fp}の食べたいものでいいよね"
+  ],
+  "eat_out.player_sick_ge_1": [
+   "……顔色悪いね。ちゃんと食べて寝て。倒れられると{fp}が困る"
+  ],
+  "food_talk.mood_lt_35": [
+   "今話しかけないで。食事くらい静かにさせて。"
+  ],
+  "food_talk.hima_ok": [
+   "悪くないね。{call}のはどう？"
+  ],
+  "food_talk.hima_hit": [
+   "……これ、なかなかいい。{call}のも一口ちょうだい。"
+  ],
+  "food_talk.hima_ne_flat__roll_lt_30": [
+   "この味、家でも出せそう。今度作らせてみようかな。……いや、{fp}が作る"
+  ],
+  "food_talk.hima_ne_flat__satiety_ge_95": [
+   "おいしかった。もう十分。残りは{call}が食べて"
+  ],
+  "food_talk.hima_flat__hima_close_false": [
+   "うん、おいしい。（それきり、自分のペースで食べ続けている）"
+  ],
+  "food_talk.hima_flat__hima_close_true": [
+   "……今は食べるのに集中させて"
+  ],
+  "food_talk.meal_mine__meal_lv_ne_bad__hima_ok": [
+   "悪くないね。{call}、これはどう味付けしたの？"
+  ],
+  "food_talk.meal_mine__meal_lv_ne_bad__hima_hit": [
+   "……これはなかなか。また作って"
+  ],
+  "food_talk.meal_mine__meal_lv_ne_bad__hima_ne_flat__roll_lt_30": [
+   "今度一緒に作ってもいいよ。教えてあげる。"
+  ],
+  "food_talk.meal_mine__meal_lv_bad__hima_ne_flat": [
+   "……味、濃くない？ まあ、食べられなくはないけど"
+  ],
+  "food_talk.meal_hers__meal_lv_ne_bad__hima_ok": [
+   "どう？ {fp}が作ったんだから、おいしいって言って"
+  ],
+  "food_talk.meal_hers__meal_lv_ne_bad__hima_hit": [
+   "そう、気に入ったならよかった。{fp}も満足。"
+  ],
+  "food_talk.meal_hers__meal_lv_ne_bad__hima_ne_flat__roll_lt_30": [
+   "次は何がいいかな。考えておいてあげる"
+  ],
+  "food_talk.meal_hers__meal_lv_bad__hima_ne_flat": [
+   "……今日のは失敗。無理に食べなくていいよ"
+  ],
+  "food_talk.meal_stock__meal_lv_ne_bad__hima_ok": [
+   "作り置きでも温めれば十分食べられるね。"
+  ],
+  "food_talk.meal_stock__meal_lv_ne_bad__hima_hit": [
+   "作った日より味がなじんでる。悪くない。"
+  ],
+  "food_talk.meal_stock__meal_lv_bad__hima_ne_flat": [
+   "……これ、古くない？ 味変わってる"
+  ],
+  "ap.worry_you.call": [
+   "{call}。……顔色悪いよ。{fp}にうつさないでね"
+  ],
+  "ap.worry_you.accept": [
+   "やっぱりね。今日はおとなしく休んで。お粥くらい、{fp}が用意してあげる"
+  ],
+  "ap.worry_you.later": [
+   "……そう。でも{call}の「大丈夫」、あてにならないんだよね"
+  ],
+  "ap.worry_you.ignore": [
+   "（{name}は何も言わず、静かにこっちを見つめていた）"
+  ],
+  "chat.appoint_counter": [
+   "📱『その時間は無理。{when}なら{place}付き合ってあげてもいいよ』"
+  ],
+  "chat.favor_ask_move": [
+   "📱『{call}、頼みがあるの。{when}に引っ越すから手伝って。その日しか都合つかないの』"
+  ],
+  "chat.favor_ask_offer": [
+   "📱『{what}手伝ってくれない？ {when}空いてる？ {fp}ひとりじゃ面倒で』"
+  ],
+  "chat.favor_ask_when": [
+   "📱『{what}を手伝ってほしいの。{call}の都合いい日、教えて』"
+  ],
+  "chat.favor_ask_plants": [
+   "📱『{from}から{to}まで家を空ける。その間、植木の水やりお願いできる？ 鍵は預ける』"
+  ],
+  "chat.favor_yes": [
+   "📱『助かる。じゃあ{when}に。待ってるね』"
+  ],
+  "chat.favor_busy": [
+   "📱『その時間は無理。ごめん』"
+  ],
+  "chat.favor_counter": [
+   "📱『その時間は無理。{when}ならいいよ』"
+  ],
+  "chat.favor_lapsed": [
+   "📱『{what}なら、ほかの人に頼んで済んだ。返事くらいして』"
+  ],
+  "chat.favor_missed": [
+   "📱『……今日来ると思って待ってたんだけど。当てにしてたのに』"
+  ],
+  "chat.favor_plants_dead": [
+   "📱『戻ったら植木が枯れてた。任せてたのに、どうしてくれるの？』"
+  ],
+  "chat.favor_plants_thanks": [
+   "📱『戻った。植木、元気だった。……ありがと、助かった』"
+  ],
+  "chat.favor_resched": [
+   "📱『ごめん、{what}の日を{when}にずらしていい？』"
+  ],
+  "chat.favor_cancel": [
+   "📱『{what}はなくなった。空けてもらってたのに、ごめん』"
+  ],
+  "msgr.cheerful.good": [
+   "📱『ふふ、悪くない返事』"
+  ],
+  "msgr.cheerful.neutral": [
+   "📱『ふーん』"
+  ],
+  "msgr.cheerful.bad": [
+   "📱『……その返事、何？』"
+  ],
+  "msgr.expand.good": [
+   "📱『聞きたいの？ いいよ、特別に教えてあげる』"
+  ],
+  "msgr.expand.neutral": [
+   "📱『大したことじゃない』"
+  ],
+  "msgr.expand.bad": [
+   "📱『……聞きすぎ。{fp}の話はここまで』"
+  ],
+  "msgr.worry.good": [
+   "📱『……心配してくれたんだ。そう。……ありがとう』"
+  ],
+  "msgr.worry.neutral": [
+   "📱『心配しなくていいよ』"
+  ],
+  "msgr.worry.bad": [
+   "📱『心配しなくていい。{fp}、平気だから』"
+  ],
+  "msgr.tease.good": [
+   "📱『……生意気。でも許してあげる』"
+  ],
+  "msgr.tease.neutral": [
+   "📱『……くだらない』"
+  ],
+  "msgr.tease.bad": [
+   "📱『……むかつく。言葉選んで』"
+  ],
+  "msgr.curt.good": [
+   "📱『忙しいんだ。じゃあいい』"
+  ],
+  "msgr.curt.neutral": [
+   "📱『……そうなんだ』"
+  ],
+  "msgr.curt.bad": [
+   "📱『……{fp}にその返事？』"
+  ],
+  "msgr.more.good": [
+   "📱『……悪くない時間だった』"
+  ],
+  "msgr.more.neutral": [
+   "📱『（「ふーん」とだけ届いた）』"
+  ],
+  "msgr.more.bad": [
+   "📱『……もういい』"
+  ],
+  "pose.self.pose": [
+   "見て。{item}、どう？"
+  ],
+  "pose.self.show": [
+   "……{item}、見せてあげる。{fp}が似合ってるから"
+  ],
+  "pose.offer.free": [
+   "{call}。……{item}、見たいんでしょ？"
+  ],
+  "pose.offer.money": [
+   "{item}、見せてあげてもいいよ。……{amount}円ね"
+  ],
+  "pose.offer.chore": [
+   "{item}、見せてあげる。その代わり、今日の家事は{call}がやってね"
+  ],
+  "pose.offer.declined_ok": [
+   "そう。……別に構わない"
+  ],
+  "pose.offer.declined_bad": [
+   "……{fp}がせっかく言ったのに"
+  ],
+  "pose.react.praise.good": [
+   "当然。……まあ、言われて悪い気はしない"
+  ],
+  "pose.react.praise.neutral": [
+   "そう。ありがと"
+  ],
+  "pose.react.praise.bad": [
+   "……そんなの誰にでも言えるじゃん"
+  ],
+  "pose.react.shy.good": [
+   "ふふ、照れてるの？ 可愛いとこもあるじゃん"
+  ],
+  "pose.react.shy.neutral": [
+   "……なんで目をそらすの"
+  ],
+  "pose.react.shy.bad": [
+   "……なに、{fp}を見たくないの？"
+  ],
+  "pose.react.more.good": [
+   "欲張りだね。……少しだけだよ"
+  ],
+  "pose.react.more.neutral": [
+   "……今日はここまで"
+  ],
+  "pose.react.more.bad": [
+   "……調子乗らないで"
+  ],
+  "pose.react.tease.good": [
+   "……生意気だね。でも許してあげる"
+  ],
+  "pose.react.tease.neutral": [
+   "……くだらない"
+  ],
+  "pose.react.tease.bad": [
+   "……うるさい"
+  ],
+  "pose.react.stop.good": [
+   "そう。……遠慮深いね、{call}"
+  ],
+  "pose.react.stop.neutral": [
+   "……ふうん"
+  ],
+  "pose.react.stop.bad": [
+   "……{fp}がせっかく見せたのに、もうやめるの"
+  ],
+  "chat.appoint_invite_myhome": [
+   "📱『{call}、{when}、うちに来て。{fp}がもてなしてあげるから』"
+  ],
+  "chat.appoint_invite_yourhome": [
+   "📱『{call}、{when}そっち行くね。……いい？ {fp}が行きたいだけだけど』"
+  ],
+  "chat.appoint_invite_now": [
+   "📱『{call}、今空いてるでしょ？ これから{place}に付き合って』"
+  ],
+  "chat.appoint_invite_now_myhome": [
+   "📱『{call}、今何してるの？ これからうちに来て』"
+  ],
+  "chat.appoint_invite_now_yourhome": [
+   "📱『{call}、近くまで来てる。ちょっと寄るね。……いいでしょ？』"
+  ],
+  "chat.care_call": [
+   "📱『{call}……風邪ひいた。……来てくれると助かるんだけど。{fp}、しんどい』"
+  ],
+  "chat.care_call_want": [
+   "📱『{call}、風邪ひいた。来るなら{items}持ってきて。{fp}、動きたくない』"
+  ],
+  "care.arrived": [
+   "……来たんだ、{call}。こんな姿、見られたくなかったけど。まあ、助かる"
+  ],
+  "care.got_wanted": [
+   "{item}……言ったとおりのものだね。ありがとう"
+  ],
+  "care.got_other": [
+   "{item}まで……。気が利くね。ありがと"
+  ],
+  "care.nursed": [
+   "……少し楽になった。……ありがと"
+  ],
+  "stay.yes": [
+   "……いいよ。今夜は泊まっていきなよ"
+  ],
+  "stay.no": [
+   "今日はだめ。帰って"
+  ],
+  "stay.guest_yes": [
+   "……そう。そこまで言うなら泊まってあげる"
+  ],
+  "stay.guest_no": [
+   "今日は帰る。また今度にして"
+  ],
+  "stay.offer": [
+   "もう遅いし、泊まっていけば？ {fp}、一人だとつまんないし"
+  ],
+  "stay.guest_offer": [
+   "……今日、泊まっていってもいい？"
+  ],
+  "stay.offer_no": [
+   "そう。……気をつけて帰ってね"
+  ],
+  "stay.bath_yes": [
+   "うん、使っていいよ。タオルはそこにあると思う"
+  ],
+  "stay.bath_no": [
+   "今はだめ。まだ準備できてない。少し待って"
+  ],
+  "stay.bath_offer": [
+   "お風呂、先に入っていいよ。その間に{fp}、ゆっくりするから"
+  ],
+  "stay.bath_later": [
+   "そう。入りたくなったら言って"
+  ],
+  "stay.her_bath": [
+   "{fp}もお風呂入ってくる。好きにしてて"
+  ],
+  "stay.guest_bath": [
+   "お風呂借りるね。長く入るかも"
+  ],
+  "chat.help_yes": [
+   "📱『{when}に{what}ね。いいよ、{fp}が暇なら手伝う』"
+  ],
+  "chat.help_no": [
+   "📱『{what}？ ごめん、引き受けられない』"
+  ],
+  "chat.help_busy": [
+   "📱『その時間は予定ある。{what}は手伝えない』"
+  ],
+  "chat.help_counter": [
+   "📱『その時間は無理。{when}なら、手伝ってあげてもいいよ』"
+  ],
+  "chat.help_iou_remind": [
+   "📱『{call}、この前の{what}のお礼、まだもらってないんだけど』"
+  ],
+  "help.arrive": [
+   "来てあげたよ、{call}。{what}、早く始めよ。{fp}の時間も大事なんだから"
+  ],
+  "help.done_none": [
+   "いいよ今回は。貸しにしとく"
+  ],
+  "help.done_treat": [
+   "手伝ってあげたんだから、それなりのお礼は期待していいよね"
+  ],
+  "help.done_money": [
+   "手伝った分、{amount}円。安いでしょ？"
+  ],
+  "help.paid": [
+   "うん、確かに受け取った。助かる"
+  ],
+  "help.refused": [
+   "……そう。覚えておく"
+  ],
+  "help.offer_yes": [
+   "あ、気が利くね。もらっとく"
+  ],
+  "help.offer_no": [
+   "要らない。{call}からお金もらうほど困ってないし"
+  ],
+  "help.iou_paid": [
+   "うん、これで貸しはなしにしてあげる"
+  ],
+  "chat.apology_near": [
+   "📱『それもそうだけど、それだけじゃない』"
+  ],
+  "chat.apology_unminded": [
+   "📱『そのことなら気にしてない。謝らなくていいよ、面倒だし』"
+  ],
+  "chat.apology_wrong": [
+   "📱『それ、{fp}とのことじゃないよね。誰と間違えてるの？』"
+  ],
+  "chat.stamp_heart": [
+   "📱『（ハートのスタンプが一つだけ返ってきた）』"
+  ],
+  "chat.stamp_heart_cold": [
+   "📱『ハート？ ずいぶん気安いね』"
+  ],
+  "chat.stamp_sorry_bad": [
+   "📱『スタンプひとつで謝ったつもり？ 言葉で言って』"
+  ],
+  "chat.stamp_thanks": [
+   "📱『（どういたしまして、というスタンプが返ってきた）』"
+  ],
+  "chat.consult_good": [
+   "📱『{topic}のことなら少しは助言できる。焦らず、大事なものから片付けて。結果はまた聞かせて』"
+  ],
+  "chat.consult_off": [
+   "📱『{topic}のことは{fp}にはよくわかんない。……でも話してくれたのは、まあ悪くない』"
+  ],
+  "chat.consult_jealous": [
+   "📱『その人と、ずいぶん親しいんだね。……ふーん』"
+  ],
+  "apologize.apology_near": [
+   "それもそうだけど、それだけじゃない"
+  ],
+  "apologize.apology_unminded": [
+   "そのことなら気にしてない。わざわざ謝らなくていいよ"
+  ],
+  "apologize.apology_wrong": [
+   "それ{fp}とのことじゃないよね。誰と間違えてるの"
+  ],
+  "thank.default": [
+   "お礼なんていいよ。当然でしょ"
+  ],
+  "thank.thanks": [
+   "お礼はいらない。当然でしょ"
+  ],
+  "thank.thanks_again": [
+   "それもう聞いた。何回言うつもり？"
+  ],
+  "thank.thanks_what": [
+   "何のお礼？ 覚えがない"
+  ],
+  "thank.thanks_wrong": [
+   "それ{fp}じゃない。お礼言う相手、間違えてるよ"
+  ],
+  "thank.thanks_not_yet": [
+   "……まだ許したとは言ってない"
+  ],
+  "thank.thanks_unforgiven": [
+   "許してないのに、お礼言われても困る"
+  ],
+  "consult_me.default": [
+   "聞くよ。話して"
+  ],
+  "consult_me.consult_good": [
+   "{topic}のことなら、少しは助言できるよ。焦らないで、大事なものから片付けて。結果はまた聞かせて"
+  ],
+  "consult_me.consult_off": [
+   "{topic}のことは{fp}にはよく分からない。……でも話してくれたのは悪くない"
+  ],
+  "consult_me.consult_jealous": [
+   "その人と仲いいんだ。……ふーん"
+  ],
+  "apologize.apology_miss": [
+   "……そのことじゃない"
+  ],
+  "chat.after_call": [
+   "📱『さっきの電話、まあ悪くなかった』"
+  ],
+  "topic.genre_like": [
+   "{genre}は嫌いじゃない"
+  ],
+  "topic.genre_dislike": [
+   "{genre}は、あんまり好きじゃない"
+  ],
+  "outing.move_no_tired": [
+   "疲れた。今日はもう帰りたい、{fp}"
+  ],
+  "outing.move_no_late": [
+   "もう遅い。今日はここまでにしよ"
+  ],
+  "outing.move_no_no": [
+   "ここで十分。もうちょっとゆっくりさせて"
+  ],
+  "outing.move_no_keep": [
+   "もう向かってるじゃん。このまま行こう"
+  ],
+  "outing.move_no_fickle": [
+   "また変えるの？ {fp}、振り回されるの嫌い。最初に決めたとこ行こ"
+  ],
+  "ap.msg_chat.call_bored": [
+   "📱『{call}、退屈してる。少し相手して』"
+  ],
+  "ap.msg_chat.call_tired": [
+   "📱『今日はちょっと疲れた。……話し相手になってくれる？』"
+  ],
+  "ap.msg_chat.call_happy": [
+   "📱『{call}、聞かせたいことがある。少し時間ある？』"
+  ],
+  "ap.msg_chat.call_lonely": [
+   "📱『……{call}。用はないけど、話したくなった』"
+  ],
+  "msgr.why.bored.bad": [
+   "📱『……ふーん。退屈してたの、{fp}だけだったんだ』"
+  ],
+  "msgr.why.tired.bad": [
+   "📱『……今日はそういう軽口に付き合う気になれない。疲れてる』"
+  ],
+  "msgr.why.happy.bad": [
+   "📱『……もういい。話す気なくなった』"
+  ],
+  "msgr.why.lonely.bad": [
+   "📱『……そう。用もないのに送った{fp}が悪かったね』"
+  ],
+  "go_home.part_hold": [
+   "もう帰るつもり？ もう少し付き合って"
+  ],
+  "go_home.part_insist": [
+   "……仕方ないな。今日はこれで許してあげる"
+  ],
+  "leave_visit.part_reluctant": [
+   "もう帰るの。……ふーん。じゃあね"
+  ],
+  "leave_visit.part_hold": [
+   "もう少しいなよ。{fp}、まだ話し足りない"
+  ],
+  "leave_visit.part_insist": [
+   "……わかった。引き止めてごめん。また来て"
+  ],
+  "see_off.part_reluctant": [
+   "そろそろだね。今日は招いてくれてありがと"
+  ],
+  "see_off.part_hold": [
+   "もう少しここにいて。まだ帰る気分じゃないの"
+  ],
+  "see_off.part_insist": [
+   "……ふーん。送ってくれるんだ。ありがと"
+  ],
+  "chat.appoint_change_fine": [
+   "📱『{when}、{place}ね。いいよ』"
+  ],
+  "chat.appoint_change_glad": [
+   "📱『{place}にするの？ 悪くない。{when}ね』"
+  ],
+  "chat.appoint_change_sad": [
+   "📱『そう……楽しみにしてたのに。いいよ、{when}ね』"
+  ],
+  "chat.appoint_change_sour": [
+   "📱『……そう。分かった、{when}で』"
+  ],
+  "chat.appoint_change_sour_late": [
+   "📱『今になって言うの？ ……いいよ、{when}で』"
+  ],
+  "chat.appoint_change_sour_again": [
+   "📱『また変えるの？ ……わかった、{when}で』"
+  ],
+  "chat.appoint_change_keep_want": [
+   "📱『最初の{when}のままにして。{fp}の都合がいいの』"
+  ],
+  "chat.appoint_change_keep_busy": [
+   "📱『その時間は予定ある。{when}のままにして。{fp}、動かすの面倒』"
+  ],
+  "chat.appoint_change_counter": [
+   "📱『その時間は予定ある。{when}なら空いてるけど、どう？』"
+  ],
+  "chat.appoint_change_others": [
+   "📱『そう。じゃあ{what}はほかの人に頼む』"
+  ],
+  "chat.appoint_change_gone": [
+   "📱『その約束、もうなくなってるでしょ』"
+  ],
+  "chat.appoint_cancel_fine": [
+   "📱『いいよ。また今度にしよう』"
+  ],
+  "chat.appoint_cancel_sad": [
+   "📱『そう……楽しみにしてたのに。また今度ね』"
+  ],
+  "chat.appoint_cancel_sour": [
+   "📱『……そう。わかった』"
+  ],
+  "chat.appoint_cancel_sour_late": [
+   "📱『今になって？ ……まあ、いいけど。次はないよ』"
+  ],
+  "chat.appoint_cancel_sour_again": [
+   "📱『また？ ……わかった。{fp}の予定、空いちゃったじゃん』"
+  ],
+  "chat.appoint_cancel_hurt": [
+   "📱『……そう。もういい』"
+  ],
+  "chat.appoint_cancel_favor": [
+   "📱『わかった。{what}はほかの人に頼む』"
+  ],
+  "chat.appoint_cancel_favor_sour": [
+   "📱『……当てにしてたんだけど。いい、ほかの人に頼むから』"
+  ],
+  "chat.react_glad_good": [
+   "📱『ありがとう。{call}にそう言われるの、悪くないね』"
+  ],
+  "chat.react_glad_neutral": [
+   "📱『ありがと』"
+  ],
+  "chat.react_glad_bad": [
+   "📱『……よかったって話じゃないんだけど』"
+  ],
+  "chat.react_hard_good": [
+   "📱『……うん。分かってもらえて、ちょっと楽になった』"
+  ],
+  "chat.react_hard_neutral": [
+   "📱『そこまでじゃない。心配いらない』"
+  ],
+  "chat.react_hard_bad": [
+   "📱『大変？ ……そういう話じゃない』"
+  ],
+  "chat.react_more_good": [
+   "📱『聞きたいの？ いいよ、話してあげる。それで……』"
+  ],
+  "chat.react_more_neutral": [
+   "📱『続きって言っても、それくらい』"
+  ],
+  "chat.react_more_bad": [
+   "📱『……今は、その話はもういい』"
+  ],
+  "chat.react_agree_good": [
+   "📱『そうでしょ。わかってくれてうれしい』"
+  ],
+  "chat.react_agree_neutral": [
+   "📱『そうかな？』"
+  ],
+  "chat.react_agree_bad": [
+   "📱『……本当に分かってる？』"
+  ],
+  "chat.react_really_good": [
+   "📱『本当だよ。{fp}も驚いたし』"
+  ],
+  "chat.react_really_neutral": [
+   "📱『本当だよ』"
+  ],
+  "chat.react_really_bad": [
+   "📱『……嘘つくと思ってる？』"
+  ],
+  "chat.react_lol_good": [
+   "📱『笑えたならよかった。{fp}もちょっと楽しい』"
+  ],
+  "chat.react_lol_neutral": [
+   "📱『……そんなに面白かった？』"
+  ],
+  "chat.react_lol_bad": [
+   "📱『……笑うところじゃない』"
+  ],
+  "chat.react_sokka_good": [
+   "📱『うん。また話そ』"
+  ],
+  "chat.react_sokka_neutral": [
+   "📱『……うん』"
+  ],
+  "chat.react_sokka_bad": [
+   "📱『……え、それだけ？』"
+  ],
+  "chat.react_ok_good": [
+   "📱『うん、お願いね』"
+  ],
+  "chat.react_ok_neutral": [
+   "📱『うん』"
+  ],
+  "chat.react_ok_bad": [
+   "📱『……ずいぶん素っ気ないね』"
+  ],
+  "chat.react_answer_good": [
+   "📱『そう。教えてくれてありがと』"
+  ],
+  "chat.react_answer_neutral": [
+   "📱『ふーん、分かった』"
+  ],
+  "chat.react_answer_bad": [
+   "📱『……答えになってない』"
+  ],
+  "ap.date_look.call": [
+   "{call}、あれ見て。{fp}、あれ好き"
+  ],
+  "ap.date_look.later": [
+   "……せっかく教えてあげたのに、つまんない"
+  ],
+  "ap.date_look.ignore": [
+   "（{name}は指さした手を下ろし、一人で眺め始めた）"
+  ],
+  "ap.date_fun.call": [
+   "……今日は悪くないね。楽しい"
+  ],
+  "ap.date_fun.later": [
+   "……あれ。楽しくなかったの？ {fp}は楽しかったのに"
+  ],
+  "ap.date_fun.ignore": [
+   "（{name}は前を向いたままだったが、口元はゆるんでいた）"
+  ],
+  "ap.date_cold.call": [
+   "ちょっと寒い。{fp}、冷えるの嫌"
+  ],
+  "ap.date_cold.accept": [
+   "……気が利くじゃん。あたたかい"
+  ],
+  "ap.date_cold.later": [
+   "……そっか。わかった"
+  ],
+  "ap.date_cold.ignore": [
+   "（{name}は手袋をしたまま、手に息を吹きかけている）"
+  ],
+  "ap.date_hot.call": [
+   "暑いね……。どこかで冷たいもの飲も。{fp}が喉乾いた"
+  ],
+  "ap.date_hot.accept": [
+   "ふう……。やっと涼しくなった"
+  ],
+  "ap.date_hot.later": [
+   "……しょうがないな"
+  ],
+  "ap.date_hot.ignore": [
+   "（{name}は暑そうに扇子で顔をあおいでいる）"
+  ],
+  "ap.date_rest.call": [
+   "少し休も。{fp}、疲れた"
+  ],
+  "ap.date_rest.accept": [
+   "……ふう。ありがと"
+  ],
+  "ap.date_rest.later": [
+   "……ふーん。いいよ"
+  ],
+  "ap.date_rest.ignore": [
+   "（{name}は少し遅れて、だるそうに後ろからついてくる）"
+  ],
+  "ap.date_hungry.call": [
+   "そろそろご飯にしない？ お腹空いた"
+  ],
+  "ap.date_hungry.accept": [
+   "うん、行こ"
+  ],
+  "ap.date_hungry.later": [
+   "……ふーん。あとでいい"
+  ],
+  "ap.date_hungry.ignore": [
+   "（{name}のお腹が小さく鳴った。{name}は聞こえなかったことにしている）"
+  ],
+  "ap.date_next.call": [
+   "次は{place}に行こう"
+  ],
+  "ap.date_next.accept": [
+   "うん、行こ。{fp}の行きたいとこで"
+  ],
+  "ap.date_next.later": [
+   "……まあ、もう少しここにいてあげる"
+  ],
+  "ap.date_next.ignore": [
+   "（{name}は、店の看板ばかり見ている）"
+  ],
+  "ap.date_home.call": [
+   "そろそろ帰ろう。いい時間だね"
+  ],
+  "ap.date_home.accept": [
+   "今日はありがと。楽しかった"
+  ],
+  "ap.date_home.later": [
+   "……少しだけね"
+  ],
+  "ap.date_home.ignore": [
+   "（{name}は小さくあくびをして、スマホを見始めた）"
+  ],
+  "ap.date_photo.call": [
+   "一緒に写真撮ろ。記念に"
+  ],
+  "ap.date_photo.accept": [
+   "撮るよ……。うん、よく撮れてる"
+  ],
+  "ap.date_photo.later": [
+   "……そう。残念"
+  ],
+  "ap.date_photo.ignore": [
+   "（{name}は一人で景色の写真を撮り始めた）"
+  ],
+  "ap.date_hands.call": [
+   "……手、つないでもいいよ。{fp}が寒いから"
+  ],
+  "ap.date_hands.accept": [
+   "……ふふ。悪くないね"
+  ],
+  "ap.date_hands.later": [
+   "……そう。……別にいいけど"
+  ],
+  "ap.date_hands.ignore": [
+   "（{name}は差し出しかけた手を、そっと引っ込めてしまった）"
+  ],
+  "ap.lap_wish.call": [
+   "……膝貸して。{fp}、今日疲れたから寝たい"
+  ],
+  "ap.lap_wish.accept": [
+   "……ありがとう。少しだけ、このままでいさせて"
+  ],
+  "ap.lap_wish.later": [
+   "……そう。構わないよ"
+  ],
+  "ap.lap_wish.ignore": [
+   "（{name}はソファのはしで丸くなった）"
+  ],
+  "ap.arm_link.call": [
+   "（{name}が、当然みたいに腕をからめてきた）……歩きにくいんだけど。"
+  ],
+  "ap.arm_link.accept": [
+   "じゃあ、このまま行こ"
+  ],
+  "ap.arm_link.later": [
+   "……そう。人目が気になるんだね"
+  ],
+  "ap.arm_link.ignore": [
+   "（{name}はからめかけた腕を、面倒そうに引いた）"
+  ],
+  "ap.msg_chat.call_unsure": [
+   "📱『{call}。最近ずいぶん忙しそうだね。何かあったの？ {fp}、返事待ってた』"
+  ],
+  "msgr.why.unsure.bad": [
+   "📱『……そう。変わりないなら、それでいい』"
+  ],
+  "money.tight_split": [
+   "今日は割り勘ね。{fp}もお金ないし"
+  ],
+  "money.tight_no": [
+   "あいにく、今日は{fp}も持ち合わせないの。ほかの手考えて"
+  ],
+  "_tryon.default": [
+   "今？ ……いいよ、着る。{item}、どう。感想聞かせて"
+  ],
+  "_tryon.tryon_glad": [
+   "ここで着てほしい。……いいでしょ。{item}、悪くない見立て"
+  ],
+  "_tryon.tryon_later": [
+   "帰ってから着る。今着替えるの面倒だし"
+  ],
+  "_tryon.tryon_season": [
+   "今の季節には合わない。時期が来たら着るから待ってて"
+  ],
+  "_tryon.tryon_mood": [
+   "……今はそういう気分じゃない"
+  ],
+  "ap.msg_chat.call_changed": [
+   "📱『{call}。何かあったの？ いつもと様子が違うけど』"
+  ],
+  "msgr.why.changed.bad": [
+   "📱『……そっか。何もないなら、もう聞かない』"
+  ],
+  "chat.visit_now_yes": [
+   "📱『今から？ ……いいよ、来て。何か買ってきて』"
+  ],
+  "chat.visit_now_no": [
+   "📱『今日は無理。部屋散らかってるし』"
+  ],
+  "chat.visit_now_out": [
+   "📱『あいにく今は外。家にはいない』"
+  ],
+  "chat.visit_now_busy": [
+   "📱『今手が離せない。またにして』"
+  ],
+  "chat.visit_now_late": [
+   "📱『こんな時間に？ 今日はやめて。{fp}、寝たい』"
+  ],
+  "chat.visit_now_unwell": [
+   "📱『今日はちょっと体調悪い。また今度にして』"
+  ],
+  "chat.visit_now_stale": [
+   "📱『今気づいた。今日はもう遅いね』"
+  ],
+  "chat.visit_now_missed": [
+   "📱『……来るって言ったの{call}だよね。待ってたんだけど』"
+  ],
+  "phone.topic_news": [
+   "そういえば今日、{news}んだって"
+  ],
+  "phone.topic_plain": [
+   "今日は特に何もなかった。穏やかな一日だった"
+  ],
+  "phone.ask": [
+   "{call}は今日どうしてたの？ ……まあ、{fp}の話が先だけど",
+   "{call}のほうは最近どう？ {fp}はね、聞いて"
+  ],
+  "phone.lull": [
+   "……こうして話すのも悪くないね",
+   "……気づけば、ずいぶん話してたね"
+  ],
+  "phone.sleepy": [
+   "……ちょっと眠くなってきた"
+  ],
+  "phone.what": [
+   "何か物音するけど、何してるの？"
+  ],
+  "phone.hello": [
+   "もしもし？ 聞こえてる？"
+  ],
+  "phone.hello_asleep": [
+   "……{call}？ 寝ちゃったの？ {fp}まだ話してたのに"
+  ],
+  "phone.silent_cut": [
+   "……もういい。切るね"
+  ],
+  "phone.silent_awkward": [
+   "電波悪いみたい。いったん切るね"
+  ],
+  "phone.silent_sleep": [
+   "……おやすみ"
+  ],
+  "phone.end_limit": [
+   "ごめん、そろそろ行かなきゃ。あとでかけ直す"
+  ],
+  "phone.end_limit_plain": [
+   "時間だ。じゃあね"
+  ],
+  "phone.end_sleepy": [
+   "ごめん、もう眠くて……おやすみ"
+  ],
+  "phone.end_cold": [
+   "……じゃあ、切るね"
+  ],
+  "phone.end_enough": [
+   "今日はいっぱい話せた。またね"
+  ],
+  "phone.bye_ok": [
+   "うん。また話そ"
+  ],
+  "phone.bye_early": [
+   "え、もう？ ……そっか。じゃあね"
+  ],
+  "phone.react_good": [
+   "ふふ、そうでしょ"
+  ],
+  "phone.react_neutral": [
+   "……そうだね"
+  ],
+  "phone.react_bad": [
+   "……そういう話じゃないんだけど"
+  ],
+  "phone.morning_glad": [
+   "📱『昨日、{fp}、眠っちゃったんだね。切らずにいてくれたの？ ……ありがと』"
+  ],
+  "phone.morning_shy": [
+   "📱『昨日、途中で寝ちゃってた。何か聞こえてたら忘れて』"
+  ],
+  "phone.morning_awkward": [
+   "📱『昨日途中で寝ちゃって、ごめん』"
+  ],
+  "phone.ring_bored": [
+   "もしもし。少し時間空いたから。今、大丈夫？ {fp}が話したい"
+  ],
+  "phone.ring_tired": [
+   "もしもし……。今日疲れてて。ちょっとだけ{fp}の話聞いて"
+  ],
+  "phone.ring_happy": [
+   "もしもし、{call}？ 聞いてほしいことがあるの"
+  ],
+  "phone.ring_lonely": [
+   "もしもし。……なんとなく{call}と話したくなった"
+  ],
+  "phone.ring_unsure": [
+   "もしもし。最近忙しいの？ 少し気になって。{fp}への返事もないし"
+  ],
+  "phone.ring_changed": [
+   "もしもし。何かあった？ いつもと違う気がする"
+  ],
+  "phone.ring_back": [
+   "もしもし。さっき途中で切っちゃった。今大丈夫？"
+  ],
+  "phone.ring_asked": [
+   "もしもし。時間くれてありがと"
+  ],
+  "phone.ring_req": [
+   "もしもし、{call}？ ひとつお願いがあるの"
+  ],
+  "phone.ring_ask": [
+   "📱『今電話していい？』"
+  ],
+  "phone.ring_ask_no": [
+   "📱『分かった。また今度にしよ』"
+  ],
+  "phone.ring_missed_msg": [
+   "📱『さっき電話した。手が空いたらかけて』"
+  ],
+  "phone.ring_declined_msg": [
+   "📱『忙しかったんだ。ごめん、またにする』"
+  ],
+  "phone.req_yes": [
+   "ありがとう。本当に助かる"
+  ],
+  "phone.req_later": [
+   "うん。決まったら教えて。{fp}の都合も確認してね"
+  ],
+  "phone.req_no": [
+   "……そう。いいよ、急だったし"
+  ],
+  "phone.who": [
+   "……あれ、そっちに誰かいるの？"
+  ],
+  "phone.catch_who": [
+   "さっきの電話、誰から？"
+  ],
+  "phone.who_ok": [
+   "そう。じゃあ長くは引き止めない"
+  ],
+  "phone.who_jealous": [
+   "……{other}と一緒なんだ。……そう"
+  ],
+  "phone.who_lie_ok": [
+   "そう。{fp}の聞き違いか"
+  ],
+  "phone.who_lie_seen": [
+   "……ふーん。それで通すつもりなんだ"
+  ],
+  "phone.hush_train": [
+   "（小声で）今電車の中。少しだけにして"
+  ],
+  "phone.hush_work": [
+   "今職場。少しだけだよ"
+  ],
+  "phone.whoask_tell": [
+   "今？ {who}と一緒"
+  ],
+  "phone.whoask_vague": [
+   "……知り合い、とだけ言っとく"
+  ],
+  "phone.whoask_much": [
+   "そこまで詮索されるの、好きじゃない"
+  ],
+  "phone.near_ok": [
+   "電話、終わった？ {fp}、待ってたんだけど"
+  ],
+  "phone.near_long": [
+   "……長い電話だったね。{fp}、待ってたんだけど"
+  ],
+  "phone.near_jealous": [
+   "……今の、{other}でしょ。……そう"
+  ],
+  "phone.near_hid": [
+   "……さっき一人だって言ってたよね。{fp}、ここにいるんだけど"
+  ],
+  "phone.near_told": [
+   "……{fp}と一緒だってちゃんと言ったんだ。……悪くない気分"
+  ],
+  "face.topic_plain": [
+   "今日は特に何もなかった。まあまあの一日だった"
+  ],
+  "face.lull": [
+   "こうして向かい合って話すのも、悪くないね"
+  ],
+  "face.sleepy": [
+   "……ちょっと眠い"
+  ],
+  "face.hello": [
+   "{call}、聞いてる？"
+  ],
+  "face.silent_cut": [
+   "……もういい。聞く気ないなら{fp}も話さない"
+  ],
+  "face.silent_awkward": [
+   "{fp}ばっかり話しちゃったね。ごめん"
+  ],
+  "face.end_sleepy": [
+   "ごめん、少し眠くて……。休ませてもらうね"
+  ],
+  "face.end_cold": [
+   "……そういうこと"
+  ],
+  "face.end_enough": [
+   "今日はいっぱい話せて楽しかった"
+  ],
+  "face.bye_ok": [
+   "うん。またね"
+  ],
+  "face.bye_early": [
+   "え、もう？ ……そっか"
+  ],
+  "face.doze_glad": [
+   "……眠っちゃってたんだ。起こさずにいてくれたの？ ……ありがと"
+  ],
+  "face.doze_shy": [
+   "寝てたの？ ……見てたなら忘れて"
+  ],
+  "face.doze_awkward": [
+   "話の途中で寝ちゃってた。ごめん"
+  ],
+  "face.woke": [
+   "……あれ。眠りかけてた"
+  ],
+  "chat.who_with": [
+   "📱『{where}のとき？ {who}と一緒だった』"
+  ],
+  "chat.who_with_vague": [
+   "📱『知り合いと。それで十分でしょ』"
+  ],
+  "chat.who_with_none": [
+   "📱『誰とも。一人だったよ』"
+  ],
+  "chat.appoint_no_busy": [
+   "📱『その日は用事がある。無理』"
+  ],
+  "chat.appoint_no_friends": [
+   "📱『その日は友達と先約ある。ごめん』"
+  ],
+  "chat.wave_busy": [
+   "📱『最近少し忙しい。返事遅れても気にしないで』"
+  ],
+  "chat.wave_hooked": [
+   "📱『最近、夢中になってるものがある。夜更かしはよくないんだけど』"
+  ],
+  "chat.wave_social": [
+   "📱『最近誘いが多くて。忙しいんだよね』"
+  ],
+  "chat.wave_down": [
+   "📱『……最近、ちょっと気が塞いでるの。たまにはそういうこともあるよね』"
+  ],
+  "chat.wave_free": [
+   "📱『最近退屈してる。面白い話ない？ {fp}を楽しませて』"
+  ],
+  "chat.appoint_plan": [
+   "📱『その時間は{who}と先約ある。別の日にして』"
+  ],
+  "chat.circle_told": [
+   "📱『そういえば{when}、{who}と{did}。楽しい時間だった』"
+  ],
+  "chat.circle_told_uneasy": [
+   "📱『そういえば{when}、{who}と{did}んだけど……ちょっと疲れた』"
+  ],
+  "ap.msg_chat.call_grumble": [
+   "📱『{call}、少し聞いて。さっきまで{who}と一緒だったんだけど、すごく疲れた』"
+  ],
+  "msgr.why.grumble.bad": [
+   "📱『……そう。聞く気ないならいいよ』"
+  ],
+  "chat.ask_single_no": [
+   "📱『いないよ。急にどうしたの？』"
+  ],
+  "chat.ask_single_vague": [
+   "📱『さあ、どうかな。{call}に言う必要ある？』"
+  ],
+  "chat.ask_single_bad": [
+   "📱『……そういうこと、平気で聞くんだね』"
+  ],
+  "chat.ask_single_much": [
+   "📱『それ前にも聞いた。そんなに気になるの？』"
+  ],
+  "enc.spot_hi": [
+   "あ、{call}。奇遇だね。こっち、{who}。"
+  ],
+  "enc.spot_hi_uneasy": [
+   "{call}……。今{who}と一緒。……声かけてくれて、ちょっと助かった。"
+  ],
+  "ask_single.default": [
+   "いないよ。急にどうしたの？"
+  ],
+  "ask_single.vague": [
+   "さあ、どうかな。{call}に言う必要ある？"
+  ],
+  "ask_single.bad": [
+   "……そういうこと、いちいち聞かないで"
+  ],
+  "ask_single.much": [
+   "それ前にも聞いたよね。ずいぶん気にするね。"
+  ],
+  "ap.msg_chat.call_pester": [
+   "📱『{call}、少し聞いて。断ってるのに何度も誘ってくる人がいる。今日で何度目だろ。いい加減にしてほしい』"
+  ],
+  "msgr.why.pester.bad": [
+   "📱『……そっか。真剣に話した{fp}がバカだった』"
+  ],
+  "ap.msg_chat.call_ex": [
+   "📱『{call}、ちょっと相談。前に付き合ってた人から、今さら連絡来たの。どうしたらいいと思う？』"
+  ],
+  "msgr.why.ex.bad": [
+   "📱『……今のは聞かなかったことにして』"
+  ],
+  "chat.ask_single_yes": [
+   "📱『いるよ。最近付き合い始めた人が。{call}には言ってなかったね』"
+  ],
+  "ask_single.yes": [
+   "いるよ。……話してなかった？ 少し前からなんだけど。"
+  ],
+  "confront.default": [
+   "あの人といる方が楽しかったの。それだけ。{call}が何を思うかは、知らない"
+  ],
+  "confront.defiant": [
+   "{fp}が誰と過ごすか、{call}に決められる覚えはない。隠したのは面倒だったから"
+  ],
+  "confront.leave": [
+   "……もういい。{fp}は{fp}の好きにする。終わりでいいなら終わりにして"
+  ],
+  "circle.confess": [
+   "📱『{call}、言わなきゃいけないことがある。……ほかに会ってる人がいる。黙っててごめん』"
+  ],
+  "circle.move_out": [
+   "📱『{call}、この家出ることにした。{fp}、ここにいても楽しくないし』"
+  ],
+  "hima.opinion_like": [
+   "{genre}はなかなかいいものだよ"
+  ],
+  "hima.opinion_dislike": [
+   "{genre}は、{fp}の趣味じゃない"
+  ],
+  "chat.react_yes_good": [
+   "📱『当然でしょ。{call}もわかってるじゃん』"
+  ],
+  "chat.react_yes_neutral": [
+   "📱『うん、そうでしょ』"
+  ],
+  "chat.react_yes_bad": [
+   "📱『……ご機嫌取りならいらない』"
+  ],
+  "chat.react_no_good": [
+   "📱『……{fp}に意見するんだ。でもまあいい。率直なのは悪くない』"
+  ],
+  "chat.react_no_neutral": [
+   "📱『そう。好みの問題だね』"
+  ],
+  "chat.react_no_bad": [
+   "📱『……{fp}の言うことを、そう切り捨てるんだ』"
+  ],
+  "ff.accept": [
+   "いいよ。負けたら「{pen}」ね。{call}も逃げないで"
+  ],
+  "ff.refuse": [
+   "「{pen}」つき？ {fp}がそんな勝負受けると思ってる？ ふつうに遊ぶなら付き合うよ"
+  ],
+  "ff.pay": [
+   "……負けは負け。「{pen}」、払うよ。面倒だけど"
+  ],
+  "ff.renege": [
+   "「{pen}」は今日は気が乗らない。また今度にして"
+  ],
+  "ff.collect": [
+   "{fp}の勝ち。じゃあ「{pen}」、きちんとしてもらうよ"
+  ],
+  "ff.lapse": [
+   "罰ゲームの「{pen}」、反故にしたね。{fp}との約束、ずいぶん軽く見たんだ"
+  ],
+  "ff.remind": [
+   "📱 罰ゲームの「{pen}」、まだだよ。{fp}を待たせないで"
+  ],
+  "ff.ticket_yes": [
+   "券出されたらしょうがない。{what}ね、いいよ"
+  ],
+  "ff.ticket_no": [
+   "{what}は無理。券があっても、{fp}にも譲れないものはある"
+  ],
+  "ff.ticket_her": [
+   "券使わせてもらうね。{what}。断らないよね"
+  ],
+  "ff.honest_high": [
+   "正直に言う。{call}といる時間は{fp}にとって悪くない。……かなりね"
+  ],
+  "ff.honest_mid": [
+   "正直に？ ……{call}のこと、まだよく分かんない"
+  ],
+  "ff.honest_low": [
+   "正直に言うと、最近の{call}、{fp}には物足りない"
+  ],
+  "ff.pick": [
+   "{fp}に委ねるんだ。いいよ、負けたら「{pen}」。{call}も同じ条件だから"
+  ],
+  "ff.pick_none": [
+   "罰ゲームは要らない。賭けずに遊ぶ方が楽しい"
+  ],
+  "chat.appoint_late_fine": [
+   "📱『わかった。慌てて来なくていいよ』"
+  ],
+  "chat.appoint_late_sad": [
+   "📱『ふーん……。待っててあげる。早く来てね』"
+  ],
+  "chat.appoint_late_sour": [
+   "📱『……そっか。待ってる。早くして』"
+  ],
+  "chat.appoint_late_also": [
+   "📱『あ、ちょうどいい。{fp}も少し遅れそうだったの』"
+  ],
+  "chat.appoint_late_adjust": [
+   "📱『わかった。じゃあ{fp}もゆっくり支度して行く』"
+  ],
+  "chat.appoint_late_gone": [
+   "📱『今見た。もう構わない』"
+  ],
+  "gift.gift_outfit_love__gift_feel_ge_30": [
+   "……あ、{fp}の好みわかってるじゃん。ありがと、着るね"
+  ],
+  "gift.gift_outfit_plain__gift_feel_ge_30": [
+   "{item}ね。ありがとう、使う"
+  ],
+  "gift.gift_outfit_meh": [
+   "……もらっとく。（{item}は、好みに合わなかったらしい）"
+  ],
+  "gift.gift_outfit_fussy": [
+   "ありがと。でもこういうものは自分で選ぶもの。次は{fp}に選ばせて"
+  ],
+  "chat.appoint_her_late": [
+   "📱『ごめん、{min}分くらい遅れそう。待ってて』"
+  ],
+  "chat.appoint_where_soon": [
+   "📱『これから出るところ。時間には間に合うよ』"
+  ],
+  "chat.appoint_where_coming": [
+   "📱『今向かってる。あと{min}分くらいで着く』"
+  ],
+  "chat.appoint_where_coming_late": [
+   "📱『ごめん、今向かってる。あと{min}分くらいかかりそう』"
+  ],
+  "chat.appoint_where_notyet": [
+   "📱『ごめん、まだ家なの。今から出るから、{min}分くらい遅れる』"
+  ],
+  "chat.appoint_where_here": [
+   "📱『もう{place}に着いてる』"
+  ],
+  "chat.appoint_where_cant": [
+   "📱『……ごめん、今日は行けなくなった。連絡しなかったのは悪かった』"
+  ],
+  "chat.appoint_where_much": [
+   "📱『向かってるって言ったじゃん。何回も聞かないで』"
+  ],
+  "chat.appoint_where_gone": [
+   "📱『今見た。もう大丈夫』"
+  ],
+  "_dress.dress_temp_cold": [
+   "この寒さでそれ着ろって？ 風邪ひくのは{fp}なんだけど"
+  ],
+  "chat.appoint_no_hot": [
+   "📱『{when}はすごく暑いらしいよ。{place}はやだ、涼しいとこにして』"
+  ],
+  "chat.appoint_no_cold": [
+   "📱『{when}は冷えるらしいね。外はやめとく』"
+  ],
+  "gift.season_cool": [
+   "{item}ね。この暑さにはちょうどいい。ありがたくもらうね"
+  ],
+  "gift.season_warm": [
+   "寒い日に{item}。……気が利くね。ありがと"
+  ],
+  "gift.season_shun": [
+   "{item}。季節のものを選ぶなんて、悪くない心がけ"
+  ],
+  "ac.ask_hot": [
+   "少し暑い。{ac}もいい？"
+  ],
+  "ac.ask_cold": [
+   "ちょっと寒い。{ac}つけていい？"
+  ],
+  "ac.self_hot": [
+   "暑かったから{ac}おいた"
+  ],
+  "ac.self_cold": [
+   "寒かったから、{ac}おいた"
+  ],
+  "ac.match": [
+   "ありがと。気が利くね"
+  ],
+  "ac.bill_ok": [
+   "電気代……そうだね。それなら少し我慢してあげる"
+  ],
+  "ac.bill_meh": [
+   "そういう問題じゃない。{feel}のは{fp}なの"
+  ],
+  "ac.push_unhappy": [
+   "……そう。好きにすれば"
+  ],
+  "ac.push_fight": [
+   "{fp}が{feel}って言ってるのに、それで済ませる気？"
+  ],
+  "ac.undo": [
+   "戻したの？ {fp}がわざわざ変えたのに"
+  ],
+  "ac.notice_hot": [
+   "……暑くなってきた。エアコンつけて"
+  ],
+  "ac.notice_cold": [
+   "……少し冷えてきたね"
+  ],
+  "ac.thanks": [
+   "あ、ちょうどいい。ありがと"
+  ],
+  "ap.huddle.call": [
+   "寒い。……少し寄ってもいいよ、{fp}が暖かいから"
+  ],
+  "ap.huddle.accept": [
+   "（肩を寄せ合っているうちに、少しずつ温まってきた）"
+  ],
+  "ap.huddle.later": [
+   "……そう。じゃあ、あとでいいよ"
+  ],
+  "ap.huddle.ignore": [
+   "（{name}は自分の腕をさすりながら、離れて座った）"
+  ],
+  "ap.huddle.busy": [
+   "（{name}は邪魔をしないよう、毛布にくるまっていた）"
+  ],
+  "ap.umbrella.call": [
+   "傘忘れた。入れてくれない？ {fp}、濡れたくない"
+  ],
+  "ap.umbrella.accept": [
+   "（一本の傘に二人で入ったら、肩がくっついた）"
+  ],
+  "ap.umbrella.later": [
+   "……仕方ないな。そうしよ"
+  ],
+  "ap.umbrella.ignore": [
+   "（{name}は軒下を伝って、小走りでついてくる）"
+  ],
+  "ap.msg_cold.call": [
+   "📱『今日すごく冷えるね。{call}、暖かくして。風邪引かれると面倒だし』"
+  ],
+  "ap.msg_cold.accept": [
+   "📱『わかった。{fp}も気をつける』"
+  ],
+  "ap.msg_cold.later": [
+   "📱『いいよ。あとでね』"
+  ],
+  "ap.msg_cold.ignore": [
+   "（{name}の気づかいのメッセージに、返事は来ていない）"
+  ],
+  "ap.msg_hot.call": [
+   "📱『今日暑すぎ。{call}、水分とって。倒れられても困るし』"
+  ],
+  "ap.msg_hot.accept": [
+   "📱『分かった。{fp}も気をつける』"
+  ],
+  "ap.msg_hot.later": [
+   "📱『いいよ。あとでね』"
+  ],
+  "ap.msg_hot.ignore": [
+   "（{name}からのメッセージは、返事がないまま残っている）"
+  ],
+  "chat.take_care": [
+   "📱『……ありがと。{call}も気をつけて』"
+  ],
+  "chat.take_care_odd": [
+   "📱『今日？ それほどでもないよ』"
+  ],
+  "chat.take_care_again": [
+   "📱『さっきも聞いた。心配しすぎ』"
+  ],
+  "rest_out.default": [
+   "うん、少し座ろ。{fp}、疲れた"
+  ],
+  "rest_out.tired": [
+   "……助かった。少し足が疲れてたの"
+  ],
+  "rest_out.again": [
+   "もう休憩？ ついさっき座ったとこじゃん。{fp}はまだ平気。"
+  ],
+  "go_home.noticed": [
+   "……気づいてたんだ。うん、少し疲れてた。帰ろ"
+  ],
+  "go_home.taxi_tired": [
+   "タクシー？ ……ありがと。歩いて帰るのはこたえるところだった"
+  ],
+  "go_home.taxi": [
+   "タクシーで帰るの？ ずいぶん余裕あるね。"
+  ],
+  "chat.appoint_her_late_traffic": [
+   "📱『ごめん、電車遅れてて。{min}分くらい遅れそう』"
+  ],
+  "chat.appoint_her_late_oversleep": [
+   "📱『ごめん、寝過ごしちゃった。急いで向かうから、{min}分くらい待ってて』"
+  ],
+  "chat.appoint_her_near": [
+   "📱『もうすぐ着く。待たせてごめん』"
+  ],
+  "chat.appoint_her_early": [
+   "📱『少し早く着いた。{place}にいるから、早く来て』"
+  ],
+  "chat.appoint_drop_work": [
+   "📱『ごめん、急に仕事入っちゃった。今日は行けそうにない』"
+  ],
+  "chat.appoint_drop_urgent": [
+   "📱『ごめん、急な用事ができて。今日の約束、行けなくなった』"
+  ],
+  "chat.appoint_drop_family": [
+   "📱『ごめん、家のことで立て込んでて。今日は行けなさそう』"
+  ],
+  "chat.appoint_drop_mood": [
+   "📱『正直に言うね。今日はどうしても出かける気分になれない。また今度にしていい？』"
+  ],
+  "chat.appoint_drop_weather": [
+   "📱『この天気で{place}はやめよう。今日はなしにしない？』"
+  ],
+  "chat.appoint_drop_alt": [
+   "📱『代わりに、{when}はどう？ {fp}はそのほうがいい』"
+  ],
+  "chat.appoint_chg_time": [
+   "📱『ごめん、用事入っちゃって。{when}にずらしてもらえる？』"
+  ],
+  "chat.appoint_chg_place": [
+   "📱『今度の約束、{place}にしない？ 少し行ってみたくなった』"
+  ],
+  "chat.appoint_chg_place_weather": [
+   "📱『その日天気悪そう。{place}に変えよ。{fp}、濡れるの嫌だし』"
+  ],
+  "chat.appoint_chg_do": [
+   "📱『今度の約束、{what}にしない？ {fp}、そういう気分』"
+  ],
+  "chat.appoint_chg_keep": [
+   "📱『わかった。じゃあ、そのままで行くね』"
+  ],
+  "chat.appoint_chg_grudge": [
+   "📱『……そう。わかった、もとのままで』"
+  ],
+  "chat.appoint_chg_drop": [
+   "📱『そっか。じゃあ今回はやめとく。ごめん』"
+  ],
+  "ap.leave_tired.call": [
+   "少し疲れちゃった。今日はこのへんで帰ってもいい？"
+  ],
+  "ap.leave_tired.call_meal": [
+   "まだ途中だけど、少し疲れちゃった。今日はこのあたりで帰ってもいい？"
+  ],
+  "ap.leave_sleepy.call": [
+   "少し眠くなってきた。今日はこのあたりにしよ"
+  ],
+  "ap.leave_sleepy.call_meal": [
+   "ごめん、眠くて手が止まっちゃった。今日はここまでにしよ"
+  ],
+  "ap.leave_sick.call": [
+   "ちょっと具合悪い。先に帰るね"
+  ],
+  "ap.leave_sick.call_meal": [
+   "食事の途中でごめん。ちょっと具合悪いから、先に帰るね"
+  ],
+  "ap.leave_early.call": [
+   "明日の朝が早い。そろそろ帰る"
+  ],
+  "ap.leave_early.call_meal": [
+   "途中でごめん。明日の朝早いの。先に帰るね"
+  ],
+  "ap.leave_call.call": [
+   "ごめん、今連絡あって。急いで戻らなきゃいけなくなった"
+  ],
+  "ap.leave_call.call_meal": [
+   "食事の途中でごめん、今連絡あって。急いで戻らないといけなくなった"
+  ],
+  "ap.leave_mood.call": [
+   "……今日はもう帰ってもいい？"
+  ],
+  "ap.leave_mood.call_meal": [
+   "……ごめん。今日はもう帰りたい"
+  ],
+  "leave.stay": [
+   "……少しだけだよ"
+  ],
+  "leave.go": [
+   "ごめん、やっぱり今日は帰る。また今度"
+  ],
+  "movie.genre_like": [
+   "{genre}ね。いい選択。{fp}の好み、よくわかってるじゃん"
+  ],
+  "movie.genre_dislike": [
+   "……{genre}。まあいいよ。今夜は付き合ってあげる"
+  ],
+  "ap.fond_hands.call": [
+   "（{name}が、平気な顔で{call}の手に指を絡めてきた）……温かい。"
+  ],
+  "ap.fond_hands.accept": [
+   "（握り返すと、{name}は少しだけ力を込めた）……ふふ。悪くないね。"
+  ],
+  "ap.fond_hands.later": [
+   "……ふーん。いいよ"
+  ],
+  "ap.fond_shoulder.call": [
+   "肩もんで。{call}の手、気持ちいいから{fp}好き"
+  ],
+  "ap.fond_shoulder.accept": [
+   "（肩をもむと、{name}は目を細めた）……そこ。もっとやって"
+  ],
+  "ap.fond_shoulder.later": [
+   "あとで必ずね"
+  ],
+  "ap.fond_back.call": [
+   "背中さすってくれる？ 今日は少し疲れた"
+  ],
+  "ap.fond_back.accept": [
+   "（背中をさすると、{name}の肩から力が抜けた）……ありがとう。楽になった"
+  ],
+  "ap.fond_back.later": [
+   "……いいよ。"
+  ],
+  "ap.fond_hair.call": [
+   "（{name}が頭を寄せてきた）……触っていいよ。{fp}が気持ちいいから"
+  ],
+  "ap.fond_hair.accept": [
+   "（髪をなでると、{name}は目を閉じた）……ふふ。上手になったね。"
+  ],
+  "ap.fond_hair.later": [
+   "……ふーん。"
+  ],
+  "ap.fond_tickle.call": [
+   "（{name}が、平気な顔で{call}の脇腹をつついた）この前のお返し。"
+  ],
+  "ap.fond_tickle.accept": [
+   "（くすぐり合いになった）ちょ、ちょっと、やめて……っ"
+  ],
+  "ap.fond_tickle.later": [
+   "……乗ってこないんだ。つまんない"
+  ],
+  "ap.fond_cheek.call": [
+   "（{name}が{call}の手を取って、自分の頬に当てた）……あったかい"
+  ],
+  "ap.fond_cheek.accept": [
+   "（{name}は、{call}の手を頬に当てたまま目を閉じた）……もう少し、このままでいて"
+  ],
+  "ap.fond_cheek.later": [
+   "……残念。{fp}、してほしかったのに"
+  ],
+  "ap.fond_hug.call": [
+   "……抱きしめて。今すぐ。{fp}がしたいから。"
+  ],
+  "ap.fond_hug.accept": [
+   "（抱き寄せると、{name}は胸に顔をうずめた）……ん"
+  ],
+  "ap.fond_hug.later": [
+   "……ふん。後悔するよ"
+  ],
+  "ap.fond_lap.call": [
+   "膝貸してあげる。{call}、これ好きでしょ？ 特別だよ。"
+  ],
+  "ap.fond_lap.accept": [
+   "（膝に頭をのせると、{name}は髪をなでてくれた）……ゆっくり休んで。{fp}の膝、貸してあげる。"
+  ],
+  "ap.fond_lap.later": [
+   "いつでも言って。{fp}がしたいときはね"
+  ],
+  "ap.fond_kiss.call": [
+   "（{name}が、ふいに{call}の頬に唇を寄せた）……今のは{fp}がしたかったから"
+  ],
+  "ap.fond_kiss.accept": [
+   "（見つめ返すと、{name}は目をそらした）……何、その顔"
+  ],
+  "ap.fond_kiss.later": [
+   "……なんか言って"
+  ],
+  "ap.play_again.call": [
+   "この前の{game}、もう一回やろう。相手して"
+  ],
+  "ap.play_again.accept": [
+   "いいよ。今度は容赦しない。"
+  ],
+  "ap.play_again.later": [
+   "……約束だよ"
+  ],
+  "ap.movie_invite.call": [
+   "今夜、映画観ない？ {genre}のとか"
+  ],
+  "ap.movie_invite.later": [
+   "じゃあまた今度ね。"
+  ],
+  "ap.fond_hands.ignore": [
+   "（返事がないので、{name}は手を離してスマホを触り始めた）"
+  ],
+  "ap.fond_hands.busy": [
+   "（{name}はつまらなそうに離れた）"
+  ],
+  "ap.fond_shoulder.ignore": [
+   "（返事がないので、{name}は自分で肩をぐるぐる回していた）"
+  ],
+  "ap.fond_shoulder.busy": [
+   "（{name}は作業の邪魔をしないよう、そっと離れた）"
+  ],
+  "ap.fond_back.ignore": [
+   "（返事がないので、{name}はクッションを抱えてふて寝した）"
+  ],
+  "ap.fond_back.busy": [
+   "（{name}は諦めたように、そっと離れた）"
+  ],
+  "ap.fond_hair.ignore": [
+   "（返事がないので、{name}はつまらなそうに頭を戻した）"
+  ],
+  "ap.fond_hair.busy": [
+   "（{name}はつまらなそうに離れた）"
+  ],
+  "ap.fond_tickle.ignore": [
+   "（反応がないので、{name}はつまらなそうに手を引っ込めてスマホを見た）"
+  ],
+  "ap.fond_tickle.busy": [
+   "（{name}は作業の邪魔をしないよう、静かに離れた）"
+  ],
+  "ap.fond_cheek.ignore": [
+   "（返事がないので、{name}はつまらなそうに手を離した）"
+  ],
+  "ap.fond_cheek.busy": [
+   "（{name}はつまらなそうに、そっと離れた）"
+  ],
+  "ap.fond_hug.ignore": [
+   "（返事がないので、{name}はため息をついて離れた）"
+  ],
+  "ap.fond_hug.busy": [
+   "（{name}はつまらなそうに離れた）"
+  ],
+  "ap.fond_lap.ignore": [
+   "（返事がないので、{name}は膝の上で手を組んでぼんやりした）"
+  ],
+  "ap.fond_lap.busy": [
+   "（{name}は作業の邪魔をしないよう、少し離れた）"
+  ],
+  "ap.fond_kiss.ignore": [
+   "（反応がないので、{name}は真っ赤になってそっぽを向いた）"
+  ],
+  "ap.fond_kiss.busy": [
+   "（{name}は少し不満そうに、そっと離れた）"
+  ],
+  "ap.play_again.ignore": [
+   "（{name}は勝手に一人で駒を並べ始めた）"
+  ],
+  "ap.movie_invite.ignore": [
+   "（{name}は一人で配信の一覧を眺め、見たいものを探していた）"
+  ],
+  "dress.self.new": [
+   "（{name}が着替えて戻ってきた）{item}だよ。見て。感想聞かせて"
+  ],
+  "dress.self.costume": [
+   "（{name}が、{item}に着替えて戻ってきた）たまにはこういうのもいいでしょ？ {fp}が着たい気分だったの。"
+  ],
+  "show.attention": [
+   "{call}。{fp}を見て"
+  ],
+  "photo.pose": [
+   "📱『{item}、撮ってあげた。感謝して』"
+  ],
+  "photo.show": [
+   "📱『……{call}にだけだよ。{item}』"
+  ],
+  "photo.new": [
+   "📱『{item}、着てみた。似合ってるでしょ？』"
+  ],
+  "photo.date": [
+   "📱『今日はこれで行くね。隣歩くのにふさわしい服で来て』"
+  ],
+  "photo.attention": [
+   "📱『最近、{fp}を放っておきすぎじゃない？』"
+  ],
+  "mu.ask_change": [
+   "この曲、変えていい？ {fp}、飽きた"
+  ],
+  "mu.ask_play": [
+   "{genre}かけてもいい？"
+  ],
+  "mu.self": [
+   "{genre}かけておいた"
+  ],
+  "mu.match": [
+   "ありがとう。こっちのほうが落ち着く"
+  ],
+  "mu.push": [
+   "……そっか。このままでいい"
+  ],
+  "mu.like": [
+   "{genre}ね。嫌いじゃない"
+  ],
+  "mu.notice": [
+   "……この曲、あんまり好みじゃないな"
+  ],
+  "mu.theirs": [
+   "{genre}は家ではよく流してる"
+  ],
+  "sc.good": [
+   "いい香り。{scent}かな"
+  ],
+  "sc.smoky": [
+   "……煙たい。窓開けて"
+  ],
+  "sc.bad": [
+   "……この匂い、ちょっと苦手"
+  ],
+  "sc.ask": [
+   "窓少し開けていい？ 空気がこもってる"
+  ],
+  "sc.match": [
+   "ありがとう。楽になった"
+  ],
+  "sc.push": [
+   "……そう。いいよ"
+  ],
+  "sc.self": [
+   "{scent}焚いておいた"
+  ],
+  "tv.default": [
+   "この時間、通販番組ばっかりだね"
+  ],
+  "tv.news": [
+   "このニュース、少し気になる"
+  ],
+  "tv.info": [
+   "このお店、悪くないね"
+  ],
+  "tv.variety": [
+   "……あはは。これはちょっと面白い"
+  ],
+  "tv.drama": [
+   "この二人、どうなるんだろ"
+  ],
+  "tv.sports": [
+   "今のは惜しかったね"
+  ],
+  "tv.cooking": [
+   "これなら家でも作れそう"
+  ],
+  "tv.animals": [
+   "……かわいいね"
+  ],
+  "tv.dislike": [
+   "……こういう番組、あんまり観ない"
+  ],
+  "tv.serial_next": [
+   "ここで終わるの？ 来週が気になる"
+  ],
+  "tv.serial_missed": [
+   "先週の回、見逃しちゃった"
+  ],
+  "ap.msg_tv.call": [
+   "📱『昨日の{show}、観た？ {fp}、話したいんだけど』"
+  ],
+  "ap.msg_tv.accept": [
+   "📱『観てないなら、今度話してあげる』"
+  ],
+  "ap.msg_tv.later": [
+   "📱『うん、あとでね』"
+  ],
+  "ap.tv_serial.call": [
+   "そろそろ{show}の時間。一緒に観る？"
+  ],
+  "ap.tv_serial.later": [
+   "……そう。一人で観る"
+  ],
+  "ap.msg_tv.ignore": [
+   "（{name}のテレビの話に、返事は来ていない）"
+  ],
+  "ap.tv_serial.ignore": [
+   "（{name}は一人でドラマの続きを観ていた）"
+  ],
+  "shop.want_item": [
+   "あ、{fp}に何か買ってくれるの？ それなら{item}が気になってた"
+  ],
+  "shop.want_none": [
+   "大丈夫。こうして見て回るだけで十分楽しい"
+  ],
+  "shop.want_nofit": [
+   "この店には{fp}の欲しいものはないね。気持ちだけもらっとく"
+  ],
+  "shop.want_mood": [
+   "……今はいい"
+  ],
+  "shop.want_again": [
+   "さっきも言ったじゃん。いらないって"
+  ],
+  "shop.want_again_item": [
+   "{item}は見てただけ。無理しないで"
+  ],
+  "shop.give": [
+   "これ、{call}に。{item}、受け取ってくれる？"
+  ],
+  "shop.give_return": [
+   "先日のお返し。{item}、遠慮なく受け取って"
+  ],
+  "ap.leave_time.call": [
+   "そろそろいい時間だね。今日はこのへんで帰ろっか、{fp}疲れたし"
+  ],
+  "leave.timeup": [
+   "今日は楽しかった。また誘って"
+  ],
+  "leave.timeup_flat": [
+   "じゃあ、今日はここで帰るね"
+  ],
+  "_wear.default": [
+   "いいよ、着る。{item}、これでいい？"
+  ],
+  "_wear.wear_off": [
+   "脱ぐんだ。いいよ、{item}は持っとく"
+  ],
+  "_wear.wear_cold": [
+   "この寒さで脱げって？ やだ"
+  ],
+  "_wear.wear_hot": [
+   "今は暑いの。着るのはあとにして"
+  ],
+  "_wear.wear_none": [
+   "上着は持ってきてない。今日は要らないと思った"
+  ],
+  "_wear.wear_mood": [
+   "……今はそういう気分じゃない"
+  ],
+  "walk.wx_rain_or_snow": [
+   "この天気で？ ……近くだけね。傘は{call}が持って"
+  ],
+  "home.wait_back": [
+   "おかえり。まあ、許容範囲だね"
+  ],
+  "home.wait_back_long": [
+   "……客を一人置いて、ずいぶん長かったね"
+  ],
+  "home.wait_gone": [
+   "これ以上は待てない。帰らせてもらうね"
+  ],
+  "home.out_ok": [
+   "いってらっしゃい。あまり待たせないで、{fp}暇になる"
+  ],
+  "home.out_no": [
+   "{fp}を置いて出かけるつもり？ 用があるならあとにして"
+  ],
+  "home.out_leave": [
+   "そう。じゃあ、{fp}も帰らせてもらうね"
+  ],
+  "home.busy_ok": [
+   "好きにして。{fp}はくつろいでる"
+  ],
+  "home.busy_no": [
+   "客がいるのにそれ始めるの？ あとにして"
+  ],
+  "home.busy_leave": [
+   "じゃあ、{fp}は帰るね。暇だし"
+  ],
+  "home.live_out_no": [
+   "出かけるの？ 今日はここにいて。{fp}、ひとり嫌"
+  ],
+  "home.live_busy_no": [
+   "後回しにして。今は{fp}の相手して"
+  ],
+  "favor.thanks_money": [
+   "助かった。これ受け取って。手間取らせたし"
+  ],
+  "favor.thanks_meal": [
+   "お疲れさま。お礼に食事奢るね。{fp}も食べたいし"
+  ],
+  "favor.thanks_sweets": [
+   "ありがとう。これ持って帰って。{fp}はいらないから"
+  ],
+  "favor.thanks_words": [
+   "ありがと。思ってたより手際いいね、助かった"
+  ],
+  "favor.thanks_later": [
+   "ありがと。お礼はそのうち返す"
+  ],
+  "favor.thanks_together": [
+   "ありがとう。今度、一緒に出かけよう。行き先は考えておくね"
+  ],
+  "favor.cut_short": [
+   "もういい。残りは{fp}がやるから、帰っていいよ"
+  ],
+  "favor.rest_ask": [
+   "少し休も。お茶いれる"
+  ],
+  "help.rest_ask": [
+   "少し休も。続けても手が雑になるだけ"
+  ],
+  "favor.money_insist": [
+   "受け取って。{fp}の気が済まないから"
+  ],
+  "favor.money_back": [
+   "そう。じゃあほかのことでお礼する"
+  ],
+  "ap.leave_time_guest.call": [
+   "あ、もうこんな時間。そろそろ帰るね"
+  ],
+  "ap.leave_time_visit.call": [
+   "もうこんな時間。今日はここまでにしよ"
+  ],
+  "leave.timeup_guest": [
+   "今日は楽しかった。また呼んで"
+  ],
+  "leave.timeup_guest_flat": [
+   "じゃあ、今日はこれで帰るね"
+  ],
+  "leave.timeup_visit": [
+   "来てくれてうれしかった。帰り道、気をつけて"
+  ],
+  "leave.timeup_visit_flat": [
+   "じゃあ、今日はここまで"
+  ],
+  "leave.go_visit": [
+   "ごめん、やっぱり今日はここまでにする。また今度"
+  ],
+  "cook.wait": [
+   "そう、作ってくれるんだ。待っててあげる",
+   "楽しみにしてる。手を抜かないでね"
+  ],
+  "cook.help": [
+   "……{fp}も何か手伝う。言って",
+   "見てるだけだと暇。何かすることある？"
+  ],
+  "cook.peek": [
+   "いい香りがしたから見に来ただけ",
+   "まだかな。……急かしてるわけじゃないけど、{fp}お腹空いた"
+  ],
+  "cook.joy": [
+   "悪くない。ちゃんと作ったんだね"
+  ],
+  "cook.flat": [
+   "味はいい。でも今は食べる気分じゃない"
+  ],
+  "cook.ok": [
+   "もらうね"
+  ],
+  "cook.touched": [
+   "出来はともかく、作ろうとしたのは評価する。{fp}のためにありがと"
+  ],
+  "cook.polite": [
+   "うん、おいしい。ごちそうさま"
+  ],
+  "cook.honest": [
+   "{fix}だね。覚えといて"
+  ],
+  "cook.scorn": [
+   "これを{fp}に出すの？ 次はもっと考えて"
+  ],
+  "cook.fav": [
+   "{fp}の好きなものだね。覚えてたなら、褒めてあげる"
+  ],
+  "cook.borrow_ok": [
+   "使ってもいいよ。汚さないでね"
+  ],
+  "cook.borrow_no": [
+   "{fp}の台所に入るのはまだ早い"
+  ],
+  "taste.ask": [
+   "{fp}の好きなもの？ {ans}だよ。覚えといて"
+  ],
+  "dine.wait": [
+   "混んでるね。仕方ない、待つよ"
+  ],
+  "dine.wait_bad": [
+   "ずいぶん待たされたね。この店、段取り悪いんじゃない？ {fp}、もう飽きた"
+  ],
+  "dine.order": [
+   "{fp}は{dish}にする"
+  ],
+  "dine.served": [
+   "来た。食べよ"
+  ],
+  "dine.done_good": [
+   "悪くなかった。また来てもいいね"
+  ],
+  "dine.done_ok": [
+   "ごちそうさま。まあ、こんなもんかな"
+  ],
+  "ap.offer_cook.call": [
+   "お腹空いてるでしょ。何か作ってあげてもいいよ。{fp}も食べたいし"
+  ],
+  "ap.offer_cook.later": [
+   "そっか。じゃあいい"
+  ],
+  "ap.offer_cook.ignore": [
+   "（{name}は返事がないので、ため息をついて引き下がった）"
+  ],
+  "cookby.yes": [
+   "いいよ。少し待ってて、{fp}のペースで作る"
+  ],
+  "cookby.no": [
+   "今日は気が進まない"
+  ],
+  "cookby.nofood": [
+   "材料ないね。これじゃ作れない"
+  ],
+  "cookby.duty": [
+   "夕食にする。今日は{dish}"
+  ],
+  "cookby.duty_skip": [
+   "今日は作らない。何か用意して"
+  ],
+  "cookby.done_good": [
+   "できた。{dish}。今日はうまくできた"
+  ],
+  "cookby.done_ok": [
+   "できた。{dish}。食べて。感想は正直に"
+  ],
+  "cookby.done_bad": [
+   "できたけど……失敗した。こんなはずじゃなかったのに"
+  ],
+  "cookby.mine": [
+   "夕食は{call}の担当でしょ。いつまで待たせるの？ お腹空いた"
+  ],
+  "cookby.stock_ate": [
+   "置いてあった{dish}、食べた。家で作ったにしては悪くなかった"
+  ],
+  "aim.exact": [
+   "{t}ごろには帰るつもりだよ"
+  ],
+  "aim.vague": [
+   "{t}くらいかな。きっちり決めてない"
+  ],
+  "aim.none": [
+   "特に決めてない"
+  ],
+  "aim.again": [
+   "さっき言ったじゃん。{t}ごろ"
+  ],
+  "aim.later": [
+   "{t}ごろまでいられそう"
+  ],
+  "aim.earlier": [
+   "ごめん、{t}ごろには帰らないといけなくなった"
+  ],
+  "more.still": [
+   "まだ帰らない。安心して"
+  ],
+  "more.yes": [
+   "うん……もう少しだけなら"
+  ],
+  "more.no": [
+   "今日はもう帰るね"
+  ],
+  "more.cant": [
+   "このあと約束あるの。ごめんね"
+  ],
+  "more.heavy": [
+   "何回も言われると面倒なんだけど"
+  ],
+  "ap.leave_door_guest.call": [
+   "じゃあ、そろそろ帰る。今日はありがと"
+  ],
+  "ap.leave_door_visit.call": [
+   "今日はここまでにしよ。帰り道気をつけて。{fp}、送らないけど"
+  ],
+  "ap.leave_door_meet.call": [
+   "じゃあ、ここで。楽しかった"
+  ],
+  "ap.leave_door_guest.ignore": [
+   "（返事がないので、{name}は靴を履いて出ていく支度をした）"
+  ],
+  "ap.leave_door_visit.ignore": [
+   "（返事がないので、{name}は玄関まで出てきて見送った）"
+  ],
+  "ap.leave_door_meet.ignore": [
+   "（返事がないので、{name}はそのまま歩き出した）"
+  ],
+  "face.ask_together": [
+   "今日一日、{call}は楽しめた？"
+  ],
+  "phone.ask_after": [
+   "無事に帰れた？ 今日はありがと"
+  ],
+  "phone.cheer_good": [
+   "うん。{call}に言われると、悪い気しない"
+  ],
+  "phone.cheer_neutral": [
+   "うん"
+  ],
+  "phone.cheer_bad": [
+   "励ましてほしいなんて言った覚えないけど"
+  ],
+  "phone.empathy_good": [
+   "わかってくれるならそれでいい。ありがと"
+  ],
+  "phone.empathy_neutral": [
+   "うん"
+  ],
+  "phone.empathy_bad": [
+   "分かったような顔されても困る"
+  ],
+  "face.kaburi_yield": [
+   "どうぞ、先に話して"
+  ],
+  "face.kaburi_drop": [
+   "ううん、なんでもない。続けて"
+  ],
+  "face.kaburi_both": [
+   "あ、重なったね。じゃあ、{fp}から話す"
+  ],
+  "phone.recall": [
+   "さっきの話の続きなんだけど、{fp}まだ話し足りなくて"
+  ],
+  "phone.recall_ok": [
+   "うん、それ。覚えてたんだ"
+  ],
+  "phone.recall_miss": [
+   "違う。聞いてなかったの？"
+  ],
+  "phone.recall_forgot": [
+   "途中だった話。忘れたの？"
+  ],
+  "face.back_ok": [
+   "あ、覚えてたんだ。えらい"
+  ],
+  "face.back_miss": [
+   "そんな話、した覚えない"
+  ],
+  "ask.money_plain": [
+   "……仕方ないな、言うよ。{tell}の。どうにかするけど"
+  ],
+  "ask.money_vague": [
+   "{call}が気にすることじゃない"
+  ],
+  "ask.money_fine": [
+   "{fp}？ 困ってなんかない。当然でしょ"
+  ],
+  "ask.work": [
+   "{job}。……なに、文句ある？"
+  ],
+  "ask.like": [
+   "{genre}が好き。覚えといて"
+  ],
+  "ask.like_none": [
+   "好きなもの？ 急に聞かれても、{fp}答える気分じゃない"
+  ],
+  "ask.family": [
+   "{who}？ 元気だよ。家のことはあんまり話したくないけど"
+  ],
+  "ask.family_none": [
+   "家族のことは、前話した以上はない"
+  ],
+  "ask.shallow": [
+   "……そこまで話す仲じゃないでしょ"
+  ],
+  "ask.much": [
+   "今日は質問多いね。ちょっと失礼じゃない？"
+  ],
+  "lend.take": [
+   "……借りておくね。必ず返すから、心配しないで"
+  ],
+  "lend.refuse": [
+   "気持ちだけ受け取る。{fp}、借り作るの嫌だし"
+  ],
+  "lend.fine": [
+   "困ってない。……まあ、ありがとう"
+  ],
+  "borrow.yes": [
+   "しょうがないな。きちんと返して"
+  ],
+  "borrow.no": [
+   "お金の貸し借りはしない主義"
+  ],
+  "borrow.cant": [
+   "ごめん、{fp}も今持ち合わせない"
+  ],
+  "repay.ok": [
+   "ああ、そうだったね。……今返す。貸しは嫌いなの"
+  ],
+  "repay.wait": [
+   "……少し待って。今は{fp}が使いたい"
+  ],
+  "repay.much": [
+   "わかってる。何度も言わないで"
+  ],
+  "repay.self": [
+   "この前の分、返しとく。借りたままは気持ち悪いし"
+  ],
+  "phone.back_ok": [
+   "あれ、覚えてたんだ。感心だね"
+  ],
+  "phone.back_miss": [
+   "そんな話、した覚えない"
+  ],
+  "phone.kaburi_yield": [
+   "先どうぞ"
+  ],
+  "phone.kaburi_drop": [
+   "ううん、何でもない。続けて"
+  ],
+  "phone.kaburi_both": [
+   "あ、重なった。じゃあ{fp}から話す"
+  ],
+  "moving.plan_renew": [
+   "{when}に引っ越すことになった。今の部屋、更新の時期なの"
+  ],
+  "moving.plan_space": [
+   "{when}に引っ越す。今の部屋、手狭だから"
+  ],
+  "moving.plan_commute": [
+   "{when}に引っ越すよ。通うのに時間かかりすぎるの"
+  ],
+  "moving.plan_rent": [
+   "{when}に引っ越すことにした。家賃見直したくて"
+  ],
+  "moving.plan_mood": [
+   "{when}に引っ越す。ちょっと気分変えたくて、{fp}が決めた"
+  ],
+  "moving.tell": [
+   "新しい家の場所、まだ言ってなかったね。{place}だよ"
+  ],
+  "moving.tell_day": [
+   "今日から新しい家。場所を送っとく。{place}だよ"
+  ],
+  "moving.ask_ok": [
+   "新しい家？ {place}。来るなら先に連絡して。急に来られても困る"
+  ],
+  "moving.ask_vague": [
+   "まだ人を呼べる状態じゃないの。また今度にして"
+  ],
+  "moving.ask_pester": [
+   "この前も聞いたでしょ。そのうち教える"
+  ],
+  "moving.in_set": [
+   "じゃあ{when}に越すね。荷物はこっちで整えとく"
+  ],
+  "moving.in_delay": [
+   "引っ越しの日、{when}にずらしていい？ 解約の手続きが進まなくて"
+  ],
+  "moving.in_cancel": [
+   "……一緒に住む話、もう少し考えさせて。ごめん"
+  ],
+  "moving.in_day": [
+   "今日からよろしくね。……段ボールは見なかったことにして"
+  ],
+  "moving.out_day": [
+   "荷物は全部運んだ。……今までありがと"
+  ],
+  "clean.bath_first": [
+   "汗かいた。先にお風呂入るね"
+  ],
+  "clean.borrow": [
+   "汗かいちゃった。シャワー借りていい？ {fp}、さっぱりしたい"
+  ],
+  "clean.smell": [
+   "汗のにおいする。先にお風呂入ってきて"
+  ],
+  "clean.smell_soft": [
+   "……失礼を承知で言うけど、お風呂はまだ？"
+  ],
+  "_dress.shoes_eager_own": [
+   "部屋で靴なんて変だけど……たまには悪くない"
+  ],
+  "_dress.shoes_eager_ours": [
+   "家の中で靴。舞踏会の控え室みたい。いいよ、付き合ってあげる"
+  ],
+  "_dress.shoes_ok_own": [
+   "靴も？ ……{fp}の部屋だし、{fp}が決めていいよね。いいよ"
+  ],
+  "_dress.shoes_ok_ours": [
+   "ここで？ ……少しだけだよ"
+  ],
+  "_dress.shoes_reluctant_own": [
+   "自分の部屋で靴なんて、本当は嫌。すぐ脱ぐ"
+  ],
+  "_dress.shoes_reluctant_ours": [
+   "部屋の中で靴は気が引ける。今だけだよ"
+  ],
+  "_dress.shoes_refuse_own": [
+   "服は着てあげる。でも靴は無理。{fp}の部屋汚れるの嫌"
+  ],
+  "_dress.shoes_refuse_ours": [
+   "服はいいけど、靴は脱ぐ。家の中で靴はやだ"
+  ],
+  "_dress.shoes_angry": [
+   "靴の話、何回目？ 家の中では履かないって言ったはず"
+  ],
+  "rv.ok": [
+   "うん、行ってらっしゃい。気をつけて"
+  ],
+  "rv.light": [
+   "{who}と{what}か。……そう。楽しんできて"
+  ],
+  "rv.upset": [
+   "{who}と{what}、ね。……あんまり愉快な話じゃない"
+  ],
+  "rv.annoyed": [
+   "そんなこと、いちいち{fp}に断らなくていい。聞いてどうしろっていうの"
+  ],
+  "rv.saw_romance": [
+   "……{who}とは、そういう関係だったんだ"
+  ],
+  "rv.lie": [
+   "{who}と、本当は何してたの。{fp}に聞かせた話と違うよね"
+  ],
+  "rv.said_friend": [
+   "{who}は友達だって、言ってなかったっけ"
+  ],
+  "tell_plan.default": [
+   "{rv}"
+  ],
+  "peer.talk_warm": [
+   "そういえばこの前、{who}と話した。感じのいい人だよね。"
+  ],
+  "peer.talk_plain": [
+   "{who}とは先日会った。少し話しただけだけど。"
+  ],
+  "peer.talk_uneasy": [
+   "{who}は正直苦手。{fp}とは合わない"
+  ],
+  "peer.ask_warm": [
+   "{who}？ 好きだよ。ちゃんとした人だし"
+  ],
+  "peer.ask_plain": [
+   "{who}ね。……特に何とも思ってない"
+  ],
+  "peer.ask_uneasy": [
+   "はっきり言うね。{who}は苦手"
+  ],
+  "peer.ask_dodge": [
+   "{who}のこと？ {call}に言う必要ある？"
+  ],
+  "peer.ask_unknown": [
+   "{who}？ 知らない。誰？"
+  ],
+  "ask_peer.default": [
+   "{peer}"
+  ],
+  "bind.ahead": [
+   "{when}、{who}と{did}。知らせとくね。"
+  ],
+  "bind.drop": [
+   "……いいよ。{who}には、今回は断っておく"
+  ],
+  "bind.early": [
+   "じゃあ早めに切り上げて戻る。それで満足でしょ"
+  ],
+  "bind.no": [
+   "先に約束したのはあっち。行ってくる"
+  ],
+  "bind.fed_up": [
+   "また？ 誰と会うかは{fp}が決めること"
+  ],
+  "bind.late": [
+   "もう出てる。今さら言われても困る。"
+  ],
+  "bind.fun": [
+   "うん。楽しんでくるね"
+  ],
+  "bind_stay.default": [
+   "{bd}。"
+  ],
+  "bind_fun.default": [
+   "{bd}"
+  ],
+  "vm_ask.default": [
+   "{vm}"
+  ],
+  "vm_joke.default": [
+   "{vm}。"
+  ],
+  "vm_press.default": [
+   "{vm}"
+  ],
+  "ap.msg_chat.call_fight": [
+   "📱『{call}、少し聞いて。{who}と言い争いになったの。あっちの言い方があんまりだったから、{fp}もつい』"
+  ],
+  "msgr.why.fight.bad": [
+   "📱『……ふーん。話した{fp}が悪かったね』"
+  ],
+  "confess.yes": [
+   "……いいよ。{fp}のそばにいて。{fp}がそうしたいから"
+  ],
+  "confess.hold": [
+   "……少し考えさせて。{fp}に得があるかどうか"
+  ],
+  "confess.no": [
+   "……無理。{call}と付き合っても、{fp}が楽しくない"
+  ],
+  "break_up.default": [
+   "……そう。じゃあ終わりね。{fp}は困らないけど"
+  ],
+  "break_up.cling": [
+   "……待って。{fp}を置いていくの？ {fp}が困るんだけど"
+  ],
+  "break_up.cool": [
+   "……ふーん。まあ、{fp}も飽きてたし。じゃあね"
+  ],
+  "ap.love_confess.call": [
+   "{call}、少しいい？ ……{fp}、{call}のこと好き。付き合ってくれない？ {fp}がそうしたいの"
+  ],
+  "ap.love_confess.accept": [
+   "……そう。ありがと。これからよろしくね"
+  ],
+  "ap.love_confess.later": [
+   "うん。待つよ。急がなくていいから"
+  ],
+  "ap.love_confess.decline": [
+   "……そう。わかった。言ったことは後悔してないから"
+  ],
+  "ap.love_live.call": [
+   "{call}。一緒に住まない？ {fp}はそのほうが楽だし、そうしたい"
+  ],
+  "ap.love_live.accept": [
+   "……うん。じゃあ日取り決めよ。"
+  ],
+  "ap.love_live.later": [
+   "うん。よく考えて。"
+  ],
+  "ap.love_live.decline": [
+   "……そう。少し先走っちゃったね"
+  ],
+  "love.hold_yes": [
+   "この前のこと、返事する。……うん。よろしくね"
+  ],
+  "love.hold_no": [
+   "この前のこと考えたけど……ごめん。今のままでいたい。"
+  ],
+  "love.held_out": [
+   "この前のことはもういい。忘れて"
+  ],
+  "love.split": [
+   "考えた。……{fp}たち、もう続けるべきじゃないと思う。別れよ。"
+  ],
+  "ap.love_confess.ignore": [
+   "（返事がないので、{name}はうつむいたまま黙ってしまった）"
+  ],
+  "ap.love_confess.busy": [
+   "（{name}は言いかけた言葉を飲み込んで、そっと離れた）"
+  ],
+  "ap.love_live.ignore": [
+   "（返事がないので、{name}は「また今度でいい」と言って離れた）"
+  ],
+  "ap.love_live.busy": [
+   "（{name}は作業を眺めている。終わったら構ってもらうつもりらしい）"
+  ],
+  "confess.friend": [
+   "……今のままでいい。{fp}が困らない距離がいい"
+  ],
+  "friend_back.default": [
+   "……そう。わかった。友達としてなら、これからも付き合ってあげる。"
+  ],
+  "friend_back.love": [
+   "……ごめん。{fp}、まだ{call}のこと好きなの。友達として隣にいるなんて、できない"
+  ],
+  "friend_back.none": [
+   "友達？ ……今はそう呼ぶ気にもなれない"
+  ],
+  "ap.love_friend_cool.call": [
+   "{call}、少しいい？ {call}のことは大事だよ。でも付き合うのとは違う気がしてきた。友達に戻ろ"
+  ],
+  "ap.love_friend_cool.accept": [
+   "……ありがとう。これからも友達でいて。{fp}の都合のいい時だけでも"
+  ],
+  "ap.love_friend_cool.later": [
+   "うん。待ってあげる。"
+  ],
+  "ap.love_friend_cool.decline": [
+   "……そう。友達にも戻れないんだ。"
+  ],
+  "ap.love_friend_shy.call": [
+   "{call}。{fp}ばかりが好きでいるみたいで、少し疲れた。友達に戻ったほうが{call}も気が楽でしょ"
+  ],
+  "ap.love_friend_shy.accept": [
+   "……そうだよね。うん。友達としてよろしくね。"
+  ],
+  "ap.love_friend_shy.later": [
+   "うん。待ってる。早く決めてね"
+  ],
+  "ap.love_friend_shy.decline": [
+   "……友達でもいられないんだ。わかった。"
+  ],
+  "love.hold_friend": [
+   "この前のこと、考えたの。……ごめん。{call}とは、今の関係のままでいたい"
+  ],
+  "love.friend_msg_cool": [
+   "考えた。{call}のことは大事だけど、付き合うのとは違う気がする。友達に戻ろ"
+  ],
+  "love.friend_msg_shy": [
+   "考えた。{fp}ばっかり好きでいるみたいで。友達に戻ったほうが{call}も気が楽でしょ。"
+  ],
+  "ap.love_friend_cool.ignore": [
+   "（返事がないので、{name}は「また今度話す」と目をそらした）"
+  ],
+  "ap.love_friend_cool.busy": [
+   "（{name}は言いかけた言葉をのみこんで、自分の用事に戻った）"
+  ],
+  "ap.love_friend_shy.ignore": [
+   "（返事がないので、{name}はうつむいたまま黙ってしまった）"
+  ],
+  "ap.love_friend_shy.busy": [
+   "（{name}は言いかけてやめて、そっと離れていった）"
+  ],
+  "chat.appoint_withdraw": [
+   "📱『さっきの誘いは取り消す。{call}にも都合あるだろうし。機会があればまた』"
+  ],
+  "vm.found_jealous": [
+   "{thing}。{who}が来てたんだ。{fp}、聞いてないけど"
+  ],
+  "vm.found_anxious": [
+   "{thing}。{who}が来てたんだ。……ふーん"
+  ],
+  "vm.found_tease": [
+   "{thing}。{who}が来てたんでしょ。ずいぶん親しいね"
+  ],
+  "vm.found_plain": [
+   "{thing}。誰か来てたの？"
+  ],
+  "vm.meet_live": [
+   "ただいま。……{who}。来てたんだ"
+  ],
+  "vm.meet_live_ok": [
+   "ただいま。お客さん？ {who}、ゆっくりしてって。{fp}、部屋行くけど"
+  ],
+  "vm.her_send": [
+   "あ、来たんだ。今{who}がいるから、帰ってもらうね",
+   "ちょうどいい。{who}にはもう帰ってもらうところ"
+  ],
+  "vm.her_send_live": [
+   "おかえり。今{who}が来てるの。帰ってもらうね",
+   "おかえり。{who}には、もう帰ってもらうところ"
+  ],
+  "vm.her_out": [
+   "おかえり。{who}が来てたから、外で話してくる",
+   "おかえり。{who}と少し出てくるね"
+  ],
+  "vm.her_away": [
+   "今{who}が来てる。今日は帰ってくれる？",
+   "ごめん、今{who}がいるんだ。また改めて"
+  ],
+  "vm.ans_honest": [
+   "{who}が来てた。お茶しただけ",
+   "うん、{who}だよ。少し話してた"
+  ],
+  "vm.ans_dodge": [
+   "知り合いだよ。{call}が気にすることじゃない",
+   "ちょっとね。それ以上は聞かないで"
+  ],
+  "vm.ans_lie": [
+   "誰も来てないよ",
+   "来てない。ずっと一人で過ごしてた"
+  ],
+  "vm.joke_honest": [
+   "よく見てるね。{who}が来てたんだよ",
+   "あ、気づいた？ {who}だよ"
+  ],
+  "vm.joke_dodge": [
+   "さあ、どうだろ",
+   "ふふ。答える必要ある？"
+  ],
+  "vm.press_confess": [
+   "……{who}が来てた。言わなかったことは謝るね",
+   "……ごめん。{who}だよ。言いにくかったの"
+  ],
+  "vm.press_deny": [
+   "来てないって言ってるじゃん",
+   "……しつこい。来てない"
+  ],
+  "vm.press_hurt": [
+   "{who}が来てただけ。そんなふうに疑われるとむかつく",
+   "何もない。……その言い方、ちょっとこたえる"
+  ],
+  "vm.told": [
+   "言ったでしょ。{who}が来るって",
+   "前に伝えたはずだよ、{who}が来るって"
+  ],
+  "vm.told_press": [
+   "伝えておいたのに疑うの？ ……{fp}も見くびられたもんだね",
+   "言ってあったよね。それでも問い詰めるんだ"
+  ],
+  "vm.none": [
+   "何のこと？",
+   "何の話？"
+  ],
+  "ap.msg_chat.call_trace": [
+   "📱『{call}、ひとつ聞いていい？ この前、{who}……誰か来てた？』"
+  ],
+  "msgr.why.trace.bad": [
+   "📱『……ふーん。言えないならいい』"
+  ],
+  "mg.mahjong4.start.default": [
+   "{npcs}、よろしくね。……人と卓囲むのも、悪くないね"
+  ],
+  "mg.mahjong4.start.cpu": [
+   "ゲーム機の麻雀ね。相手が機械でも手は抜かない。"
+  ],
+  "mg.mahjong4.me_ron_her.default": [
+   "……あ、当たり。{yaku}で{han}。人前で振り込むなんて、不覚"
+  ],
+  "mg.mahjong4.me_win.default": [
+   "{yaku}で{han}。やるじゃん、{call}。まあ、{fp}のほうが上だけど"
+  ],
+  "mg.mahjong4.her_win.default": [
+   "{yaku}で{han}。当然だよね、{fp}だし"
+  ],
+  "mg.mahjong4.her_ron_me.default": [
+   "ロン。{yaku}、{han}。もらうね、{call}。"
+  ],
+  "mg.mahjong4.npc_win.default": [
+   "{npc}の和了りか。たいしたもんだね。"
+  ],
+  "mg.mahjong4.npc_ron_her.default": [
+   "{npc}に振り込んじゃった。{han}……少し熱くなりすぎたみたい"
+  ],
+  "mg.mahjong4.npc_ron_me.default": [
+   "{call}、{npc}に当たったね。まだ局は残ってるから、早く立て直して"
+  ],
+  "mg.mahjong4.end_win.default": [
+   "{call}が{my_rank}位、{fp}は{her_rank}位。……認める、今日は{call}が上"
+  ],
+  "mg.mahjong4.end_lose.default": [
+   "{fp}が{her_rank}位、{call}は{my_rank}位。……ふふ、楽しかった"
+  ],
+  "jansou.default": [
+   "雀荘……。こういう場所初めて。案内よろしく、{call}。"
+  ],
+  "jansou.mood_ge_60": [
+   "せっかくだし、一局打っていこ。"
+  ],
+  "mg.daifugo.start.default": [
+   "大富豪ね。{fp}にふさわしい遊びだね"
+  ],
+  "mg.daifugo.start.cpu": [
+   "CPUも加えて四人だね。誰が上かはっきりさせよ。"
+  ],
+  "mg.daifugo.my_rev.default": [
+   "革命……。{fp}の手札、台無しじゃん。どうしてくれるの"
+  ],
+  "mg.daifugo.her_rev.default": [
+   "革命。秩序って覆るもんだね。"
+  ],
+  "mg.daifugo.me_top.default": [
+   "{call}が大富豪だね。……その席、すぐ返してもらうよ"
+  ],
+  "mg.daifugo.her_top.default": [
+   "大富豪は{fp}。当然の結果"
+  ],
+  "mg.daifugo.me_last.default": [
+   "{call}が大貧民だね。強い札は{fp}が預かってあげる"
+  ],
+  "mg.daifugo.her_last.default": [
+   "{fp}が大貧民……。屈辱。次で取り戻す。"
+  ],
+  "mg.daifugo.her_miyako.default": [
+   "都落ち……。{fp}としたことが、油断した。"
+  ],
+  "mg.daifugo.her_foul.default": [
+   "反則上がり？ ……決まりなら仕方ないか。つまんない"
+  ],
+  "mg.daifugo.end_win.default": [
+   "合計で{call}が上だね。認めてあげる"
+  ],
+  "mg.daifugo.end_lose.default": [
+   "合計は{fp}の勝ち。楽しかったよ、{call}"
+  ],
+  "mg.daifugo.quit.default": [
+   "今日はここまで。{fp}、満足した"
+  ],
+  "mg.daifugo.interrupted.default": [
+   "続きはまた今度。"
+  ],
+  "money.gamble": [
+   "また賭け事してたの？ 感心しないね。そういうお金の使い方は",
+   "負け続けて平気な顔してるの、見てて気分よくない"
+  ],
+  "chat.react_yes_ans_good": [
+   "📱『そう。答えてくれてありがと』"
+  ],
+  "chat.react_yes_ans_neutral": [
+   "📱『ふーん』"
+  ],
+  "chat.react_yes_ans_bad": [
+   "📱『……本当に？ 適当に返してない？』"
+  ],
+  "chat.react_no_ans_good": [
+   "📱『そう。正直に言ってくれるのはいいこと』"
+  ],
+  "chat.react_no_ans_neutral": [
+   "📱『そうなんだ』"
+  ],
+  "chat.react_no_ans_bad": [
+   "📱『……そう。ずいぶん素っ気ないね』"
+  ],
+  "fight.late_sorry": [
+   "遅れた。……{fp}の用事が長引いたの"
+  ],
+  "fight.late_forgiven": [
+   "……ありがと。次は待たせない。たぶん"
+  ],
+  "fight.late_not_forgiven": [
+   "……待たせたのは{fp}だもんね。でも、もう終わった話でしょ"
+  ],
+  "aim.host.exact": [
+   "{t}ごろまでならいいよ"
+  ],
+  "aim.host.vague": [
+   "{t}くらいまでね。はっきりとは決めてないけど"
+  ],
+  "aim.host.none": [
+   "決めてない。ゆっくりしてって、{fp}は自分のことしてる"
+  ],
+  "aim.host.again": [
+   "さっき言ったでしょ。{t}ごろまでだよ"
+  ],
+  "aim.host.later": [
+   "{t}ごろまでいてもよくなった"
+  ],
+  "aim.host.earlier": [
+   "悪いけど、{t}ごろまでに出てくれる？ {fp}、ひとりになりたい"
+  ],
+  "more.host.still": [
+   "まだ大丈夫。{fp}が飽きるまでいて"
+  ],
+  "more.host.yes": [
+   "いいよ。もう少しいなよ"
+  ],
+  "more.host.no": [
+   "ごめん、今日はそろそろだね"
+  ],
+  "home.host_out_ok": [
+   "いってらっしゃい。戸は開けとく"
+  ],
+  "home.host_out_no": [
+   "泊まるって言っておいて、今から出かけるの？ 用があるなら明日にして"
+  ],
+  "home.host_out_leave": [
+   "出かけるなら、今夜は帰ったら？ {fp}、待つの嫌だし"
+  ],
+  "home.host_wait_back": [
+   "おかえり。思ってたより早かったね"
+  ],
+  "home.host_wait_back_long": [
+   "……泊めてあげてるのに、ずいぶん長い外出だったね"
+  ],
+  "home.host_wait_gone": [
+   "泊まるって言ってたのに戻らなかったね。覚えとく"
+  ],
+  "intim_invite.eager": [
+   "……うん。{fp}もそうしたいと思ってた"
+  ],
+  "intim_invite.shy": [
+   "……いいよ。……明かり落として。"
+  ],
+  "intim_invite.reluctant": [
+   "……そう。……好きにして"
+  ],
+  "intim_invite.invited": [
+   "……よかった。ほら、来て"
+  ],
+  "intim_invite.refuse": [
+   "……ごめん、今日はそういう気分じゃない。"
+  ],
+  "intim_invite.angry": [
+   "……しつこい。やめてって言ってるじゃん"
+  ],
+  "intim_press.gave_in": [
+   "……まったく。しょうがないな。……少しだけだよ"
+  ],
+  "intim_press.no": [
+   "……だめって言ったじゃん。"
+  ],
+  "ap.intim_ask.call": [
+   "……{call}。今夜はもう少しそばにいて。{fp}がそうしたいから"
+  ],
+  "ap.intim_beg.call": [
+   "……どうしてもだめなの？ {fp}、今日はそのつもりでいたのに"
+  ],
+  "ap.intim_hint.later": [
+   "……なんでもない。"
+  ],
+  "ap.intim_hint_night.call": [
+   "（寝る前、{name}が{call}の袖をつまんだ）……まだおやすみは言わせない。"
+  ],
+  "ap.intim_hint_night.later": [
+   "……そっか。おやすみ"
+  ],
+  "ap.intim_msg.call": [
+   "📱『今夜、会える？ 顔が見たくなっただけ』"
+  ],
+  "ap.intim_msg.accept": [
+   "📱『……そう。言ってみてよかった』"
+  ],
+  "ap.intim_msg.later": [
+   "📱『……待ってる。早くして』"
+  ],
+  "intim.after_glow": [
+   "……もう少しこのままでいて。……いいでしょ？"
+  ],
+  "intim.after_ok": [
+   "……うん。今日はここまでにしよ"
+  ],
+  "intim.after_quiet": [
+   "……。……先にシャワー使うね"
+  ],
+  "intim.after_gave_good": [
+   "……仕方なくって言ったけど。……悪くなかった"
+  ],
+  "intim.after_more": [
+   "……まだ離れないで。もう少しこうしてて"
+  ],
+  "intim.stop": [
+   "……ごめん、今日はここまでにして。"
+  ],
+  "intim.cut_short": [
+   "……もう？ ……そっか"
+  ],
+  "intim.cut_relief": [
+   "……平気。……まあ、ありがとう"
+  ],
+  "intim.cut_ok": [
+   "うん。今日はゆっくりしよ。"
+  ],
+  "intim.declined_hurt": [
+   "……そうだね。聞かなかったことにして"
+  ],
+  "intim.declined_ok": [
+   "そっか。構わないよ。また今度ね"
+  ],
+  "intim.declined_final": [
+   "……わかった。もう言わない"
+  ],
+  "intim.declined_final_angry": [
+   "……そんなに嫌なんだ。……もういい。"
+  ],
+  "end_activity.intim": [
+   "（{name}の髪をなでて、今日はここまでだと伝えた）"
+  ],
+  "ap.intim_ask.ignore": [
+   "（{name}は返事を待っていたが、やがて息をついて離れた）"
+  ],
+  "ap.intim_beg.ignore": [
+   "（{name}はうつむいて、それ以上何も言わずに離れた）"
+  ],
+  "ap.intim_hint.call": [
+   "（{name}が何も言わずに肩を寄せてきた。目が合うと、すぐにそらした）"
+  ],
+  "ap.intim_hint.accept": [
+   "（しばらく、肩をくっつけて座っていた）"
+  ],
+  "ap.intim_hint.ignore": [
+   "（{name}は少し待っていたが、やがて体を離した）"
+  ],
+  "ap.intim_hint_night.accept": [
+   "（{name}は何も言わないで、体を寄せてきた）"
+  ],
+  "ap.intim_hint_night.ignore": [
+   "（{name}はそっと袖を離してしまった）"
+  ],
+  "ap.intim_msg.ignore": [
+   "（返事がないまま、{name}のメッセージは流れて消えた）"
+  ],
+  "intim.s.ok_eager": [
+   "……うん。{fp}もそうしてほしかったところ"
+  ],
+  "intim.s.ok_shy": [
+   "……恥ずかしいけど。……いいよ。"
+  ],
+  "intim.s.ok_reluctant": [
+   "……少しだけなら、いいよ"
+  ],
+  "intim.s.refuse": [
+   "……それは断る。"
+  ],
+  "intim.s.refuse_angry": [
+   "だめって言ったでしょ。……二度は言わないよ"
+  ],
+  "intim.s.gave_in": [
+   "……しょうがないな。少しだけだよ"
+  ],
+  "intim.s.moan_low": [
+   "……ん……っ。"
+  ],
+  "intim.s.moan_high": [
+   "……っ、あ……そこはだめ……"
+  ],
+  "intim.s.climax": [
+   "……っ、……あ……！"
+  ],
+  "intim.s.more": [
+   "……はぁ……。……まだやめないで。"
+  ],
+  "intim.s.done": [
+   "……はぁ……。……今日はもうここまでにしよ。"
+  ],
+  "intim.s.her_lead": [
+   "……今度は、{fp}がしてあげる"
+  ],
+  "intim.s.her_undress": [
+   "……これ、もういらない"
+  ],
+  "intim.s.ask_posture": [
+   "……こっちのほうがいいんじゃない？"
+  ],
+  "intim.s.posture_no": [
+   "……そう。じゃあこのままで"
+  ],
+  "intim.s.beg": [
+   "……もう？ ……もう少しだけ、いい？"
+  ],
+  "intim.s.beg_no": [
+   "……分かった。……ちょっと残念"
+  ],
+  "intim.s.raw_yes": [
+   "……うん。今日はそのままで"
+  ],
+  "intim.s.raw_no": [
+   "……だめ。中は許さない"
+  ],
+  "intim.s.noticed": [
+   "っ、待って……！ 中はだめって言ったはず……！"
+  ],
+  "intim.s.stop_ok": [
+   "……ありがと。止めてくれて助かった"
+  ],
+  "intim.s.after_worry": [
+   "……さっきの、大丈夫だった？ {fp}が気になるだけ"
+  ],
+  "intim_tease.eager": [
+   "……まあ。……そういうのも悪くない。"
+  ],
+  "intim_tease.shy": [
+   "っ……。……いきなりはだめだよ"
+  ],
+  "intim_tease.reluctant": [
+   "……今は、そういう気分じゃないの"
+  ],
+  "intim_tease.busy": [
+   "……今手が離せないの、見ればわかるでしょ"
+  ],
+  "intim_tease.refuse": [
+   "……やめて。そういう気分じゃない。"
+  ],
+  "intim_tease.angry": [
+   "……やめてって言ってるの。……本当に怒るよ"
+  ],
+  "ap.intim_tease_her.call": [
+   "（{name}が後ろからそっと腕を回してきた。指先が服の上をなぞる）……ねえ、{call}"
+  ],
+  "ap.intim_tease_her.accept": [
+   "（されるがままにしていると、{name}は小さく笑って、もう少し体を寄せた）"
+  ],
+  "ap.intim_tease_her.later": [
+   "……ふーん。分かった"
+  ],
+  "ap.intim_tease_her.ignore": [
+   "（反応がないので、{name}はつまらなそうに手を離して寝転がった）"
+  ],
+  "intim.s.refuse_ng": [
+   "……それだけは無理。何があっても。"
+  ],
+  "intim.s.refuse_play": [
+   "……そういうのは今はやだ"
+  ],
+  "intim.s.play_top": [
+   "……顔上げて。ちゃんとこっち見て"
+  ],
+  "intim.s.play_sub": [
+   "……ん……。……もう少し強くても……いいよ。"
+  ],
+  "intim.s.pref": [
+   "……{fp}の？ ……{ans}"
+  ],
+  "intim.s.pref_dodge": [
+   "……そんなこと今言わせないで。"
+  ],
+  "intim.s.pref_all": [
+   "……もうほとんど話したはず"
+  ],
+  "intim_pref.answer": [
+   "……ずいぶん直球だね。……{ans}、だよ"
+  ],
+  "intim_pref.all": [
+   "……前に話したことで全部"
+  ],
+  "intim_pref.dodge": [
+   "……それはまだ教えない"
+  ],
+  "intim_pref.off": [
+   "……何言い出すの、急に。その話は今しない"
+  ],
+  "intim_hotel.eager": [
+   "……うん、いいよ。{fp}もそのつもりだった。"
+  ],
+  "intim_hotel.shy": [
+   "……いいよ。こういう場所、少し落ち着かないけど。"
+  ],
+  "intim_hotel.reluctant": [
+   "……そうだね。いいよ"
+  ],
+  "intim_hotel.refuse": [
+   "悪いけど、今日はそういう場所には行かない"
+  ],
+  "intim_hotel.angry": [
+   "……何回も言わせないで。行かない"
+  ],
+  "intim_hotel_night.eager": [
+   "泊まりだね。いいよ、朝までゆっくりしよう"
+  ],
+  "intim_hotel_night.shy": [
+   "……泊まり……。……いいよ。"
+  ],
+  "intim_hotel_night.reluctant": [
+   "……うん。泊まってこ。{fp}、帰るの面倒だし"
+  ],
+  "intim_hotel_night.refuse": [
+   "ごめん、今夜は帰る。"
+  ],
+  "intim_hotel_night.angry": [
+   "……くどい。帰るって言ったでしょ"
+  ],
+  "ap.intim_morning_glow.call": [
+   "（目を覚ますと、{name}がこちらを見ていた）……おはよう。まだ起きなくていい。もう少しこのままいて"
+  ],
+  "ap.intim_morning_glow.accept": [
+   "……ふふ。おはよう"
+  ],
+  "ap.intim_morning_glow.later": [
+   "……もう起きるの。{fp}、まだ寝たいのに"
+  ],
+  "ap.intim_morning_quiet.call": [
+   "（{name}は先に起きていて、目が合うと少し視線をそらした）……おはよう。"
+  ],
+  "ap.intim_morning_quiet.accept": [
+   "……大丈夫。気にしないで、{fp}平気"
+  ],
+  "ap.intim_morning_quiet.later": [
+   "……ん"
+  ],
+  "ap.intim_morning_awkward.call": [
+   "（{name}は先に起きて、もう着替えていた）……おはよう。昨日は途中で止めて悪かった"
+  ],
+  "ap.intim_morning_awkward.accept": [
+   "……ありがと。"
+  ],
+  "ap.intim_morning_awkward.later": [
+   "……あ"
+  ],
+  "ap.intim_heard.call": [
+   "聞いたよ。断られたのに、無理に迫ったんだって。本当なの？"
+  ],
+  "ap.intim_heard.accept": [
+   "……そっか。そういうのは許せない"
+  ],
+  "ap.intim_heard.later": [
+   "……黙るんだ。"
+  ],
+  "ap.intim_morning_glow.ignore": [
+   "（{name}は少し名残惜しそうに体を起こした）"
+  ],
+  "ap.intim_morning_quiet.ignore": [
+   "（{name}は黙って身支度を続けた）"
+  ],
+  "ap.intim_morning_awkward.ignore": [
+   "（{name}は何か言いかけて、口をつぐんだ）"
+  ],
+  "ap.intim_heard.ignore": [
+   "（{name}は、それ以上何も言わなかった）"
+  ],
+  "intim.s.k.touch": [
+   "……ん。……手、温かいね。"
+  ],
+  "intim.s.k.lick": [
+   "……そこ、くすぐったい"
+  ],
+  "intim.s.k.insert": [
+   "……ゆっくりして。急がなくていい、{fp}のペースで"
+  ],
+  "intim.s.k.rub": [
+   "……ん……。……悪くない"
+  ],
+  "intim.s.k.hit": [
+   "……っ。……うん、続けてもいいよ"
+  ],
+  "intim.s.k.hold": [
+   "……動けない。……今日だけだよ。"
+  ],
+  "intim.s.k.pour": [
+   "……まったく。……あとでちゃんと拭いて。"
+  ],
+  "intim.s.k.look": [
+   "……そんなに見ないで。……少しだけならいいけど"
+  ],
+  "intim.s.k.smell": [
+   "……嗅がないで"
+  ],
+  "intim.s.kh.touch": [
+   "……触るね。動かないで"
+  ],
+  "intim.s.kh.lick": [
+   "……こうされるの、どうかな"
+  ],
+  "intim.s.kh.insert": [
+   "……力抜いて。ゆっくりしてあげる"
+  ],
+  "intim.s.kh.sandwich": [
+   "……挟んであげた。……感謝して。"
+  ],
+  "intim.s.kh.rub": [
+   "……気持ちいいんでしょ。顔に出てる。"
+  ],
+  "intim.s.kh.hit": [
+   "……ふふ。いい音"
+  ],
+  "intim.s.kh.hold": [
+   "……今は{fp}の好きにさせて"
+  ],
+  "intim.s.kh.pour": [
+   "……ごめん。止められなかった"
+  ],
+  "intim.s.kh.look": [
+   "……隠さないで。見せて"
+  ],
+  "intim.s.kh.smell": [
+   "……{call}のにおい、嫌いじゃない"
+  ],
+  "intim.s.kh.take": [
+   "……ん……。……全部入った。"
+  ],
+  "intim.s.pose_ok": [
+   "……仕方ないね。……これでいい？"
+  ],
+  "intim.s.pose_refuse": [
+   "……そんな格好、しない"
+  ],
+  "intim.s.offer_ask": [
+   "……ここも。……してくれる？"
+  ],
+  "intim.s.offer_no": [
+   "……そっか。……じゃあまた今度"
+  ],
+  "intim.s.i.seme.her": [
+   "……今日は{fp}がする。大人しくしてて。"
+  ],
+  "intim.s.i.seme.you": [
+   "……っ、……そこまでされると、取り乱しちゃう……"
+  ],
+  "intim.s.i.service.her": [
+   "……{fp}がしたいの。黙って受け取って"
+  ],
+  "intim.s.i.service.you": [
+   "……ずいぶん丁寧だね。……悪くない。"
+  ],
+  "intim.s.i.force.her": [
+   "……言われたからするだけ。勘違いしないで"
+  ],
+  "intim.s.i.force.you": [
+   "……さあ、して。{fp}を待たせないで"
+  ],
+  "intim.s.w.whisper": [
+   "……耳元でそんなこと……。……続けて。"
+  ],
+  "intim.s.w.praise": [
+   "……当然でしょ。……でも、悪い気はしない。"
+  ],
+  "intim.s.w.tease": [
+   "……っ、そんな言い方……許した覚えはないよ……。"
+  ],
+  "intim.s.w.order": [
+   "……しょうがないな。言うとおりにしてあげる"
+  ],
+  "intim.s.w.beg": [
+   "……お願い……。……もっとちょうだい"
+  ],
+  "intim.s.w.edge": [
+   "……ここで止めるの……？ ……いいよ、耐えてみせる"
+  ],
+  "intim.s.w_no": [
+   "……その言い方は許さない。"
+  ],
+  "intim.s.wh.whisper": [
+   "……好き。……二度は言わない。"
+  ],
+  "intim.s.wh.praise": [
+   "……上手。褒めてあげる"
+  ],
+  "intim.s.wh.tease": [
+   "……こんなにして。隠せないじゃん"
+  ],
+  "intim.s.wh.order": [
+   "……動かないで。許すまで、そのまま"
+  ],
+  "intim.s.wh.beg": [
+   "……欲しいなら、ちゃんと言って"
+  ],
+  "intim.s.wh.edge": [
+   "……まだ。……もう少し耐えて"
+  ],
+  "intim.s.solo_show": [
+   "……見てて。目そらすの禁止。"
+  ],
+  "intim.s.solo_made": [
+   "……そんなに見ないで。……恥ずかしいでしょ。"
+  ],
+  "intim.s.solo_order": [
+   "……自分でするところ、見せて"
+  ],
+  "intim.s.solo_watch": [
+   "……そうするんだね。……覚えておく"
+  ]
+ }
+}

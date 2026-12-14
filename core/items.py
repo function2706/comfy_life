@@ -162,6 +162,7 @@ PERSONA_LIKES = {
     "shikkari": (["food", "practical", "sweets"], []), "yareyare": (["sweets", "games", "food"], ["practical"]),
     "rakuten": (["food", "games", "sweets"], []), "seijitsu": (["practical", "tea", "flowers"], []),
     "mujaki": (["sweets", "games", "cute"], []),
+    "wagamama": (["sweets", "cute", "food"], ["practical"]),
 }
 # 家での行動 → 使う品物の種類. 無いときのひとこと
 USES = {"cook": "food", "tea": "tea", "snack": "sweets", "clean": "detergent"}

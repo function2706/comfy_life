@@ -70,7 +70,7 @@ BASE = {"aizuchi": 4, "dig": 5, "mine": 4, "change": 0, "bye": 0, "yes": 2, "no"
 # 沈んだ話の受け止め方 (A56): + は励まされたい・前を向かせてほしい, − は聞いてほしいだけ (励ましは押しつけに聞こえる).
 # 性格プリセットの traits に "cheer" があればそちら (−1〜+1)
 CHEER = {"genki": 0.6, "boyish": 0.5, "otokomae": 0.4, "tenshin": 0.4, "rakuten": 0.4, "rikejo": 0.3, "shikkari": 0.3,
-         "osananajimi": 0.2, "itazura": 0.2, "ojousama": 0.1, "hitonatsukko": 0.0, "fushigi": 0.0, "seijitsu": 0.0, "mujaki": 0.3,
+         "osananajimi": 0.2, "itazura": 0.2, "ojousama": 0.1, "hitonatsukko": 0.0, "fushigi": 0.0, "seijitsu": 0.0, "mujaki": 0.3, "wagamama": 0.2,
          "yareyare": -0.1, "jimuteki": -0.2, "teinei": -0.2, "mukuchi": -0.2, "sadist": -0.3, "cool": -0.3, "byoujaku": -0.3,
          "ottori": -0.3, "aneki": -0.4, "tsundere": -0.4, "amaenbo": -0.4, "kedakai": -0.5, "uchiki": -0.5, "hikutsu": -0.6}
 # 相手が答えるまでの間 (S56. 返し・振りへの反応は, 読んで考えてから): 秒の目安と, 中身ごとの倍率
