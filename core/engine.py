@@ -5998,17 +5998,24 @@ class App:
                 self.make_icon(cid)        # 最初から顔ぶれにいる人の顔のアイコン (まだ無ければ. 自動表示が切れていれば作らない)
             return {"id": wid, "worlds": self.worlds_view()}
 
-    def export_world(self, wid=None, images=False):
-        """セーブの書き出し (core/transfer.py). (ファイル名, zip) を返す."""
+    def export_world(self, wid=None, images=False, all_worlds=False):
+        """セーブの書き出し (core/transfer.py). (ファイル名, zip) を返す. all_worlds なら丸ごと."""
         with self.lock:
-            fname, data, _ = transfer.export_world(wid or store.WORLD, images)
+            if all_worlds:
+                fname, data, _ = transfer.export_all(images)
+            else:
+                fname, data, _ = transfer.export_world(wid or store.WORLD, images)
             return fname, data
 
-    def import_world(self, data, name=None):
-        """セーブの読み込み: いつも新しいワールドとして足す (切り替えはしない)."""
+    def import_world(self, data, name=None, apply_settings=False):
+        """セーブの読み込み: 新しいワールドとして足す (切り替えはしない).
+        丸ごとの zip は空の data のときだけ置き換える。設定・workflow は apply_settings のときだけ当てる."""
         with self.lock:
-            r = transfer.import_world(data, name)
+            r = transfer.import_world(data, name, apply_settings)
             lifetype_mod.migrate_defs()        # 以前の版のセーブ: 一緒に入ってきた定義に生活の型を付ける (ワールドの側は開いたときに)
+            if r.get("replaced") and r.get("id"):
+                store.WORLD = r["id"]          # 置き換えた先の開いていたワールドを開く
+            self.reload()                      # 一覧・性格・設定を読み直す (足した服・ポーズ・性格をすぐ使えるように)
             self.wardrobe.migrate_presets()    # 以前の版のセーブ: 上下の部品で表せる一式を, 組み合わせのプリセットの部品に (S62 段 2)
             self._load_index()                 # 足した画像を, 同じプロンプトの再利用に入れる
             r["worlds"] = self.worlds_view()

@@ -1,5 +1,9 @@
 """セーブの書き出し・読み込み (core/transfer.py) の確認 (一時データ, 画像生成なし).
 
+- ワールド 1 つ / 丸ごと、服・ポーズ・性格が同じ id で中身が違うとき新しい id で足して参照が付け替わる
+- 同じ中身なら重ならない、秘密の値が zip に入らない、設定はチェックを入れたときだけ当たる
+- version 1 の zip も読める、丸ごとは空の data だけ置き換え・そうでなければ足す、既存データを壊さない
+
     python tools/test_transfer.py
 """
 import base64
@@ -32,6 +36,7 @@ def fresh(tmp):
 
 def main():
     a_dir, b_dir = tempfile.mkdtemp(prefix="kurashi_test_"), tempfile.mkdtemp(prefix="kurashi_test_")
+    c_dir, d_dir = tempfile.mkdtemp(prefix="kurashi_test_"), tempfile.mkdtemp(prefix="kurashi_test_")
     try:
         # ---- 書き出す側: 記録・お金・新しい人 (自作の性格プリセット)・画像
         app = fresh(a_dir)
@@ -40,6 +45,22 @@ def main():
         app.life.save_player()
         p = dict(app.personas[next(iter(app.personas))], id="my_persona", name="自作の性格")
         store.save_persona(p)
+        unused = dict(p, id="unused_persona", name="使っていない性格")
+        store.save_persona(unused)
+        outfits = store.sync_list_defaults("outfits.json")
+        outfits.append({"id": "my_outfit", "name": "自作の服", "icon": "👚", "kind": "formal", "bold": 1,
+                        "outing_ok": True, "seasons": [], "price": 1000, "places": ["mall"], "when": "",
+                        "pos": "my outfit pos", "neg": "", "tags": []})
+        store.save(store.dpath("outfits.json"), outfits)
+        poses = store.sync_list_defaults("poses.json")
+        poses.append({"id": "my_pose", "type": "pose", "name": "自作のポーズ", "icon": "✌", "bold": 0,
+                      "outside_ok": True, "pos": "my pose pos", "neg": ""})
+        store.save(store.dpath("poses.json"), poses)
+        store.save(store.dpath("settings.json"),
+                   {"llm": {"api_key": "SECRET-KEY-123", "model": "m1"}, "comfy": {"host": "192.168.0.9"},
+                    "auto_generate": False})
+        store.save(store.dpath("workflow.json"), {"nodes": [{"id": 1}]})
+        store.save(store.dpath("push.json"), {"priv": "PUSH-SECRET"})
         app.reload()
         mio = app.new_character("みお", stage="contact", pos="1girl, solo, short hair", persona_id="my_persona")
         app.chat.send(mio["id"], "thanks")
@@ -51,7 +72,13 @@ def main():
         app.save_log("hina")
         c = store.all_characters()[mio["id"]]
         c["icon"] = "%s/icon.png" % mio["id"]
+        c["clothes"] = list(c.get("clothes") or []) + [{"id": "my_outfit", "from": "player"}]
         store.save_character(c)
+        st_path = store.dpath("worlds", w1, "state", mio["id"] + ".json")
+        st = store.load(st_path, {}) or {}
+        st["prefs"] = {"outfit:my_outfit": 3, "pose:my_pose": 2, "show:my_pose": 1}
+        st["dress"] = {"id": "my_outfit", "t": 1}
+        store.save(st_path, st)
         app.img_index.setdefault("k1", []).append({"path": "hina/a.png", "seed": 1, "t": 1})
         store.save(store.dpath("images", "index.json"), app.img_index)
 
@@ -63,6 +90,12 @@ def main():
         assert info["format"] == transfer.FORMAT and set(info["characters"]) == {"hina", mio["id"]}, info
         assert "world/player.json" in names and "world/chats/%s.json" % mio["id"] in names, names
         assert "characters/hina.json" in names and "personas/my_persona.json" in names, names
+        assert "personas/unused_persona.json" in names, "使っていない性格も全部"
+        assert {"lists/outfits.json", "lists/poses.json", "settings.json", "workflow.json"} <= set(names), names
+        assert info["version"] == 2 and info["kind"] == "world", info
+        raw = b"".join(z.read(n) for n in names)
+        assert b"SECRET-KEY-123" not in raw and b"PUSH-SECRET" not in raw, "秘密は zip に入れない"
+        assert json.loads(z.read("settings.json"))["comfy"]["host"] == "192.168.0.9", "PC ごとのものも書き出す"
         assert not any(n.startswith("images/") for n in names), "画像を含めないとき"
         fname_i, data_i = app.export_world(w1, images=True)
         zi = zipfile.ZipFile(io.BytesIO(data_i))
@@ -73,11 +106,42 @@ def main():
         # ---- 別の PC で読み込む: 新しいワールドとして足す (切り替えない)
         app2 = fresh(b_dir)
         cur = store.WORLD
+        # こちらにも同じ id の服・ポーズ・性格があるが中身が違う / 設定は自分のもの
+        outfits_b = store.sync_list_defaults("outfits.json")
+        outfits_b.append({"id": "my_outfit", "name": "こちらの服", "pos": "here outfit", "bold": 0})
+        store.save(store.dpath("outfits.json"), outfits_b)
+        poses_b = store.sync_list_defaults("poses.json")
+        poses_b.append({"id": "my_pose", "type": "pose", "name": "こちらのポーズ", "pos": "here pose"})
+        store.save(store.dpath("poses.json"), poses_b)
+        store.save_persona(dict(p, name="こちらの性格"))
+        store.save(store.dpath("settings.json"),
+                   {"llm": {"api_key": "HERE-KEY", "model": "here"}, "comfy": {"host": "127.0.0.1"}})
         r = app2.import_world(base64.b64encode(data_i).decode())
         assert store.WORLD == cur, "読み込んでも切り替えない"
         assert r["id"] != cur and r["id"] in [w["id"] for w in r["worlds"]["worlds"]], r
         assert r["added"] == [mio["id"]] and r["same"] == ["hina"] and not r["renamed"], r
-        assert r["images"] == 2 and r["personas"] == ["my_persona"], r
+        assert r["images"] == 2 and "unused_persona" in r["personas"], r
+        # 同じ id で中身の違う服・ポーズ・性格は新しい id で足し、こちらのものは変えない
+        new_outfit, new_pose = r["outfits_renamed"]["my_outfit"], r["poses_renamed"]["my_pose"]
+        new_persona = r["personas_renamed"]["my_persona"]
+        assert store.load(store.dpath("outfits.json"))[-2]["name"] == "こちらの服"
+        assert any(o["id"] == new_outfit and o["name"] == "自作の服"
+                   for o in store.load(store.dpath("outfits.json")))
+        assert any(o["id"] == new_pose and o["name"] == "自作のポーズ"
+                   for o in store.load(store.dpath("poses.json")))
+        assert store.load_personas()["my_persona"]["name"] == "こちらの性格"
+        assert store.load_personas()[new_persona]["name"] == "自作の性格"
+        # 参照が付け替わる: キャラの持っている服・性格、状態の好み・いまの服
+        mio_b = store.all_characters()[mio["id"]]
+        assert mio_b["persona_id"] == new_persona, mio_b["persona_id"]
+        assert new_outfit in [x["id"] for x in mio_b["clothes"]]
+        st_b = store.load(store.dpath("worlds", r["id"], "state", mio["id"] + ".json"))
+        assert st_b["prefs"] == {"outfit:" + new_outfit: 3, "pose:" + new_pose: 2, "show:" + new_pose: 1}, st_b["prefs"]
+        assert st_b["dress"]["id"] == new_outfit
+        # 設定はチェック無しでは当たらない (PC ごとの宛先も、こちらの秘密もそのまま)
+        assert not r["settings_applied"]
+        s_b = store.load(store.dpath("settings.json"))
+        assert s_b["comfy"]["host"] == "127.0.0.1" and s_b["llm"]["api_key"] == "HERE-KEY", s_b
         assert os.path.exists(store.dpath("images", "hina", "a.png"))
         assert any(im["path"] == "hina/a.png" for v in app2.img_index.values() for im in v), "索引にも足す"
         app2.switch_world(r["id"])
@@ -85,13 +149,25 @@ def main():
         assert any(e.get("id") == "e_img" for e in app2.log("hina"))
         assert app2.chat.load(mio["id"])["items"], "トークも"
         assert app2.chat.face(mio["id"]) == "%s/icon.png" % mio["id"], "顔のアイコンも"
-        assert app2.chars[mio["id"]]["persona_id"] == "my_persona" and "my_persona" in app2.personas
+        assert app2.chars[mio["id"]]["persona_id"] == new_persona and new_persona in app2.personas
         app2.state_view()
         print("別の PC で読み込み: OK", r["name"])
 
         # ---- 画像なしの読み込み: 画像は足さない
         r0 = app2.import_world(data, name="画像なし")
         assert r0["images"] == 0 and not r0["with_images"] and r0["name"] == "画像なし"
+        assert not r0["outfits_added"] and not r0["poses_added"], "同じ中身は重ねない"
+        assert r0["outfits_renamed"] == {"my_outfit": new_outfit}, r0["outfits_renamed"]
+        # 設定はチェックを入れたときだけ当たる。こちらの秘密は残り、当てる前は控えが残る
+        r_set = app2.import_world(data, name="設定あり", apply_settings=True)
+        assert r_set["settings_applied"] == ["settings", "workflow"], r_set
+        s_b = store.load(store.dpath("settings.json"))
+        assert s_b["comfy"]["host"] == "192.168.0.9" and s_b["llm"]["model"] == "m1", s_b
+        assert s_b["llm"]["api_key"] == "HERE-KEY", "こちらの秘密は残る"
+        assert store.load(store.dpath("workflow.json")) == {"nodes": [{"id": 1}]}
+        bak = store.load(os.path.join(r_set["settings_backup"], "settings.json"))
+        assert bak["comfy"]["host"] == "127.0.0.1", "当てる前の設定の控え"
+        print("服・ポーズ・性格の付け替えと設定の当て方: OK")
 
         # ---- 同じ PC で, 定義を編集してから読み込む: 中身の違う定義は別の人 (こちらの定義は変えない)
         store.DATA, store.WORLD = a_dir, None
@@ -115,6 +191,50 @@ def main():
         app.state_view()
         print("中身の違う定義は別の人:", new)
 
+        # ---- version 1 の zip (服・ポーズ・設定なし) も読める
+        store.DATA, store.WORLD = b_dir, None
+        app2 = engine.App()
+        v1 = _zip({transfer.MANIFEST: json.dumps(
+            {"format": transfer.FORMAT, "version": 1, "world": {"name": "旧セーブ"}, "characters": ["hina"]}),
+            "world/cast.json": json.dumps(["hina"]),
+            "world/player.json": json.dumps({"money": 123}),
+            "characters/hina.json": json.dumps(store.all_characters()["hina"])})
+        r_v1 = app2.import_world(v1)
+        assert r_v1["name"] == "旧セーブ" and not r_v1["settings_applied"], r_v1
+        assert store.load(store.dpath("worlds", r_v1["id"], "player.json"))["money"] == 123
+        print("version 1 の zip: OK")
+
+        # ---- 丸ごと書き出し: 空の data へは置き換え、そうでなければワールドごとに足す
+        store.DATA, store.WORLD = a_dir, None
+        app = engine.App()
+        fname_all, data_all = app.export_world(images=True, all_worlds=True)
+        za = zipfile.ZipFile(io.BytesIO(data_all))
+        info_all = json.loads(za.read(transfer.MANIFEST))
+        assert info_all["kind"] == "all" and len(info_all["worlds"]) >= 2, info_all
+        assert "worlds.json" in za.namelist() and b"SECRET-KEY-123" not in b"".join(
+            za.read(n) for n in za.namelist() if n.endswith(".json")), "丸ごとでも秘密は入れない"
+        # 空の data (まだ何も無い) へ: id もそのまま丸ごと戻る
+        store.DATA, store.WORLD = c_dir, None
+        r_all = transfer.import_world(data_all)
+        assert r_all["replaced"], r_all
+        app3 = fresh(c_dir)
+        assert {w["id"] for w in store.load_worlds()["worlds"]} == {w["id"] for w in info_all["worlds"]}
+        assert mio["id"] in store.all_characters()
+        assert any(o["id"] == "my_outfit" for o in store.load(store.dpath("outfits.json")))
+        assert not os.path.exists(store.dpath("push.json")), "通知の鍵は運ばない"
+        print("丸ごと (空へ置き換え): OK")
+        # 空でない data へ: 置き換えずにワールドごとに足す (いまのワールドは消えない)
+        app4 = fresh(d_dir)
+        cur_d = store.WORLD
+        keep = app4.new_character("のこる人", stage="contact", pos="1girl, solo")
+        app4.chat.send(keep["id"], "thanks")
+        r_add = app4.import_world(data_all)
+        assert not r_add["replaced"] and len(r_add["worlds_added"]) == len(info_all["worlds"]), r_add
+        ids_d = [w["id"] for w in store.load_worlds()["worlds"]]
+        assert cur_d in ids_d and len(ids_d) == 1 + len(info_all["worlds"]), ids_d
+        assert keep["id"] in store.all_characters(), "いまのキャラは消えない"
+        print("丸ごと (空でなければ足す): OK")
+
         # ---- 壊れたもの・よそのもの・外へ出るパス
         for bad, msg in ((b"not a zip", "zip"), (_zip({"x.json": "{}"}), "comfy_life.json"),
                          (_zip({transfer.MANIFEST: json.dumps({"format": "other"})}), "セーブではありません"),
@@ -129,8 +249,9 @@ def main():
         assert not os.path.exists(os.path.join(a_dir, "evil.json"))
         print("ALL OK")
     finally:
-        shutil.rmtree(a_dir, ignore_errors=True)
-        shutil.rmtree(b_dir, ignore_errors=True)
+        for d in (a_dir, b_dir, c_dir, d_dir):
+            shutil.rmtree(d, ignore_errors=True)
+            shutil.rmtree(d + "_backup", ignore_errors=True)
 
 
 def _zip(files):

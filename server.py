@@ -617,7 +617,7 @@ def route(method, path, q, body):
         if path == "/api/world/rename":
             return a.rename_world(b["id"], b.get("name"))
         if path == "/api/world/import":
-            return a.import_world(b["data"], b.get("name"))
+            return a.import_world(b["data"], b.get("name"), bool(b.get("apply_settings")))
         if path == "/api/world/delete":
             return a.delete_world(b["id"])
         if path == "/api/relations":
@@ -718,7 +718,7 @@ class Handler(BaseHTTPRequestHandler):
         """セーブの書き出し: zip をそのまま返す (ブラウザが保存する)."""
         q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
         try:
-            fname, data = APP.export_world(_q(q, "id") or None, _q(q, "images") == "1")
+            fname, data = APP.export_world(_q(q, "id") or None, _q(q, "images") == "1", _q(q, "all") == "1")
         except LookupError as e:
             return self._json({"error": str(e)}, 404)
         self.send_response(200)
