@@ -15,6 +15,7 @@
 区分: 機能追加・修正（1.10.0beta）
 
 - 性格を1つ足した（機能追加。S13 = A14 の一部。12/14 ユーザーと決めた設計）。「狂気を孕む無邪気」（`mujaki`）: 天真爛漫で素直ないい子だが、共感の回路が一本抜けていて、相手の限界を試す加害性が遊び・好奇心として出る。悪意はなく、嘘はつかず約束は守る。虫・死・壊すことには寄せず、害は日常（追う・引っ張る・辛くする・泣かせる・試す）に散らした。セリフは1875キー・2405行。`traits` に `chrono`、`regard.READING` に1行、`regard.TEST` に係数0.6。遡及: しない（いまのキャラの性格はそのまま。新しい性格は新しく作るキャラから選べる）。テスト: `check_persona`・`check_tone`・`test_personas`。
+  - 取り込みのときに足した分: 性格ごとの表 7 つ（記念日の気にしかた `anniv.CARE` 1.2・好きな物 `items.PERSONA_LIKES` 甘いもの / ゲーム / かわいいもの・お金の管理 `moneytalk.MANAGE` 0.2・返信の好み `msgreply.TASTE`・励まされたい度 `phonetalk.CHEER` 0.3・率直さ `stance.CANDOR` 0.4・服の系統 `wardrobe.PERSONA_STYLE` カジュアル＋地雷系）に `mujaki` を足した（抜けていて既定の値で動いていた）。この性格の作業のあとで足された「家での食事の話」11 場面のセリフも書いた。テスト: `check_persona`・`check_tone`・`test_personas`・`test_fashion`・`test_msgreply`。
 
 - 家で一緒に食べているとき（作ってあげた・作ってもらった・作り置きを二人で）に「料理の話をする」ができなかったのを直した（修正。12/14 ユーザー「外食のように料理の話できないの変」）。
   - 条件が一緒に出かけた店（`outing=true, spot=eat`）だけだった。場所によらない食事中の記録（`presence` の `meal`）に、一緒に食べている相手（`with`）・食べ方（`how`）・味の出来（`lv`）を持たせ、条件の値 `meal`（out / mine / hers / stock / none）・`meal_lv` で引く（`engine.meal_with`）。条件は `free=true, meal!=none`。
