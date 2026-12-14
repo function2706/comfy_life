@@ -306,6 +306,7 @@ class Taste:
         k["served"] = [s for s in k["served"] if now - float(s.get("t", 0)) < 14 * 86400][-20:]
         st["cooked_for"] = int(st.get("cooked_for", 0)) + 1
         app.trace.add("taste", "作ってあげた: %s → %s / %s" % (name, level, take), char["id"], now, x=round(x, 2), bad=bad)
+        app.body.meal_note(char["id"], level)                 # 一緒に食べているなら, 食べながらの話に (engine.meal_with)
         if notes:
             text += "\n（%s）" % "。".join(notes)
         return {"text": text, "override": True, "taken": True, "effects": fx, "pos": POS[take], "key": "_taste_" + take,

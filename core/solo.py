@@ -430,7 +430,8 @@ class Solo:
         here = cid in app.bonds.company(done_t)
         meal = None
         if sl.get("dish"):                        # 献立つき (S55): あなたも食べる (食事の記録・お腹・栄養). 出来ばえは相手の手ごたえにも
-            r = app.body.cook_at(sl["dish"], done_t, used=sl.get("used") or [], dirty=not here, lots=sl.get("lots"))
+            r = app.body.cook_at(sl["dish"], done_t, used=sl.get("used") or [], dirty=not here, lots=sl.get("lots"),
+                                 share=cid if here else None)
             app.life.tire(2)
             self.note("meal", r["text"], done_t, id="e%d" % int(done_t * 1000), icon="🍳", name="自炊")
             meal = {"did": sl["dish"], "koi": sl.get("koi", 0), "kara": sl.get("kara", 0), "q": r["q"], "fail": r["fail"]}

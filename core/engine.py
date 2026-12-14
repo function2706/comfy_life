@@ -1228,7 +1228,24 @@ class App:
         ctx["tv_seen"] = self.tv.seen_ctx(char, st, dt.timestamp()) if ctx["apart"] else 0      # 前の晩に観た番組をまだ話していない (S61)
         ctx["tv_serial_on"] = 0 if ctx["apart"] else self.tv.serial_on(char, st, dt.timestamp())     # 一緒に追っている連続ドラマの時間
         ctx["outside"] = False if ctx["apart"] else self.posing.outside(char["id"])     # そばにいて外か (ふれあいの場所の条件. S57)
+        ctx["meal"] = self.meal_with(char["id"], ctx, dt.timestamp())      # 一緒に食べている食事 (食べながら「料理の話をする」)
+        ctx["meal_lv"] = ((self.body.eating(dt.timestamp()) or {}).get("lv") or "none") if ctx["meal"] in ("mine", "hers", "stock") else "none"   # その味の出来 (good / ok / bad)
         return ctx
+
+    MEAL_WITH = {"cook": "mine", "made": "hers", "stock": "stock"}
+
+    def meal_with(self, cid, ctx, t):
+        """いま cid と一緒に食べている食事: out = 一緒に出かけた店で過ごしている (spot=eat) / mine = あなたが作った /
+        hers = 作ってもらった / stock = 作り置きを温めた / none = 一緒に食べていない. 店のほかは, 食事中の記録の with で見る
+        (場所によらない 1 つの食事中. core/body.py の meal_begin)."""
+        if ctx.get("spot") == "eat":
+            return "out"
+        if ctx.get("apart"):
+            return "none"
+        m = self.body.eating(t)
+        if not m or m.get("with") != cid:
+            return "none"
+        return self.MEAL_WITH.get(m.get("how"), "none")
 
     @staticmethod
     def _spot(st, scene, t):
@@ -4065,7 +4082,7 @@ class App:
                     raise ValueError("作り置きは家にあります")
                 if self.presence.rec().get("mode") != "none" and self.presence.at(now) not in ("here", "idle"):
                     raise ValueError("いまは出せません（%s）" % self.presence.view(now)["label"])
-                meal = self.body.stock_serve(opts["stock"], now)
+                meal = self.body.stock_serve(opts["stock"], now, share=cid)
                 self.cookby.fed_her(cid, now)       # 夕飯があなたの担当の日は, これで済み (S72)
                 return self.act("cook", cid, opts={"cooked": True, "meal": meal})
             if theirs and self.presence.rec().get("mode") != "none":
