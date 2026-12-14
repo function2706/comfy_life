@@ -278,6 +278,7 @@ class Offline:
             timeline.append({"t": lead[0], "end": t0, "do": "with", "label": "一緒に", "text": lead[1], "skipped": False, "plan": None})
 
         sick_day = None                            # 体調が悪くて早退した日: その日はもう出かけず, 家で休む
+        still = None                               # 開いたときもまだ勤めの途中 ({do, place})
 
         dep_at = None                              # 次が出先 (時刻は着く時刻): 逆算した出る時刻
         for (s, e, b), nb in _peek(source):
@@ -417,8 +418,11 @@ class Offline:
                         else "シフトの時間ではなかったので、家で過ごした"
                     if not ph:
                         recover(s, e, None)
+                    if e >= t1 - 1 and back_leg and any(a <= t1 < z for a, z in app.earn.windows(t1 - 60, t1 + 60)):
+                        still = {"do": "parttime", "place": back_leg[1]}      # 開いたときもシフトの途中: バイト先にいるまま
             elif do == "work":
-                w = self._work(s, e, stamina, fixed)
+                cut = e >= t1 - 1 and bool(back_leg)                     # 開いた時刻で打ち切った勤め: 開いたあとも職場で続く
+                w = self._work(s, e, stamina, t1 if cut else fixed)      # 残業を開いた時刻より先まで先払いしない
                 stamina = max(0.0, stamina - per_h * w["hours"])
                 app.body.add_exercise(2.0 * w["hours"])
                 works.append(w)
@@ -428,6 +432,8 @@ class Offline:
                            meets=m)
                 if w.get("sick"):
                     sick_day = datetime.fromtimestamp(s).date()
+                if cut and w["end"] >= t1 - 1 and w["hours"] > 0:
+                    still = {"do": "work", "place": back_leg[1]}
                 t = w["end"]
                 timeline.append(ent)
                 continue
@@ -455,6 +461,13 @@ class Offline:
                         ent["meets"] = m
             t = max(t, e)
             timeline.append(ent)
+        if still and timeline and timeline[-1]["do"] == still["do"]:
+            # 開いたときはまだ勤めの途中: 家へは帰らず, 職場・バイト先にいる (outdoor.check_gap が続きの勤めにする).
+            # 以前は開いた時刻に帰り道を組み, 開いた瞬間に家に着いていた (帰りの運賃も先に払っていた)
+            back_leg = None
+            timeline[-1]["text"] += "・開いたときも%s" % ("仕事中" if still["do"] == "work" else "バイト中")
+        else:
+            still = None
         go_home()
         for x in timeline:
             app.trace.add("offline", "%s: %s" % (x.get("label"), (x.get("text") or "")[:80]), None, x["t"], end=x.get("end"), do=x["do"],
@@ -472,6 +485,8 @@ class Offline:
                "wage": sum(int(w.get("pay") or 0) for w in works) + pt_pay,      # 給料・バイト代 (pay は使った分も引いた増減)
                "bought": [x for ent in timeline for x in ent.get("bought") or []],
                "stamina": [round(s0, 1), round(stamina, 1)], "meets": meets, "messages": msgs, "seen": False}
+        if still:
+            rep["still"] = still
         ps["offline_report"] = rep
         L.save_player()
         app.solo.note("offline", self._summary(rep), t1)

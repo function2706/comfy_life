@@ -391,6 +391,14 @@ class Outdoor:
         # オフラインモード: 閉じていた間は, 予定 (勤務時間) に沿って過ごした
         with app.items.located(home=True):        # 閉じていた間の家での行動は家の物で (いまの居場所ではなく. A59)
             rep = app.offline.simulate(home_at, now, start=start, lead=lead)
+        still = (rep or {}).get("still")
+        if still:                                  # 開いたときもまだ勤めの途中: 職場・バイト先にいるまま (戻ると, 開いてからの分の給料)
+            app.presence.declare("work", now)
+            p = app.presence.rec()
+            p["pos"], p["arrived"], p["beat"] = still["place"], now, now
+            if still["do"] == "parttime":
+                p["job"], p["place"] = "parttime", still["place"]
+            app.presence.save()
         if not msgs and not rep:
             return None
         if rep:

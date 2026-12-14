@@ -113,7 +113,8 @@ def main():
         p["beat"] = night
         O.check_gap(noon1)
         tl = L.player_state()["offline_report"]["timeline"]
-        assert B.with_rec() is None and app.presence.rec().get("mode") == "none"
+        still = L.player_state()["offline_report"].get("still")      # 開いた時刻がまだ勤めの途中なら, 職場にいるまま (test_offline_reopen)
+        assert B.with_rec() is None and app.presence.rec().get("mode") == ("work" if still else "none")
         assert tl[0]["do"] == "move" and tl[0]["t"] == night and tl[0]["text"].startswith(app.places.label("cafe") + "から家へ"), tl[0]
         assert not fares_after(noon1 - 1)
         print("外で会っていた: %s" % tl[0]["text"])
