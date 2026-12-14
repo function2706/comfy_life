@@ -244,6 +244,10 @@ class Outdoor:
                 msgs.append(ck["text"].replace("🍳 ", ""))
             elif ck.get("act"):
                 msgs.append("ご飯を作ってあげた")
+        if p.get("mode") == "busy":                    # 家事・休む・研鑽などの途中で閉じた: 最後の心拍で終えた (12/14).
+            res = app.come_back(at=beat, quiet=True)   # 以前は開いたあとも続いていて, 戻ると閉じていた間じゅうしていたことになった
+            if res.get("text"):
+                msgs.append(res["text"])
         # 誰かとのお出かけ: そのまま解散して, それぞれ家へ (帰り道は閉じた時刻から. 以前は開いた時刻に帰り道を組み, 運賃もそのときに払っていた).
         # 泊まる約束をして家から出てきていたなら, 一緒にその家へ戻る (そのあとは下の「一緒にいる」で)
         for cid in list(app.chars):

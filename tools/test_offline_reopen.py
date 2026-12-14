@@ -73,6 +73,32 @@ def main():
         else:
             raise AssertionError("どの種でも早退した")
 
+        # ---- 1b. 昼休み (勤めの合間の食事) の途中で開いた: このあとも仕事なので職場にいるまま
+        now = ts("2026-10-19 12:20")
+        reopen(app, ts("2026-10-19 08:00"), now)
+        rep = L.player_state()["offline_report"]
+        early = any("早退" in n or "抜けた" in n or "休んだ" in n for w in rep["works"] for n in w["notes"])
+        if not early:
+            assert rep["timeline"][-1]["do"] == "meal" and "休憩中" in rep["timeline"][-1]["text"], rep["timeline"][-1]
+            assert rep.get("still") == {"do": "work", "place": "office"} and P.rec()["mode"] == "work" and P.rec()["pos"] == "office", rep.get("still")
+            assert not any(x["do"] == "move" and home_lab in x["text"] for x in rep["timeline"])
+            print("昼休みに開いた:", rep["timeline"][-1]["text"])
+        app.come_back(at=now + 600, quiet=True) if P.rec()["mode"] != "none" else None
+
+        # ---- 1c. 家事の途中で閉じた: 最後の心拍で終えた (開いたあとも続いて, 閉じていた間じゅうしていたことにならない)
+        P.declare("busy", ts("2026-10-17 21:00"))
+        P.rec()["solo"] = {"kind": "chores", "skill": "dishes", "t": ts("2026-10-17 21:00")}
+        P.save()
+        beat = ts("2026-10-17 21:30")
+        P.rec().update(beat=beat, input=beat)
+        L.player_state()["last_tick"] = beat
+        g = app.outdoor.check_gap(ts("2026-10-18 09:00"))
+        assert P.rec()["mode"] == "none" and not P.rec().get("solo"), P.rec()
+        ll = P.rec()["last_left"]
+        assert abs(ll["back"] - beat) < 1 and ll["solo"]["kind"] == "chores", ll
+        assert g and "家事" in g["text"], g
+        print("家事の途中で閉じた:", g["text"][:60])
+
         # ---- 2. 月曜 08:00 に閉じて 20:00 に開いた: 勤めのあと → 家
         reopen(app, ts("2026-10-13 08:00"), ts("2026-10-13 20:00"))
         rep = L.player_state()["offline_report"]

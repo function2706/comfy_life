@@ -461,11 +461,18 @@ class Offline:
                         ent["meets"] = m
             t = max(t, e)
             timeline.append(ent)
-        if still and timeline and timeline[-1]["do"] == still["do"]:
+        if not still and back_leg and timeline and timeline[-1]["do"] == "meal" and timeline[-1]["end"] >= t1 - 1:
+            # 勤めの合間の食事 (職場でお弁当・近くで外食) の途中で開いた: 次がその場所での勤めなら, 職場にいるまま
+            after = self._plan_blocks(t1, t1 + 43200, lambda: stamina, c.get("enabled")) if use_plan else self.blocks(t1, t1 + 43200)
+            nxt = next((b for s2, _e2, b in after if s2 > t1 + 1), None)
+            if nxt and nxt["do"] in ("work", "parttime") and self._dest(nxt) == back_leg[1]:
+                still = {"do": nxt["do"], "place": back_leg[1]}
+        if still and timeline and timeline[-1]["do"] in (still["do"], "meal"):
             # 開いたときはまだ勤めの途中: 家へは帰らず, 職場・バイト先にいる (outdoor.check_gap が続きの勤めにする).
             # 以前は開いた時刻に帰り道を組み, 開いた瞬間に家に着いていた (帰りの運賃も先に払っていた)
             back_leg = None
-            timeline[-1]["text"] += "・開いたときも%s" % ("仕事中" if still["do"] == "work" else "バイト中")
+            timeline[-1]["text"] += "・開いたときも%s" % ("休憩中（このあとも仕事）" if timeline[-1]["do"] == "meal"
+                                                       else "仕事中" if still["do"] == "work" else "バイト中")
         else:
             still = None
         go_home()
