@@ -676,6 +676,32 @@ class Body:
         m = self.app.presence.rec().get("meal")
         return m if m and m["until"] > (now or time.time()) else None
 
+    def meal_state(self, cid, now=None, st=None):
+        """cid との食事の途中 (S100): 食べている / 料理を待っているなら {kind: eat|wait, until, src}, 無ければ None.
+        店 (dine の food / eat)・場所によらない食事中 (meal の with)・あなたが作ってあげている途中 (solo の cook)・
+        相手が作っている途中 (cook_by) を 1 つの判定にまとめる. 場面の表示 (F27) と別れの言い出し (F28) で共有する."""
+        app = self.app
+        now = now or time.time()
+        rec = app.presence.rec()
+        d = rec.get("dine") or {}
+        if d.get("with") == cid and d.get("stage") in ("food", "eat") and float(d.get("next", 0)) > now:
+            return {"kind": "wait" if d["stage"] == "food" else "eat", "until": float(d["next"]), "src": "dine"}
+        m = self.eating(now)
+        w = app.bonds.with_rec() or {}
+        if m and (m.get("with") == cid or (not m.get("with") and w.get("cid") == cid or app.bonds.living() == cid)):
+            return {"kind": "eat", "until": float(m["until"]), "src": "meal"}
+        sl = rec.get("solo") or {}
+        if rec.get("mode") == "busy" and sl.get("kind") == "cook" and sl.get("for") == cid:
+            done = float(sl.get("t", 0)) + float(sl.get("need", 0)) * 60
+            if now < done:
+                return {"kind": "wait", "until": done, "src": "solo"}
+        if st is None and cid in getattr(app, "chars", {}):
+            st = app.state(cid)
+        cb = (st or {}).get("cook_by") or {}
+        if cb and float(cb.get("t", 0)) <= now < float(cb.get("until", 0)):
+            return {"kind": "wait", "until": float(cb["until"]), "src": "cook_by"}
+        return None
+
     def meal_tick(self, now=None):
         """食べ終える時刻を過ぎた: 食事中を終える (心拍のたび. 閉じていた間も時刻で). 終えたら知らせ, 無ければ None."""
         p = self.app.presence.rec()

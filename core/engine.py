@@ -1166,8 +1166,17 @@ class App:
             if ov.get("hotel_night") and base.get("asleep") and not trip and not (st.get("intim") or {}).get("cur") \
                     and not (getattr(self, "intimscene", None) and self.intimscene.active(char["id"])):
                 s.update(asleep=True, busy=False, activity="sleep", label="ホテルで寝ている")     # 泊まっている夜 (NSFW 段 4)
-            return self._apply_dress(char, st, self.cookby.scene(st, s, dt.timestamp()), dt)
-        return self._apply_dress(char, st, self.cookby.scene(st, base, dt.timestamp()), dt)
+            return self._apply_dress(char, st, self._meal_wait_scene(char, st, self.cookby.scene(st, s, dt.timestamp()), dt.timestamp()), dt)
+        return self._apply_dress(char, st, self._meal_wait_scene(char, st, self.cookby.scene(st, base, dt.timestamp()), dt.timestamp()), dt)
+
+    def _meal_wait_scene(self, char, st, s, t):
+        """あなたが料理を作るのを相手が待っている間 (S100 F27): 予定の食事どきの「食べている」場面にしない.
+        場所・服はそのまま, busy にはしない (話しかけられる). 店で待っている間は dine の段の場面が既にある."""
+        ms = self.body.meal_state(char["id"], t, st) if hasattr(self, "body") else None
+        if ms and ms["kind"] == "wait" and ms["src"] == "solo" and ((self.bonds.with_rec() or {}).get("cid") == char["id"] or self.bonds.living() == char["id"]):
+            return dict(s, label="料理ができるのを待っている", activity="meal_wait", busy=False, asleep=False,
+                        pos="sitting, waiting, looking towards the kitchen")
+        return s
 
     def phase_at(self, dt):
         mins = dt.hour * 60 + dt.minute
@@ -1407,7 +1416,9 @@ class App:
             self._outing_arrived(char, st, ov, now)       # 一緒に移動して行き先に着いた: そこでの反応と絵
             changed = True
         if ov and ov.get("until", 0) <= now and st.get("override") is ov:      # 着いて置き換わった (来客) なら, そちらは残す
-            if self.parting._meeting_out(char, st, now) is ov and self.aim.door(char, st, ov, "meet", now):
+            if self.parting._meeting_out(char, st, now) is ov and self.parting.meal_defer(char, st, ov, "meet", now):
+                pass                                      # 食事の途中 (S100 F28): 食べ終わるまで時間を延ばす
+            elif self.parting._meeting_out(char, st, now) is ov and self.aim.door(char, st, ov, "meet", now):
                 pass                                      # 時間が来た: 「じゃあ, 帰るね」を出して少し待つ (A71)
             else:
                 if self.parting._meeting_out(char, st, now) is ov:
