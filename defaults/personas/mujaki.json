@@ -3059,6 +3059,39 @@
   "food_talk.hima_flat__hima_close_true": [
    "……あとでね。今はこのお皿のことで頭がいっぱいなの"
   ],
+  "food_talk.meal_mine__meal_lv_ne_bad__hima_ok": [
+   "おいしい！ {call}、これ何入れたの？ ……ねえ、{fp}がまずいって言ってたら、どんな顔してた？"
+  ],
+  "food_talk.meal_mine__meal_lv_ne_bad__hima_hit": [
+   "これ、すっごくおいしい！ 毎日作ってくれる？ ……毎日って言ったら、ほんとに作ってくれそうだね。"
+  ],
+  "food_talk.meal_mine__meal_lv_ne_bad__hima_ne_flat__roll_lt_30": [
+   "今度一緒に作ろ！ {call}のぶんだけ、こっそり辛くしてもいい？ 食べたときの顔、見てたいの。"
+  ],
+  "food_talk.meal_mine__meal_lv_bad__hima_ne_flat": [
+   "正直に言うと、ちょっとしょっぱい。……{call}、全部食べられる？ 見ててもいい？"
+  ],
+  "food_talk.meal_hers__meal_lv_ne_bad__hima_ok": [
+   "どう？ おいしい？ ……ひとつだけ、いつもと違うもの入れたの。当ててみて。"
+  ],
+  "food_talk.meal_hers__meal_lv_ne_bad__hima_hit": [
+   "おいしいって！ よかった。……じゃあ次は、もう少し辛くしても平気だよね？"
+  ],
+  "food_talk.meal_hers__meal_lv_ne_bad__hima_ne_flat__roll_lt_30": [
+   "次は何がいい？ {call}の苦手なもの、ひとつ教えて。ちゃんと食べられるようにしてあげる。"
+  ],
+  "food_talk.meal_hers__meal_lv_bad__hima_ne_flat": [
+   "ごめん、今日のは失敗しちゃった。……でも{call}、残さないで食べてくれるの？ ほんとに？"
+  ],
+  "food_talk.meal_stock__meal_lv_ne_bad__hima_ok": [
+   "作り置き、ちゃんとおいしいね。温めないで食べたらどうなるかな。今度試してみよ。"
+  ],
+  "food_talk.meal_stock__meal_lv_ne_bad__hima_hit": [
+   "これ、作った日よりおいしい！ ……あと何日置いたら、どんな味になるんだろ。"
+  ],
+  "food_talk.meal_stock__meal_lv_bad__hima_ne_flat": [
+   "……これ、日がたちすぎてない？ 味がへんだよ。{call}、先にひと口食べてみて？"
+  ],
   "ap.worry_you.call": [
    "ねえ、{call}。顔色、なんだか悪いよ？ 大丈夫？"
   ],
