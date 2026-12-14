@@ -466,7 +466,7 @@ python tools/nsfw_lab.py --port 8796 --no-browser
 
 ### 同時にできないこと
 
-`App.doing_now()`（内職の途中 / 休む・家事・研鑽の途中 / 誰かとミニゲームの途中）と `App.blocked(what)`（`solo` 一人の行動 / `side_job` 内職 / `social` 誰かとすること / `game` ミニゲーム / `cook` 自炊）。いましていることがあれば、ほかのことは始められない（休んでいる途中の自炊（休むを終えて料理を始める）・ミニゲームの続きは別）。理由は `state_view.blocked`（と内職は `side_job`）で押す前に画面に出し、サーバ側でも `solo.start` / `task_start` / `act`（誰かとすること。スマホでの連絡・約束での行動・働きかけへの応答は別）/ `games.start` / `body.cook` で断る。外出・仕事・寝る・席を外すの間は、もともと外出中などの画面（オーバーレイ）でほかの操作ができない。そばで話しかけられて応じたら（`answer_approach`）、一人の時間はそこで終わる（`presence.back` → `solo.finish` で結果は残る）。
+`App.doing_now()`（内職の途中 / 休む・家事・研鑽の途中 / 誰かとミニゲームの途中）と `App.blocked(what)`（`solo` 一人の行動 / `side_job` 内職 / `social` 誰かとすること / `game` ミニゲーム / `cook` 自炊）。いましていることがあれば、ほかのことは始められない（休んでいる途中の自炊（休むを終えて料理を始める）・ミニゲームの続きは別）。理由は `state_view.blocked`（と内職は `side_job`）で押す前に画面に出し、サーバ側でも `solo.start` / `task_start` / `act`（誰かとすること。スマホでの連絡・約束での行動・働きかけへの応答は別）/ `games.start` / `body.cook` で断る。外出・仕事・寝る・席を外すの間の覆い（オーバーレイ）は絵の側だけにかかり、右の欄は見えて押せる（S138）。できない一人のことは、ボタンが押せない形で理由を出す。そばで話しかけられて応じたら（`answer_approach`）、一人の時間はそこで終わる（`presence.back` → `solo.finish` で結果は残る）。
 
 ### 運動（あなた）
 

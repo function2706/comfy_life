@@ -694,11 +694,12 @@ function renderSoloTab() {
   const bagLine = iv.at_home !== false ? h('div', { class: 'muted small', style: 'margin:4px 0' },
     '🎒 カバン: ' + ([...bagNow.map((x) => `${x.icon}${x.name}×${x.bag}`), ...(iv.reading && iv.reading.where === 'bag' ? [`📖${iv.reading.title}`] : [])].join('・') || '空')
     + '（入れ替えは「持ち物」で。外で使える・渡せるのはカバンの中と、外で買った物だけ）') : null;
+  const awayNow = !!AWAY[pres.mode] && !S.freeOn;   // 覆い (絵の側) に出る欄は右の欄と二重に出さない (S138)
   $('#tab-solo').replaceChildren(...[
-    callBar(),
+    awayNow ? null : callBar(),
     bagLine,
-    v.dine && !v.dine.with ? dineCard(v.dine) : null,
-    mealCard(v.meal_now),
+    !awayNow && v.dine && !v.dine.with ? dineCard(v.dine) : null,
+    awayNow ? null : mealCard(v.meal_now),
     soloNow,
     taskNow,
     bl && !busyNow ?h('div', { class: 'blocked-note' }, `⏸ ${bl}`) : null,
@@ -709,14 +710,14 @@ function renderSoloTab() {
         h('input', { type: 'checkbox', id: 'tell-near', checked: S.ui.tellNear !== false, onchange: (e) => { S.ui.tellNear = e.target.checked; saveUi(); } }),
         ` ${near.name}に声をかけてから始める`) : null,
       h('div', { class: 'cmds' }, ...kinds,
-        h('button', { class: 'cmd', disabled: S.busy, title: '自炊・外食・買って食べる・買ってきたものを食べる', onclick: openMeal },
+        h('button', { class: 'cmd', disabled: S.busy || awayNow, why: awayNow ? notFree : '', title: awayNow ? notFree : '自炊・外食・買って食べる・買ってきたものを食べる', onclick: openMeal },
           h('span', { class: 'ic' }, '🍚'), h('span', {}, '食べる'), (v.meal || {}).satiety_low ? h('small', { class: 'muted' }, (v.meal || {}).hunger) : null),
-        h('button', { class: 'cmd', disabled: S.busy, title: '今日の出来事から日記をつける（読み返しもここから）', onclick: openDiary },
+        h('button', { class: 'cmd', disabled: S.busy || awayNow, why: awayNow ? notFree : '', title: awayNow ? notFree : '今日の出来事から日記をつける（読み返しもここから）', onclick: openDiary },
           h('span', { class: 'ic' }, '📓'), h('span', {}, so.diary_today ? '日記（今日の分あり）' : '日記をつける')),
 
         // 作業する・仕事に行く・寝る・席を外す: そばに誰かいれば「〜してくるね」と告げる形、いなければ一人で
         ...(so.plain || []).map((p) => btn(p.icon, p.label, () => soloStart(p.id), near ? `${near.name}に告げてから` : '告げる相手はいない（一人で）', !p.ok, p.why, p.out_ok)),
-        h('button', { class: 'cmd', disabled: S.busy || !!sj, why: sj ? sj.reason : '', onclick: openTask,
+        h('button', { class: 'cmd', disabled: S.busy || !!sj || awayNow, why: (sj ? sj.reason : '') || (awayNow ? notFree : ''), onclick: openTask,
           title: '家でパズル（マインスイーパ・数独・ピクロス・スリザーリンク・15パズル）を解いて稼ぎます' },
           h('span', { class: 'ic' }, '🧵'), h('span', {}, '内職する'), sj ? h('small', { class: 'muted' }, sj.reason.replace(/^.*（(.*)）$/, '$1')) : null))),
     S.placeFor && free ? h('div', { class: 'cmds', style: 'margin-bottom:10px' },
@@ -4187,7 +4188,7 @@ function renderAway() {
   box.replaceChildren(h('div', { class: 'away-card' },
     h('div', { class: 'away-ic' }, a[0]),
     h('div', { class: 'away-title' }, p.travel ? `${HOW_ICON[p.travel.how] || '🚶'} ${p.label}` : p.solo ? `${p.solo.icon} ${p.solo.label}` : a[1]),
-    // 通話中の欄: 家の画面 (一人でタブ) の欄はこの画面の下に隠れる. 仕事中・外出中に出た電話も, ここで返し方を選ぶ (12/12)
+    // 通話中の欄: 覆いが出ている間は一人でタブ側には出さない (二重にしない. S138). 仕事中・外出中に出た電話も, ここで返し方を選ぶ (12/12)
     callBar(),
     // 離れる直前の, 相手との最後のやりとり (解散して家へ など): この画面が会話を覆うので, ここに出す
     p.last_words ? h('div', { class: 'away-words' }, h('div', { class: 'muted small' }, `${fmtTime(p.last_words.t)} ${p.last_words.name}と別れぎわ`),

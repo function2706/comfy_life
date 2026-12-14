@@ -21,6 +21,7 @@
 - 誰かと → お願いのポーズ: 部位ごとに選んだものが描き直しで戻らない (S44)
 - 誰かと → お願いのコーデの「家でも靴を履いてもらう」のチェックが描き直しで外れない (S68)
 - 🧪 NSFW の確かめ用の欄 (サーバを確かめ用で起動): 数秒ごとの更新と描き直しでフォーカスが外れない・スクロール位置が戻らない
+- 外出中・仕事中・就寝中・そばを離れている間の覆い (S138): 絵の側だけにかかり右の欄が押せる・通話と食事の欄が二重に出ない・家事などが押せて見えない・スマホ幅でも欄が下に出る・覆いのスクロールとフォーカスが描き直しで戻らない
 - 欄を離れたら, 待っていた描き直しをする
 
     python tools/test_focus_keep.py
@@ -88,6 +89,51 @@ f.onload = () => setTimeout(async () => {
     await w.openGallery();
     await keep(d.querySelector('#gal-who'), 'gal-who');
     d.getElementById('gallery-dlg').close();
+    // 1c. 外出中などの覆い (S138 = F38): 絵の側 (.stage) だけにかかり, 右の欄は見えて押せる.
+    //     状態は画面側で作る (presence / on_call / meal_now を差し替えて renderAway + renderSoloTab)
+    {
+      const ov = d.getElementById('away-overlay'), stage = d.getElementById('stage'), side = d.querySelector('.side');
+      const tabBtn = (tb) => d.querySelector('#tabs button[data-tab="' + tb + '"]');
+      const hit = (el) => { const r = el.getBoundingClientRect();
+        const t = d.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return !!t && (t === el || el.contains(t)); };
+      const within = (a, b) => a.left >= b.left - 1 && a.right <= b.right + 1 && a.top >= b.top - 1 && a.bottom <= b.bottom + 1;
+      for (const mode of ['out', 'work', 'sleep', 'left']) {
+        S.view.presence = { mode, label: mode, since: Date.now() / 1000 - 600 };
+        S.view.on_call = { name: '相手', mins: 1, beat: null, returns: [] };
+        S.view.meal_now = { label: '定食', remain: 10 };
+        closeModal(); w.showTab('solo'); w.renderAway(); w.renderSoloTab();
+        const okStage = !ov.hidden && within(ov.getBoundingClientRect(), stage.getBoundingClientRect());
+        const okTabs = ['solo', 'money', 'items', 'people', 'log', 'info'].every((tb) => hit(tabBtn(tb)));
+        tabBtn('money').click();
+        const okClick = !d.getElementById('tab-money').hidden;
+        tabBtn('solo').click();
+        const calls = d.querySelectorAll('.call-panel').length;
+        const meals = [...d.querySelectorAll('.solo-now')].filter((el) => el.textContent.includes('食事中（定食')).length;
+        const soloCmds = [...d.querySelectorAll('#tab-solo .cat .cmd')];
+        const phone = soloCmds.filter((el) => el.textContent.includes('スマホを見る'));
+        const okCmds = soloCmds.length > 0 && soloCmds.every((el) => el.disabled || phone.includes(el));
+        out.push('away-' + mode + (okStage && okTabs && okClick && calls === 1 && meals === 1 && okCmds ? ':OK'
+          : ':NG(stage=' + okStage + ' tabs=' + okTabs + ' click=' + okClick + ' call=' + calls + ' meal=' + meals + ' cmds=' + okCmds + ')'));
+      }
+      // 覆いのスクロール位置と右の欄のフォーカスが, 描き直し (renderAway) で戻らない
+      ov.scrollTop = 40;
+      const wantTop = ov.scrollTop;
+      tabBtn('money').focus();
+      w.renderAway(); w.renderSoloTab();
+      out.push('away-scroll-focus' + (Math.abs(ov.scrollTop - wantTop) <= 1 && d.activeElement === tabBtn('money') ? ':OK'
+        : ':NG(' + ov.scrollTop + '/' + wantTop + ' focus=' + (d.activeElement && d.activeElement.dataset.tab) + ')'));
+      // スマホ幅: 絵と欄が縦に並び, 覆いは絵の側だけ (欄は下に出て押せる)
+      f.style.width = '375px'; await sleep(300);
+      const sr = stage.getBoundingClientRect(), dr = side.getBoundingClientRect();
+      tabBtn('solo').scrollIntoView();
+      const okPhone = within(ov.getBoundingClientRect(), sr) && dr.top >= sr.bottom - 1 && hit(tabBtn('solo'));
+      out.push('away-phone' + (okPhone ? ':OK' : ':NG(ov=' + JSON.stringify(ov.getBoundingClientRect()) + ' stage=' + JSON.stringify(sr) + ' sideTop=' + dr.top + ')'));
+      f.style.width = '1280px'; await sleep(300);
+      S.view.on_call = null; S.view.meal_now = null;
+      await w.refresh(); closeModal();
+      out.push('away-back' + (ov.hidden ? ':OK' : ':NG(戻っても覆いが出ている)'));
+    }
     // 2. 予定の画面 (一人でタブの「予定を組む」で開く): 予定を入れる (すること・いる時間の始まりと終わり)・未指定時コマンド・自動の応答のタブごとに, 出ている欄すべて
     for (const md of ['add', 'fallback', 'auto']) {
       await keepAll(() => { closeModal(S.planDlg); w.showTab('solo'); S.planMode = md; S.planF = { from: '09:00', to: '11:00', do: 'out', place: 'mall' }; w.openPlan(); },
