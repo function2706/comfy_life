@@ -2908,6 +2908,39 @@
   "food_talk.hima_flat__hima_close_true": [
    "……あとでね。今は食べんの。"
   ],
+  "food_talk.meal_mine__meal_lv_ne_bad__hima_ok": [
+   "おいしいじゃん。{call}、いつの間にこんなの作れるようになったの？"
+  ],
+  "food_talk.meal_mine__meal_lv_ne_bad__hima_hit": [
+   "これおいしい。また作ってよ。前よりずっと上手になってる。"
+  ],
+  "food_talk.meal_mine__meal_lv_ne_bad__hima_ne_flat__roll_lt_30": [
+   "今度一緒に作ろうよ。昔、二人で台所ぐちゃぐちゃにしたの覚えてる？"
+  ],
+  "food_talk.meal_mine__meal_lv_bad__hima_ne_flat": [
+   "……ちょっと味濃いね。昔から{call}、なんでも入れすぎるんだから。"
+  ],
+  "food_talk.meal_hers__meal_lv_ne_bad__hima_ok": [
+   "どう？ {call}の好み、だいたい分かってるつもりなんだけど。"
+  ],
+  "food_talk.meal_hers__meal_lv_ne_bad__hima_hit": [
+   "でしょ？ {call}の好きな味くらい、ちゃんと覚えてるって。"
+  ],
+  "food_talk.meal_hers__meal_lv_ne_bad__hima_ne_flat__roll_lt_30": [
+   "次何がいい？ 言ってくれれば作るよ。"
+  ],
+  "food_talk.meal_hers__meal_lv_bad__hima_ne_flat": [
+   "ごめん、今日のは失敗。無理しないで残していいからね。"
+  ],
+  "food_talk.meal_stock__meal_lv_ne_bad__hima_ok": [
+   "作り置きでも、温めればちゃんとおいしいね。"
+  ],
+  "food_talk.meal_stock__meal_lv_ne_bad__hima_hit": [
+   "これ、作った日より味しみてる。うちの母さんも、よくこうしてた。"
+  ],
+  "food_talk.meal_stock__meal_lv_bad__hima_ne_flat": [
+   "……これ、ちょっと日がたってない？ 味が変だよ。"
+  ],
   "ap.worry_you.call": [
    "ちょっと、{call}。顔色悪くない？ 熱でもあるんじゃないの？"
   ],

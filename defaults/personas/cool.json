@@ -2602,6 +2602,39 @@
   "food_talk.hima_flat__hima_close_true": [
    "……あとで聞く。今は食べる。"
   ],
+  "food_talk.meal_mine__meal_lv_ne_bad__hima_ok": [
+   "悪くない。これ、何で味をつけたの？"
+  ],
+  "food_talk.meal_mine__meal_lv_ne_bad__hima_hit": [
+   "……おいしい。また作って。"
+  ],
+  "food_talk.meal_mine__meal_lv_ne_bad__hima_ne_flat__roll_lt_30": [
+   "今度は一緒に作る？ 段取りくらいは手伝える。"
+  ],
+  "food_talk.meal_mine__meal_lv_bad__hima_ne_flat": [
+   "……少し味が濃い。食べられないほどではないけど。"
+  ],
+  "food_talk.meal_hers__meal_lv_ne_bad__hima_ok": [
+   "味、どう？ 合わなければ言って。"
+  ],
+  "food_talk.meal_hers__meal_lv_ne_bad__hima_hit": [
+   "そう。ならよかった。"
+  ],
+  "food_talk.meal_hers__meal_lv_ne_bad__hima_ne_flat__roll_lt_30": [
+   "次は何がいい？ 決めておいて。"
+  ],
+  "food_talk.meal_hers__meal_lv_bad__hima_ne_flat": [
+   "……今日のは失敗した。無理に食べなくていい。"
+  ],
+  "food_talk.meal_stock__meal_lv_ne_bad__hima_ok": [
+   "作り置きでも、温めれば十分。"
+  ],
+  "food_talk.meal_stock__meal_lv_ne_bad__hima_hit": [
+   "これ、作った日より味がしみてる。"
+  ],
+  "food_talk.meal_stock__meal_lv_bad__hima_ne_flat": [
+   "……これ、日がたちすぎてる。味が変わってる。"
+  ],
   "ap.worry_you.call": [
    "{call}。……顔色、悪くない？"
   ],

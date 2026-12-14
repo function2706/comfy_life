@@ -2608,6 +2608,39 @@
   "food_talk.hima_flat__hima_close_true": [
    "……ごめん、今は食べることに集中させて。"
   ],
+  "food_talk.meal_mine__meal_lv_ne_bad__hima_ok": [
+   "おいしいね。{call}、これどうやって作ったの？ 教えて？"
+  ],
+  "food_talk.meal_mine__meal_lv_ne_bad__hima_hit": [
+   "これ、すっごくおいしい……。ねえ、また作ってくれる？ 約束ね？"
+  ],
+  "food_talk.meal_mine__meal_lv_ne_bad__hima_ne_flat__roll_lt_30": [
+   "今度は一緒に作りたいな。{fp}、横でお手伝いするから。"
+  ],
+  "food_talk.meal_mine__meal_lv_bad__hima_ne_flat": [
+   "……ちょっと味が濃いかも。でも、{call}が作ってくれたから全部食べるね。"
+  ],
+  "food_talk.meal_hers__meal_lv_ne_bad__hima_ok": [
+   "どう？ おいしい？ ……ちょっとでいいから、ほめてほしいな。"
+  ],
+  "food_talk.meal_hers__meal_lv_ne_bad__hima_hit": [
+   "おいしいって言ってくれた……！ うれしい。また作ってあげるね。"
+  ],
+  "food_talk.meal_hers__meal_lv_ne_bad__hima_ne_flat__roll_lt_30": [
+   "次は何が食べたい？ {call}の好きなもの、作ってあげたいの。"
+  ],
+  "food_talk.meal_hers__meal_lv_bad__hima_ne_flat": [
+   "ごめんね、今日のは失敗しちゃった……。残してもいいからね？"
+  ],
+  "food_talk.meal_stock__meal_lv_ne_bad__hima_ok": [
+   "作り置きでも、{call}と食べるとおいしいね。"
+  ],
+  "food_talk.meal_stock__meal_lv_ne_bad__hima_hit": [
+   "これ、作った日より味がしみてる。{fp}こっちのほうが好きかも。"
+  ],
+  "food_talk.meal_stock__meal_lv_bad__hima_ne_flat": [
+   "……これ、ちょっと日がたちすぎてない？ 味が変な気がする……。"
+  ],
   "ap.worry_you.call": [
    "ねえ、{call}……顔色、悪くない？ 大丈夫……？"
   ],

@@ -906,6 +906,39 @@
   "food_talk.hima_flat__hima_close_true": [
    "……あとでね。今はご飯が先。"
   ],
+  "food_talk.meal_mine__meal_lv_ne_bad__hima_ok": [
+   "おいしいね。{call}、これ何入れたの？"
+  ],
+  "food_talk.meal_mine__meal_lv_ne_bad__hima_hit": [
+   "これうまっ。また作ってよ、{fp}毎日でもいい。"
+  ],
+  "food_talk.meal_mine__meal_lv_ne_bad__hima_ne_flat__roll_lt_30": [
+   "今度一緒に作ろうよ。失敗しても二人で食べれば平気だって。"
+  ],
+  "food_talk.meal_mine__meal_lv_bad__hima_ne_flat": [
+   "……ちょっと味濃いね。ま、ご飯が進むからいいんじゃない？"
+  ],
+  "food_talk.meal_hers__meal_lv_ne_bad__hima_ok": [
+   "どう？ おいしい？ まあ、だめでも食べられるでしょ。"
+  ],
+  "food_talk.meal_hers__meal_lv_ne_bad__hima_hit": [
+   "おいしいって？ よかった。また作るね。"
+  ],
+  "food_talk.meal_hers__meal_lv_ne_bad__hima_ne_flat__roll_lt_30": [
+   "次何がいい？ なんでも作るよ、たぶん。"
+  ],
+  "food_talk.meal_hers__meal_lv_bad__hima_ne_flat": [
+   "ごめん、今日のは失敗しちゃった。ま、こういう日もあるって。"
+  ],
+  "food_talk.meal_stock__meal_lv_ne_bad__hima_ok": [
+   "作り置きでも、温めたら十分おいしいね。"
+  ],
+  "food_talk.meal_stock__meal_lv_ne_bad__hima_hit": [
+   "これ、作った日よりおいしくなってる。得した気分。"
+  ],
+  "food_talk.meal_stock__meal_lv_bad__hima_ne_flat": [
+   "……これ、ちょっと日がたちすぎてるかも。味、変わってるよ。"
+  ],
   "stargazing.default": [
    "わぁ……星って、こんなに見えるんだ。"
   ],

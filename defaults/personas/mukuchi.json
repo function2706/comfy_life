@@ -2613,6 +2613,39 @@
   "food_talk.hima_flat__hima_close_true": [
    "……今は、食べてたい。"
   ],
+  "food_talk.meal_mine__meal_lv_ne_bad__hima_ok": [
+   "……おいしい。これ、何を入れたの？"
+  ],
+  "food_talk.meal_mine__meal_lv_ne_bad__hima_hit": [
+   "……おいしい。また、作って。"
+  ],
+  "food_talk.meal_mine__meal_lv_ne_bad__hima_ne_flat__roll_lt_30": [
+   "……今度、一緒に作る？"
+  ],
+  "food_talk.meal_mine__meal_lv_bad__hima_ne_flat": [
+   "……少し、しょっぱい。でも、食べる。"
+  ],
+  "food_talk.meal_hers__meal_lv_ne_bad__hima_ok": [
+   "……味、どう？"
+  ],
+  "food_talk.meal_hers__meal_lv_ne_bad__hima_hit": [
+   "……よかった。"
+  ],
+  "food_talk.meal_hers__meal_lv_ne_bad__hima_ne_flat__roll_lt_30": [
+   "……次、何がいい？"
+  ],
+  "food_talk.meal_hers__meal_lv_bad__hima_ne_flat": [
+   "……ごめん。失敗した。残していい。"
+  ],
+  "food_talk.meal_stock__meal_lv_ne_bad__hima_ok": [
+   "……温めても、おいしい。"
+  ],
+  "food_talk.meal_stock__meal_lv_ne_bad__hima_hit": [
+   "……前より、味がしみてる。"
+  ],
+  "food_talk.meal_stock__meal_lv_bad__hima_ne_flat": [
+   "……これ、少し古いかも。味が違う。"
+  ],
   "ap.worry_you.call": [
    "……{call}。顔、色わるい。（じっと顔をのぞきこんでくる）"
   ],

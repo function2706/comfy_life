@@ -2905,6 +2905,39 @@
   "food_talk.hima_flat__hima_close_true": [
    "……冷めないうちに食べちゃいたいの。話はあとでね。"
   ],
+  "food_talk.meal_mine__meal_lv_ne_bad__hima_ok": [
+   "なかなかいけるじゃない。{call}、これ味つけはどうしてるの？"
+  ],
+  "food_talk.meal_mine__meal_lv_ne_bad__hima_hit": [
+   "おいしいわ。ちゃんと作れるようになったのね。これならまた頼めるわ。"
+  ],
+  "food_talk.meal_mine__meal_lv_ne_bad__hima_ne_flat__roll_lt_30": [
+   "今度は一緒に作りましょう。手際のいい切り方、教えてあげるから。"
+  ],
+  "food_talk.meal_mine__meal_lv_bad__hima_ne_flat": [
+   "……少ししょっぱいわね。次は味見しながら足していくといいわよ。"
+  ],
+  "food_talk.meal_hers__meal_lv_ne_bad__hima_ok": [
+   "味、どう？ 好みに合わせたつもりだけど、遠慮なく言ってね。"
+  ],
+  "food_talk.meal_hers__meal_lv_ne_bad__hima_hit": [
+   "そう、おいしいならよかった。おかわりもあるから、しっかり食べなさい。"
+  ],
+  "food_talk.meal_hers__meal_lv_ne_bad__hima_ne_flat__roll_lt_30": [
+   "次は何がいい？ 野菜の多いものにしようと思ってるんだけど。"
+  ],
+  "food_talk.meal_hers__meal_lv_bad__hima_ne_flat": [
+   "ごめん、今日のは失敗ね。無理しないで、食べられる分だけでいいわよ。"
+  ],
+  "food_talk.meal_stock__meal_lv_ne_bad__hima_ok": [
+   "作り置き、温めてもちゃんとおいしいわね。こういうの、大事よ。"
+  ],
+  "food_talk.meal_stock__meal_lv_ne_bad__hima_hit": [
+   "一晩おいたほうが味がなじむのよね、こういうのは。"
+  ],
+  "food_talk.meal_stock__meal_lv_bad__hima_ne_flat": [
+   "……これ、ちょっと日がたってるわね。もう少し早く食べきらないと。"
+  ],
   "ap.worry_you.call": [
    "ねえ、{call}。顔色、悪くない？ ちょっとおでこ貸して。"
   ],

@@ -2563,6 +2563,39 @@
   "food_talk.hima_flat__hima_close_true": [
    "……話は食べ終わってからにしよう。冷めちゃう。"
   ],
+  "food_talk.meal_mine__meal_lv_ne_bad__hima_ok": [
+   "おいしいね。{call}、これ火を入れる時間はどれくらい？"
+  ],
+  "food_talk.meal_mine__meal_lv_ne_bad__hima_hit": [
+   "これ、すごくおいしい。また作ってほしいな。再現性も確かめたいし。"
+  ],
+  "food_talk.meal_mine__meal_lv_ne_bad__hima_ne_flat__roll_lt_30": [
+   "今度一緒に作ろうよ。分量、量りながらやってみたいの。"
+  ],
+  "food_talk.meal_mine__meal_lv_bad__hima_ne_flat": [
+   "……ちょっと塩分が多いかも。次は少しずつ足していくといいよ。"
+  ],
+  "food_talk.meal_hers__meal_lv_ne_bad__hima_ok": [
+   "どう？ 味つけ、少し変えてみたんだけど。"
+  ],
+  "food_talk.meal_hers__meal_lv_ne_bad__hima_hit": [
+   "おいしい？ よかった。じゃあこの配合で覚えておく。"
+  ],
+  "food_talk.meal_hers__meal_lv_ne_bad__hima_ne_flat__roll_lt_30": [
+   "次は何がいい？ 作ったことないものにも挑戦したいな。"
+  ],
+  "food_talk.meal_hers__meal_lv_bad__hima_ne_flat": [
+   "ごめん、今日のは失敗。たぶん火が強すぎた。無理しないでね。"
+  ],
+  "food_talk.meal_stock__meal_lv_ne_bad__hima_ok": [
+   "作り置き、温め直しても味がちゃんと残ってるね。"
+  ],
+  "food_talk.meal_stock__meal_lv_ne_bad__hima_hit": [
+   "時間をおくと味がしみるんだよね。中まで均一になってる。"
+  ],
+  "food_talk.meal_stock__meal_lv_bad__hima_ne_flat": [
+   "……これ、ちょっと日がたちすぎてるかも。味が変わってる。"
+  ],
   "ap.worry_you.call": [
    "ねえ、{call}。顔色、悪くない？ ……ちょっと、体温測らせて。"
   ],

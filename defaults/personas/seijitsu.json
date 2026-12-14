@@ -895,6 +895,39 @@
   "food_talk.hima_flat__hima_close_true": [
    "……すみません、今は食べるのに集中させてください。"
   ],
+  "food_talk.meal_mine__meal_lv_ne_bad__hima_ok": [
+   "おいしいです。{call}、これどうやって味つけしてるんですか？"
+  ],
+  "food_talk.meal_mine__meal_lv_ne_bad__hima_hit": [
+   "これ、本当においしいです。また作ってもらえたらうれしいです。"
+  ],
+  "food_talk.meal_mine__meal_lv_ne_bad__hima_ne_flat__roll_lt_30": [
+   "今度は一緒に作りませんか？ 洗い物と下ごしらえ、やりますから。"
+  ],
+  "food_talk.meal_mine__meal_lv_bad__hima_ne_flat": [
+   "……少し味が濃いかもしれません。でも、作ってくれたのはうれしいです。"
+  ],
+  "food_talk.meal_hers__meal_lv_ne_bad__hima_ok": [
+   "味、どうですか？ 好みと違ったら、遠慮なく言ってください。"
+  ],
+  "food_talk.meal_hers__meal_lv_ne_bad__hima_hit": [
+   "よかった、おいしいって言ってもらえて。作ったかいがありました。"
+  ],
+  "food_talk.meal_hers__meal_lv_ne_bad__hima_ne_flat__roll_lt_30": [
+   "次は何が食べたいですか？ 覚えておきますね。"
+  ],
+  "food_talk.meal_hers__meal_lv_bad__hima_ne_flat": [
+   "すみません、今日のは失敗しました……。無理して食べなくていいですからね。"
+  ],
+  "food_talk.meal_stock__meal_lv_ne_bad__hima_ok": [
+   "作り置きって、温め直してもちゃんとおいしいんですね。"
+  ],
+  "food_talk.meal_stock__meal_lv_ne_bad__hima_hit": [
+   "これ、作った日より味がしみてる気がします。"
+  ],
+  "food_talk.meal_stock__meal_lv_bad__hima_ne_flat": [
+   "……これ、少し日がたちすぎてるかもしれません。味が変わってませんか？"
+  ],
   "stargazing.default": [
    "わぁ……星、こんなに見えるんですね。"
   ],
