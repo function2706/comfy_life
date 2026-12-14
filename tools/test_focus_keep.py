@@ -21,6 +21,7 @@
 - 誰かと → お願いのポーズ: 部位ごとに選んだものが描き直しで戻らない (S44)
 - 誰かと → お願いのコーデの「家でも靴を履いてもらう」のチェックが描き直しで外れない (S68)
 - 🧪 NSFW の確かめ用の欄 (サーバを確かめ用で起動): 数秒ごとの更新と描き直しでフォーカスが外れない・スクロール位置が戻らない
+- 食べる画面の献立の内訳 (S114: 核・主役・脇の開閉と、窓のスクロール位置が描き直しで戻らない)
 - 欄を離れたら, 待っていた描き直しをする
 
     python tools/test_focus_keep.py
@@ -100,6 +101,22 @@ f.onload = () => setTimeout(async () => {
     for (const tb of ['money', 'log', 'people', 'items']) await keepAll(() => { closeModal(); w.showTab(tb); }, '#tab-' + tb, tb);
     // 4a. 家の様子: 音楽のジャンル・香り・焚き方のプルダウン (S61)
     await keepAll(() => { closeModal(); w.openHome(); }, 'dialog.home-dlg', 'home');
+    // 4a3. 食べる画面 (S114): 献立の内訳 (details) を開いたまま描き直しても閉じず、窓のスクロール位置が戻らない
+    {
+      closeModal(); w.openMeal();
+      const dlg = d.querySelector('dialog[open]');
+      const det = dlg && dlg.querySelector('details.dish-detail');
+      if (!det) out.push('meal-detail:NONE');
+      else {
+        det.open = true; dlg.scrollTop = 120;
+        const want = dlg.scrollTop;
+        await w.refresh(); await w.refresh();
+        const dlg2 = d.querySelector('dialog[open]');
+        const det2 = dlg2 && dlg2.querySelector('details.dish-detail');
+        out.push('meal-detail' + (det2 && det2.open && Math.abs(dlg2.scrollTop - want) <= 1 ? ':OK' : ':NG'));
+      }
+      closeModal();
+    }
     // 4a2. ステージの ✏️ 表示中のセリフを直す: 当たったセリフの欄 (12/13). 性格の無いキャラなら付けてから
     {
       const cid = S.boot.characters[0].id, ch = (await w.api('/api/character?id=' + cid)).character;

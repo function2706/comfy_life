@@ -278,8 +278,8 @@ class Solo:
         if cid and did:                           # 献立を選んで作ってあげる (S55): 二人ぶんの食材と時間. 出来上がったら一緒に食べる
             need = app.body.cook_minutes(did, two=True)
             eat = 0.0
-            label = "%s（二人ぶん）" % next(x for x in body_mod.DISHES if x[0] == did)[1]
             used2 = app.body.take(did)
+            label = "%s（二人ぶん）" % body_mod.dish_name(did, used2)
             lots2 = app.body.last_lots
         elif cid:                                 # 作ってあげる: 相手のひと言が答え (待つ・手伝いを申し出る)
             need = COOK_PLAIN * (1.0 - body_mod.COOK_SKILLED * min(1.0, app.life.skill("cook") / 100.0)) * body_mod.COOK_TWO \
@@ -295,7 +295,7 @@ class Solo:
             need = app.body.cook_minutes(did, n=n)
             eat = 0.0 if keep else random.uniform(*body_mod.EAT_MIN[False])
             how = [x for x in ("%d回分" % n if n > 1 else "", "作り置き" if keep else "") if x]
-            label = next(x for x in body_mod.DISHES if x[0] == did)[1] + ("（%s）" % "・".join(how) if how else "")
+            label = body_mod.dish_name(did, [g for g, _f in body_mod.assign_slots(body_mod.dish_of(did)[2], app.items.visible()) if g]) + ("（%s）" % "・".join(how) if how else "")
             near = self.near(None) if (told and told["live"] and told["ans"] == "ok") or not told else None
             if near:
                 try:

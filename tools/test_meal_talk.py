@@ -66,7 +66,7 @@ def main():
 
         def fill(did, n=1):
             for slot in next(d for d in body_mod.DISHES if d[0] == did)[2]:
-                I.add(slot[0] if isinstance(slot, tuple) else slot, n)
+                I.add(body_mod.slot_want(slot)[0], n)
 
         def can():
             return bool((app.available(char, st, datetime.now()).get("food_talk") or {}).get("ok"))

@@ -59,7 +59,7 @@ def main():
         def fill(did, n=1):
             """その献立の枠ごとに, 候補の先頭の食材を n 回分足す."""
             for slot in next(d for d in body_mod.DISHES if d[0] == did)[2]:
-                I.add(slot[0] if isinstance(slot, tuple) else slot, n)
+                I.add(body_mod.slot_want(slot)[0], n)
         for i in items_mod.FOODS:
             I.add(i, 2)
         # 献立は料理スキルで足切りしない (作り方は調べられる). 食材があればどれも作れる. 難しさは目安として出る
@@ -79,7 +79,9 @@ def main():
         I.add("onion", -1)
         I.add("pork", -1)
         c = next(x for x in B.dishes() if x["id"] == "curry")
-        assert not c["ok"] and "玉ねぎ" in c["why"] and {m["buy"] for m in c["missing"]} == {"onion", "chicken"}, c
+        # S114: 玉ねぎは脇なので missing_nice (あれば良い)、肉は主役なので missing
+        assert not c["ok"] and {m["buy"] for m in c["missing"]} == {"chicken"} \
+            and {m["buy"] for m in c["missing_nice"]} == {"onion"}, c
         assert any("のどれか" in m["label"] for m in c["missing"]), c
         # 代えのきく枠: 豚肉が無くても牛肉で作れる. 使った食材だけ減る
         I.add("onion", 1)
@@ -195,6 +197,7 @@ def main():
         # ---- 4. 行動パターンの食事
         from core import offline
         I.ps()["items"] = {k: 1 for k in KITCHEN}
+        I.ps()["bag"] = {}          # S114: 脇を省けば卵だけでも作れるので、カバンの食材も空にする
         days = {k: [{"at": "00:00", "do": "rest"}, {"at": "08:00", "do": "meal", "how": "cook"},
                     {"at": "12:00", "do": "meal", "how": "buy", "place": "convenience"}, {"at": "13:00", "do": "rest"}]
                 for k in offline.DAY_KEYS}
