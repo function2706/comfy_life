@@ -629,8 +629,9 @@ function cmdButton(a) {
     st.cooldown ? `連続実行で効果減 (あと${Math.ceil(st.cooldown / 60)}分)` : ''].filter(Boolean).join('\n');
   const od = (S.view.outdoor || {}).places || {};
   const pl = a.override && a.override.outing && a.override.place ? od[a.override.place] : null;    // お出かけの行き先 (表から)
-  const why = (S.view.blocked || {})[isMoneyAction(a) || a.category !== 'system' ? 'social' : ''];
-  return h('button', { class: 'cmd', disabled: !st.ok || S.busy || !!why, why: why || (!st.ok && st.why) || '', title: [why, tip, pl ? `行き先: ${(a.places || []).length > 1 ? '選べます' : pl.label}` : ''].filter(Boolean).join('\n'),
+  // 一人でしていることの途中で止まるかは, コマンドごとにサーバーが決める (available の ok / why. 料理中でも会話・見るはできる)
+  const why = st.ok ? '' : st.why || '';
+  return h('button', { class: 'cmd', disabled: !st.ok || S.busy, why, title: [why, tip, pl ? `行き先: ${(a.places || []).length > 1 ? '選べます' : pl.label}` : ''].filter(Boolean).join('\n'),
     onclick: () => (S.view.on_face && FACE_PITCH.has(a.id) ? facePick(a.id)       // 会って話している途中: 会話の中で振る (S56)
       : ['gift', 'expensive_gift'].includes(a.id) ? giftPicker(a.id) : a.id === 'talk_topic' ? topicPicker(tid(), false)
       : a.id === 'cook' ? cookPicker(a)
