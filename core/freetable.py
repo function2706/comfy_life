@@ -17,6 +17,7 @@ import time
 from datetime import datetime
 
 from . import mj4 as MJ4
+from . import mjstats
 from . import places as places_mod
 from . import store
 from . import table as table_mod
@@ -239,7 +240,7 @@ class FreeTable:
             m = MJ4.new_match(4, length, rules=rules)
             game = {"kind": v["game"], "place": pl, "rate": rate, "chip": chip, "length": length, "fee": fee, "top_prize": bool(v.get("top_prize")),
                     "t": now, "table": {"seats": seats, "mode": "real", "place": pl, "cpu": None}, "mj4": m, "over": None,
-                    "counted": [], "acc": {}, "chips": [0] * 4}
+                    "counted": [], "acc": mjstats.new_acc(), "chips": [0] * 4}
             if fee:
                 app.life.move(None, dp=-fee, cat="fun", note="%sのゲーム代" % app.places.label(pl))
             MJ4.start_hand(m, LIVE_WALL)
@@ -268,39 +269,10 @@ class FreeTable:
             self._finish(game)
 
     def _count_hand(self, game):
-        """局の終わり: あなたの成績の数 (和了・放銃・リーチ・副露・流局) と祝儀."""
+        """局の終わり: あなたの成績の数 (core/mjstats.py で共通) と祝儀."""
         m = game["mj4"]
         game["counted"] = (game["counted"] + [m["hand_no"]])[-8:]
-        a = game["acc"]
-        res = m.get("result") or {}
-        wins = res.get("wins") or []
-
-        def inc(k, v=1):
-            a[k] = a.get(k, 0) + v
-        inc("hands")
-        riichi = bool(m["riichi"][0])
-        called = any(md["type"] != "ankan" for md in (m.get("melds") or [[]])[0])
-        if riichi:
-            inc("riichi")
-        if called:
-            inc("calls")
-        for w in wins:
-            if w["winner"] == 0:
-                inc("wins")
-                inc("win_pts", int(w.get("points") or 0))
-                if w.get("from") is None:
-                    inc("tsumo")
-                if not riichi and not called:
-                    inc("dama")
-                if w.get("yakuman"):
-                    inc("yakuman")
-            elif w.get("from") == 0:
-                inc("deal_in")
-                inc("deal_pts", -int(res["moved"][0]) if len(wins) == 1 else int(w.get("points") or 0))
-        if not wins:
-            inc("draws")
-            if (res.get("tenpai") or [False])[0]:
-                inc("draw_tenpai")
+        mjstats.count_hand(game["acc"], m)
         if game.get("chip"):
             ch = hand_chips(m)
             game["chips"] = [game["chips"][i] + ch[i] for i in range(4)]
@@ -337,6 +309,8 @@ class FreeTable:
                "chip_yen": game.get("chip", 0), "rank": rank, "points": m["points"][0], "score": scores[0], "money": net, "short": net - pay, "chips": game["chips"][0],
                "fee": game["fee"] + top_fee, "abandoned": abandoned, "tobi": m["points"][0] < 0,
                "opps": [s["name"] for s in game["table"]["seats"][1:]]}
+        mjstats.finish_acc(game["acc"], m, rank, opp_net={game["table"]["seats"][i]["name"]: money[i] for i in range(1, 4)},
+                           abandoned=abandoned)
         rec.update(game["acc"])
         d = self.data()
         d["games"] = (d["games"] + [rec])[-KEEP:]
@@ -476,6 +450,7 @@ class FreeTable:
                "recent": [{"rank": g["rank"], "abandoned": bool(g.get("abandoned")), "t": g["t"]} for g in gs[-30:]],
                "best": max((g["points"] for g in full), default=None)}
         out["net"] = out["money"] - out["fee"]
+        out["v2"] = mjstats.summarize(gs)      # 新しい指標 (印のある試合だけが分母. 既存の定義は変えない)
         return out
 
     def stats_view(self, length=None, rate=None):

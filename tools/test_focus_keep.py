@@ -21,6 +21,7 @@
 - 誰かと → お願いのポーズ: 部位ごとに選んだものが描き直しで戻らない (S44)
 - 誰かと → お願いのコーデの「家でも靴を履いてもらう」のチェックが描き直しで外れない (S68)
 - 🧪 NSFW の確かめ用の欄 (サーバを確かめ用で起動): 数秒ごとの更新と描き直しでフォーカスが外れない・スクロール位置が戻らない
+- 情報タブ (麻雀のくわしい指標の一覧を含む) のスクロール位置が描き直しで戻らない
 - 欄を離れたら, 待っていた描き直しをする
 
     python tools/test_focus_keep.py
@@ -133,7 +134,7 @@ f.onload = () => setTimeout(async () => {
         out.push(name + i + (el2 && want > 0 && Math.abs(el2.scrollTop - want) <= 1 ? ':OK' : ':NG(' + (el2 ? el2.scrollTop : 'gone') + '/' + want + ')'));
       }
     };
-    for (const tb of ['solo', 'money', 'log', 'people', 'items']) await keepScrollAll(() => { closeModal(); w.showTab(tb); }, '#tab-' + tb, 'scroll-' + tb);
+    for (const tb of ['solo', 'money', 'log', 'people', 'items', 'info']) await keepScrollAll(() => { closeModal(); w.showTab(tb); }, '#tab-' + tb, 'scroll-' + tb);
     // 予定の画面の左 (その日の流れ)・右 (組む欄)
     await keepScrollAll(() => { closeModal(S.planDlg); w.showTab('solo'); S.planMode = 'add'; w.openPlan(); }, 'dialog.plan-dlg', 'scroll-plan');
     if (S.planDlg) S.planDlg.close();

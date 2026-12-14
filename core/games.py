@@ -23,6 +23,7 @@ from . import forfeit as FF
 from . import hanafuda as HF
 from . import mahjong as MJ
 from . import mj4 as MJ4
+from . import mjstats
 from . import numeron as NM
 from . import prefs as prefs_mod
 from . import speedcards as SC
@@ -239,6 +240,8 @@ class Games:
             return
         game["_stat"] = True
         rec = {"t": time.time(), "gid": g.get("id"), "kind": g.get("kind"), "name": g.get("name", ""), "cid": cid, "result": result}
+        if g.get("kind") == "mahjong4" and (game.get("mj_acc") or {}).get("hands"):
+            rec["mj"] = game["mj_acc"]
         m = game.get("mj4") or game.get("dfg")
         if m and m.get("final") and game.get("table"):
             rk = m["final"]["ranks"]
@@ -255,6 +258,8 @@ class Games:
         out = {}
 
         def add(d, r):
+            if r.get("mj"):
+                d.setdefault("mj_recs", []).append(r["mj"])
             d["n"] += 1
             d[r["result"] if r["result"] in ("win", "lose", "draw") else "quit"] += 1
             if r.get("rank"):
@@ -274,6 +279,8 @@ class Games:
             d["rate"] = round(100.0 * d["win"] / done, 1) if done else None
             d["avg_rank"] = round(sum(d["ranks"]) / float(len(d["ranks"])), 2) if d["ranks"] else None
             d.pop("ranks")
+            recs = d.pop("mj_recs", [])
+            d["mj"] = mjstats.summarize(recs) if recs else None
             return d
         games = []
         for g in out.values():
@@ -1123,6 +1130,8 @@ class Games:
         m = MJ4.new_match(len(tbl["seats"]), tbl.get("length", "tonpu"), rules=tbl.get("rules"))
         MJ4.start_hand(m, int(g.get("live_wall", 70)))
         game["mj4"] = m
+        game["mj_acc"] = mjstats.new_acc()      # 成績の集計 (フリー卓と共通. core/mjstats.py)
+        game["mj_counted"] = []
         MJ4.begin_steps(m)
         self._mj4_run(cid, char, st, g, game)
         return None
@@ -1143,6 +1152,11 @@ class Games:
     def _mj4_events(self, cid, char, st, g, game):
         """進行で起きたこと (リーチ・和了・流局) を記録にする. 試合が終われば決着も."""
         m, tbl = game["mj4"], game["table"]
+        if m["phase"] == "hand_end" and m["hand_no"] not in (game.get("mj_counted") or []):
+            game["mj_counted"] = ((game.get("mj_counted") or []) + [m["hand_no"]])[-8:]
+            if not game.get("mj_acc"):
+                game["mj_acc"] = mjstats.new_acc() if m["hand_no"] <= 1 else {}   # 途中から始めた試合は印なし (分母に入れない)
+            mjstats.count_hand(game["mj_acc"], m, her=table_mod.seat_of(tbl, "char"))
         evs, m["events"] = m.get("events") or [], []
         me, her = 0, table_mod.seat_of(tbl, "char")
         name = char.get("name", "")
@@ -1185,6 +1199,8 @@ class Games:
         me, her = 0, table_mod.seat_of(tbl, "char")
         name = char.get("name", "")
         m["final"] = {"ranks": rk, "points": list(m["points"]), "scores": MJ4.final_scores(m)}
+        if game.get("mj_acc"):
+            mjstats.finish_acc(game["mj_acc"], m, rk[me])
         winner = "p" if rk[me] < rk[her] else "a"
         ended = self.app.forfeit.unit(cid, char, st, g, game, winner, 1, whole=True) or ("win" if winner == "p" else "lose")
         game["over"] = ended

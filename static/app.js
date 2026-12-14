@@ -8259,12 +8259,41 @@ function freeStatsEl(inInfo) {           // inInfo: 情報タブの中 (見出�
       row([['平均打点', s.avg_win == null ? '—' : s.avg_win.toLocaleString()], ['平均放銃', s.avg_deal == null ? '—' : s.avg_deal.toLocaleString()],
         ['役満', `${s.yakuman}`], ['最高得点', s.best == null ? '—' : s.best.toLocaleString()], ['成績の合計', `${s.score > 0 ? '+' : ''}${s.score.toFixed(1)}`],
         ['勝ち負け', yen2(s.money)], ['祝儀', `${s.chips > 0 ? '+' : ''}${s.chips} 枚`], ['ゲーム代', `${(s.fee || 0).toLocaleString()}円`], ['収支（ゲーム代こみ）', yen2(s.net)]]),
+      ...(s.v2 && s.v2.games ? [
+        h('div', { class: 'muted small' }, `くわしい指標（新しい記録 ${s.v2.games} 試合・${s.v2.hands} 局ぶん）`),
+        row([['リーチ成功率', pc(s.v2.riichi_win)], ['リーチ時放銃率', pc(s.v2.riichi_deal)],
+          ['リーチ平均打点', s.v2.riichi_avg == null ? '—' : s.v2.riichi_avg.toLocaleString()],
+          ['副露時和了率', pc(s.v2.call_win)], ['副露平均打点', s.v2.call_avg == null ? '—' : s.v2.call_avg.toLocaleString()],
+          ['ダマ平均打点', s.v2.dama_avg == null ? '—' : s.v2.dama_avg.toLocaleString()],
+          ['親の和了率', pc(s.v2.dealer_win)], ['親の放銃率', pc(s.v2.dealer_deal)], ['親かぶり率', pc(s.v2.kaburi)]]),
+        row([['満貫以上', `${s.v2.mangan}`], ['跳満以上', `${s.v2.haneman}`],
+          ['最高打点', s.v2.best_win == null ? '—' : s.v2.best_win.toLocaleString()],
+          ['一発', `${s.v2.ippatsu}`], ['裏ドラ', `${s.v2.ura} 回（平均 ${s.v2.ura_avg == null ? '—' : s.v2.ura_avg} 枚）`],
+          ['赤ドラ', `${s.v2.aka} 回（平均 ${s.v2.aka_avg == null ? '—' : s.v2.aka_avg} 枚）`],
+          ['平均翻', s.v2.avg_han == null ? '—' : s.v2.avg_han], ['平均符', s.v2.avg_fu == null ? '—' : s.v2.avg_fu],
+          ['放銃相手がリーチ', pc(s.v2.deal_to_riichi)]]),
+        row([['流局の収支', `${s.v2.draw_pts > 0 ? '+' : ''}${s.v2.draw_pts.toLocaleString()} 点`],
+          ['聴牌料', `${s.v2.draw_tenpai_pts > 0 ? '+' : ''}${s.v2.draw_tenpai_pts.toLocaleString()}`],
+          ['ノーテン罰符', `${s.v2.draw_noten_pts > 0 ? '+' : ''}${s.v2.draw_noten_pts.toLocaleString()}`],
+          ['途中流局', `${s.v2.abortive}`],
+          ['持ち点の最高', s.v2.points_max == null ? '—' : s.v2.points_max.toLocaleString()],
+          ['持ち点の最低', s.v2.points_min == null ? '—' : s.v2.points_min.toLocaleString()],
+          ['オーラス平均順位', s.v2.all_last_avg == null ? '—' : s.v2.all_last_avg.toFixed(2)],
+          ['オーラス逆転率', pc(s.v2.reversal)]]),
+        s.v2.yaku.length ? h('div', { class: 'small' }, '役の出現　' + s.v2.yaku.map((y) => `${y.name} ${y.n}`).join('・')) : '',
+        s.v2.opp.length ? h('div', { class: 'small' }, '相手ごとの収支（相手の精算）　'
+          + s.v2.opp.map((o) => `${o.name} ${o.games} 試合 ${yen2(o.net)}`).join('・')) : '',
+        s.v2.avg_rank_hist.length ? h('div', { class: 'small muted' }, '局ごとの平均順位　'
+          + s.v2.avg_rank_hist.map((r) => (r == null ? '—' : r.toFixed(1))).join(' → ')) : '',
+      ] : []),
       h('div', { class: 'free-recent' }, h('span', { class: 'muted small' }, '最近の順位 '),
         s.recent.map((r) => h('span', { class: 'fr-rank r' + (r.abandoned ? 'x' : r.rank), title: fmtTime(r.t) }, r.abandoned ? '抜' : String(r.rank)))),
       h('details', {}, h('summary', { class: 'small' }, '最近の対局'),
         d.games.map((g) => h('div', { class: 'small' }, `${fmtTime(g.t)} ${g.place_label} ${g.length_label}・${g.rate_label}　`
           + (g.abandoned ? '途中で抜けた' : `${g.rank} 位 ${g.points.toLocaleString()}`) + (g.rate !== 'none' ? `　${yen2(g.money)}` : '')
-          + `　（${(g.opps || []).join('・')}）`)))]
+          + `　（${(g.opps || []).join('・')}）`)
+          + ((g.rank_hist || []).length ? `　順位 ${(g.rank_hist || []).join('→')}` : '')
+          + (g.points_max != null ? `　持ち点 ${g.points_min.toLocaleString()}〜${g.points_max.toLocaleString()}` : '')))]
       : h('div', { class: 'muted small' }, 'この条件の対局はまだありません'));
 }
 
@@ -8281,9 +8310,21 @@ function renderInfo() {
   if (!d) { box.replaceChildren(h('p', { class: 'muted' }, '読み込み中…')); return; }
   const RES = (x) => `${x.n} 回（勝ち ${x.win}・負け ${x.lose}` + (x.draw ? `・引き分け ${x.draw}` : '') + (x.quit ? `・やめた ${x.quit}` : '') + '）'
     + (x.rate != null ? `　勝率 ${x.rate}%` : '') + (x.avg_rank != null ? `　平均順位 ${x.avg_rank.toFixed(2)}` : '');
+  const MJ = (x) => {
+    const v = x && x.mj;
+    if (!v || !v.games) return '';
+    const pc = (t) => (t == null ? '—' : `${t}%`);
+    return h('div', { class: 'small info-by' },
+      `麻雀のくわしい指標（新しい記録 ${v.games} 試合・${v.hands} 局ぶん）　リーチ成功率 ${pc(v.riichi_win)}・リーチ時放銃率 ${pc(v.riichi_deal)}`
+      + `・副露時和了率 ${pc(v.call_win)}・親の和了率 ${pc(v.dealer_win)}・親かぶり率 ${pc(v.kaburi)}`
+      + `・満貫以上 ${v.mangan}・最高打点 ${v.best_win == null ? '—' : v.best_win.toLocaleString()}`
+      + `・平均翻 ${v.avg_han == null ? '—' : v.avg_han}・平均符 ${v.avg_fu == null ? '—' : v.avg_fu}`
+      + `・相手へ放銃 ${v.vs_deal_in}・相手からロン ${v.vs_ron}・相手の和了 ${v.vs_her_wins}（ツモ ${v.vs_her_tsumo}）`
+      + (v.yaku.length ? `　役　${v.yaku.map((y) => `${y.name} ${y.n}`).join('・')}` : ''));
+  };
   const games = (d.games || []).length ? d.games.map((g) => h('details', { class: 'info-game' },
-    h('summary', {}, h('b', {}, g.name), h('span', { class: 'muted small' }, '　' + RES(g))),
-    g.by.map((b) => h('div', { class: 'small info-by' }, `${b.name}と　${RES(b)}　（最後 ${fmtTime(b.last)}）`))))
+    h('summary', {}, h('b', {}, g.name), h('span', { class: 'muted small' }, '　' + RES(g))), MJ(g),
+    g.by.map((b) => h('div', {}, h('div', { class: 'small info-by' }, `${b.name}と　${RES(b)}　（最後 ${fmtTime(b.last)}）`), MJ(b)))))
     : h('p', { class: 'muted small' }, 'まだ記録がありません（12/05 から、相手と遊んだミニゲームの勝ち負けを残しています）');
   const L = d.life || {};
   box.replaceChildren(
