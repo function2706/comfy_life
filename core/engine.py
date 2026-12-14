@@ -671,9 +671,10 @@ class App:
                 return {"kind": "game", "label": "%sとのミニゲーム" % self.chars[c].get("name", "")}
         return None
 
-    def blocked(self, what):
+    def blocked(self, what, act=None):
         """what (solo = 一人の行動 / side_job = 内職 / social = 誰かとすること / game = ミニゲーム / cook = 自炊) を
-        いま始められない理由 (押す前に画面に出す). 始められるなら None."""
+        いま始められない理由 (押す前に画面に出す). 始められるなら None.
+        act (social のとき): そのコマンド. 料理中でも, 台所に立ったままできること (会話・見る. solo.COOK_SIDE) は止めない."""
         if what in ("solo", "side_job", "cook"):
             ow = self.out_with()                # 誰かと出かけている / 相手の家にいる途中: 一人ですること (家事・ジョギング・出かける…) はできない
             if ow:
@@ -687,6 +688,10 @@ class App:
             return None                         # 続き
         if what == "social" and d["kind"] == "meal":
             return None                         # 食べながら話すのはかまわない
+        if what == "social" and d["kind"] == "cook" and d["label"] == "料理":
+            if act is not None and act.get("category") in solo_mod.COOK_SIDE:
+                return None                     # 料理しながら話す・様子を見るのはかまわない (料理は続く)
+            return "料理の途中です（話す・見ることはできます。ほかは「料理をやめる」で終えてから）"
         if d["kind"] == "call":
             if what in ("solo", "cook"):
                 return None                     # ながら電話: 手が空く一人のこと (家事・休む・歩き / 電車) はできる. 行動ごとの可否は solo.start
@@ -1767,6 +1772,7 @@ class App:
         moving = self.outing_moving(st, now)
         ocid, oov = self.outing_now(now)
         social_block = self.blocked("social")     # 一人でしていることの途中 (家事・内職など): 誰かとすることは, 終えてから (act と同じ)
+        social_side = bool(social_block) and self.blocked("social", {"category": solo_mod.COOK_SIDE[0]}) is None     # 料理中: 会話・見るはできる
         move_on = ocid == char["id"]               # 一緒にお出かけ中: 移動のコマンドで次の場所へ (移動の途中なら, 行き先を変える)
         otrip = self.outing_trip(st, now) if move_on else None
         cur_pl = (otrip["to"] if otrip["dir"] == "go" else None) if otrip else (oov or {}).get("place")
@@ -1796,7 +1802,8 @@ class App:
                         out[a["id"]].pop("why")
             if out[a["id"]]["ok"] and moving and not self.moving_ok(a) and not out[a["id"]].get("move_on"):     # お出かけの移動中: 着いてから
                 out[a["id"]].update(ok=False, why="移動中です（着いてから）")
-            if out[a["id"]]["ok"] and social_block and not (ctx["apart"] and a.get("category") in ("連絡", "会う")):
+            if out[a["id"]]["ok"] and social_block and not (ctx["apart"] and a.get("category") in ("連絡", "会う")) \
+                    and not (social_side and a.get("category") in solo_mod.COOK_SIDE):
                 out[a["id"]].update(ok=False, why=social_block)
             pa = "go_home" if a["id"] == "taxi_home" else a["id"]
             if pa in parting_mod.PART_ACTIONS:      # 引き止められている: もう一度押すなら, 確かめてから
@@ -2048,7 +2055,7 @@ class App:
                 raise ValueError("いまは%sと一緒にいません（連絡するか、会いに行きましょう）" % char.get("name", ""))
             if a.get("category") != "system" and not opts.get("deliver") and not opts.get("approach") \
                     and not (apart and a.get("category") in ("連絡", "会う")) and not opts.get("appointment"):
-                why = self.blocked("social")
+                why = self.blocked("social", a)
                 if why:
                     raise ValueError(why)
             ctx.update(opts.get("ctx") or {})
@@ -2530,7 +2537,8 @@ class App:
             elif a.get("category") != "system" and not opts.get("deliver"):
                 self.presence.touch(now)
                 if self.presence.rec()["mode"] == "busy" and not (apart and a.get("category") == "連絡") \
-                        and not self.task_active():       # スマホなら続けられる
+                        and not self.task_active() \
+                        and not (self.solo.cooking() and a.get("category") in solo_mod.COOK_SIDE):     # スマホなら・料理しながら話すなら続けられる
                     # 作業中・一人の時間の途中でも, 話しかけられて応じたら, そこでおしまい (一人の時間の結果は残す)
                     ll = self.presence.back(now)
                     if ll:
@@ -5346,7 +5354,8 @@ class App:
                 except KeyError:
                     aid = None
             p = self.presence.rec()
-            if ans == "accept" and p.get("mode") == "busy" and (p.get("solo") or {}).get("kind") in solo_mod.KINDS                     and not (self.presence.find(ap.get("id")) or {}).get("apart"):
+            if ans == "accept" and p.get("mode") == "busy" and (p.get("solo") or {}).get("kind") in solo_mod.KINDS \
+                    and (p.get("solo") or {}).get("kind") != "cook"                    and not (self.presence.find(ap.get("id")) or {}).get("apart"):
                 ll = self.presence.back()          # そばで話しかけられて応じた: 一人の時間はそこまで (結果は残す)
                 if ll:
                     self.solo.finish(ll)

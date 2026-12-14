@@ -313,7 +313,7 @@ class Presence:
         f = (0.3 + ctx.get("loneliness", 30) / 100.0 + ctx.get("boredom", 30) / 150.0 + (ctx.get("affection", 50) - 50) / 200.0) \
             * (1 + 0.4 * (ctx.get("dependence", 50) - 50) / 50.0) * (0.2 if ctx.get("fight") else 1.0)       # 依存しているほど構いに来る (言い争いのあとは来ない)
         f *= float(ctx.get("wave_near", 1.0))      # 相手の生活の波と, あなたへの慣れ・新鮮さ (core/waves.py)
-        if ctx.get("presence") == "busy":
+        if ctx.get("presence") == "busy" and not self.app.solo.cooking():     # 料理中は同じ家の台所に立っているだけ: 遠慮しない
             f *= 0.7 if ctx.get("loneliness", 0) >= 75 else 0.25
         elif ctx.get("outing"):
             f *= 2.0                 # お出かけ中 (デート): 一緒に歩いていて, 見つけたこと・疲れた・次はどこ, と話すきっかけが多い
