@@ -92,6 +92,10 @@ def all_keys(actions, minigames, approaches=()):
     from .parting import LINES as LEAVE_LINES, SCENE as LEAVE_SCENES     # 相手からの切り上げを引き止められて (A41)
     for k, t in LEAVE_LINES.items():
         out[k] = {"scene": "別れぎわ / %s" % LEAVE_SCENES[k], "when": "", "text": t}
+    from .parting import MEAL_TEXT                                   # 食事の途中でも切り上げる (よっぽど帰りたい. S100 F28)
+    for why, t in MEAL_TEXT.items():
+        out["ap.leave_%s.call_meal" % why] = {"scene": "働きかけ「相手から切り上げ (%s)」/ 一緒に食べている途中・料理を待っている途中に言い出す" % why,
+                                              "when": "", "text": t}
     from .msgreply import LINES as MR_LINES, SCENE_LABEL as MR_SCENES     # メッセージへの返事 (選んだ返事 x 受け取り方)
     for k, t in MR_LINES.items():
         out[k] = {"scene": "メッセージの返事 / %s" % MR_SCENES[k], "when": "", "text": t}

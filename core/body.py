@@ -688,7 +688,7 @@ class Body:
             return {"kind": "wait" if d["stage"] == "food" else "eat", "until": float(d["next"]), "src": "dine"}
         m = self.eating(now)
         w = app.bonds.with_rec() or {}
-        if m and (m.get("with") == cid or (not m.get("with") and w.get("cid") == cid or app.bonds.living() == cid)):
+        if m and (m.get("with") == cid or (not m.get("with") and (w.get("cid") == cid or app.bonds.living() == cid))):
             return {"kind": "eat", "until": float(m["until"]), "src": "meal"}
         sl = rec.get("solo") or {}
         if rec.get("mode") == "busy" and sl.get("kind") == "cook" and sl.get("for") == cid:

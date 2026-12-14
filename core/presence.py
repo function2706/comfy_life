@@ -334,7 +334,8 @@ class Presence:
         f *= float(ctx.get("wave_apart", 1.0))     # 相手の生活の波 (忙しい・はまっている・暇 …) と, あなたへの慣れ・新鮮さ (core/waves.py)
         return max(0.0, min(1.5, f))
 
-    def fire(self, char, st, now, ctx, force=None, phone=True):
+    def fire(self, char, st, now, ctx, force=None, phone=True, ev=None, ev_text=None):
+        """ev / ev_text: 言い出しの場面を変える (例 call_meal = 食事の途中で切り上げる. 性格の ap.<id>.<ev> が無ければ ev_text)."""
         cands = []
         apart = bool(ctx.get("apart"))
         for a in self.app.approaches:
@@ -412,7 +413,8 @@ class Presence:
                 else:
                     self.app.ring.ask(char, st, why, now)
                 return None
-        e = self._entry(char, st, now, a, "call_" + why if why else "call", msgreply.WHY_TEXT[why] if why else text0, {}, a,
+        e = self._entry(char, st, now, a, ev or ("call_" + why if why else "call"),
+                        ev_text or (msgreply.WHY_TEXT[why] if why else text0), {}, a,
                         gen=a.get("generate", True) and not a.get("apart"))
         if why:                          # 「話そう」の文面が問いかけ (「いま何してます？」): 「答える」で返せる (core/react.py kinds_for)
             st["approach"]["asks"] = react.text_question(e["text"])

@@ -133,8 +133,25 @@ def main():
         set_meal(now + 900)
         assert app.parting.meal_hold(char, st, now) is None
         ov["until"] = now + 300
-        assert app.parting.end_live(char, st, now), "よっぽどのときは言い出す"
-        print("よっぽど帰りたい例外: OK")
+        assert app.parting.end_live(char, st, now) is None, "「そろそろ帰る？」は時間の声かけ: よっぽどでも食べ終わってから"
+        st["cut"] = {"since": app.parting.since(cid, st), "at": now - 10, "next": now + 1800, "why": "sick"}
+        e = app.parting.cut_live(char, st, now)
+        assert e and st["approach"]["id"] == "leave_sick", st.get("approach")
+        want = app.persona_text(char, "ap.leave_sick.call_meal") or PT.MEAL_TEXT["sick"]
+        assert e["text"] == app.format_text(want, char, app.scene_at(char, st, datetime.fromtimestamp(now)), datetime.fromtimestamp(now)), e["text"]
+        print("よっぽど帰りたい例外: OK | %s" % e["text"])
+
+        # ---- 同居相手でも, ほかの人と食べている食事は「一緒の食事中」にしない
+        rec = app.presence.rec()
+        rec["meal"] = {"label": "ご飯", "t": now, "until": now + 900, "with": "someone_else"}
+        app.presence.save()
+        living = B.living
+        B.living = lambda: cid
+        try:
+            assert app.body.meal_state(cid, now, st) is None
+        finally:
+            B.living = living
+        print("ほかの人との食事: OK")
 
         print("ALL OK")
     finally:

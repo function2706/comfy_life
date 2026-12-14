@@ -72,6 +72,13 @@ SCENE = {"leave.stay": "相手から早めに帰ると言い出して, 引き止
          "leave.timeup_guest_flat": "あなたの家に遊びに来ていて, いられる時間が来たので帰る (機嫌はふつう以下)",
          "leave.timeup_visit": "相手の家にあなたが来ていて, 時間が来たのであなたを帰す (機嫌がいい)",
          "leave.timeup_visit_flat": "相手の家にあなたが来ていて, 時間が来たのであなたを帰す (機嫌はふつう以下)"}
+# 食事の途中でも切り上げる (よっぽど帰りたい. S100 F28): 途中であることを踏まえた言い方 (性格の ap.leave_<理由>.call_meal)
+MEAL_TEXT = {"sick": "食べてる途中にごめんなさい。ちょっと具合が悪くて……今日は先に帰らせてください。",
+             "sleepy": "せっかく食べてるのにごめんなさい、眠くて限界で……今日はこのへんで帰ってもいいですか。",
+             "tired": "途中でごめんなさい。ちょっと疲れちゃって……今日はこのへんで帰ってもいいですか。",
+             "mood": "……ごめんなさい、食べてる途中だけど、今日はもう帰ります。",
+             "call": "食べてる途中にごめんなさい、いま連絡が来て。急いで帰らないといけなくなりました。",
+             "early": "途中でごめんなさい。明日の朝が早いので、今日はこのへんで帰りますね。"}
 TIME_AP = {"meet": "leave_time", "guest": "leave_time_guest", "visit": "leave_time_visit"}
 DOOR_AP = {"meet": "leave_door_meet", "guest": "leave_door_guest", "visit": "leave_door_visit"}     # 時間が来て「じゃあ, 帰るね」(A71. core/aim.py)
 
@@ -282,7 +289,8 @@ class Parting:
             return None
         why = c.get("why") or self.cut_why(char, st, now)
         d = datetime.fromtimestamp(now)
-        e = app.presence.fire(char, st, now, app.context(char, st, d, app.scene_at(char, st, d)), force="leave_" + why)
+        meal = {"ev": "call_meal", "ev_text": MEAL_TEXT[why]} if why in MEAL_TEXT and app.body.meal_state(cid, now, st) else {}
+        e = app.presence.fire(char, st, now, app.context(char, st, d, app.scene_at(char, st, d)), force="leave_" + why, **meal)
         c.update(why=why, n=int(c.get("n", 0)) + 1)
         c.pop("at")
         st["part_her"] = now
@@ -387,8 +395,8 @@ class Parting:
             return None
         if st.get("approach") or st.get("game") or app.phonetalk.rec():
             return None
-        if self.meal_hold(char, st, now):        # 食事の途中 (S100 F28): 「そろそろ帰る？」は食べ終わってから
-            return None
+        if app.body.meal_state(char["id"], now, st):     # 食事の途中 (S100 F28): 「そろそろ帰る？」は時間の声かけなので,
+            return None                                   # よっぽどのときも食べ終わってから (帰りたいときは切り上げ cut_live が言う)
         d = datetime.fromtimestamp(now)
         e = app.presence.fire(char, st, now, app.context(char, st, d, app.scene_at(char, st, d)),
                               force=TIME_AP.get(ov.get("mode"), "leave_time"))
