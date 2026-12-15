@@ -1891,6 +1891,18 @@
   "ap.walk_invite.ignore": [
    "（{name}は窓の外を眺めて、小さくため息をついた）"
   ],
+  "ap.drink_invite.call": [
+   "ねえ、今夜少し飲まない？ ペース配分は大事だよ"
+  ],
+  "ap.drink_invite.accept": [
+   "じゃあ乾杯。量は計算して飲もう"
+  ],
+  "ap.drink_invite.later": [
+   "そっか、また今度ね"
+  ],
+  "ap.drink_invite.ignore": [
+   "（{name}は残念そうに、グラスをしまった）"
+  ],
   "ap.sleepy.call": [
    "ふぁ……。なんだか、眠くなってきちゃった……。アデノシンが溜まってる……"
   ],
@@ -5799,6 +5811,30 @@
   ],
   "alc.player_drunk": [
    "顔が赤いよ。水分取って"
+  ],
+  "alc.solo": [
+   "昨日の夜、一人で少し飲んだよ。適量の範囲内"
+  ],
+  "alc.forgot": [
+   "ごめん。酔って決めた約束、記憶に残ってなかった"
+  ],
+  "alc.forgot_remind": [
+   "あ、そうだった。思い出した、ありがと"
+  ],
+  "alc.remind_ok": [
+   "うん、覚えてる。楽しみにしてる"
+  ],
+  "alc.heavy_comment": [
+   "ねえ、最近の摂取量、多くない？ 体が心配だよ"
+  ],
+  "alc.heavy_calm": [
+   "……うん、データ的にも少し控えるね"
+  ],
+  "alc.heavy_pushback": [
+   "そんなに飲んでないよ。ほっといて"
+  ],
+  "alc.last_train": [
+   "あ、終電の時刻を過ぎちゃった。どうしよう"
   ],
   "drink_together.toast": [
    "乾杯。ペース配分は大事だよ"
