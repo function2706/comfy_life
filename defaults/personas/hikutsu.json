@@ -5754,6 +5754,108 @@
   ],
   "intim.s.solo_watch": [
    "……そ、そうやってするんですね……。め、目が離せないです……。"
+  ],
+  "alc.toast": [
+   "か、乾杯です……"
+  ],
+  "alc.tipsy": [
+   "ふわふわします……"
+  ],
+  "alc.drunk_same": [
+   "回ってきました……すみません"
+  ],
+  "alc.drunk_cheerful": [
+   "あはは……楽しいです"
+  ],
+  "alc.drunk_clingy": [
+   "あの、近くにいてもいいですか……"
+  ],
+  "alc.drunk_cry": [
+   "……涙が、出てきてしまって"
+  ],
+  "alc.drunk_tangle": [
+   "聞いて、ますか……？"
+  ],
+  "alc.drunk_sleep": [
+   "眠いです……少しだけ"
+  ],
+  "alc.refuse_none": [
+   "{fp}は飲めないんです。ノンアルで"
+  ],
+  "alc.refuse_minor": [
+   "まだ飲めないんです。ソフトドリンクで"
+  ],
+  "alc.hangover": [
+   "頭が痛いです……昨日のお酒で"
+  ],
+  "alc.care_her": [
+   "大丈夫ですか？ お水、持ってきます"
+  ],
+  "alc.care_me": [
+   "ありがとうございます……少し休みます"
+  ],
+  "alc.mishear": [
+   "すみません、聞き間違えました"
+  ],
+  "alc.empty_reply": [
+   "はい、はい……（小さく頷いている）"
+  ],
+  "alc.player_drunk": [
+   "顔が赤いですよ……大丈夫ですか"
+  ],
+  "drink_together.toast": [
+   "か、乾杯です……"
+  ],
+  "drink_together.refuse_none": [
+   "{fp}は飲めないんです。ノンアルで"
+  ],
+  "drink_together.refuse_minor": [
+   "まだ飲めないんです。ソフトドリンクで"
+  ],
+  "drink_together.tipsy": [
+   "ふわふわします……"
+  ],
+  "drink_together.drunk": [
+   "回ってきました……すみません"
+  ],
+  "drink_together.care_me": [
+   "ありがとうございます……少し休みます"
+  ],
+  "drink_together.player_drunk": [
+   "顔が赤いですよ……大丈夫ですか"
+  ],
+  "drink_together.no_stock": [
+   "お酒、切らしてるみたいです"
+  ],
+  "drink_out.default": [
+   "飲みに行きましょう。楽しみです"
+  ],
+  "drink_out.payer_her": [
+   "今日は{fp}が出しますね"
+  ],
+  "drink_out.refuse_minor": [
+   "まだ飲めないんです。ソフトドリンクで"
+  ],
+  "drink_together.drunk_same": [
+   "回ってきました……すみません"
+  ],
+  "drink_together.drunk_cheerful": [
+   "あはは……楽しいです"
+  ],
+  "drink_together.drunk_clingy": [
+   "あの、近くにいてもいいですか……"
+  ],
+  "drink_together.drunk_cry": [
+   "……涙が、出てきてしまって"
+  ],
+  "drink_together.drunk_tangle": [
+   "聞いて、ますか……？"
+  ],
+  "drink_together.drunk_sleep": [
+   "眠いです……少しだけ"
+  ],
+  "drink_together.care_her": [
+   "大丈夫ですか？ お水、持ってきます"
   ]
  }
 }

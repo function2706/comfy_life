@@ -202,6 +202,13 @@
    "8b698762e11f50a7e5df23472b7811cc",
    "8648f7e249ebdd61b86fe6835d5ca2fd"
   ],
+  "drink_out": [
+   "159e001fd6fccc3fbc383cbda6e4819a"
+  ],
+  "drink_together": [
+   "28decf0c9bd22023010e3fdb4ae64e12",
+   "da919050630105f254e57f0c06af012e"
+  ],
   "eat_out": [
    "292bfd3d369a965ba8dcef1094a2fc1f",
    "239a3c380b3c0671b3cec656a371341f"
@@ -215,7 +222,8 @@
    "f080242f94134d20a0787fccbfa65dd9"
   ],
   "food_talk": [
-   "facabb31ba13178b9209174c694d3001"
+   "facabb31ba13178b9209174c694d3001",
+   "4a2e820576d7cafe81a74fcdca0322b4"
   ],
   "friend_back": [
    "3136c61299b4d0424be55fb0444e9dbe",
