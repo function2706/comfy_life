@@ -5751,6 +5751,108 @@
   ],
   "intim.s.solo_watch": [
    "……そうやってするんだ。……覚えた。"
+  ],
+  "alc.toast": [
+   "乾杯。ペース配分は大事だよ"
+  ],
+  "alc.tipsy": [
+   "ほろ酔い。血中濃度が上がってきたね"
+  ],
+  "alc.drunk_same": [
+   "回ってきた。ここで止めるのが合理的"
+  ],
+  "alc.drunk_cheerful": [
+   "ふふ、楽しくなってきた"
+  ],
+  "alc.drunk_clingy": [
+   "少し寄ってもいい？"
+  ],
+  "alc.drunk_cry": [
+   "……涙腺が緩んでる。アルコールのせいだね"
+  ],
+  "alc.drunk_tangle": [
+   "聞いてる？ 反応が薄いよ"
+  ],
+  "alc.drunk_sleep": [
+   "眠い……少し休む"
+  ],
+  "alc.refuse_none": [
+   "{fp}は飲めないの。ノンアルで付き合うよ"
+  ],
+  "alc.refuse_minor": [
+   "まだ飲めないの。ソフトドリンクで乾杯"
+  ],
+  "alc.hangover": [
+   "頭が重い。アセトアルデヒドだね"
+  ],
+  "alc.care_her": [
+   "大丈夫？ 水分補給して"
+  ],
+  "alc.care_me": [
+   "ありがとう。少し横になる"
+  ],
+  "alc.mishear": [
+   "聞き間違えた"
+  ],
+  "alc.empty_reply": [
+   "うん（上の空で頷いている）"
+  ],
+  "alc.player_drunk": [
+   "顔が赤いよ。水分取って"
+  ],
+  "drink_together.toast": [
+   "乾杯。ペース配分は大事だよ"
+  ],
+  "drink_together.refuse_none": [
+   "{fp}は飲めないの。ノンアルで付き合うよ"
+  ],
+  "drink_together.refuse_minor": [
+   "まだ飲めないの。ソフトドリンクで乾杯"
+  ],
+  "drink_together.tipsy": [
+   "ほろ酔い。血中濃度が上がってきたね"
+  ],
+  "drink_together.drunk": [
+   "回ってきた。ここで止めるのが合理的"
+  ],
+  "drink_together.care_me": [
+   "ありがとう。少し横になる"
+  ],
+  "drink_together.player_drunk": [
+   "顔が赤いよ。水分取って"
+  ],
+  "drink_together.no_stock": [
+   "お酒、切らしてるみたい"
+  ],
+  "drink_out.default": [
+   "飲みに行こう。楽しみ"
+  ],
+  "drink_out.payer_her": [
+   "今日は{fp}が出すよ"
+  ],
+  "drink_out.refuse_minor": [
+   "まだ飲めないの。ソフトドリンクで乾杯"
+  ],
+  "drink_together.drunk_same": [
+   "回ってきた。ここで止めるのが合理的"
+  ],
+  "drink_together.drunk_cheerful": [
+   "ふふ、楽しくなってきた"
+  ],
+  "drink_together.drunk_clingy": [
+   "少し寄ってもいい？"
+  ],
+  "drink_together.drunk_cry": [
+   "……涙腺が緩んでる。アルコールのせいだね"
+  ],
+  "drink_together.drunk_tangle": [
+   "聞いてる？ 反応が薄いよ"
+  ],
+  "drink_together.drunk_sleep": [
+   "眠い……少し休む"
+  ],
+  "drink_together.care_her": [
+   "大丈夫？ 水分補給して"
   ]
  }
 }
