@@ -190,6 +190,18 @@ def main():
         warm(st)
         print("出す条件: OK (%d 通り. 押せる = できる)" % rows)
 
+        # ---- 4b. 酔いの軸 (S86): 泥酔では出ず、ほろ酔いは雰囲気の足し、素面では足さない
+        st["sake"] = {"tol": "normal", "like": "like", "habit": "same", "fav": "beer", "stop": 90}
+        t = time.time()
+        st["drink"] = {"g": 70, "t": t, "peak": 70, "peak_day": ""}
+        assert I.offer_why(char, st, t), "泥酔では出さない"
+        ctx = app.context(char, st, _dt.datetime.fromtimestamp(t))
+        st["drink"] = {"g": 14, "t": t, "peak": 14, "peak_day": ""}
+        assert any(k == "ほろ酔い" for k, _ in I.score(char, st, ctx, t)["terms"])
+        st["drink"] = {"g": 0, "t": t, "peak": 0, "peak_day": ""}
+        assert not any(k == "ほろ酔い" for k, _ in I.score(char, st, ctx, t)["terms"])
+        print("酔い: OK (泥酔で出ない・ほろ酔いは足し)")
+
         # ---- 5. 開放度の壁: どの点でも受けない / 慣れは cap を超えない・下がる道がある
         ctx = app.context(char, st, _dt.datetime.fromtimestamp(time.time()))
         char["intim"] = {"open": 2.5, "cap": 1.0, "casual": 1.0}
