@@ -6231,6 +6231,33 @@
   ],
   "drink_together.care_her": [
    "大丈夫？ お水とタオル持ってくるわ"
+  ],
+  "alc.topic_like": [
+   "お酒の話ね。いいわ、聞かせて"
+  ],
+  "alc.topic_social": [
+   "そうなのね。付き合い程度だけど、話は聞くわ"
+  ],
+  "alc.topic_no": [
+   "……お酒の話は、あまり興味ないの。ごめんね"
+  ],
+  "alc.topic_minor": [
+   "……お酒の話は、まだ分からないわ"
+  ],
+  "alc.pair_good": [
+   "あら、これ合うわね。ありがとう"
+  ],
+  "alc.pair_bad": [
+   "……この組み合わせは、少し合わないかも"
+  ],
+  "alc.recommend_yes": [
+   "じゃあ、それにしてみるわ"
+  ],
+  "alc.recommend_no": [
+   "……今日は遠慮しておくわ"
+  ],
+  "alc.teach_pair": [
+   "これには{drink}が合うのよ。覚えておいて"
   ]
  }
 }
