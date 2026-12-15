@@ -102,7 +102,7 @@ TRY = 8                     # 1 日の予定の時刻を探す回数
 PLAN_KINDS = {
     "meal": {"places": ("family", "restaurant", "ramen", "teishoku", "cafe"), "hours": (1.5, 2.5), "label": "%sと%sでご飯"},
     "hang": {"places": ("mall", "cafe", "town", "shopping_street", "station"), "hours": (2.0, 4.0), "label": "%sと%sで過ごしている"},
-    "drink": {"places": ("restaurant",), "hours": (2.0, 3.0), "label": "%sと%sで飲んでいる"},
+    "drink": {"places": ("izakaya", "bar"), "hours": (2.0, 3.0), "label": "%sと%sで飲んでいる"},   # S94: 行き先は居酒屋・バー
     "work_after": {"places": ("restaurant", "family", "ramen"), "hours": (1.5, 2.5), "label": "%sと仕事帰りに%sへ"},
     "date": {"places": ("cafe", "restaurant", "mall", "town", "shopping_street"), "hours": (2.0, 3.5), "label": "%sと%sで過ごしている"},
 }
@@ -431,7 +431,9 @@ class Circle:
                 k *= 0.3
             w.append(k)
         p = random.choices(ppl, w)[0]
-        kinds = [k for k in KIND_PLANS[p["kind"]] if not (k == "work_after" and weekend) and not (k == "drink" and self._minor(char))]
+        from . import alcohol as _alc
+        kinds = [k for k in KIND_PLANS[p["kind"]] if not (k == "work_after" and weekend)
+                 and not (k == "drink" and (self._minor(char) or not _alc.can_drink(self.app, char, st)))]   # 飲まない人は飲みに行かない (S94)
         if not kinds:
             return None
         kind = random.choice(kinds)
@@ -542,6 +544,8 @@ class Circle:
                 if not end:
                     return None
                 start = end + timedelta(minutes=random.choice((15, 30, 45)))
+            elif kind == "drink":                # 飲みに行くのは夕方から (居酒屋 17 時・バー 19 時開店. S94)
+                start = day + timedelta(hours=random.choice((17, 18, 19, 19, 20)), minutes=random.choice((0, 30)))
             elif self.day_off(char, day):        # 休みの日 (週末とは限らない): 昼から夜
                 start = day + timedelta(hours=random.choice((11, 12, 13, 14, 15, 17, 18, 19)), minutes=random.choice((0, 30)))
             else:                                # 仕事・学校のある日: 終わったあとの夜
@@ -783,6 +787,10 @@ class Circle:
         if not p or p.get("gone"):
             return
         fresh = now - x["t1"] < 3600
+        if x["kind"] == "drink" and not x.get("alc_done"):       # 体質ぶん飲んで帰ってくる (S94. 終電もここで)
+            x["alc_done"] = True
+            from . import alcohol as _alc
+            _alc.circle_drink(self.app, char, st, x.get("place"), x["t1"], now)
         fl = p.setdefault("flags", {})
         fl["last"] = x["t1"]
         if x["kind"] == "date" or p["kind"] in HIDE_KINDS or "interest" in fl:

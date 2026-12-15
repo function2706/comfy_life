@@ -128,6 +128,8 @@ class Appoint:
         lst = self.all()
         now = time.time()
         for x in lst:                     # 状態が変わったら判断の記録に (どの道筋で変わっても)
+            if x.get("_tr") != x.get("status") and x.get("status") in ("set", "offered") and x.get("cid") in self.app.chars:
+                alc_mod.stamp_drunk(self.app, self.app.chars[x["cid"]], self.app.state(x["cid"]), x, now)   # 酔って決めた約束に印 (S94)
             if x.get("_tr") != x.get("status"):
                 self.app.trace.add("favor" if x.get("favor") else "appoint", "%s → %s" % (x.get("_tr") or "新規", x.get("status")),
                                    x.get("cid"), now, id=x.get("id"), at=x.get("t"), place=x.get("place"), do=x.get("label") or x.get("do"),
@@ -2073,8 +2075,9 @@ class Appoint:
             elif x["status"] == "stood_up" and now >= x.get("sorry_at", 9e18):
                 x.pop("sorry_at", None)
                 changed = True
-                if random.random() < 0.3 + st["params"].get("trust", 40) / 150.0:      # 謝ってくるかは, 人しだい
-                    app.chat.add(cid, "her", app.chat.line(char, "appoint_sorry", {}), kind="appoint_sorry", t=now)
+                if x.get("forgot") or random.random() < 0.3 + st["params"].get("trust", 40) / 150.0:      # 謝ってくるかは, 人しだい (忘れていたら必ず気づいて謝る. S94)
+                    sorry_text = ("📱『%s』" % alc_mod.line(app, char, "alc.forgot")) if x.get("forgot") else app.chat.line(char, "appoint_sorry", {})
+                    app.chat.add(cid, "her", sorry_text, kind="appoint_sorry", t=now)
                     st["appoint_sorry"] = now              # 許すかどうか (言い争いのあとの謝罪と同じく, 答えを待つ)
                     app.save_state(cid)
         last = app.presence.rec().get("appoint_check") or now

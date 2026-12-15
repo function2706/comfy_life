@@ -533,6 +533,10 @@ class Body:
             why["exercise"] = 0.015 if b["lazy_days"] < 10 else 0.03
         if td.get("spoiled"):               # 傷んだ作り置きでお腹を壊した (S77)
             why["spoiled"] = 0.03
+        from . import alcohol as _alc     # あなたの深酒 (S94): 直近 7 日量に比例して体調を崩しやすく
+        _over = _alc.heavy_over(_alc.player_week(self.app, t))
+        if _over > 0:
+            why["drink"] = min(0.06, 0.02 + 0.04 * _over)
         fit = b.get("fit_days", 0)            # 続けて動いている: 崩しにくい (A63)
         return (0.006 + sum(why.values())) * (0.75 if fit >= 10 else 0.85 if fit >= 5 else 1.0), why
 

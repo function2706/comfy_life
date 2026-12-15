@@ -448,6 +448,7 @@ class Life:
         self.app.purse.surface(char, st, t1)                     # 所持金が苦しい: 聞けば分かる話として置く (性格・仲しだい. core/purse.py)
         dt = datetime.fromtimestamp(t1)
         ctx = self.app.context(char, st, dt, view=False)         # 本人の過ごし方 (離れていても)
+        alc_mod.step(self.app, char, st, t1, ctx)                # 晩酌 (S94. 在宅の夜に 1 日 1 回だけ引く)
         if ctx["asleep"]:
             return
         if random.random() < float(e.get("event_rate_per_hour", 0.08)) * h:

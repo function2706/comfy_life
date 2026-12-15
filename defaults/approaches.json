@@ -576,5 +576,13 @@
   "accept": {"label": "話を聞く", "text": "……そうですか。……そういうのは、よくないと思います。", "effects": {}},
   "later": {"label": "話をそらす", "text": "……。……まあ、いいですけど。", "effects": {}},
   "ignore": {"effects": {}, "text": "（{name}は、それ以上は何も言わなかった）"}
+ },
+ {
+  "id": "drink_invite", "label": "飲まない？と誘ってきた", "icon": "🍺",
+  "when": "phase=evening|night, outing=false, asleep=false, busy=false, away=false, drunk<3", "weight": 2, "cooldown_h": 20,
+  "text": "ねえ、今夜ちょっと飲みません？", "pos": "holding beer mug, smile, evening, indoors", "neg": "",
+  "accept": {"label": "一緒に飲む", "action": "drink_together", "text": "やった。じゃあ、乾杯しましょう。", "effects": {"mood": 3}},
+  "later": {"label": "今日はやめておく", "text": "そっか。じゃあ、また今度ね。", "effects": {"mood": -1}},
+  "ignore": {"text": "（{name}は少し残念そうに、グラスをしまった）", "effects": {"mood": -2, "boredom": 2}}
  }
 ]

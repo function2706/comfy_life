@@ -138,6 +138,8 @@ class MoneyTalk:
         if not (stage == "live" or (stage == "visit" and st["params"].get("affection", 50) >= 50)):
             return
         day = datetime.fromtimestamp(now).date().isoformat()
+        if self._heavy_tick(char, st, now, day):       # 深酒への口出し (S94. お金の口出しと同じ形)
+            return
         if st.get("money_day") == day:
             return
         seen = float(st.get("money_seen", 0))
@@ -161,25 +163,95 @@ class MoneyTalk:
         st["money_talk"] = {"what": big["what"], "amount": big["amount"], "t": now}
         self._entry(char, st, now, "complain", self.line(char, "complain", {"what": big["what"].split("（")[0]}), {})
 
+    def _heavy_tick(self, char, st, now, day):
+        """深酒に気づいて口を出すか (週に一度まで). あなたの深酒は相手が言い、相手の深酒はあなたが言える形で出す."""
+        from . import alcohol as alc_mod
+        if st.get("alc_heavy_day") and (now - float(st["alc_heavy_day"])) < 7 * 86400:
+            return False
+        over_me = alc_mod.heavy_over(alc_mod.player_week(self.app, now))
+        over_her = alc_mod.heavy_over(alc_mod.her_week(self.app, char, st, now))
+        if over_me > 0 and random.random() < alc_mod.heavy_comment_p(self.app, char, st, over_me, now):
+            st["alc_heavy_day"] = now
+            st["money_talk"] = {"what": "お酒の量", "amount": 0, "t": now, "kind": "alc_player_heavy"}
+            self.app.trace.add("alcohol", "あなたの深酒に気づいた", char["id"], now, over=round(over_me, 2))
+            self._entry(char, st, now, "alc_heavy", alc_mod.line(self.app, char, "alc.heavy_comment"), {})
+            return True
+        if over_her > 0:
+            st["alc_heavy_day"] = now
+            st["money_talk"] = {"what": "お酒の量", "amount": 0, "t": now, "kind": "alc_her_heavy"}
+            self.app.trace.add("alcohol", "相手の深酒が気になっている", char["id"], now, over=round(over_her, 2))
+            return True
+        return False
+
     def pending(self):
         app = self.app
         for cid, char in app.chars.items():
             mt = app.state(cid).get("money_talk")
             if mt and app.bonds.together(cid):
+                if mt.get("kind") == "alc_her_heavy":   # 相手の深酒: あなたが言うか、見守るか (S94)
+                    return {"cid": cid, "name": char.get("name", ""),
+                            "text": "（%sのお酒の量が、最近多い気がする）" % char.get("name", ""),
+                            "choices": [{"id": "comment", "label": "心配して言う"}, {"id": "watch", "label": "見守る"}]}
                 return {"cid": cid, "name": char.get("name", ""),
                         "text": "（%sが、%sのことを気にしている）" % (char.get("name", ""), mt["what"]),
                         "choices": [{"id": k, "label": v} for k, v in CHOICES.items()]}
         return None
 
+    def _heavy_respond(self, char, st, mt, choice, now):
+        """深酒の話への出方 (S94). 相手の深酒を言えば、控えるか反発するかは性格しだい.
+        あなたの深酒は、お金の口出しと同じ選択肢で受ける."""
+        from . import alcohol as alc_mod
+        app = self.app
+        if mt.get("kind") == "alc_her_heavy":
+            if choice == "watch":
+                app.save_state(char["id"])
+                return {"entry": None, "key": "alc_heavy_watch"}
+            if alc_mod.heavy_reaction(app, char, st, now) == "calm":
+                st["alc_calm_until"] = now + 7 * 86400       # しばらく控える (晩酌の見込みと杯数が下がる)
+                key, eff = "alc_heavy_calm", {"mood": -1, "trust": 1}
+            else:
+                key, eff = "alc_heavy_pushback", {"mood": -4, "stress": 3}
+            if any(v > 0 for v in eff.values()):
+                eff, _ = app.bonds.realize(char, st, eff, "_alc_heavy", now)
+            d = app.apply_effects(st, app.trait_effects(char, eff))
+            e = self._entry(char, st, now, key, "（お酒の量を心配して言った）\n" + alc_mod.line(app, char, "alc." + key[4:]), d)
+            app.trace.add("alcohol", "深酒を言われた反応", char["id"], now, key=key)
+            app.save_state(char["id"])
+            return {"entry": e, "key": key}
+        # あなたの深酒
+        if choice == "explain":
+            ok = random.random() < 0.3 + 0.5 * app.life.skill_soft("talk")
+            key, eff = ("explain_ok", {}) if ok else ("explain_meh", {"mood": -1})
+        elif choice == "sorry":
+            key, eff = "sorry_ok", {"mood": 1}
+            ps = app.life.player_state()
+            ps["alc_calm_until"] = now + 7 * 86400           # 控えると言った印 (あなたの体の値は別に効く)
+        elif choice == "push":
+            key, eff = "fight", {"mood": -4}
+            app.quarrel.start(char, st, now, "お酒", her_fault=False)
+        else:
+            key, eff = "ignore", {"mood": -2, "affection": -1, "trust": -1}
+        if any(v > 0 for v in eff.values()):
+            eff, _ = app.bonds.realize(char, st, eff, "_alc_heavy_" + choice, now)
+        d = app.apply_effects(st, app.trait_effects(char, eff))
+        said = {"explain": "（お酒の量のわけを説明した）", "sorry": "（お酒の量のことを謝った）",
+                "push": "（お酒の量のことで言い返した）", "ignore": "（お酒の量の話を聞き流した）"}.get(choice, "")
+        e = self._entry(char, st, now, key, said + "\n" + self.line(char, key), d)
+        app.trace.add("alcohol", "あなたの深酒の話への出方", char["id"], now, choice=choice, key=key)
+        app.save_state(char["id"])
+        return {"entry": e, "key": key}
+
     def respond(self, choice, now=None):
         app = self.app
         now = now or time.time()
         pv = self.pending()
-        if not pv or choice not in CHOICES:
+        if not pv or (choice not in CHOICES and choice not in ("comment", "watch")):
             raise ValueError("いまは何もありません")
         char = app.char(pv["cid"])
         st = app.state(char["id"])
         mt = st.pop("money_talk")
+        if mt.get("kind") in ("alc_her_heavy", "alc_player_heavy"):
+            return self._heavy_respond(char, st, mt, choice, now)
         if choice == "explain":
             ok = random.random() < 0.3 + 0.5 * app.life.skill_soft("talk")
             key, eff = ("explain_ok", {}) if ok else ("explain_meh", {"mood": -1})

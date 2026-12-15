@@ -272,6 +272,15 @@ class Bonds:
     def end(self, go_home=True):
         """別れる. go_home: 外で会っていた / 相手の家にいたなら, そこから家へ移動する (同居を始めたときなどは移動しない)."""
         w = self.wrec().get("with") or {}
+        if go_home and w.get("mode") == "meet" and w.get("cid") in self.app.chars:
+            # 店で飲んでいて終電を過ぎていたら、タクシーか泊まり (S94). 泊まりなら guest に移るので別れない
+            from . import alcohol as _alc
+            _cid = w["cid"]
+            _place = (self.app.state(_cid).get("override") or {}).get("place")
+            _rec = _alc.last_train_return(self.app, self.app.chars[_cid], self.app.state(_cid),
+                                          _place, time.time(), together=True)
+            if _rec and _rec.get("how") == "stay" and self.mode(_cid) == "guest":
+                return
         if w.get("mode") == "visit" and hasattr(self.app, "athome"):
             self.app.athome.on_leave()              # 相手の家での手伝い: 最中なら切り上げ, 始めていなければ手伝わずに帰った
         if w.get("mode") == "guest" and hasattr(self.app, "askhelp"):

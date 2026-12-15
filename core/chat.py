@@ -58,6 +58,7 @@ KINDS = {
     "vm_press": ("来客を問い詰める", "❗", "（誰が来ていたのか問い詰めた）"),          # 同上
     "congrats": ("お祝いを言う", "🎉", "（おめでとうと送った）"),
     "late": ("遅れると伝える", "⏰", "（約束に遅れると伝えた）"),
+    "remind_appoint": ("約束を念押しする", "📌", "（約束のことを念押しした）"),   # 前日〜当日の約束があるときだけ (S94)
     "where_appoint": ("居場所を聞く", "📍", "（今どこにいるか聞いた）"),
     "ask_home": ("新しい家の場所を聞く", "🏠", "（新しい家の場所を聞いた）"),       # 家の場所を知らない家に行ける仲だけ (core/moving.py. S47)     # 待ち合わせの相手に (core/appoint.py の where_target. 約束の 30 分前から)          # 何分遅れるかを選ぶ (core/appoint.py の tell_late. 遅れそうな約束があるときだけ)
 }
@@ -66,7 +67,7 @@ VM_KINDS = ("vm_ask", "vm_joke", "vm_press")      # 相手の家の来客のこ�
 GROUPS = [
     ("chat", "💬", "話す", ["greet_morning", "greet_night", "otsukare", "ask_how", "what_doing", "who_with", "ask_single", "you_ok", "take_care", "smalltalk", "topic", "tease", "flirt", "vm_ask", "vm_joke", "vm_press"]),
     ("feel", "🙏", "気持ち", ["thanks", "apology", "consult", "congrats"]),
-    ("invite", "📅", "誘う・約束", ["invite", "late", "where_appoint", "tell_free", "tell_plan", "bind_stay", "bind_fun", "ask_bday", "tell_bday", "ask_home"]),
+    ("invite", "📅", "誘う・約束", ["invite", "late", "remind_appoint", "where_appoint", "tell_free", "tell_plan", "bind_stay", "bind_fun", "ask_bday", "tell_bday", "ask_home"]),
     ("photo", "📷", "写真", ["photo", "ask_selfie"]),
     ("call", "☎", "電話", ["may_call"]),
 ]
@@ -538,6 +539,10 @@ class Chat:
             raise ValueError("いまは聞くことがありません")
         if kind == "ask_home" and not self.app.moving.can_ask(cid):
             raise ValueError("いまは聞くことがありません")
+        if kind == "remind_appoint":
+            from . import alcohol as _alc
+            if not _alc.remind_target(self.app, cid):
+                raise ValueError("念押しする約束がありません")
         if kind == "tell_bday" and not self.app.anniv.my_birthday():
             raise ValueError("あなたの誕生日が決まっていません（設定 → あなた）")
         if kind in react.IDS or kind in react.AP_KINDS:
@@ -573,6 +578,9 @@ class Chat:
         if kind == "repaid":                    # 返したお金の受け取り (効き目は返したときに済んでいる)
             return "repaid", {}, extra
         meta = ctx.get("_meta") or {}
+        if kind == "remind_appoint":            # 約束の念押し (S94. 忘れていたら思い出す)
+            from . import alcohol as _alc
+            return _alc.remind(app, char, st, now) or "alc_remind_ok", {}, extra
         if kind == "apology":       # 謝るのは, 連絡が多いうちに数えない (連絡しすぎを謝るのも). 許し方は manners
             return app.manners.reply(char, st, kind, now, ctx, meta)
         sent = ctx.get("_sent") or now
@@ -694,6 +702,11 @@ class Chat:
                                        - (0.25 if tone == "upset" else 0.0))     # 楽しい話・寂しいのあとの「会おうよ」は乗りやすい
             if ok:
                 st["date_promise"] = now + 12 * 3600
+                from . import alcohol as _alc
+                _stage = _alc.her_stage(app, char, st, now)     # 酔って応じた「会おう」は忘れることがある (S94)
+                if _stage >= 2:
+                    st["date_promise_drunk"] = _stage
+                    st["date_promise_t"] = now
                 app.manners.favor(st, "invite", now)          # 誘いに乗ってくれた (お礼の心当たり)
                 return "invite_yes", {"heart": 3, "mood": 3}, extra
             return "invite_no", {}, extra
@@ -744,6 +757,9 @@ class Chat:
             return app.topics.phone_line(char, key[6:], extra)
         if key == "fight_cold":
             return app.quarrel.line(char, "cold", phone=True)
+        if key.startswith("alc_"):              # お酒の場面 (念押しなど. S94)
+            from . import alcohol as _alc
+            return "📱『%s』" % _alc.line(app, char, "alc." + key[4:])
         if key.startswith("rv_"):                # お伺いへの返事: 会って伝えたときと同じセリフを 📱 で (A75)
             return "📱『%s』" % app.rivalview.line(char, "rv." + key[3:], extra)
         if key.startswith("vmr_"):               # 来客のことへの答え: 会って聞いたときと同じセリフを 📱 で (A85)
@@ -801,6 +817,8 @@ class Chat:
         where_ok = not app.bonds.together(cid) and bool(app.appoint.where_target(cid))     # 待ち合わせの前後だけ「今どこ？」
         home_ok = not app.bonds.together(cid) and app.moving.can_ask(cid)                  # 家の場所を知らないときだけ (S47)
         bind_ok = not app.bonds.together(cid) and app.bind.open_any(app.chars[cid], st, time.time())     # 交友の予定を前もって言われたときだけ (A77)
+        from . import alcohol as _alc
+        remind_ok = not app.bonds.together(cid) and bool(_alc.remind_target(app, cid))     # 約束の前日〜当日だけ「念押し」(S94)
         vm_ok = not app.bonds.together(cid) and app.visitmark.q_open(app.chars[cid], st, time.time())    # 相手の家の来客のことがあるときだけ (A85)
         return {"id": cid, "name": app.chars[cid].get("name", ""), "face": self.face(cid), "items": self.with_photos(cid, d["items"][-200:]),
                 "seen_t": d["seen_t"], "waiting": bool(st.get("msg_pending")), "together": app.bonds.together(cid),
@@ -812,6 +830,7 @@ class Chat:
                 "kinds": [{"id": k, "label": v[0], "icon": v[1]} for k, v in KINDS.items()],
                 "groups": ([rg] if rg else []) + [{"id": g, "icon": ic, "label": lb, "kinds": [k for k in ks if (k != "late" or late_ok) and (k != "where_appoint" or where_ok)
                                                                                                 and (k != "ask_home" or home_ok)
+                                                                                                and (k != "remind_appoint" or remind_ok)
                                                                                                 and (k not in ("bind_stay", "bind_fun") or bind_ok)
                                                                                                 and (k not in VM_KINDS or vm_ok)]}
                                                   for g, ic, lb, ks in GROUPS],

@@ -1,4 +1,5 @@
-"""お酒 (S86 = A80 段 1): 品の純アルコール・体質と好み・酔いの値・二日酔い・判断の低下.
+"""お酒 (S86 = A80 段 1・S94 = 段 2): 品の純アルコール・体質と好み・酔いの値・二日酔い・判断の低下・
+自分で飲む (晩酌・交友・誘い)・約束を忘れる・深酒と口出し・終電.
 
 - 持つのは体内の量 (純アルコール g) だけ. キャラは st["drink"] = {g, t, peak, peak_day},
   あなたは player.json の drink (同じ形. 体質は「ふつう」固定で、心理の値は作らない).
@@ -40,6 +41,11 @@ STOP_LINE = (30.0, 60.0, 90.0)                     # 自分で止める線 (実�
 # あなたが酔ったときの倍率 (段階 0〜4): 料理・仕事・研鑽の出来 / 衝動買いの率
 PLAYER_MULT = (1.0, 0.95, 0.85, 0.7, 0.5)
 IMPULSE_MULT = (1.0, 1.3, 2.0, 3.0, 3.0)
+# 段 2: 深酒の線 (直近 7 日の純アルコール g. ビール 20 杯ぶんほどで「多い人」)
+HEAVY_WEEK_G = 280.0
+FORGET_P = {2: 0.25, 3: 0.6, 4: 0.9}               # 酔ってした約束を起きたときに忘れる見込み (体質「弱い」は ×1.2)
+KIND_ITEM = {"beer": "beer", "chuhai": "chuhai", "highball": "highball", "sake": "sake_bottle",
+             "wine": "wine_bottle", "shochu": "shochu_bottle", "nonalcohol": "nonalcohol"}
 
 LINES = {
     "alc.toast": "乾杯。……ふふ、いい夜ですね。",
@@ -58,6 +64,14 @@ LINES = {
     "alc.mishear": "え？ ……ああ、聞き間違えました。ごめんなさい。",
     "alc.empty_reply": "うんうん……（上の空で頷いている）",
     "alc.player_drunk": "大丈夫ですか？ 顔、真っ赤ですよ。",
+    "alc.solo": "……ふふ、昨日の夜、ちょっと一人で飲んじゃいました。",
+    "alc.forgot": "ごめんなさい……酔って決めた約束、すっかり忘れてました……。",
+    "alc.forgot_remind": "え？ ……あ、そうだった。ごめんなさい、思い出しました。",
+    "alc.remind_ok": "うん、覚えてますよ。楽しみにしてます。",
+    "alc.heavy_comment": "ねえ、最近お酒の量、多くないですか？ 体が心配です。",
+    "alc.heavy_calm": "……うん、言われてみれば。少し控えますね。",
+    "alc.heavy_pushback": "……そんなに飲んでませんよ。ほっといてください。",
+    "alc.last_train": "あ……終電、行っちゃいましたね。どうしましょう……。",
 }
 SCENE_LABEL = {
     "alc.toast": "お酒で乾杯する",
@@ -76,6 +90,14 @@ SCENE_LABEL = {
     "alc.mishear": "酔って聞き違える・空返事をする",
     "alc.empty_reply": "酔って空返事をする",
     "alc.player_drunk": "酔ったあなたへの反応",
+    "alc.solo": "一人で晩酌したあと、会ったとき・連絡で様子が伝わる",
+    "alc.forgot": "酔ってした約束を忘れていて、来なかったあとで謝る",
+    "alc.forgot_remind": "忘れていた約束を、念押しされて思い出す",
+    "alc.remind_ok": "約束を念押しされて、覚えていると返す",
+    "alc.heavy_comment": "あなたの深酒に気づいて口を出す",
+    "alc.heavy_calm": "深酒を言われて、控えると受け入れる",
+    "alc.heavy_pushback": "深酒を言われて、反発する",
+    "alc.last_train": "店で飲んでいて終電を逃した",
 }
 
 
@@ -101,6 +123,10 @@ def profile(app, char, st):
     """体質と好み (st["sake"]). 無ければ一度だけ決めて保存する (遡及. 二重に決めない)."""
     s = st.get("sake")
     if isinstance(s, dict) and s.get("tol") in TOL:
+        if "stress_drink" not in s:      # 段 2 で足した値: やけ酒をする人か (個体のくじ主・性格は平均を寄せるだけ)
+            tr0 = app.traits(char) or {}
+            p0 = 0.30 + 0.02 * float(tr0.get("play", 0) or 0) - 0.015 * float(tr0.get("manners", 0) or 0)
+            s["stress_drink"] = _rng(char.get("id", ""), "sake2").random() < max(0.05, min(0.7, p0))
         return s
     tr = app.traits(char) or {}
     # 性格は平均を少し寄せるだけ: manners (真面目さ)・approach (人付き合い)・modesty などが傾き
@@ -116,7 +142,9 @@ def profile(app, char, st):
     # 自分で止める線: 真面目な人ほど低く、個体差で散らす
     stop = STOP_LINE[0] if (manners >= 4 and rng.random() < 0.7) else \
         STOP_LINE[2] if (manners <= -3 and rng.random() < 0.5) else STOP_LINE[1]
-    s = {"tol": tol, "like": like, "habit": habit, "fav": fav, "stop": stop}
+    p_sd = 0.30 + 0.02 * float(tr.get("play", 0) or 0) - 0.015 * manners
+    stress_drink = _rng(char.get("id", ""), "sake2").random() < max(0.05, min(0.7, p_sd))
+    s = {"tol": tol, "like": like, "habit": habit, "fav": fav, "stop": stop, "stress_drink": stress_drink}
     st["sake"] = s
     return s
 
@@ -199,12 +227,16 @@ def _add(rec, tol, grams, now):
 def add_her(app, char, st, grams, now=None):
     now = now or time.time()
     rec = st.setdefault("drink", {"g": 0.0, "t": now, "peak": 0.0, "peak_day": ""})
-    return _add(rec, profile(app, char, st)["tol"], grams, now)
+    out = _add(rec, profile(app, char, st)["tol"], grams, now)
+    record_week(st.setdefault("drink_week", {}), grams, now)     # 深酒の判定用 (段 2)
+    return out
 
 
 def add_player(app, grams, now=None):
     now = now or time.time()
-    return _add(player_rec(app), "normal", grams, now)
+    out = _add(player_rec(app), "normal", grams, now)
+    record_week(app.life.player_state().setdefault("drink_week", {}), grams, now)
+    return out
 
 
 def hangover_e(rec, tol, now):
@@ -344,7 +376,9 @@ def her_shop_drink(app, char, st, place, now=None):
 
 
 def daily(app, char, st, t):
-    """日付が変わったとき: 前の夜の peak で二日酔い (health / energy / mood). 一度だけ (peak_day を進める)."""
+    """日付が変わったとき: 前の夜の peak で二日酔い (health / energy / mood). 一度だけ (peak_day を進める).
+    酔ってした約束を忘れる判定 (段 2) もここ (起きたときの近似)."""
+    process_forgot(app, char, st, t)
     rec = st.get("drink")
     if not isinstance(rec, dict):
         return 0.0
@@ -378,3 +412,425 @@ def maybe_hangover_line(app, char, st, now=None):
     st["hangover"] = h
     return app.note_entry(char, st, now, "_alc_hangover", "二日酔い", "🍺",
                           "「%s」" % line(app, char, "alc.hangover"))
+
+
+# ================================================================ 段 2 (S94)
+# キャラが自分で飲む (晩酌・交友・誘い)・約束を忘れる・深酒と口出し・終電.
+# 依存・離脱・断酒は作らない (設計どおり. 「飲んだ量の習慣」まで).
+
+def _day(t):
+    return datetime.fromtimestamp(t).strftime("%Y-%m-%d")
+
+
+def record_week(week, grams, now):
+    """直近 7 日の飲んだ量 {日付: g} に足す. 古い日は落とす (14 日ぶんだけ残す)."""
+    if not isinstance(week, dict) or float(grams or 0) <= 0:
+        return week
+    week[_day(now)] = round(float(week.get(_day(now), 0) or 0) + float(grams), 1)
+    keep = {_day(now - i * 86400) for i in range(14)}
+    for k in list(week):
+        if k not in keep:
+            week.pop(k, None)
+    return week
+
+
+def week_total(week, now=None, days=7):
+    """直近 days 日 (今日を含む) の純アルコール g."""
+    now = now or time.time()
+    if not isinstance(week, dict):
+        return 0.0
+    return round(sum(float(week.get(_day(now - i * 86400), 0) or 0) for i in range(days)), 1)
+
+
+def heavy_over(total):
+    """深酒の度合い: 直近 7 日量が線 (HEAVY_WEEK_G) をどれだけ越えているか (割合. 越えていなければ負)."""
+    return float(total or 0) / HEAVY_WEEK_G - 1.0
+
+
+def her_week(app, char, st, now=None):
+    return week_total(st.get("drink_week"), now)
+
+
+def player_week(app, now=None):
+    return week_total(app.life.player_state().get("drink_week"), now)
+
+
+def care_factor(app, char, st, now=None):
+    """深酒で体調を崩しやすくなる倍率 (care.rate に掛ける). 量に比例して 1.0 → 1.3 (線の半分から効き始め、線で 1.3)."""
+    total = her_week(app, char, st, now)
+    return 1.0 + 0.3 * min(1.0, max(0.0, (total - HEAVY_WEEK_G / 2.0) / (HEAVY_WEEK_G / 2.0)))
+
+
+def _her_pay(app, st, amount):
+    """相手のお金から払う (足りる分だけ). 払った額を返す."""
+    hm = app.life.her_money(st)
+    paid = max(0, min(int(amount), int(hm.get("a", 0))))
+    hm["a"] = int(hm.get("a", 0)) - paid
+    return paid
+
+
+def solo_probability(app, char, st, now=None):
+    """晩酌をする見込み (その日の夜に 1 回だけ引く). like「好き」は週 4 日・「付き合い程度」は週 1 日ほど.
+    個体差で散らし、ストレスが高い夜はやけ酒をする人だけ上がる. 言われて控えている間は下がる."""
+    now = now or time.time()
+    if not can_drink(app, char, st):
+        return 0.0
+    s = profile(app, char, st)
+    base = {"like": 4.0 / 7.0, "social": 1.0 / 7.0}.get(s.get("like"), 0.0)
+    if base <= 0:
+        return 0.0
+    base *= 0.6 + 0.8 * _rng(char.get("id", ""), "solo").random()      # 個体差 (同じ性格でも幅がある)
+    stress = float(st["params"].get("stress", 0) or 0)
+    if s.get("stress_drink") and stress >= 60:
+        base += 0.25 * min(1.0, (stress - 60.0) / 40.0)                # やけ酒: ストレスに比例して増える
+    if float(st.get("alc_calm_until", 0) or 0) > now:                  # 深酒を言われて控えている
+        base *= 0.4
+    return max(0.0, min(0.95, base))
+
+
+def solo_cups(app, char, st, now=None):
+    """晩酌の杯数 (1〜3 杯. ストレス 60 以上でやけ酒をする人は +2 杯. 止める線は越えない)."""
+    now = now or time.time()
+    s = profile(app, char, st)
+    cups = random.randint(1, 3) if s.get("like") == "like" else random.randint(1, 2)
+    stress = float(st["params"].get("stress", 0) or 0)
+    if s.get("stress_drink") and stress >= 60:
+        cups += 2
+    if float(st.get("alc_calm_until", 0) or 0) > now:
+        cups = max(1, cups - 1)
+    e = her_effective(app, char, st, now)
+    room = (float(s.get("stop", 60)) - e) * RESIST[s["tol"]] / 14.0
+    return max(0, min(cups, int(room) if room >= 1 else 0))
+
+
+def stock_cups(app):
+    """あなたの家にあるお酒の杯数 (ノンアルは除く)."""
+    return sum(app.items.home_count(iid) for iid in DRINKS if iid != "nonalcohol")
+
+
+def _take_stock(app, fav_kind, cups):
+    """家の在庫から cups 杯ぶん取る (好きな種類から). (取れた杯数, 純アルコール g) を返す."""
+    order = [KIND_ITEM.get(fav_kind)] + [iid for iid in
+             ("beer", "chuhai", "highball", "shochu_bottle", "wine_bottle", "sake_bottle")]
+    got, grams = 0, 0.0
+    for iid in dict.fromkeys(x for x in order if x and x != "nonalcohol"):
+        while got < cups and app.items.home_count(iid) > 0:
+            app.items.home_add(iid, -1)
+            got += 1
+            grams += DRINKS[iid][1]
+    return got, grams
+
+
+def step(app, char, st, t, ctx=None):
+    """5 分ごと (life.step): 在宅の夜 19〜23 時に晩酌するか、その日に 1 回だけ引く.
+    一緒にいる・外出中・就寝中・手が離せないときは引かない (その夜の分は流れる).
+    同居ならあなたの家の在庫から飲んで減らし、無ければ自分のお金で買ってくる.
+    あなたに見えるのは、会ったときの様子 (maybe_solo_line) と連絡の文面 (solo_tell) だけ."""
+    dt = datetime.fromtimestamp(t)
+    if not (19 <= dt.hour < 23):
+        return None
+    day = _day(t)
+    if st.get("alc_solo_day") == day:
+        return None
+    ctx = ctx or {}
+    if ctx.get("away") or ctx.get("asleep") or ctx.get("busy"):
+        return None
+    if app.bonds.together(char["id"], t):
+        return None
+    if not can_drink(app, char, st):
+        st["alc_solo_day"] = day
+        return None
+    st["alc_solo_day"] = day
+    if random.random() >= solo_probability(app, char, st, t):
+        return None
+    cups = solo_cups(app, char, st, t)
+    if cups <= 0:
+        return None
+    s = profile(app, char, st)
+    fav_item = KIND_ITEM.get(s.get("fav"), "beer")
+    grams_per = DRINKS[fav_item][1]
+    price = DRINKS[fav_item][2]
+    got, grams = (0, 0.0)
+    if app.bonds.living() == char["id"]:                               # 同居: 家の在庫から
+        got, grams = _take_stock(app, s.get("fav"), cups)
+    bought = cups - got
+    if bought > 0:                                                     # 足りない分は自分のお金で買ってくる
+        afford = int(app.life.her_money(st).get("a", 0)) // max(1, price)
+        bought = min(bought, afford)
+        _her_pay(app, st, bought * price)
+        grams += bought * grams_per
+    cups = got + bought
+    if cups <= 0:
+        return None
+    add_her(app, char, st, grams, t)
+    apply_habit(app, char, st, t)
+    if s.get("fav"):
+        app.apply_effects(st, {"mood": 1, "stress": -2}, t)
+    st["alc_solo"] = {"day": day, "t": t, "cups": cups, "kind": s.get("fav"), "shown": False}
+    trace = getattr(app, "trace", None)
+    if trace:
+        trace.add("alcohol", "晩酌: %d 杯 (在庫 %d・買った %d)" % (cups, got, bought), char.get("id"), t,
+                  cups=cups, grams=round(grams, 1))
+    return st["alc_solo"]
+
+
+def maybe_solo_line(app, char, st, now=None):
+    """晩酌の翌日までに初めて会ったとき、様子が伝わるひと言を 1 回だけ出す."""
+    now = now or time.time()
+    rec = st.get("alc_solo") or {}
+    if not rec or rec.get("shown") or now - float(rec.get("t", 0)) > 36 * 3600:
+        return None
+    if not app.bonds.together(char["id"], now):
+        return None
+    rec["shown"] = True
+    st["alc_solo"] = rec
+    return app.note_entry(char, st, now, "_alc_solo", "晩酌", "🍺",
+                          "「%s」" % line(app, char, "alc.solo"))
+
+
+def solo_tell(app, char, st, now=None):
+    """離れている相手からの連絡に添える晩酌の話 (1 回だけ). 無ければ None."""
+    now = now or time.time()
+    rec = st.get("alc_solo") or {}
+    if not rec or rec.get("shown") or now - float(rec.get("t", 0)) > 36 * 3600:
+        return None
+    rec["shown"] = True
+    st["alc_solo"] = rec
+    return line(app, char, "alc.solo")
+
+
+def circle_cups(app, char, st, now=None):
+    """交友で飲みに行ったときの杯数 (体質ぶん 3〜5 杯. 飲まない・20 歳未満は 0. 止める線は越えない)."""
+    now = now or time.time()
+    if not can_drink(app, char, st):
+        return 0
+    s = profile(app, char, st)
+    base = {"strong": 5, "normal": 4, "weak": 3, "none": 0}.get(s["tol"], 4)
+    cups = max(1, base + random.choice((-1, 0, 0, 1)))
+    e = her_effective(app, char, st, now)
+    room = (float(s.get("stop", 60)) - e) * RESIST[s["tol"]] / 14.0
+    return max(0, min(cups, int(room) if room >= 1 else 0))
+
+
+def circle_drink(app, char, st, place, t1, now=None):
+    """交友の「飲みに行った」が終わったとき: 体質ぶん飲んでいて、店代は自分のお金から.
+    帰りが終電を過ぎていれば終電の扱い (タクシーか泊まり) もここで."""
+    now = now or time.time()
+    cups = circle_cups(app, char, st, t1)
+    if cups <= 0:
+        return None
+    s = profile(app, char, st)
+    grams = cups * DRINKS[KIND_ITEM.get(s.get("fav"), "beer")][1]
+    add_her(app, char, st, grams, t1)
+    _her_pay(app, st, cups * DRINKS[KIND_ITEM.get(s.get("fav"), "beer")][2])
+    apply_habit(app, char, st, t1)
+    trace = getattr(app, "trace", None)
+    if trace:
+        trace.add("alcohol", "交友で飲んだ: %d 杯" % cups, char.get("id"), now, at=t1, place=place, cups=cups)
+    last_train_return(app, char, st, place, t1, together=False)
+    return cups
+
+
+def invite_ok(app, char, st, now=None):
+    """夜に「飲まない？」と誘ってくるか (在庫か、開いている店があるときだけ).
+    飲まない・20 歳未満・すでに酔っているときは誘わない."""
+    now = now or time.time()
+    dt = datetime.fromtimestamp(now)
+    if not (17 <= dt.hour < 24):
+        return False
+    if not can_drink(app, char, st):
+        return False
+    if her_stage(app, char, st, now) >= 3:
+        return False
+    if stock_cups(app) > 0:
+        return True
+    from . import places as places_mod
+    return any(places_mod.open_state(p, dt)["open"] for p in ("izakaya", "bar"))
+
+
+def invite_weight(app, char, st, now=None):
+    """誘いの出やすさの倍率 (好きな人ほど誘う. ストレスが高い夜はやけ酒をする人だけ上がる)."""
+    s = profile(app, char, st)
+    w = {"like": 1.6, "social": 0.7}.get(s.get("like"), 0.0)
+    stress = float(st["params"].get("stress", 0) or 0)
+    if s.get("stress_drink") and stress >= 60:
+        w *= 1.0 + min(1.0, (stress - 60.0) / 40.0)
+    return w
+
+
+# ---------------------------------------------------------------- 約束を忘れる
+def forget_p(stage, tol):
+    """酔ってした約束を、起きたときに忘れる見込み (段階 2 で 0.25・3 で 0.6・4 で 0.9. 体質「弱い」は ×1.2)."""
+    p = FORGET_P.get(int(stage), 0.0)
+    if tol == "weak":
+        p *= 1.2
+    return min(1.0, p)
+
+
+def stamp_drunk(app, char, st, x, now=None):
+    """約束・お願いの返事が決まったとき、酔っていれば drunk 印を付ける (段階 2 以上)."""
+    now = now or time.time()
+    stage = her_stage(app, char, st, now)
+    if stage >= 2 and not x.get("drunk"):
+        x["drunk"] = stage
+        x["drunk_t"] = now
+    return x
+
+
+def process_forgot(app, char, st, now=None):
+    """日付が変わったとき (起きたときの近似): 酔ってした約束を忘れるか引く. 忘れた約束には来ない.
+    「会おう」という話 (date_promise) も同じ形で忘れることがある."""
+    now = now or time.time()
+    today = _day(now)
+    tol = profile(app, char, st)["tol"]
+    out = []
+    if st.get("date_promise_drunk") and _day(float(st.get("date_promise_t", now))) < today:
+        stage = int(st.pop("date_promise_drunk"))
+        st.pop("date_promise_t", None)
+        if random.random() < forget_p(stage, tol):
+            st["date_promise"] = 0
+            out.append("date_promise")
+    for x in app.appoint.open_with(char["id"]):
+        if not x.get("drunk") or x.get("forgot_checked"):
+            continue
+        if _day(float(x.get("drunk_t", now))) >= today:
+            continue                                    # まだ起きていない (同じ日のうちは忘れない)
+        if x.get("status") not in ("set", "offered"):
+            continue
+        x["forgot_checked"] = True
+        if random.random() < forget_p(x["drunk"], tol):
+            x["forgot"] = True
+            plan = x.setdefault("plan", {})
+            if "noshow_orig" not in plan:
+                plan["noshow_orig"] = bool(plan.get("noshow"))
+            plan["noshow"] = True                       # 忘れた約束には来ない
+            out.append(x.get("id"))
+            trace = getattr(app, "trace", None)
+            if trace:
+                trace.add("alcohol", "酔ってした約束を忘れた", char.get("id"), now, id=x.get("id"), drunk=x["drunk"])
+    if out:
+        app.appoint.save()
+    return out
+
+
+def remind_target(app, cid, now=None):
+    """念押しできる約束 (前日〜当日. 36 時間以内の決まった約束). 無ければ None."""
+    now = now or time.time()
+    cands = [x for x in app.appoint.open_with(cid)
+             if x.get("status") == "set" and now - 3600 <= float(x.get("t", 0)) <= now + 36 * 3600]
+    return min(cands, key=lambda x: x["t"]) if cands else None
+
+
+def remind(app, char, st, now=None):
+    """前日に念を押す: 忘れていたら思い出す (来る形に戻る). 返信の場面キーを返す."""
+    now = now or time.time()
+    x = remind_target(app, char["id"], now)
+    if not x:
+        return None
+    if x.get("forgot"):
+        x["forgot"] = False
+        x["forgot_checked"] = True
+        plan = x.setdefault("plan", {})
+        plan["noshow"] = bool(plan.pop("noshow_orig", False))
+        app.appoint.save()
+        return "alc_forgot_remind"
+    return "alc_remind_ok"
+
+
+# ---------------------------------------------------------------- 深酒への口出し
+def heavy_comment_p(app, char, st, over, now=None):
+    """あなたの深酒に気づいて口を出す見込み (管理傾向と、越え具合に比例する)."""
+    if over <= 0:
+        return 0.0
+    manage = app.moneytalk.manage(char, st) if hasattr(app, "moneytalk") else 0.4
+    return min(0.9, (0.25 + 0.65 * manage) * min(1.5, 0.5 + over))
+
+
+def heavy_reaction(app, char, st, now=None):
+    """深酒を言われたときの反応: 控える (calm) か反発する (pushback) か. 性格は平均を寄せるだけ."""
+    tr = app.traits(char) or {}
+    manners = float(tr.get("manners", 0) or 0)
+    approach = float(tr.get("approach", 1) or 1)
+    aff = float(st["params"].get("affection", 50) or 50)
+    stress = float(st["params"].get("stress", 0) or 0)
+    p = 0.45 + 0.03 * manners + 0.08 * (approach - 1.0) + (aff - 50.0) / 250.0 - max(0.0, stress - 60.0) / 200.0
+    return "calm" if random.random() < max(0.05, min(0.95, p)) else "pushback"
+
+
+# ---------------------------------------------------------------- 終電
+def missed_last_train(app, place, home, t):
+    """店で飲んでいて、帰りが終電・終バスを過ぎたか. 歩いて帰れる距離なら過ぎたことにならない."""
+    if not place or not home or place == home:
+        return False
+    try:
+        if app.geo.walk_min(place, home, t) <= 30:
+            return False
+        return app.geo.last_departure(place, home, t) is None
+    except Exception:                                   # noqa: BLE001 場所が解決できないときは終電の話にしない
+        return False
+
+
+def taxi_fare(app, place, home, t):
+    try:
+        modes = app.geo.options(place, home, t)["modes"]
+        return int((modes.get("taxi") or {}).get("fare", 0))
+    except Exception:                                   # noqa: BLE001
+        return 0
+
+
+def last_train_return(app, char, st, place, t, together=False):
+    """終電を逃したときの帰り方: タクシー (距離ぶんのお金) か泊まり (stay).
+    一緒に飲んでいて仲が近ければ、あなたの家に泊まる話になることがある (stay_offer).
+    離れて飲んでいたときは、タクシーか、友だちの家に泊まる (お金はかからない).
+    酔って時間の判断がずれていると逃しやすいのは、いられる時間の長さ (length_mult) の側で効いている."""
+    from . import places as places_mod
+    if place not in DRINK_PLACES:
+        return None
+    home = "home:" + char["id"]
+    if app.bonds.living() == char["id"]:
+        home = places_mod.HOME_ME
+    if not missed_last_train(app, place, home, t):
+        return None
+    stage = app.bonds.stage(char["id"])
+    aff = float(st["params"].get("affection", 50) or 50)
+    fare = taxi_fare(app, place, home, t)
+    can_taxi = int(app.life.her_money(st).get("a", 0)) >= fare and fare > 0
+    stay_p = 0.0
+    if together and stage in ("visit", "live"):
+        stay_p = 0.25 + 0.5 * max(0.0, (aff - 50.0) / 50.0) + 0.1 * her_stage(app, char, st, t)
+    elif not together:
+        stay_p = 0.35
+    how = "stay" if (random.random() < min(0.9, stay_p) or not can_taxi) else "taxi"
+    if how == "taxi":
+        _her_pay(app, st, fare)
+    rec = {"t": t, "place": place, "how": how, "fare": fare if how == "taxi" else 0, "shown": False}
+    st["alc_last_train"] = rec
+    trace = getattr(app, "trace", None)
+    if trace:
+        trace.add("alcohol", "終電を逃した: %s" % ("泊まり" if how == "stay" else "タクシー %d円" % fare),
+                  char.get("id"), t, place=place, how=how, fare=rec["fare"])
+    if together:
+        app.note_entry(char, st, t, "_alc_last_train", "終電", "🚕",
+                       "「%s」" % line(app, char, "alc.last_train"))
+        rec["shown"] = True
+        if how == "stay" and stage in ("visit", "live") and app.bonds.living() != char["id"]:
+            app.bonds.start(char["id"], "guest", t)     # あなたの家に泊まる話へ (stay の答える形)
+            w = app.bonds.with_rec()
+            if w:
+                w["stay_offer"] = True
+                app.bonds.save()
+    return rec
+
+
+def maybe_last_train_line(app, char, st, now=None):
+    """離れて終電を逃した話を、次に会ったときに 1 回だけ出す."""
+    now = now or time.time()
+    rec = st.get("alc_last_train") or {}
+    if not rec or rec.get("shown") or now - float(rec.get("t", 0)) > 48 * 3600:
+        return None
+    if not app.bonds.together(char["id"], now):
+        return None
+    rec["shown"] = True
+    st["alc_last_train"] = rec
+    return app.note_entry(char, st, now, "_alc_last_train", "終電", "🚕",
+                          "「%s」" % line(app, char, "alc.last_train"))

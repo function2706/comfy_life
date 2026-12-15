@@ -73,6 +73,8 @@ class Care:
         p = st["params"]
         f = self.temp_factor(char, datetime.fromtimestamp(now).date())
         f *= 1 + max(0.0, 40 - p.get("energy", 60)) / 40.0 + max(0.0, p.get("stress", 20) - 50) / 50.0
+        from . import alcohol as _alc
+        f *= _alc.care_factor(self.app, char, st, now)          # 深酒で崩しやすく (S94. 量に比例して最大 ×1.3)
         return ILL_PER_DAY * f * self.frail(char)[0]
 
     def temp_factor(self, char, d):

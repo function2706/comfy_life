@@ -2098,6 +2098,8 @@ class App:
             self.tick(cid)
             st, a = self.state(cid), self.action(aid)
             alc_mod.maybe_hangover_line(self, char, st, time.time())   # 二日酔いのひと言 (その日初めて会ったとき)
+            alc_mod.maybe_solo_line(self, char, st, time.time())       # 晩酌の様子 (S94)
+            alc_mod.maybe_last_train_line(self, char, st, time.time())  # 終電を逃した話 (S94)
             pm0 = self.presence.rec().get("mode")     # この行動で離れる (解散して家へ・仕事へ など) なら, 最後のやりとりを離席の画面に
             called = False
             uses = items_mod.USES.get(aid)          # 家での行動が使う持ち物 (料理=食材 など)

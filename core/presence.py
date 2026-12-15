@@ -334,6 +334,12 @@ class Presence:
         f *= float(ctx.get("wave_apart", 1.0))     # 相手の生活の波 (忙しい・はまっている・暇 …) と, あなたへの慣れ・新鮮さ (core/waves.py)
         return max(0.0, min(1.5, f))
 
+    def _alc_invite_w(self, char, st, a, now):
+        if a.get("id") != "drink_invite":
+            return 1.0
+        from . import alcohol as _alc
+        return _alc.invite_weight(self.app, char, st, now)
+
     def fire(self, char, st, now, ctx, force=None, phone=True, ev=None, ev_text=None):
         """ev / ev_text: 言い出しの場面を変える (例 call_meal = 食事の途中で切り上げる. 性格の ap.<id>.<ev> が無ければ ev_text)."""
         cands = []
@@ -352,6 +358,10 @@ class Presence:
                     continue          # あなたのメッセージを既読のまま返さなかったばかり: 気軽な話は送ってこない (とても寂しければ別)
                 if not cond.check(a.get("when", ""), ctx):
                     continue
+                if a["id"] == "drink_invite":    # 「飲まない？」は在庫か開いている店があるときだけ (S94)
+                    from . import alcohol as _alc
+                    if not _alc.invite_ok(self.app, char, st, now):
+                        continue
                 if a.get("pick_place") and not self._next_places(char, st, a, ctx):
                     continue
                 if not self._likes_ok(char, st, a, ctx, now):
@@ -366,6 +376,7 @@ class Presence:
                                    * (self.app.love.ask_w(char, st) if x.get("love") else 1.0)       # 告白・一緒に住もうの言い出しやすさ (A82)
                                    * (self.app.love.touch_w(char, st) if x.get("touch_of") else 1.0)     # 付き合っていると, ふれあいが出やすい
                                    * (self.app.intimacy.ap_weight(char, st, x, ctx, now) if x.get("intim") else 1.0)     # 大人の誘い・サイン (A90)
+                                   * (self._alc_invite_w(char, st, x, now))     # 飲みの誘いは好きな人ほど (S94)
                                    for x in cands])[0]
         self.app.trace.add("approach", "働きかけ: %s" % a["id"], char["id"], now, cands=[x["id"] for x in cands], force=force)
         st.setdefault("ap_last", {})[a["id"]] = now
@@ -426,7 +437,11 @@ class Presence:
                 body = body[:-1] + " " + said + "』" if body.endswith("』") else body + " " + said
                 self.app.trace.add("waves", "近況を添えた: %s" % wk, char["id"], now)
             elif why not in msgreply.CONFIDE:
-                told = self.app.circle.tell(char, st, now, "message")     # 知り合いと会ったあと: 「昨日〇〇とご飯に行った」(core/circle.py)
+                from . import alcohol as _alc
+                solo = _alc.solo_tell(self.app, char, st, now)            # 晩酌の話が連絡の文面に (S94)
+                told = None if solo else self.app.circle.tell(char, st, now, "message")     # 知り合いと会ったあと: 「昨日〇〇とご飯に行った」(core/circle.py)
+                if solo:
+                    body = body[:-1] + " " + solo + "』" if body.endswith("』") else body + " " + solo
                 if told:
                     said = self.app.chat.line(char, told[0], told[1]).replace("📱", "").strip().strip("『』")
                     body = body[:-1] + " " + said + "』" if body.endswith("』") else body + " " + said
