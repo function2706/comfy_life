@@ -6110,6 +6110,18 @@
   "ap.intim_heard.ignore": [
    "（{name}は、それ以上は何も言わなかった）"
   ],
+  "ap.drink_invite.call": [
+   "ねえ、今夜ちょっと飲まない？ どこまで飲めるか見てみたいな"
+  ],
+  "ap.drink_invite.accept": [
+   "ふふ、じゃあ乾杯。酔った顔、楽しみ"
+  ],
+  "ap.drink_invite.later": [
+   "あら、逃げるの？ また今度ね"
+  ],
+  "ap.drink_invite.ignore": [
+   "（{name}はつまらなそうに、グラスをしまった）"
+  ],
   "intim.s.k.touch": [
    "……ん。手、あったかいじゃん。"
   ],
@@ -6298,6 +6310,30 @@
   ],
   "alc.player_drunk": [
    "顔真っ赤。かわいいけど心配"
+  ],
+  "alc.solo": [
+   "昨日の夜、一人で少し飲んだの。誰かさんの顔が浮かんだよ"
+  ],
+  "alc.forgot": [
+   "ごめんね……酔って決めた約束、忘れちゃってた"
+  ],
+  "alc.forgot_remind": [
+   "あ、そうだった。思い出したよ、ありがと"
+  ],
+  "alc.remind_ok": [
+   "もちろん覚えてる。楽しみにしてるよ"
+  ],
+  "alc.heavy_comment": [
+   "ねえ、最近飲みすぎじゃない？ 潰れた顔は見たくないな"
+  ],
+  "alc.heavy_calm": [
+   "……うん、少し控える。心配してくれたんだ"
+  ],
+  "alc.heavy_pushback": [
+   "そんなに飲んでないよ。ほっといて"
+  ],
+  "alc.last_train": [
+   "あ、終電行っちゃった。さて、どうする？"
   ],
   "drink_together.toast": [
    "乾杯。今日はどこまで飲めるかな？"

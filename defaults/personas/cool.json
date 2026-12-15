@@ -1864,6 +1864,18 @@
   "ap.walk_invite.ignore": [
    "（{name}は窓の外を眺めて、小さくため息をついた）"
   ],
+  "ap.drink_invite.call": [
+   "今夜、少し飲まない？"
+  ],
+  "ap.drink_invite.accept": [
+   "いいよ。じゃあ、乾杯"
+  ],
+  "ap.drink_invite.later": [
+   "そう。また今度"
+  ],
+  "ap.drink_invite.ignore": [
+   "（{name}は無言で、グラスをしまった）"
+  ],
   "ap.sleepy.call": [
    "……眠い。まぶたが重い。"
   ],
@@ -5838,6 +5850,30 @@
   ],
   "alc.player_drunk": [
    "顔が赤いわよ。もうやめておきなさい"
+  ],
+  "alc.solo": [
+   "昨日の夜、一人で少し飲んだ。それだけ"
+  ],
+  "alc.forgot": [
+   "ごめん。酔って決めた約束、忘れてた"
+  ],
+  "alc.forgot_remind": [
+   "……ああ、そうだった。思い出した"
+  ],
+  "alc.remind_ok": [
+   "覚えてる。楽しみにしてる"
+  ],
+  "alc.heavy_comment": [
+   "最近、飲みすぎじゃない？ 体に悪いよ"
+  ],
+  "alc.heavy_calm": [
+   "……そうだね。少し控える"
+  ],
+  "alc.heavy_pushback": [
+   "そんなに飲んでない。ほっといて"
+  ],
+  "alc.last_train": [
+   "終電、行ったね。どうする？"
   ],
   "drink_together.toast": [
    "乾杯。無理はしないで"
