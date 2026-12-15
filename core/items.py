@@ -75,6 +75,14 @@ _C = [
     ("candle", "低温ろうそく", "🕯", "adult", 1500, ["adult_shop"], [], False),
     ("nose_hook", "鼻フック", "🪝", "adult", 1500, ["adult_shop"], [], False),
     ("bougie", "尿道ブジー", "🥢", "adult", 4500, ["adult_shop"], [], False),
+    # お酒 (S86 = A80 段 1): 1 杯の純アルコールと回分は core/alcohol.py・SERVINGS. 日本酒・ワインは贈り物にも
+    ("beer", "ビール", "🍺", "alcohol", 220, ["supermarket", "convenience"], ["alcohol"], False),
+    ("chuhai", "チューハイ", "🥫", "alcohol", 180, ["supermarket", "convenience"], ["alcohol"], False),
+    ("highball", "ハイボール", "🥃", "alcohol", 220, ["supermarket", "convenience"], ["alcohol"], False),
+    ("sake_bottle", "日本酒", "🍶", "alcohol", 1800, ["supermarket", "convenience", "mall"], ["alcohol"], True),
+    ("wine_bottle", "ワイン", "🍷", "alcohol", 2200, ["supermarket", "convenience", "mall"], ["alcohol"], True),
+    ("shochu_bottle", "焼酎", "🍾", "alcohol", 1600, ["supermarket", "convenience"], ["alcohol"], False),
+    ("nonalcohol", "ノンアルコール", "🧃", "alcohol", 150, ["supermarket", "convenience"], ["alcohol"], False),
     ("sports_drink", "スポーツドリンク", "🥤", "meal", 160, ["convenience", "drugstore", "supermarket", "station"], ["food"], False),
     ("jelly_drink", "ゼリー飲料", "🧃", "meal", 200, ["convenience", "drugstore", "supermarket"], ["food"], False),
     ("okayu", "レトルトのおかゆ", "🍚", "meal", 260, ["convenience", "drugstore", "supermarket"], ["food"], False),
@@ -133,12 +141,12 @@ OLD_FOODS = {"veggies": ("cabbage", "onion", "carrot", "negi", "potato"), "meat_
 ADULT = {"condom", "lotion", "enema", "blindfold", "rotor", "denma", "vibe", "caps", "anal_toy", "onahole", "strapon", "rope",
          "cuffs", "gag", "whip", "candle", "nose_hook", "bougie"}     # NSFW モード (A90) がオンのときだけ, 一覧・店・買うものリストに出す
 USED_UP = {"condom", "lotion", "enema"}               # 大人の品のうち, 使うと減るもの (ほかの道具は何度でも使える)
-SERVINGS = {"incense": 10, "aroma_oil": 6, "condom": 12, "lotion": 8, "enema": 2,     # 1 つ買うと何回分か (お香・アロマ. S61. 避妊具は 1 箱 12 回分)
+SERVINGS = {"wine_bottle": 4, "sake_bottle": 6, "shochu_bottle": 6, "incense": 10, "aroma_oil": 6, "condom": 12, "lotion": 8, "enema": 2,     # 1 つ買うと何回分か (お香・アロマ. S61. 避妊具は 1 箱 12 回分)
             "detergent": 60, "tea_leaves": 30, "coffee_beans": 20, "cold_medicine": 4, "cookies": 3}   # 12/04: 1 回で丸ごと使っていた品
 UNIT_V = 1                                           # 回分にした版 (ps["unit_v"]. 前のセーブの数は「つ」なので回分に読み替える)
 UNIT_OLD = ("detergent", "tea_leaves", "coffee_beans", "cold_medicine", "cookies")   # unit_v 1 で回分にした品
 CHORE_MIN = 15                                       # 洗剤 1 回分で家事ができる分
-FOOD_KINDS = ("food", "meal", "tea", "sweets")             # 家計簿で「食費」にするもの
+FOOD_KINDS = ("food", "meal", "tea", "sweets", "alcohol")             # 家計簿で「食費」にするもの
 CATALOG = {i: {"id": i, "name": n, "icon": ic, "kind": k, "price": p, "places": pl, "tags": tg, "giftable": gf,
                "essential": k in ESSENTIAL_KINDS}
            for i, n, ic, k, p, pl, tg, gf in _C}
@@ -146,7 +154,7 @@ for _i, (_n, _c, _s) in FOODS.items():
     CATALOG[_i].update(nut=_n, fcat=_c, servings=_s)
 for _i, _s in SERVINGS.items():
     CATALOG[_i]["servings"] = _s
-TAG_LABEL = {"food": "食べ物", "tea": "お茶", "sweets": "甘いもの", "practical": "実用品", "books": "本", "flowers": "花",
+TAG_LABEL = {"alcohol": "お酒", "food": "食べ物", "tea": "お茶", "sweets": "甘いもの", "practical": "実用品", "books": "本", "flowers": "花",
              "cute": "かわいいもの", "accessories": "アクセサリー", "fashion": "服", "games": "ゲーム"}
 # 性格プリセットごとの, 好き・苦手の既定 (キャラクターの定義の likes / dislikes で上書きできる)
 PERSONA_LIKES = {
@@ -864,7 +872,9 @@ class Items:
                           "この先の生活費を考えて、%sは見送った" % "・".join(held))
         # 衝動買い: 安いものをたまに (長くいるほど)
         cheap = [i for i in CATALOG.values() if sold_at(i, place) and i["price"] <= 1500 and i["id"] not in ADULT]
-        if cheap and not strict and random.random() < min(0.35, 0.12 * max(0.5, hours)) * (1.0 - 0.5 * thrift):
+        from . import alcohol as _alc     # 酔うと衝動買いが増える (S86)
+        _imp = _alc.IMPULSE_MULT[_alc.player_stage(self.app, t)]
+        if cheap and not strict and random.random() < min(0.9, min(0.35, 0.12 * max(0.5, hours)) * (1.0 - 0.5 * thrift) * _imp):
             it = random.choice(cheap)
             price = int(round(it["price"] * rate * random.uniform(0.85, 1.15) / 10.0)) * 10
             if ps["money"] >= price + max(3000, keep):

@@ -22,6 +22,8 @@ import random
 import time
 from datetime import datetime, timedelta
 
+from . import alcohol as alc_mod
+
 STEP = 15 * 60
 LOOK = 12 * 3600
 MIN_LEN = 30 * 60
@@ -187,6 +189,7 @@ class Aim:
             f *= 0.75
         if p.get("sleepiness", 0) >= 70:
             f *= 0.7
+        f *= alc_mod.length_mult(alc_mod.her_stage(app, char, st, now))   # 酔うと長居しがち (S86)
         hard = self.hard(char, kind, now)
         until = min(hard, now + max(MIN_LEN, float(base) * f))
         app.trace.add("aim", "いられる時間のつもり", char["id"], now, kind=kind, base=int(base // 60),
@@ -289,7 +292,9 @@ class Aim:
                     x = random.random()
                     style = "exact" if x < pun - 0.2 else "none" if x > 1 - (0.1 + (1 - pun) * 0.3) else "vague"
                 if style == "exact":
-                    t = day_word(until, now) + clock(round_to(until, 900 if pun >= 0.85 else 1800))
+                    # 酔っていると、答える時刻がずれる (S86. ±段階×20分)
+                    shift = alc_mod.time_shift_min(alc_mod.her_stage(app, char, st, now)) * 60
+                    t = day_word(until + shift, now) + clock(round_to(until + shift, 900 if pun >= 0.85 else 1800))
                     a["told"] = until
                 elif style == "vague":
                     t = day_word(until, now) + vague(until)

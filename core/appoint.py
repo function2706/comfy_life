@@ -43,6 +43,7 @@ from . import places as places_mod
 from . import prefs as prefs_mod
 from . import regard as regard_mod
 from . import season as season_mod
+from . import alcohol as alc_mod
 
 EARLY = 15 * 60          # 約束の時刻のこれだけ前から「もうすぐ」として知らせる
 GRACE = 45 * 60          # 約束の時刻からこれだけ過ぎても約束の場所にいなければ, すっぽかしたことに
@@ -262,6 +263,8 @@ class Appoint:
             return [app.action("invite_home")] if app.bonds.stage(cid) == "visit" else []
         if places_mod.is_home(pid):
             return [app.action("visit_home")] if places_mod.home_of(pid) == cid and app.bonds.stage(cid) == "visit"                 and app.moving.knows(cid) else []       # 家の場所を知らなければ誘えない (S47)
+        if not places_mod.age_ok(pid, (app.chars.get(cid) or {}).get("age")):
+            return []          # バーなど年齢制限のある行き先は、約束・誘いの候補にしない (S86)
         out = []
         for a in app.actions:
             ov = a.get("override") or {}
@@ -401,7 +404,7 @@ class Appoint:
             key = "visit_now_busy"
         else:
             pa = 0.45 + (p.get("affection", 50) - 50) / 100.0 + (p.get("trust", 50) - 50) / 150.0 \
-                + (p.get("mood", 50) - 50) / 120.0 + float(app.traits(char).get("caution", 0)) / 40.0 \
+                + (p.get("mood", 50) - 50) / 120.0 + alc_mod.caution_term(app, char, st, app.traits(char).get("caution", 0), 40.0, now) \
                 + app.athome.drop_bonus(cid, st, now) - (0.25 if ph == "night" else 0.0) - (0.2 if scene["busy"] else 0.0) \
                 - 0.15 * len(asks)
             app.trace.add("appoint", "今から家に: 受ける見込み", cid, now, p=round(pa, 2), refused=len(asks))
@@ -496,7 +499,7 @@ class Appoint:
             return ("appoint_plan" if plan else "appoint_busy"), {}, extra
         promised = st.get("date_promise", 0) > now or bool(x.get("counter"))        # 自分から誘った話の続き
         pa = 0.35 + (p.get("affection", 50) - 50) / 80.0 + (p.get("mood", 50) - 50) / 150.0 \
-            - float(app.traits(char).get("caution", 0)) / 50.0 + (0.1 if app.bonds.stage(char["id"]) == "visit" else 0.0) \
+            - alc_mod.caution_term(app, char, st, app.traits(char).get("caution", 0), 50.0, now) + (0.1 if app.bonds.stage(char["id"]) == "visit" else 0.0) \
             + (0.3 if promised else 0.0) - (0.3 if ctx.get("too_often") else 0.0) \
             + 0.2 * app.attach.factor(char, st, "devotion") + app.waves.accept_shift(char, st)       # 生活の波 (忙しい・人付き合い … core/waves.py)
         if places_mod.is_home(x["place"]) and app.bonds.stage(char["id"]) != "visit":

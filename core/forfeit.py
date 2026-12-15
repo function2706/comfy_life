@@ -50,6 +50,8 @@ import math
 import random
 import time
 
+from . import alcohol as alc_mod
+
 DAY = 86400.0
 
 PENALTIES = (
@@ -305,7 +307,8 @@ class Forfeit:
         now = now or time.time()
         p = st["params"]
         r = 0.5 + (p.get("affection", 50) - 50) / 100.0 + (p.get("trust", 50) - 50) / 200.0 + (p.get("mood", 50) - 50) / 200.0 \
-            + {"visit": 0.1, "live": 0.2}.get(app.bonds.stage(char["id"]), 0.0) - float(app.traits(char).get("caution", 0)) / 50.0
+            + {"visit": 0.1, "live": 0.2}.get(app.bonds.stage(char["id"]), 0.0) \
+            - alc_mod.caution_term(app, char, st, app.traits(char).get("caution", 0), 50.0, now)
         asks = sum(1 for t in self.rec(st)["asks"] if now - t < DAY)
         return _clamp(r - 0.15 * asks, 0.0, 1.2)
 

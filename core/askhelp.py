@@ -17,6 +17,7 @@ import random
 import re
 import time
 
+from . import alcohol as alc_mod
 from . import places as places_mod
 from . import visit as visit_mod
 
@@ -68,7 +69,7 @@ class AskHelp:
         tr = app.traits(char)
         close = app.earn.closeness(char["id"], st)
         c = 0.15 + (p.get("affection", 50) - 50) / 100.0 + (p.get("trust", 50) - 50) / 160.0 + 0.3 * float(tr.get("carer", 0.3)) \
-            + 0.15 * max(0.0, app.attach.factor(char, st, "devotion")) + float(tr.get("caution", 0)) / 50.0 \
+            + 0.15 * max(0.0, app.attach.factor(char, st, "devotion")) + alc_mod.caution_term(app, char, st, tr.get("caution", 0), 50.0) \
             + (0.1 if app.bonds.stage(char["id"]) == "visit" else 0.0) - 0.25 * self.greed(char, st) * (1 - close) \
             + (p.get("mood", 50) - 50) / 150.0
         return max(0.03, min(0.9, c))

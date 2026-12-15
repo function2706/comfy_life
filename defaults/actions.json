@@ -7646,5 +7646,204 @@
     }
    }
   ]
+ },
+ {
+  "id": "drink_together",
+  "name": "一緒にお酒を飲む",
+  "icon": "🍺",
+  "category": "お世話",
+  "when": "free=true",
+  "cooldown": 60,
+  "effects": {
+   "mood": 4,
+   "stress": -6,
+   "hydration": 10
+  },
+  "pos": "holding beer mug, cheers, flushed cheeks, smile",
+  "neg": "",
+  "reactions": [
+   {
+    "key": "toast",
+    "text": "乾杯。……ふふ、いい夜ですね。",
+    "when": "alc=toast",
+    "priority": 2,
+    "pos": "cheers, holding glass, smile"
+   },
+   {
+    "key": "refuse_none",
+    "text": "ごめんなさい、{fp}はお酒が飲めないんです。ノンアルで付き合いますね。",
+    "when": "alc=refuse_none",
+    "priority": 3,
+    "override": true,
+    "effects": {
+     "mood": 1
+    }
+   },
+   {
+    "key": "refuse_minor",
+    "text": "まだ飲めないんです。……ソフトドリンクで乾杯しましょう。",
+    "when": "alc=refuse_minor",
+    "priority": 3,
+    "override": true,
+    "effects": {
+     "mood": 1
+    }
+   },
+   {
+    "key": "no_stock",
+    "text": "お酒、置いてないみたいですよ。買ってきましょうか。",
+    "when": "alc=no_stock",
+    "priority": 3,
+    "override": true,
+    "effects": {}
+   },
+   {
+    "key": "tipsy",
+    "text": "なんだか、ふわふわしてきました……。",
+    "when": "alc=tipsy",
+    "priority": 2,
+    "pos": "flushed cheeks, tipsy, smile"
+   },
+   {
+    "key": "drunk",
+    "text": "……あれ、ちょっと回ってきたかも。",
+    "when": "alc=drunk",
+    "priority": 2,
+    "pos": "flushed cheeks, drunk, unsteady"
+   },
+   {
+    "key": "drunk_same",
+    "text": "……あれ、ちょっと回ってきたかも。",
+    "when": "alc=drunk_same",
+    "priority": 2,
+    "pos": "flushed cheeks, drunk, unsteady"
+   },
+   {
+    "key": "drunk_cheerful",
+    "text": "あはは、楽しくなってきちゃった！",
+    "when": "alc=drunk_cheerful",
+    "priority": 2,
+    "pos": "flushed cheeks, drunk, unsteady"
+   },
+   {
+    "key": "drunk_clingy",
+    "text": "ねえ、もっと近くにいて……？",
+    "when": "alc=drunk_clingy",
+    "priority": 2,
+    "pos": "flushed cheeks, drunk, unsteady"
+   },
+   {
+    "key": "drunk_cry",
+    "text": "……なんでか、涙が出てきちゃう……。",
+    "when": "alc=drunk_cry",
+    "priority": 2,
+    "pos": "flushed cheeks, drunk, unsteady"
+   },
+   {
+    "key": "drunk_tangle",
+    "text": "ねえ、聞いてる？ ちゃんと聞いてよ。",
+    "when": "alc=drunk_tangle",
+    "priority": 2,
+    "pos": "flushed cheeks, drunk, unsteady"
+   },
+   {
+    "key": "drunk_sleep",
+    "text": "……眠い……ちょっとだけ、目を閉じてもいい……？",
+    "when": "alc=drunk_sleep",
+    "priority": 2,
+    "pos": "flushed cheeks, drunk, unsteady"
+   },
+   {
+    "key": "care_her",
+    "text": "大丈夫ですか……？ お水、持ってきますね。",
+    "when": "alc=care_her",
+    "priority": 3,
+    "effects": {
+     "mood": 1
+    },
+    "pos": "worried, offering water, looking at viewer"
+   },
+   {
+    "key": "care_me",
+    "text": "……ありがとう。少し横にならせて……。",
+    "when": "alc=care_me",
+    "priority": 4,
+    "override": true,
+    "effects": {
+     "mood": 1
+    },
+    "pos": "flushed cheeks, drunk, lying down"
+   },
+   {
+    "key": "player_drunk",
+    "text": "大丈夫ですか？ 顔、真っ赤ですよ。",
+    "when": "alc=player_drunk",
+    "priority": 3,
+    "effects": {
+     "mood": -1
+    },
+    "pos": "worried, looking at viewer"
+   }
+  ],
+  "reason_good": "{call}と一緒にお酒を飲んだ",
+  "home_only": true
+ },
+ {
+  "id": "drink_out",
+  "name": "飲みに行く",
+  "icon": "🏮",
+  "category": "移動",
+  "when": "free=true, phase=evening|night",
+  "cooldown": 240,
+  "effects": {
+   "satiety": 20,
+   "mood": 6,
+   "stress": -8,
+   "boredom": -10
+  },
+  "pos": "izakaya, holding beer mug, cheers, smile",
+  "neg": "",
+  "override": {
+   "activity": "drink_out",
+   "label": "一緒に飲んでいる",
+   "location": "居酒屋",
+   "place": "izakaya",
+   "minutes": 120,
+   "outing": true,
+   "outfit": "@outing",
+   "pos": "izakaya interior, wooden table, beer mugs, warm lighting",
+   "neg": "",
+   "effects": {}
+  },
+  "places": [
+   "izakaya",
+   "bar"
+  ],
+  "reactions": [
+   {
+    "text": "いいですね、乾杯しましょう。今日はゆっくり飲みたい気分です。",
+    "when": "",
+    "pos": "holding beer mug, smile"
+   },
+   {
+    "key": "refuse_minor",
+    "text": "まだ飲めないんです。……居酒屋なら、ソフトドリンクで付き合いますね。",
+    "when": "alc_minor=true",
+    "priority": 2,
+    "pos": "holding soft drink, smile"
+   },
+   {
+    "text": "今日は{fp}が出しますね。たまには、ね？",
+    "when": "payer=her",
+    "priority": 1,
+    "pos": "smile, wink"
+   }
+  ],
+  "cost": 4000,
+  "meal_out": true,
+  "ledger": "eatout",
+  "reason_good": "{call}と飲みに行った",
+  "home_only": true,
+  "with_player": true
  }
 ]

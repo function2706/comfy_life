@@ -25,6 +25,7 @@ from . import mahjong as MJ
 from . import mj4 as MJ4
 from . import numeron as NM
 from . import prefs as prefs_mod
+from . import alcohol as alc_mod
 from . import speedcards as SC
 from . import store as store_mod
 from . import table as table_mod
@@ -196,6 +197,9 @@ class Games:
         err = float(g.get("err", 0.05)) + max(0.0, p.get("sleepiness", 0) - 50) / 250.0
         if p.get("mood", 50) < 30:
             err += 0.1
+        cid = next((c for c, x in self.app.states.items() if x is st), None)
+        if cid and cid in self.app.chars:      # 酔うと凡ミスが増える (S86)
+            err += 0.06 * alc_mod.her_stage(self.app, self.app.chars[cid], st)
         return skill, min(err, 0.8)
 
     def _record(self, cid, char, st, g, line, extra, act_pos, effects_key, label, image=True):
@@ -1656,7 +1660,8 @@ class Games:
         """推理の冴え (0〜1): 性格の traits.reason (控えめ) × 体力・眠気・機嫌."""
         p = st["params"]
         s = 0.75 * float(self.app.traits(char).get("reason", 1.0)) - max(0.0, p.get("sleepiness", 0) - 40) / 150.0 \
-            - max(0.0, 40 - p.get("energy", 70)) / 150.0 - (0.1 if p.get("mood", 50) < 30 else 0.0)
+            - max(0.0, 40 - p.get("energy", 70)) / 150.0 - (0.1 if p.get("mood", 50) < 30 else 0.0) \
+            - 0.1 * alc_mod.her_stage(self.app, char, st)      # 酔うと推理が鈍る (S86)
         return max(0.0, min(1.0, s))
 
     def _nm_view(self, game):

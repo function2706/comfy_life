@@ -38,6 +38,7 @@ import time
 from datetime import datetime, timedelta
 
 from . import nsfwlab as nsfwlab_mod
+from . import alcohol as alc_mod
 from . import store
 from .wardrobe import bold_need
 
@@ -491,6 +492,8 @@ class Intimacy:
             return "いまはできません"
         if float(st["params"].get("health", 100)) < 50:
             return "具合が悪そうです"
+        if alc_mod.her_stage(app, char, st, now) >= 3:      # ひどく酔っていれば出さない (S86)
+            return "ひどく酔っているので、いまはできません"
         if (st.get("intim") or {}).get("cur") or app.intimscene.active():
             return "いま一緒に過ごしているところです"
         if ctx.get("cuttable"):              # 一緒にしていること (映画・ゲームなど). 来客・訪問の場面そのものは止めない
@@ -649,6 +652,8 @@ class Intimacy:
         if app.body.clean() < S.get("you_dirty_from", 45):
             sc -= add("あなたの汚れ", S.get("dirty_k", 10) * fussy)
         sc += add("ストレス", S.get("stress_k", 0.15) * (p.get("stress", 30) - 30) * v["stress_k"])
+        if alc_mod.her_stage(app, char, st, now) == 1:      # ほろ酔いは雰囲気の足し (S86. 泥酔は offer_why で出さない)
+            sc += add("ほろ酔い", S.get("tipsy", 6))
         if not app.love.lover(char["id"]):
             sc -= add("付き合う前", (1 - v["casual"]) * S.get("casual", 40))
         sc -= add("迫って断られた", S.get("pushed", 25) * len(self._recent(r.get("pushed"), now, self.c("push_no", "pushed_days", 90))))

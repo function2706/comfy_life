@@ -132,6 +132,12 @@ MENUS = {
     "gyudon": [("gyudon", "牛丼", 480, {"staple": 13, "protein": 9, "veg": 1}, 60),
                ("gyudon_set", "牛丼とサラダ・味噌汁のセット", 650, {"staple": 13, "protein": 10, "veg": 6}, 65),
                ("yakizakana", "焼き魚の朝定食", 520, {"staple": 11, "protein": 10, "veg": 4}, 55)],
+    "izakaya": [("yakitori", "焼き鳥の盛り合わせ", 900, {"staple": 2, "protein": 11, "veg": 3}, 35),
+                ("karaage", "唐揚げ", 750, {"staple": 3, "protein": 12, "veg": 2}, 38),
+                ("edamame", "枝豆と冷奴", 550, {"staple": 1, "protein": 6, "veg": 6}, 18),
+                ("ochazuke", "〆のお茶漬け", 600, {"staple": 11, "protein": 3, "veg": 2}, 42)],
+    "bar": [("nuts", "ナッツとチーズ", 800, {"staple": 1, "protein": 5, "veg": 0}, 12),
+            ("pizza_s", "小さなピザ", 1100, {"staple": 9, "protein": 6, "veg": 3}, 40)],
     "cafe": [("sandwich", "サンドイッチ", 650, {"staple": 8, "protein": 5, "veg": 4}, 35),
              ("cake_set", "ケーキセット", 900, {"staple": 3, "protein": 1, "veg": 0}, 25),
              ("coffee", "コーヒー", 450, {}, 3)],
@@ -141,7 +147,8 @@ MENU_INFO = {"saba": ("wa", 12), "shoga": ("wa", 10), "yasai": ("chu", 9), "rame
              "gyoza": ("men", 10), "burger": ("easy", 4), "salad_set": ("easy", 4), "pasta": ("yo", 12),
              "hamburg": ("yo", 15), "course": ("yo", 20), "doria": ("yo", 9), "hamburg_f": ("yo", 11), "salad_f": ("easy", 5),
              "sandwich": ("yo", 6), "cake_set": ("yo", 5), "coffee": ("easy", 4),
-             "kake": ("men", 2), "tenpura": ("men", 3), "kitsune": ("men", 2), "gyudon": ("wa", 2), "gyudon_set": ("wa", 3),
+             "yakitori": ("wa", 10), "karaage": ("wa", 9), "edamame": ("wa", 4), "ochazuke": ("wa", 6),
+             "nuts": ("easy", 3), "pizza_s": ("yo", 12), "kake": ("men", 2), "tenpura": ("men", 3), "kitsune": ("men", 2), "gyudon": ("wa", 2), "gyudon_set": ("wa", 3),
              "yakizakana": ("wa", 4)}
 _BUY = [("bento", "お弁当", 550, {"staple": 11, "protein": 7, "veg": 2}, 52),
         ("onigiri", "おにぎりとパン", 380, {"staple": 13, "protein": 1, "veg": 0}, 38),
@@ -152,7 +159,7 @@ for _p in ("convenience", "supermarket", "station"):
 MENUS["bakery"] = [("sozai_pan", "惣菜パンを 2 つ", 460, {"staple": 10, "protein": 4, "veg": 1}, 38),
                    ("sand_bk", "サンドイッチ", 420, {"staple": 7, "protein": 4, "veg": 4}, 28),
                    ("sweet_pan", "甘いパン", 220, {"staple": 6, "protein": 1, "veg": 0}, 22)]
-EAT_OUT_KINDS = ("teishoku", "ramen", "fastfood", "restaurant", "family", "cafe", "soba", "gyudon")
+EAT_OUT_KINDS = ("teishoku", "ramen", "fastfood", "restaurant", "family", "cafe", "soba", "gyudon", "izakaya", "bar")
 BUY_KINDS = ("convenience", "supermarket", "station", "bakery")
 # 店ごと (A10). いまのワールドの店で作り直す (町のくじの店も. places.apply). 同じ list のまま中身を入れ替える
 EAT_OUT_PLACES = []
@@ -467,11 +474,16 @@ class Body:
         s = self.rec()["satiety"]
         return next((m for lim, m in HUNGER_MULT[kind] if s < lim), 1.0)
 
+    def drunk_mult(self):
+        """あなたが酔ったときの倍率 (料理・仕事・研鑽の出来. S86)."""
+        from . import alcohol as alc_mod
+        return alc_mod.PLAYER_MULT[alc_mod.player_stage(self.app)]
+
     def train_mult(self):
-        return HEALTH_MULT["train"][self.level()] * self.hunger_mult("train")
+        return HEALTH_MULT["train"][self.level()] * self.hunger_mult("train") * self.drunk_mult()
 
     def work_mult(self):
-        return HEALTH_MULT["work"][self.level()] * self.hunger_mult("work")
+        return HEALTH_MULT["work"][self.level()] * self.hunger_mult("work") * self.drunk_mult()
 
     # ------------------------------------------------------------------ 体調 (日付が変わったとき)
     def risk(self, t):
@@ -558,6 +570,14 @@ class Body:
         b["fit_days"] = b.get("fit_days", 0) + 1 if moved >= FIT_MOVE else max(0, b.get("fit_days", 0) - 2)
         ps = self.app.life.player_state()
         ps["stamina"] = min(float(ps.get("stamina", 100)), self.stamina_cap())
+        from . import alcohol as _alc     # あなたの二日酔い (S86): 体力にだけ出す
+        _he = _alc.hangover_e(ps.get("drink"), "normal", t)
+        _ha = _alc.hangover_amount(_he)
+        if _ha > 0:
+            ps["stamina"] = max(0.0, float(ps.get("stamina", 100)) - _ha)
+            ps["drink"]["peak_day"] = datetime.fromtimestamp(t).strftime("%Y-%m-%d")
+            ps["drink"]["peak"] = ps["drink"].get("g", 0)
+            note = (note + "・" if note else "") + "二日酔いで頭が重い"
         b["today"] = {}
         if note:
             self.app.solo.note("health", "%s（%s）" % (note, HEALTH_WORD[hl["level"]] or "いつもどおり"), t)
@@ -746,7 +766,7 @@ class Body:
     def _skill_for(self, did):
         """その献立を作るときの腕前: 料理スキル + 作り慣れ (回数) − 初めて (調べながら. レシピ本があれば半分)."""
         n = self._cooked(did)
-        eff = self.app.life.skill("cook") + FAMILIAR_BONUS * min(n, FAMILIAR)
+        eff = self.app.life.skill("cook") * self.drunk_mult() + FAMILIAR_BONUS * min(n, FAMILIAR)   # 酔うと料理の出来が落ちる (S86)
         if not n:
             eff -= FIRST_PENALTY * (0.5 if self.app.items.count("book_cook") > 0 else 1.0)
         return eff
@@ -1038,6 +1058,22 @@ class Body:
         app.solo.note("meal", r["text"], now, id="e%d" % int(now * 1000), icon="🍱", name="食べる")
         return r
 
+    def drink_item(self, iid, now=None):
+        """持ち物のお酒を 1 杯飲む (家でも外の行き先でも. S86). 買ってその場で飲む形もこれ."""
+        from . import alcohol as alc_mod
+        from .items import CATALOG
+        app = self.app
+        now = now or time.time()
+        if iid not in alc_mod.DRINKS or app.items.count(iid) <= 0:
+            raise ValueError("それは持っていません")
+        app.items.add(iid, -1)
+        kind, grams, _price = alc_mod.DRINKS[iid]
+        alc_mod.add_player(app, grams, now)
+        stage = alc_mod.player_stage(app, now)
+        text = "%sを飲んだ%s" % (CATALOG[iid]["name"], "（%s）" % alc_mod.STAGE_WORD[stage] if stage else "")
+        app.solo.note("meal", text, now, id="d%d" % int(now * 1000), icon="🍺", name="お酒")
+        return {"text": text, "stage": stage}
+
     def eat(self, how, mid, now=None, n=1, eat=True):
         if how == "end":                      # 食事を終える
             return self.meal_end(now)
@@ -1045,6 +1081,8 @@ class Body:
             return self.cook(mid, now, n=n, eat=eat)
         if how == "item":
             return self.eat_item(mid, now)
+        if how == "drink":
+            return self.drink_item(mid, now)
         if how == "stock":                    # 作り置き・カバンのお弁当 (S77)
             return self.eat_stock(mid, now)
         if how == "out" and self.here(now) in EAT_OUT_PLACES:     # 店で食べる: 入るまで待つ → 注文 → 出てくる → 食べる (S75. core/dine.py)
@@ -1389,6 +1427,10 @@ class Body:
         place = self.here(now)
         items = [{"id": i, "name": self.app.items.catalog_name(i), "count": self.app.items.count(i)} for i in ITEM_MEALS
                  if self.app.items.count(i) > 0]
+        from . import alcohol as _alc
+        drinks = [{"id": i, "name": self.app.items.catalog_name(i), "count": self.app.items.count(i)} for i in _alc.DRINKS
+                  if self.app.items.count(i) > 0]
+        drunk = _alc.player_stage(self.app, now)
         last = b["meals"][-1] if b["meals"] else None
         hl = b["health"]
         health = {"level": int(hl["level"]), "word": HEALTH_WORD[int(hl["level"])], "since": hl.get("since"),
@@ -1400,7 +1442,7 @@ class Body:
         health["cap"] = round(self.stamina_cap())
         health["clean"] = self.clean_word(b["clean"])
         return {"health": health, "hunger": self.hunger_word(b["satiety"]), "satiety_low": b["satiety"] < 30, "nutri": self.nutri_words(),
-                "home": self.at_home(now), "theirs": self.at_theirs(now), "dishes": self.dishes(), "items": items, "stock": self.stock_view(now), "stock_max": STOCK_MAX,
+                "home": self.at_home(now), "drinks": drinks, "drunk": drunk, "drunk_word": _alc.STAGE_WORD[drunk], "drunk_effect": self.app.settings.get("drunk_effect", True), "theirs": self.at_theirs(now), "dishes": self.dishes(), "items": items, "stock": self.stock_view(now), "stock_max": STOCK_MAX,
                 "place": place, "place_label": self.app.places.label(place) if place else "",
                 "menu": self.menu(place, now) if place else [],
                 "dine_ok": place in EAT_OUT_PLACES, "crowd_word": self.app.dine.wait_word(place, now) if place in EAT_OUT_PLACES else "",

@@ -20,6 +20,7 @@ from datetime import datetime
 from . import body as body_mod
 from . import places as places_mod
 from . import taste as taste_mod
+from . import alcohol as alc_mod
 
 ORDER_MAX = 12 * 60        # 注文を選ばないまま, この秒数たてば おまかせ
 SEAT_MAX = 35              # 入るまでの待ちの上限 (分)
@@ -168,7 +169,7 @@ class Dine:
         return {"text": text.strip("（）"), "dine": self.view(now)}
 
     # ------------------------------------------------------------------ 注文
-    def order(self, mid=None, now=None, how="pick"):
+    def order(self, mid=None, now=None, how="pick", drink=None):
         """あなたの注文. how: pick (mid を選ぶ) / auto (おまかせ) / same (相手と同じもの)."""
         app = self.app
         now = now or time.time()
@@ -186,8 +187,23 @@ class Dine:
             raise ValueError("メニューにありません")
         if not d.get("with") and m["price"] * 1.08 > app.life.player_state()["money"]:
             raise ValueError("お金が足りません（%s円前後）" % format(m["price"], ","))
+        # お酒: 1 杯 (id) でも複数杯 (id の一覧) でも頼める. レストランは一人 2 杯まで (設計 A80)
+        drinks = []
+        if drink and places_mod.kind_of(d["place"]) in alc_mod.DRINK_PLACES:
+            ids = drink if isinstance(drink, (list, tuple)) else [drink]
+            ids = [x for x in ids if x]
+            if places_mod.kind_of(d["place"]) == "restaurant" and len(ids) > alc_mod.RESTAURANT_MAX:
+                raise ValueError("レストランで頼めるお酒は%d杯までです" % alc_mod.RESTAURANT_MAX)
+            for did in ids:
+                dd = alc_mod.shop_drink(did)
+                if not dd:
+                    raise ValueError("お酒のメニューにありません")
+                drinks.append({"id": dd[0], "name": dd[1], "price": dd[2], "grams": dd[3], "kind": dd[4]})
         d["me"] = self._item(m)
         d["auto"] = how == "auto"
+        if drinks:
+            d["me_drinks"] = drinks
+            d["me_drink"] = drinks[0]
         self._to_food(d, now)
         self._save()
         return {"text": "%sを頼んだ" % d["me"]["name"], "dine": self.view(now)}
@@ -265,6 +281,9 @@ class Dine:
                 if s > 0.8:
                     text.append("「%s」" % self._line(char, "dine.wait_bad"))
             d["her"] = self.pick_for(char, st, d["place"], t)
+            if places_mod.kind_of(d["place"]) in alc_mod.DRINK_PLACES:
+                dd = alc_mod.her_shop_drink(app, char, st, d["place"], t)
+                d["her_drink"] = {"id": dd[0], "name": dd[1], "price": dd[2], "grams": dd[3], "kind": dd[4]}
             if d["her"]:
                 text.append("「%s」" % self._line(char, "dine.order").replace("{dish}", d["her"]["name"]))
             self._stage_ov(d, t)
@@ -290,6 +309,19 @@ class Dine:
             if "hydration" in d.get("her_eff", {}):
                 g["hydration"] = float(d["her_eff"]["hydration"])
             app.her_fill(app.state(cid), g, t, d["next"], "dine")
+        # お酒 (S86): 料理が来たときに飲む. 乾杯のひと言もここで
+        me_drinks = d.get("me_drinks") or ([d["me_drink"]] if d.get("me_drink") else [])
+        if me_drinks:
+            alc_mod.add_player(app, sum(x["grams"] for x in me_drinks), t)
+        toast = ""
+        if cid and d.get("her_drink") and cid in app.chars:
+            char0, st0 = app.chars[cid], app.state(cid)
+            if d["her_drink"]["grams"] > 0:
+                alc_mod.add_her(app, char0, st0, d["her_drink"]["grams"], t)
+                if alc_mod.profile(app, char0, st0).get("fav") == d["her_drink"]["kind"]:
+                    app.apply_effects(st0, {"mood": 2}, t)
+                alc_mod.apply_habit(app, char0, st0, t)   # 酒癖の振れ幅 (判定へ)
+            toast = alc_mod.line(app, char0, "alc.toast")
         names = [x["name"] for x in (d.get("me"), d.get("her")) if x]
         cid = d.get("with")
         if not cid:
@@ -297,7 +329,8 @@ class Dine:
             return [{"text": "🍽 %sが来た" % d["me"]["name"], "entry": None}]
         char, st = app.chars[cid], app.state(cid)
         e = app.note_entry(char, st, t, "_dine_served", "料理が来た", "🍽",
-                           "（%sが来た）\n「%s」" % ("と".join(dict.fromkeys(names)), self._line(char, "dine.served")))
+                           "（%sが来た）\n「%s」%s" % ("と".join(dict.fromkeys(names)), self._line(char, "dine.served"),
+                                                       ("\n「%s」" % toast) if toast else ""))
         st["last_auto"] = {"id": e["id"], "t": t}
         if app.settings.get("auto_generate") and app.bonds.together(cid):
             app._present_image(cid, e)
@@ -354,21 +387,23 @@ class Dine:
         pay = 0
         if ordered:
             items = [x for x in (d.get("me"), d.get("her")) if x]
-            total = sum(x["price"] for x in items)
+            me_drinks = d.get("me_drinks") or ([d["me_drink"]] if d.get("me_drink") else [])
+            total = sum(x["price"] for x in items) + sum(x["price"] for x in me_drinks) \
+                + ((d.get("her_drink") or {}).get("price", 0))
             if cid:
                 pl = d.get("plan") or {}
                 pp, pa = -int(pl.get("p", 0)), -int(pl.get("a", 0))
                 if pp + pa > 0:
                     mine = int(round(total * pp / float(pp + pa) / 10.0)) * 10
                 else:
-                    mine = d["me"]["price"]
+                    mine = d["me"]["price"] + sum(x["price"] for x in me_drinks)
                 st = app.state(cid)
                 app.life.move(st, -mine, -(total - mine), cat=d.get("ledger") or "eatout",
                               note="%s（%s）" % (d.get("aname") or "外食", app.chars[cid].get("name", "")))
                 lines.append(app._pay_line(app.chars[cid], {"p": -mine, "a": -(total - mine)}).strip("\n"))
                 pay = mine
             else:
-                pay = d["me"]["price"]
+                pay = d["me"]["price"] + sum(x["price"] for x in me_drinks)
                 app.life.move(None, -pay, cat="eatout", note="%s（%s）" % (d["me"]["name"], lab))
                 lines.append("（%s%s円を払った）" % ("頼んだ分の" if left and not ate else "", format(pay, ",")))
         # 相手の側: お腹 (以前は着いたときに効いていた分) と, 食べ終えたひと言
@@ -449,4 +484,8 @@ class Dine:
                             "ok": bool(d.get("with")) or m["price"] * 1.08 <= app.life.player_state()["money"]}
                            for m in self._menu(d["place"], now)]
             out["auto_in"] = max(0, round((d["t"] + ORDER_MAX - now) / 60.0))
+            if places_mod.kind_of(d["place"]) in alc_mod.DRINK_PLACES:
+                out["drinks"] = [{"id": x[0], "name": x[1], "price": x[2]} for x in alc_mod.SHOP_DRINKS]
+                out["drink_max"] = alc_mod.RESTAURANT_MAX if places_mod.kind_of(d["place"]) == "restaurant" else 4
+                out["her_drink"] = (d.get("her_drink") or {}).get("name")
         return out

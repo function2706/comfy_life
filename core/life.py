@@ -21,6 +21,7 @@ import uuid
 from datetime import datetime
 
 from . import cond, season as season_mod, store
+from . import alcohol as alc_mod
 
 WHO = {"p": "あなた", "a": "キャラ"}
 # あなたのスキル: 会話・スキンシップ・料理・仕事・家事・気配り・身だしなみ・やりくり (後の 4 つは, 以前のデータには初期値で補う)
@@ -96,8 +97,11 @@ class Life:
         return float(self.player_state()["skills"].get(k, 10.0))
 
     def skill_mult(self, k):
-        """スキルによる効き目の倍率 (0.6〜1.4)."""
-        return skill_mult_of(self.skill(k))
+        """スキルによる効き目の倍率 (0.6〜1.4). 会話の腕は、あなたが酔うと実質的に下がる (S86)."""
+        m = skill_mult_of(self.skill(k))
+        if k == "talk":
+            m *= alc_mod.PLAYER_MULT[alc_mod.player_stage(self.app)]
+        return m
 
     def skill_soft(self, k):
         """家事・気配り・身だしなみ・やりくりの効き目 (0〜1. 控えめに使う: 確定的な結果にしないため, 呼ぶ側で小さく掛ける)."""
@@ -437,7 +441,8 @@ class Life:
             self.app.love.daily(char, st, t1)                    # 告白の保留への返事・冷えた付き合いの別れ (core/love.py)
             self.app.intimacy.daily(char, st, t1)                # 慣れが間で薄れる・記録の片付け (A90. モードがオフなら何もしない)
             self.app.bonds.keep_daily(char, st, t1)              # 家に行ける仲を保つかを値で (A84)
-            self.app.chores.daily(char, st, t1)                  # 同居相手: 今日, 自分の担当の家事をやる時刻
+            self.app.chores.daily(char, st, t1)
+            alc_mod.daily(self.app, char, st, t1)              # 二日酔い (S86)                  # 同居相手: 今日, 自分の担当の家事をやる時刻
         self.app.circle.step(char, st, t0, t1)                   # 知り合いとの仲の動き・言い寄る人 / 元恋人からの連絡 (core/circle.py 段 3)
         self.app.manners.settle(char, st, t1)                    # 「態度で」の理由が消える・あいさつの習慣が途切れた
         self.app.purse.surface(char, st, t1)                     # 所持金が苦しい: 聞けば分かる話として置く (性格・仲しだい. core/purse.py)

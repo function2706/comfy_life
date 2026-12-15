@@ -30,12 +30,14 @@ _CROWD = {
     "meal": {"dawn": 0.05, "morning": 0.4, "noon": 1.5, "evening": 1.3, "night": 0.7, "midnight": 0.1},
     "clinic": {"dawn": 0.0, "morning": 1.0, "noon": 0.6, "evening": 0.8, "night": 0.0, "midnight": 0.0},
     "jansou": {"dawn": 0.0, "morning": 0.1, "noon": 0.5, "evening": 1.0, "night": 1.2, "midnight": 0.4},
+    "nightlife": {"dawn": 0.0, "morning": 0.0, "noon": 0.2, "evening": 1.1, "night": 1.3, "midnight": 0.6},
     "hotel": {"dawn": 0.1, "morning": 0.1, "noon": 0.3, "evening": 0.6, "night": 1.0, "midnight": 0.6},
 }
 
 
-def _p(label, icon, group, outdoor, crowd, does, fee=0):
-    return {"label": label, "icon": icon, "group": group, "outdoor": outdoor, "crowd": _CROWD[crowd], "does": does, "fee": fee}
+def _p(label, icon, group, outdoor, crowd, does, fee=0, min_age=0):
+    return {"label": label, "icon": icon, "group": group, "outdoor": outdoor, "crowd": _CROWD[crowd], "does": does, "fee": fee,
+            "min_age": min_age}
 
 
 # id: 名前・印・分類・屋外か・人の多さ・できること・入るのにかかるお金 (一人分の目安)
@@ -77,7 +79,9 @@ PLACES = {
     "car_dealer": _p("中古車屋", "🚙", "shop", False, "shop", ["shop"]),
     "driving_school": _p("自動車教習所", "🚗", "learn", False, "office", ["learn"]),
     "office": _p("職場", "💼", "work", False, "office", ["work"]),
-    "jansou": _p("雀荘", "🀄", "fun", False, "jansou", ["see"]),
+    "jansou": _p("雀荘", "🀄", "fun", False, "jansou", ["see"], min_age=18),
+    "izakaya": _p("居酒屋", "🏮", "eat", False, "nightlife", ["eat"]),
+    "bar": _p("バー", "🍸", "eat", False, "nightlife", ["eat"], min_age=20),
     # 大人の場所 (NSFW モードのときだけ. A90 段 4. ADULT_PLACES): 一人の外出・相手の予定・誘い・約束の候補 (OUT_PLACES) には入れない
     "adult_shop": _p("大人の店", "🔞", "shop", False, "shop", ["shop"]),
     "love_hotel": _p("ラブホテル", "🏩", "fun", False, "hotel", ["rest"]),
@@ -132,6 +136,8 @@ HOURS = {
     "car_dealer": {"open": "10:00", "close": "19:00", "closed_days": [2]},
     "driving_school": {"open": "09:00", "close": "20:00", "closed_days": [0]},
     "jansou": {"open": "11:00", "close": "24:00"},
+    "izakaya": {"open": "17:00", "close": "24:00", "closed_days": [0]},
+    "bar": {"open": "19:00", "close": "26:00", "closed_days": [6]},
     "adult_shop": {"open": "10:00", "close": "24:00"},
 }
 DAY_JA = "月火水木金土日"
@@ -448,11 +454,17 @@ def open_state(pid, dt):
     if h.get("months") and dt.month not in h["months"]:
         out.update(open=False, note="季節外（%d〜%d月）" % (h["months"][0], h["months"][-1]))
         return out
+    mins = dt.hour * 60 + dt.minute
+    o, c = _hm(h["open"]), _hm(h["close"])      # close は 26:00 のように翌日に食い込んでもよい (バー)
+    if c > 1440 and mins < c - 1440:           # 前の日の営業の続き (定休日は前の日で見る)
+        prev = dt - timedelta(days=1)
+        if prev.weekday() not in (h.get("closed_days") or []):
+            day0 = dt.replace(hour=0, minute=0, second=0, microsecond=0)
+            out["until"] = (day0 + timedelta(minutes=c - 1440)).timestamp()
+            return out
     if dt.weekday() in (h.get("closed_days") or []):
         out.update(open=False, note="定休日（%s曜）" % DAY_JA[dt.weekday()])
         return out
-    mins = dt.hour * 60 + dt.minute
-    o, c = _hm(h["open"]), _hm(h["close"])
     if o <= mins < c:
         day0 = dt.replace(hour=0, minute=0, second=0, microsecond=0)
         out["until"] = (day0 + timedelta(minutes=c)).timestamp()
@@ -482,7 +494,7 @@ INVITE_PLACES = [k for k in OUT_PLACES if fixed(k)]
 
 # 以前の表し方からの読み替え
 # お出かけの一時シーンの場所 (日本語) → 行き先
-LOCATION_PLACE = {"公園": "park", "商店街": "shopping_street", "河川敷": "riverside", "駅前": "station", "カフェ": "cafe",
+LOCATION_PLACE = {"居酒屋": "izakaya", "バー": "bar", "公園": "park", "商店街": "shopping_street", "河川敷": "riverside", "駅前": "station", "カフェ": "cafe",
                   "ショッピングモール": "mall", "モール": "mall", "街": "town", "近所": "park", "海辺": "beach", "海": "beach",
                   "遊園地": "amusement", "水族館": "aquarium", "丘の上": "hill", "山道": "mountain", "山": "mountain",
                   "スーパー": "supermarket", "コンビニ": "convenience", "ドラッグストア": "drugstore", "本屋": "bookstore",
@@ -651,3 +663,14 @@ class Places:
         near = {NEAR + k: {"label": near_label(k), "icon": PLACES[k]["icon"], "hours": ""} for k in NEAR_KINDS}
         return {"places": out, "near": near,
                 "groups": GROUP_LABEL, "does": DO_LABEL}
+
+
+def min_age(pid):
+    """行き先の年齢制限 (バー 20・雀荘 18. 無ければ 0). S48 の賭け事の店もこれを使う."""
+    return int((PLACES.get(kind_of(pid)) or {}).get("min_age", 0) or 0)
+
+
+def age_ok(pid, age):
+    """age 歳のキャラがその行き先に入れるか."""
+    need = min_age(pid)
+    return need <= 0 or int(age or 99) >= need

@@ -45,6 +45,7 @@ from . import pairs as pairs_mod
 from . import facetalk as facetalk_mod
 from . import stay as stay_mod
 from . import parting as parting_mod
+from . import alcohol as alc_mod
 from . import aim as aim_mod
 from . import phonetalk as phonetalk_mod
 from . import facetalk as facetalk_mod
@@ -1239,6 +1240,14 @@ class App:
         ctx["outside"] = False if ctx["apart"] else self.posing.outside(char["id"])     # そばにいて外か (ふれあいの場所の条件. S57)
         ctx["meal"] = self.meal_with(char["id"], ctx, dt.timestamp())      # 一緒に食べている食事 (食べながら「料理の話をする」)
         ctx["meal_lv"] = ((self.body.eating(dt.timestamp()) or {}).get("lv") or "none") if ctx["meal"] in ("mine", "hers", "stock") else "none"   # その味の出来 (good / ok / bad)
+        # お酒 (S86): 段階だけ (数値は出さない). ほろ酔い以上は照れが実質的に下がる (口が軽い)
+        ctx["drunk"] = alc_mod.her_stage(self, char, st, dt.timestamp())
+        ctx["drunk_word"] = alc_mod.STAGE_WORD[ctx["drunk"]]
+        ctx["player_drunk"] = alc_mod.player_stage(self, dt.timestamp())
+        ctx["alc_minor"] = alc_mod.minor(char)
+        ctx["hangover"] = alc_mod.hangover_today(st, dt.timestamp())
+        if ctx["drunk"] >= 1 and "shyness" in ctx:
+            ctx["shyness"] = max(0.0, ctx["shyness"] - 8.0 * ctx["drunk"])
         return ctx
 
     MEAL_WITH = {"cook": "mine", "made": "hers", "stock": "stock"}
@@ -1515,6 +1524,10 @@ class App:
         if feet:                                  # 家の中で全身:服の文に混ざった靴の語は描かない (スリッパは残す)
             pos = ", ".join(t for t in split_tags(pos) if not (wardrobe_mod.SHOE_RE.search(t) and not self.SLIPPER_RE.search(t)))
         pos = self._blush_by_shyness(pos, st, parts)
+        _alc_tags = alc_mod.prompt_tags(alc_mod.her_stage(self, char, st, dt.timestamp()))   # 酔い: 頬の赤み・ふらつき (S86)
+        if _alc_tags:
+            pos = join_tags([pos, _alc_tags])
+            parts.append({"src": "酔い", "pos": _alc_tags, "neg": ""})
         rm = {t.lower() for t in scene.get("remove_tags") or []}
         if rm:   # ミニゲームの段階で外したもの (例: hair ribbon) を外見プロンプトからも除く
             pos = ", ".join(t for t in split_tags(pos) if t.lower() not in rm)
@@ -1981,6 +1994,91 @@ class App:
                                     outside=bool(ctx.get("outside")), others=len(self.bonds.company(now)) > 1,
                                     asks_key="touch_asks", bonus=bonus)
 
+
+
+    def _alc_mishear(self, cid):
+        """酔っている相手に頼んだ行動の噛み合わなさ (S86): 空返事でやらない / 聞き違える / 途中で寝る (段階 4).
+        効き目は実際にやった方に付ける (応答を取り違えはしない). 当たらなければ None."""
+        if not cid or cid not in self.chars:
+            return None
+        char, st = self.chars[cid], self.state(cid)
+        now = time.time()
+        stage = alc_mod.her_stage(self, char, st, now)
+        if random.random() >= alc_mod.mishear_p(stage):
+            return None
+        kind = random.choice(["empty", "mishear"] + (["sleep"] if stage >= 4 else []))
+        if kind == "sleep":
+            text = "「%s」\n（途中で寝てしまった）" % alc_mod.line(self, char, "alc.drunk_sleep")
+        elif kind == "mishear":
+            text = "「%s」" % alc_mod.line(self, char, "alc.mishear")
+        else:
+            text = "「%s」" % alc_mod.line(self, char, "alc.empty_reply")
+        e = self.note_entry(char, st, now, "_alc_mishear", "酔っていて噛み合わない", "🍺", text)
+        self.save_state(cid)
+        return {"entry": e, "job": None, "llm_error": None, "mishear": kind}
+
+    def _drink_together(self, char, st, now, opts):
+        """家で一緒にお酒を飲む (S86): 在庫から二人分. 相手の家は like「好き」なら置いてあるとみなす.
+        返すのは反応の条件 alc の値 (toast / tipsy / drunk / refuse_none / refuse_minor / no_stock)."""
+        prof = alc_mod.profile(self, char, st)
+        if alc_mod.minor(char) or prof.get("like") == "no":
+            # 飲めない・飲まない相手に勧めた: ノンアル / ソフトドリンクで付き合うが、印象は少し下がりうる
+            self._drink_stock(now, 1)
+            eff, _ = self.bonds.realize(char, st, {"mood": -1}, "_alc_refuse", now)
+            self.apply_effects(st, eff, now)
+            return "refuse_minor" if alc_mod.minor(char) else "refuse_none"
+        at_theirs = self.body.at_theirs(now)
+        cups = alc_mod.her_cups(self, char, st, now, pace=1.0)
+        her_kinds = []
+        if at_theirs and prof.get("like") == "like":
+            # 相手の家に置いてあるとみなす (在庫は減らない). 自分の好きな種類を出す
+            her_kinds = [prof.get("fav") or "beer"] * max(1, cups)
+            alc_mod.add_her(self, char, st, 14.0 * len(her_kinds), now)
+            self._drink_stock(now, 1)
+        else:
+            got = self._drink_stock(now, 1 + max(1, cups))
+            if not got:
+                return "no_stock"
+            her_kinds = [alc_mod.DRINKS[iid][0] for iid in got[1:]]
+            her_grams = sum(alc_mod.DRINKS[iid][1] for iid in got[1:])
+            if her_grams:
+                alc_mod.add_her(self, char, st, her_grams, now)
+        if prof.get("fav") and prof["fav"] in her_kinds:
+            self.apply_effects(st, {"mood": 2}, now)   # 好きな種類を飲むと機嫌が少し上がる
+        stage = alc_mod.her_stage(self, char, st, now)
+        alc_mod.apply_habit(self, char, st, now)        # 酒癖の振れ幅 (判定へ. realize を通す)
+        if stage >= 1:
+            self.apply_effects(st, {"stress": -3 * stage}, now)   # ほろ酔いで少しほぐれる
+        if stage >= 4:
+            # つぶれる: 寝てしまい帰れない (泊まりの形に寄せる)
+            w = self.bonds.with_rec() or {}
+            if w.get("cid") == char["id"]:
+                w["stay_offer"] = True
+                self.bonds.save()
+            return "care_me"
+        if stage >= 3:
+            return "care_me"
+        if alc_mod.player_stage(self, now) >= 3 and stage <= 2:
+            return "care_her"                           # 酔ったあなたを介抱する
+        if alc_mod.player_stage(self, now) >= 2 and stage <= 1:
+            return "player_drunk"
+        if stage >= 2:
+            return "drunk_" + prof.get("habit", "same")   # 酒癖ごとのセリフ
+        return "tipsy" if stage == 1 else "toast"
+
+    def _drink_stock(self, now, want, nonalcohol=False):
+        """持ち物のお酒を want 杯ぶん使って、あなたが 1 杯飲む. 使えた品 id の一覧を返す
+        (先頭があなたの分、残りが相手の分. 種類で fav を見るため)."""
+        used = []
+        order = ["nonalcohol"] if nonalcohol else ["beer", "chuhai", "highball", "shochu_bottle", "wine_bottle", "sake_bottle", "nonalcohol"]
+        for iid in order:
+            while len(used) < want and self.items.count(iid) > 0:
+                self.items.add(iid, -1)
+                if not used:
+                    alc_mod.add_player(self, alc_mod.DRINKS[iid][1], now)
+                used.append(iid)
+        return used
+
     def act(self, aid, cid=None, dress=None, opts=None):
         """行動を実行する. aid="_dress" のときは dress に着替え先の id ("" でおまかせ) を渡す.
         opts: 呼び出し側で済ませたお金の動きなど {"money": {p, a}, "extra": 置換文字, "ctx": 条件に足す値}."""
@@ -1990,12 +2088,16 @@ class App:
         if aid == "cook" and not opts.get("cooked"):        # ご飯を作る (S74): まず料理の時間. 出来上がったら solo.cook_tick がここへ
             return self._cook_for(cid, opts)
         if aid == "ask_cook":                               # ご飯を作ってもらう (S72. 相手からの申し出に応じたときも)
+            _mis = self._alc_mishear(cid)
+            if _mis:
+                return _mis
             return self.cookby.ask(cid, invited=bool(opts.get("approach")))
         with self.lock:
             char = self.char(cid)
             cid = char["id"]
             self.tick(cid)
             st, a = self.state(cid), self.action(aid)
+            alc_mod.maybe_hangover_line(self, char, st, time.time())   # 二日酔いのひと言 (その日初めて会ったとき)
             pm0 = self.presence.rec().get("mode")     # この行動で離れる (解散して家へ・仕事へ など) なら, 最後のやりとりを離席の画面に
             called = False
             uses = items_mod.USES.get(aid)          # 家での行動が使う持ち物 (料理=食材 など)
@@ -2287,6 +2389,12 @@ class App:
                 sn = season_mod.sense(self, char)
                 rctx = dict(ctx, affection=ctx.get("affection", 0) + TOUCH_FEEL_AFF * (sn["cold"] if feel == "cold" else -sn["heat"]))
             # asked: 一緒にいる店で「何か欲しい？」に言ってくれた品を買って渡す (欲しいと言ったので, 断らない. core/shopwant.py)
+            if ovp.get("outing") and not replay:      # 年齢制限のある行き先 (バー 20・雀荘 18. S86)
+                _pl = opts.get("place") if opts.get("place") in (a.get("places") or []) else ovp.get("place")
+                if _pl in places_mod.PLACES and not places_mod.age_ok(_pl, char.get("age")):
+                    raise ValueError("%sは%d歳未満は入れません" % (places_mod.PLACES[_pl]["label"], places_mod.min_age(_pl)))
+            if aid == "drink_together" and not apart:
+                ctx["alc"] = rctx["alc"] = self._drink_together(char, st, now, opts)
             r = self.taste.serve(char, st, meal, now) if meal else                 self.pick_reaction(a, rctx, invited=bool(opts.get("approach") or appt or opts.get("asked")))
             if part:
                 self.parting.settle(char, st, aid, part, now)
@@ -4030,7 +4138,7 @@ class App:
             else:
                 ph = ctx.get("phase")
                 pw = 0.35 + (p.get("affection", 50) - 50) / 100.0 + (p.get("trust", 50) - 50) / 150.0 \
-                    + (p.get("mood", 50) - 50) / 150.0 + float(self.traits(char).get("caution", 0)) / 40.0 \
+                    + (p.get("mood", 50) - 50) / 150.0 + alc_mod.caution_term(self, char, st, self.traits(char).get("caution", 0), 40.0, now) \
                     - (0.3 if ph in ("night", "midnight", "dawn") else 0.0) - (0.2 if scene["busy"] else 0.0) \
                     + self.athome.drop_bonus(cid, st, now)          # 家に上がる慣れ (一度も上がったことがなければ −)
                 if random.random() < max(0.05, min(0.9, pw)):
