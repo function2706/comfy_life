@@ -295,7 +295,7 @@ def route(method, path, q, body):
                 raise ValueError("できない操作です")
         if path == "/api/dine/order":             # 店で注文する (S75): pick (id) / auto (おまかせ) / same (相手と同じもの)
             with a.lock:
-                return a.dine.order(b.get("id"), how=b.get("how") or "pick")
+                return a.dine.order(b.get("id"), how=b.get("how") or "pick", drink=b.get("drink"))
         if path == "/api/dine/leave":             # 一人で入った店を, 食べ終える前に出る
             with a.lock:
                 if not a.dine.solo_now():

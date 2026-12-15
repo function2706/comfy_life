@@ -2,6 +2,7 @@
  "player": {"name": "ユウ"},
  "active_character": "hina",
  "auto_generate": true,
+ "drunk_effect": true,
  "unique_random_persona": true,
  "nsfw": false,
  "images": {

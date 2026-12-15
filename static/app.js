@@ -333,6 +333,9 @@ async function refresh() {
     return;
   }
   const v = S.view;
+  // 酔いの画面効果 (S86): 段階 2 以上で文字がにじむ・揺れる (設定で切れる)
+  const _drunk = (v.meal && v.meal.drunk_effect !== false) ? (v.meal.drunk || 0) : 0;
+  document.body.className = document.body.className.replace(/\bdrunk-\d\b/g, '').trim() + (_drunk >= 2 ? ` drunk-${Math.min(4, _drunk)}` : '');
   drawRing();                       // 着信 (入力の途中でも出す: 画面の上に重ねるだけ)
   // ミニゲームの画面 (minigames.js) は S.view.games / S.view.name を見る: 「誰かと」の相手のもの
   v.games = (T() || {}).games || { list: [], current: null };
@@ -998,7 +1001,7 @@ function dineCard(d, away) {
   const go = async (how, id) => {
     if (S.busy) return;
     S.busy = true;
-    try { const r = await api('/api/dine/order', { how, id }); toast(`📋 ${r.text}`, 'ok'); } catch (e) { toast(e.message, 'err'); }
+    try { const r = await api('/api/dine/order', { how, id, drink: S.dineDrink || [] }); S.dineDrink = []; toast(`📋 ${r.text}`, 'ok'); } catch (e) { toast(e.message, 'err'); }
     finally { S.busy = false; await refresh(); }
   };
   const leave = async () => {
@@ -1014,7 +1017,11 @@ function dineCard(d, away) {
     h('div', { class: away ? 'shop-head' : 'cat-title' }, h('b', {}, `🍽 ${d.place_label}で`)),
     h('div', { class: 'small' }, stage),
     d.stage === 'order' ? h('div', {},
-      d.her ? h('div', { class: 'muted small' }, `${d.name}は${d.her}にするらしい`) : '',
+      d.her ? h('div', { class: 'muted small' }, `${d.name}は${d.her}${d.her_drink ? `と${d.her_drink}` : ''}にするらしい`) : '',
+      (d.drinks || []).length ? h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' },
+        h('span', { class: 'muted small' }, 'お酒：'),
+        ...d.drinks.map((x) => h('button', { class: 'btn small' + ((S.dineDrink || []).includes(x.id) ? ' primary' : ' ghost'),
+          onclick: () => { const cur = S.dineDrink || []; const n = cur.filter((y) => y === x.id).length; S.dineDrink = cur.length >= (d.drink_max || 1) ? (n ? cur.filter((y) => y !== x.id) : cur) : [...cur, x.id]; refresh(); } }, `${x.name} ${yen(x.price)}${(S.dineDrink || []).filter((y) => y === x.id).length > 1 ? ' ×' + (S.dineDrink || []).filter((y) => y === x.id).length : ''}`))) : '',
       ...(d.menu || []).map((m) => h('div', { class: 'row item-row' }, h('div', { style: 'flex:1' }, m.name, h('span', { class: 'muted small' }, `　${m.genre}・${yen(m.price)}前後`)),
         h('button', { class: 'btn small primary', disabled: S.busy || !m.ok, title: m.ok ? '' : 'お金が足りない', onclick: () => go('pick', m.id) }, 'これにする'))),
       h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' },
@@ -1119,6 +1126,8 @@ function openMeal() {
       !M.home && (M.stock || []).some((x) => x.bag) ? h('div', { class: 'pgroup' }, h('h4', {}, 'カバンのお弁当'),
         M.stock.filter((x) => x.bag).map((x) => row(`${x.name} ×${x.bag}`, x.word,
           h('button', { class: 'btn small', disabled: S.busy, onclick: () => eat('stock', x.sid) }, '食べる')))) : '',
+      (M.drinks || []).length ? h('div', { class: 'pgroup' }, h('h4', {}, `お酒${M.drunk_word ? `（${M.drunk_word}）` : ''}`),
+        M.drinks.map((x) => row(`${x.name} ×${x.count}`, '', h('button', { class: 'btn small', disabled: S.busy, onclick: () => eat('drink', x.id) }, '飲む')))) : '',
       (M.home || M.theirs) && (M.items || []).length ? h('div', { class: 'pgroup' }, h('h4', {}, '買ってきたもの'),
         M.items.map((x) => row(`${x.name} ×${x.count}`, '', h('button', { class: 'btn small', disabled: S.busy, onclick: () => eat('item', x.id) }, '食べる')))) : '',
       !M.home && !M.place && !(M.stock || []).some((x) => x.bag) && !(M.theirs && (M.items || []).length) ? h('p', { class: 'muted' }, 'いまは食べられるところにいません。') : ''));
@@ -7529,7 +7538,7 @@ SEC.comfy = () => {
   st.images = st.images || { mode: 'reuse', max_per_prompt: 8 };
   if (st.images.busy_reuse === undefined) st.images.busy_reuse = true;
   return [
-    saveBar('画像生成 (ComfyUI)', async () => { await api('/api/settings', { settings: { comfy: c, auto_generate: st.auto_generate, images: st.images } }); await reloadAll(); }),
+    saveBar('画像生成 (ComfyUI)', async () => { await api('/api/settings', { settings: { comfy: c, auto_generate: st.auto_generate, images: st.images, drunk_effect: st.drunk_effect !== false } }); await reloadAll(); }),
     h('p', { class: 'lead' }, 'ComfyUI の HTTP API に接続します。リモートの PC で動かす場合は ComfyUI を --listen 付きで起動してください。'),
     h('div', { class: 'grid4' },
       fld('ホスト / アドレス', inp(c, 'host', { ph: '127.0.0.1' }), null, 'span2'),
@@ -7547,7 +7556,7 @@ SEC.comfy = () => {
           if (!c.ckpt && r.checkpoints && r.checkpoints.length) { c.ckpt = r.checkpoints[0]; $('#ck-input').value = c.ckpt; }
         } catch (e) { res.className = 'result err'; res.textContent = e.message; }
       } }, '接続テスト'),
-      chk(st, 'auto_generate', 'コマンド実行時に画像を表示する')),
+      chk(st, 'auto_generate', 'コマンド実行時に画像を表示する'), chk(st, 'drunk_effect', '酔いの画面効果（文字がにじむ・揺れる）')),
     res, lists,
     h('div', { class: 'sect' }, '画像の出し方'),
     h('div', { class: 'grid3' },
