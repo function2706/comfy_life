@@ -22,6 +22,7 @@
 - 誰かと → お願いのコーデの「家でも靴を履いてもらう」のチェックが描き直しで外れない (S68)
 - 🧪 NSFW の確かめ用の欄 (サーバを確かめ用で起動): 数秒ごとの更新と描き直しでフォーカスが外れない・スクロール位置が戻らない
 - 店の注文のお酒の選択ボタン・食べるダイアログのお酒の欄・設定の「酔いの画面効果」チェックが描き直しで戻らない (S86)
+- 作ってあげる画面の「添えるお酒」の選択と、店で相手に勧めるボタンの欄が描き直しで戻らない (S95)
 - 欄を離れたら, 待っていた描き直しをする
 
     python tools/test_focus_keep.py
@@ -548,6 +549,12 @@ f.onload = () => setTimeout(async () => {
       out.push('scroll-lab' + (want > 0 && Math.abs(db.scrollTop - want) <= 1 ? ':OK' : ':NG(' + db.scrollTop + '/' + want + ')'));
       filler.remove(); db.style.maxHeight = ''; db.style.overflowY = ''; w.labClose();
     } else out.push('lab:NG(no lab)');
+    // 8. お酒の欄 (S95): 添えるお酒の選択 (S.cookF.drink) と店の注文のお酒の選択が描き直しで戻らない
+    S.cookF = Object.assign(S.cookF || {}, { drink: 'beer' });
+    S.dineDrink = ['beer'];
+    await w.refresh(); await w.refresh();
+    out.push('alc-fields' + (S.cookF.drink === 'beer' && (S.dineDrink || []).includes('beer') ? ':OK' : ':NG'));
+    S.dineDrink = [];
   } catch (e) { out.push('ERR:' + e.message); }
   document.getElementById('out').textContent = 'RESULT:' + out.join(' ');
 }, 5000);

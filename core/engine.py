@@ -2075,7 +2075,11 @@ class App:
             while len(used) < want and self.items.count(iid) > 0:
                 self.items.add(iid, -1)
                 if not used:
+                    genre = self.body.recent_meal_genre(now)
+                    if genre:
+                        alc_mod.observe_pair(self, genre, alc_mod.DRINKS[iid][0], now)
                     alc_mod.add_player(self, alc_mod.DRINKS[iid][1], now)
+                    alc_mod.note_player_drink(self, alc_mod.DRINKS[iid][0], now, alone=False)
                 used.append(iid)
         return used
 
@@ -4203,7 +4207,7 @@ class App:
                     raise ValueError("作り置きは家にあります")
                 if self.presence.rec().get("mode") != "none" and self.presence.at(now) not in ("here", "idle"):
                     raise ValueError("いまは出せません（%s）" % self.presence.view(now)["label"])
-                meal = self.body.stock_serve(opts["stock"], now, share=cid)
+                meal = dict(self.body.stock_serve(opts["stock"], now, share=cid), drink=opts.get("drink"))
                 self.cookby.fed_her(cid, now)       # 夕飯があなたの担当の日は, これで済み (S72)
                 return self.act("cook", cid, opts={"cooked": True, "meal": meal})
             if theirs and self.presence.rec().get("mode") != "none":
@@ -4225,7 +4229,8 @@ class App:
                 if not ok:
                     return {"entry": e, "job": None, "llm_error": None, "refused": True}
             clamp = lambda v: max(-1, min(1, int(v or 0)))
-            r = self.solo.cook_start(did=did, cid=cid, now=now, koi=clamp(opts.get("koi")), kara=clamp(opts.get("kara")))
+            r = self.solo.cook_start(did=did, cid=cid, now=now, koi=clamp(opts.get("koi")), kara=clamp(opts.get("kara")),
+                                     drink=opts.get("drink") if opts.get("drink") in alc_mod.KINDS else None)
             return {"entry": r.get("entry"), "job": None, "llm_error": None, "solo": {"text": r["text"]}}
 
     def note_entry(self, char, st, now, aid, name, icon, text, deltas=None):

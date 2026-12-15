@@ -319,8 +319,34 @@ class CookBy:
             r = self._fed(char, st, t, did, cb["src"], cb.get("used"), q, fail, lots=cb.get("lots"))
             app.body.meal_note(cid, level)
             app.solo.note("meal", r["text"], t, id="e%d" % int(t * 1000), icon="🍳", name="ご飯")
+            # 添えるお酒 (S95): 酒好きなら在庫から合うものを出すことがある. 項は本当の相性 × 出し方
+            pair_text = ""
+            try:
+                from . import alcohol as alc_mod
+                if alc_mod.can_drink(app, char, st):
+                    genre = _dish(did)[4]
+                    cands = [k for k in alc_mod.PAIR_C[genre] if app.items.count(alc_mod.KIND_ITEM[k]) > 0]
+                    like = alc_mod.profile(app, char, st).get("like")
+                    if cands and random.random() < (0.5 if like == "like" else 0.2):
+                        kind = max(cands, key=lambda k: alc_mod.PAIR_C[genre][k])
+                        iid = alc_mod.KIND_ITEM[kind]
+                        app.items.add(iid, -1)
+                        alc_mod.add_her(app, char, st, alc_mod.DRINKS[iid][1], t)
+                        fx["mood"] = fx.get("mood", 0) + 4.0 * alc_mod.pair_term(
+                            app, char, st, genre, kind, t, her_satiety=float(st["params"].get("satiety", 50)))
+                        if app.items.count(iid) > 0:
+                            alc_mod.observe_pair(app, genre, kind, t)
+                            app.items.add(iid, -1)
+                            alc_mod.add_player(app, alc_mod.DRINKS[iid][1], t)
+                            alc_mod.note_player_drink(app, kind, t, alone=False)
+                        taught = alc_mod.teach_pair(app, char, st, genre, t)
+                        if taught:
+                            pair_text = "\n「%s」" % alc_mod.line(app, char, "alc.teach_pair",
+                                                                 drink=alc_mod.KIND_LABEL[taught])
+            except Exception:                                   # noqa: BLE001 お酒が無くてもご飯は出す
+                pair_text = ""
             d = app.apply_effects(st, app.trait_effects(char, fx), t)     # お腹は食べ始め (出来上がり) から少しずつ
-            self._say(char, st, now, "done_" + level, "", "\n（%s）" % r["text"], {"dish": _dish(did)[1]}, d)
+            self._say(char, st, now, "done_" + level, "", "\n（%s）%s" % (r["text"], pair_text), {"dish": _dish(did)[1]}, d)
         else:                                       # あなたがいなくなっていた: 一人で食べる
             if not cb.get("alone"):
                 fx["mood"] = fx.get("mood", 0) - 3

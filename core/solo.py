@@ -254,7 +254,7 @@ class Solo:
         return self._start(kind, skill, place, cid, how, frm, tell)
 
     # ------------------------------------------------------------------ 料理 (S74)
-    def cook_start(self, did=None, cid=None, now=None, koi=0, kara=0, n=1, eat=True):
+    def cook_start(self, did=None, cid=None, now=None, koi=0, kara=0, n=1, eat=True, drink=None):
         """料理を始める. did: 献立 (食材はここで取り出す). cid: 作ってあげる相手 (お世話の「ご飯を作る」).
         献立と相手の両方なら, 二人ぶん作って一緒に食べる (S55. koi / kara: 味付けの加減 -1〜1). 相手だけなら献立なし (ありあわせ).
         条件 (家にいる・食材がある・行動の条件) は呼ぶ側で確かめてある. 休んでいる途中なら, 休むは先に終える.
@@ -312,7 +312,7 @@ class Solo:
         if did and not cid and keep:
             p["solo"]["keep"] = True              # 作るだけ (A87)
         if used2:
-            p["solo"].update(used2=used2, koi=int(koi), kara=int(kara))
+            p["solo"].update(used2=used2, koi=int(koi), kara=int(kara), drink=drink)
             p["solo"]["lots"] += lots2
         if did and not cid and int(n or 1) > 1:     # まとめて作る (S77): 残りの回数ぶんの食材も, ここで取り出す
             more, more_lots = [], []
@@ -434,7 +434,8 @@ class Solo:
                                  share=cid if here else None)
             app.life.tire(2)
             self.note("meal", r["text"], done_t, id="e%d" % int(done_t * 1000), icon="🍳", name="自炊")
-            meal = {"did": sl["dish"], "koi": sl.get("koi", 0), "kara": sl.get("kara", 0), "q": r["q"], "fail": r["fail"]}
+            meal = {"did": sl["dish"], "koi": sl.get("koi", 0), "kara": sl.get("kara", 0), "q": r["q"], "fail": r["fail"],
+                    "drink": sl.get("drink")}
         if here:
             app.cookby.fed_her(cid, done_t)          # 夕飯があなたの担当の日は, これで済み (S72)
             try:

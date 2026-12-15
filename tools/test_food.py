@@ -94,6 +94,8 @@ def main():
             for _ in range(n):
                 L.player_state()["skills"]["cook"] = skill
                 b["cooked"] = {}
+                b["fam"] = {}
+                b["fam_seen"] = {}
                 b["nutri"] = {k: 20.0 for k in b["nutri"]}
                 b["satiety"] = 20.0
                 fill(did)
@@ -109,9 +111,11 @@ def main():
         # 栄養の入り方は, 以前 (野菜炒め = 主食・たんぱく質・野菜 1 回分ずつで 13 × 3) から大きく変わらない
         mid = avg(trial(40, "stirfry"))
         assert 30 < mid < 60, mid
-        # 作るたびに作り慣れていく (3 回でレパートリー). 慣れると崩れにくい
-        L.player_state()["skills"]["cook"] = 20.0
+        # 作るたびに作り慣れていく (重みがたまる形. S95). 慣れると崩れにくい
+        L.player_state()["skills"]["cook"] = 50.0
         b["cooked"] = {}
+        b["fam"] = {}
+        b["fam_seen"] = {}
         texts = []
         def cooked(did):
             """作り始めて, 時間を進めて出来上がらせる (S74). 出来上がりの文を返す.
@@ -122,10 +126,12 @@ def main():
             assert r and r.get("ended") and not app.solo.cooking(), r
             B.meal_tick(time.time() + 4 * 3600)
             return r["text"]
-        for _ in range(3):
+        for _ in range(6):
             fill("curry")
             texts.append(cooked("curry"))
-        assert "調べながら" in texts[0] and "調べながら" not in texts[1] and "作り慣れてきた" in texts[2], texts
+            if next(d for d in B.dishes() if d["id"] == "curry")["familiar"]:
+                break
+        assert "調べながら" in texts[0] and "調べながら" not in texts[1] and any("作り慣れてきた" in t for t in texts), texts
         assert next(d for d in B.dishes() if d["id"] == "curry")["familiar"]
         assert B._skill_for("curry") > B._skill_for("stirfry"), "作り慣れた献立のほうが腕前が出る"
         # 自動で作るとき (行動パターン) は, 作り慣れたもの・腕前に合ったものを選ぶ
@@ -136,6 +142,9 @@ def main():
         assert pick["id"] == "curry", pick
         # 以前のセーブ: 食事の記録から, 作った回数を数える
         b.pop("cooked")
+        b.pop("fam_v", None)
+        b.pop("fam", None)
+        b.pop("fam_seen", None)
         b["meals"] = [{"t": 1, "how": "cook", "label": "焼き魚の定食"}] * 4 + [{"t": 2, "how": "out", "label": "カレーライス"}]
         assert B.rec()["cooked"] == {"teishoku": 4}, B.rec()["cooked"]
         L.player_state()["skills"]["cook"] = 45.0

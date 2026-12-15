@@ -36,6 +36,7 @@
 閉じていた間は寝る前に) で戻る. 寝込むほど (体調 3)・体力が BATH_STAMINA 未満だと入れない. 自覚できる言葉でだけ出す
 (「汗くさい気がする」. いつも出す: 50 以上は「汗は特に気にならない」「さっぱりしている」). そばにいる相手が気づくかは core/clean.py.
 """
+import math
 import random
 import time
 from datetime import datetime
@@ -172,10 +173,10 @@ def _shop_lists():
     BUY_PLACES[:] = _with_branches(BUY_KINDS)
 # 持ち物の食べもの (家で食べる): 品物の id → (栄養, お腹)
 ITEM_MEALS = {"bento": ({"staple": 11, "protein": 7, "veg": 2}, 52), "cup_noodle": ({"staple": 9, "protein": 1, "veg": 1}, 38)}
-FAMILIAR = 3              # 作り慣れる (レパートリーになる) までに作る回数
-FAMILIAR_BONUS = 4.0      # 作った回数 1 回ごとに, 腕前に足す分 (作り慣れるまで)
+FAMILIAR = 3              # 以前の作り慣れの回数 (遡及の換算と, 言葉の境目 F>=0.75 の目安にだけ使う. S95)
+FAMILIAR_BONUS = 4.0      # 以前の回数ごとの足し (いまは 12F - 8(1-F)^2. F=1 で +12, F=0 で -8)
 FIRST_PENALTY = 8.0       # 初めて (調べながら) のとき, 腕前から引く分. レシピ本があれば半分
-COOK_FIRST = 0.3          # 初めて (調べながら) 作るときに, かかる時間がのびる割合 (S74)
+COOK_FIRST = 0.3          # 初めて (調べながら) 作るときに, かかる時間がのびる割合 (いまは 0.3(1-F)^2. S95)
 COOK_SKILLED = 0.25       # 腕前 100 で, かかる時間が縮む割合
 COOK_TWO = 1.2            # 二人ぶん作るときに, のびる割合
 COOK_LAG = 0.08           # 腕前 0 で, 手間取って見込みがのびる割合 (A73)
@@ -320,6 +321,17 @@ class Body:
                 did = names.get(m.get("label")) if m.get("how") == "cook" else None
                 if did:
                     b["cooked"][did] = b["cooked"].get(did, 0) + 1
+        if not b.get("fam_v"):                # 作り慣れの重みへ遡及 (S95): 回数 n から Σw=0.75n で一度だけ移す
+            b["fam"] = {did: round(0.75 * int(n or 0), 4) for did, n in (b.get("cooked") or {}).items() if int(n or 0) > 0}
+            b["fam_seen"] = dict(b.get("cooked") or {})
+            b["fam_v"] = 1
+        b.setdefault("fam", {})
+        b.setdefault("fam_seen", {})
+        for did, n in list((b.get("cooked") or {}).items()):   # 外から回数だけ足された分も重みに寄せる (二重にしない)
+            seen = int(b["fam_seen"].get(did, 0) or 0)
+            if int(n or 0) > seen:
+                b["fam"][did] = round(float(b["fam"].get(did, 0) or 0) + 0.75 * (int(n) - seen), 4)
+                b["fam_seen"][did] = int(n)
         return b
 
     # ------------------------------------------------------------------ 時間の経過 (life.tick_world の 5 分ごと)
@@ -478,6 +490,30 @@ class Body:
         """あなたが酔ったときの倍率 (料理・仕事・研鑽の出来. S86)."""
         from . import alcohol as alc_mod
         return alc_mod.PLAYER_MULT[alc_mod.player_stage(self.app)]
+
+    def state_factor(self, now=None):
+        """あなたの状態 (S95): ペアリングの見立て (σ・偏り) と料理の作り慣れ (身につき方) で共通に使う.
+        酔い・空腹・満腹・体調・体力を 1 つに集める. 心理の値は作らない."""
+        from . import alcohol as alc_mod
+        now = now or time.time()
+        b = self.rec()
+        ps = self.app.life.player_state()
+        stage = alc_mod.player_stage(self.app, now)
+        sat = float(b.get("satiety", 70) or 0)
+        health = self.level()
+        stamina = float(ps.get("stamina", 100) or 0)
+        pair_mult = {0: 1.0, 1: 1.2, 2: 2.0}.get(stage)      # 泥酔以上は None (数えない)
+        if pair_mult is not None and sat > 85:
+            pair_mult *= 1.3                                  # 満腹は味見が鈍る
+        cook_mult = {0: 1.0, 1: 0.8, 2: 0.4}.get(stage, 0.0)  # 泥酔以上は身につかない
+        if sat > 85:
+            cook_mult *= 0.85
+        if health >= 1:
+            cook_mult *= 0.7
+        if stamina < 20:
+            cook_mult *= 0.7
+        return {"stage": stage, "satiety": sat, "health": health, "stamina": stamina,
+                "pair_mult": pair_mult, "pair_bias": 0.2 if sat < 20 else 0.0, "cook_mult": cook_mult}
 
     def train_mult(self):
         return HEALTH_MULT["train"][self.level()] * self.hunger_mult("train") * self.drunk_mult()
@@ -763,16 +799,24 @@ class Body:
         return {"label": m["label"], "remain": max(1, round((m["until"] - now) / 60))} if m else None
 
     def _cooked(self, did):
-        """作った回数 (作り慣れ). 基本の献立は, はじめから作り慣れている."""
-        n = self.rec()["cooked"].get(did, 0)
-        return max(n, FAMILIAR) if next(d for d in DISHES if d[0] == did)[3] <= BASIC else n
+        """作った回数 (記録). 基本の献立は, はじめから作り慣れている扱い (回数はそのまま)."""
+        return self.rec()["cooked"].get(did, 0)
+
+    def fam_F(self, did):
+        """作り慣れ F (0〜1. S95): 重み Σw から 1-exp(-Σw/1.6). 基本の献立は初めから 1."""
+        if next(d for d in DISHES if d[0] == did)[3] <= BASIC:
+            return 1.0
+        return 1.0 - math.exp(-float(self.rec().get("fam", {}).get(did, 0) or 0) / 1.6)
+
+    def fam_word(self, did):
+        f = self.fam_F(did)
+        return "作り慣れた" if f >= 0.75 else "何度か作った" if f > 0 else "初めて・調べながら"
 
     def _skill_for(self, did):
-        """その献立を作るときの腕前: 料理スキル + 作り慣れ (回数) − 初めて (調べながら. レシピ本があれば半分)."""
-        n = self._cooked(did)
-        eff = self.app.life.skill("cook") * self.drunk_mult() + FAMILIAR_BONUS * min(n, FAMILIAR)   # 酔うと料理の出来が落ちる (S86)
-        if not n:
-            eff -= FIRST_PENALTY * (0.5 if self.app.items.count("book_cook") > 0 else 1.0)
+        """その献立を作るときの腕前: 料理スキル + 12F − 8(1−F)^2 (レシピ本があれば後ろは半分. S95)."""
+        f = self.fam_F(did)
+        eff = self.app.life.skill("cook") * self.drunk_mult() + 12.0 * f \
+            - FIRST_PENALTY * (1.0 - f) ** 2 * (0.5 if self.app.items.count("book_cook") > 0 else 1.0)
         return eff
 
     @staticmethod
@@ -816,7 +860,7 @@ class Body:
                     miss.append({"label": self._slot_label(slot), "buy": buy})
             use = [g or self._opts(slot)[0] for slot, g in zip(need, got)]
             n, gap = self._cooked(did), diff - self._skill_for(did)
-            fam = "作り慣れた" if n >= FAMILIAR else "何度か作った" if n else "初めて・調べながら"
+            fam = self.fam_word(did)
             hard = "難しそう" if gap > 25 else "少し難しそう" if gap > 8 else ""
             more = self._servings(did, have) if not miss and did not in NO_STOCK else (1 if not miss else 0)
             tools = self.kitchen_missing(did)
@@ -832,7 +876,7 @@ class Body:
                         "need": [self._slot_label(x) for x in need],
                         "slots": [{"label": self._slot_label(x), "use": CATALOG[g]["name"] if g else None} for x, g in zip(need, got)],
                         "nut": _nut_of(use), "diff": diff, "gap": round(gap, 1),
-                        "familiar": n >= FAMILIAR, "hint": "・".join(x for x in (fam, hard) if x),
+                        "familiar": self.fam_F(did) >= 0.75, "hint": "・".join(x for x in (fam, hard) if x),
                         "warn": "・".join(CATALOG[g]["name"] for g in dict.fromkeys(got) if g and words.get(g) in FOOD_WORDS[2:]),
                         "soon": sum(1 for g in got if g and words.get(g) == FOOD_WORDS[1]),
                         "ok": not miss, "missing": miss, "min": int(round(self.cook_minutes(did, rand=False))), "base": mins,
@@ -860,8 +904,8 @@ class Body:
         d = next(x for x in DISHES if x[0] == did)
         eff = self._skill_for(did)
         s = min(1.0, max(0.0, eff / 100.0))
-        first = not self._cooked(did)
-        k = 1.0 + (COOK_FIRST if first else 0.0) - COOK_SKILLED * s
+        first = self.fam_F(did) <= 0
+        k = 1.0 + COOK_FIRST * (1.0 - self.fam_F(did)) ** 2 - COOK_SKILLED * s
         gap = max(0.0, d[3] - eff)
         center = 1.0 + COOK_LAG * (1.0 - s) + gap / 250.0
         spread = COOK_SPREAD[0] - (COOK_SPREAD[0] - COOK_SPREAD[1]) * s + (0.05 if first else 0.0)
@@ -1062,6 +1106,28 @@ class Body:
         app.solo.note("meal", r["text"], now, id="e%d" % int(now * 1000), icon="🍱", name="食べる")
         return r
 
+    def genre_of_label(self, label):
+        """食事の名前から料理の系統 (ペアリング用. S95). 分からなければ None."""
+        for did, name, _need, _diff, genre, _mins in DISHES:
+            if name == label:
+                return genre
+        for menu in MENUS.values():
+            for mid, name, *_rest in menu:
+                if name == label and mid in MENU_INFO:
+                    return MENU_INFO[mid][0]
+        return None
+
+    def recent_meal_genre(self, now=None):
+        """いま食べている / 直近 90 分の食事の系統 (ペアリングの観測用)."""
+        now = now or time.time()
+        m = self.eating(now)
+        if m:
+            return self.genre_of_label(m.get("label"))
+        meals = self.rec().get("meals") or []
+        if meals and now - float(meals[-1].get("t", 0)) <= 90 * 60:
+            return self.genre_of_label(meals[-1].get("label"))
+        return None
+
     def drink_item(self, iid, now=None):
         """持ち物のお酒を 1 杯飲む (家でも外の行き先でも. S86). 買ってその場で飲む形もこれ."""
         from . import alcohol as alc_mod
@@ -1070,9 +1136,13 @@ class Body:
         now = now or time.time()
         if iid not in alc_mod.DRINKS or app.items.count(iid) <= 0:
             raise ValueError("それは持っていません")
+        genre = self.recent_meal_genre(now)       # 飲む前の状態で観測する (酔う前の σ)
+        if genre:
+            alc_mod.observe_pair(app, genre, alc_mod.DRINKS[iid][0], now)
         app.items.add(iid, -1)
         kind, grams, _price = alc_mod.DRINKS[iid]
         alc_mod.add_player(app, grams, now)
+        alc_mod.note_player_drink(app, kind, now, alone=not app.bonds.company(now))
         stage = alc_mod.player_stage(app, now)
         text = "%sを飲んだ%s" % (CATALOG[iid]["name"], "（%s）" % alc_mod.STAGE_WORD[stage] if stage else "")
         app.solo.note("meal", text, now, id="d%d" % int(now * 1000), icon="🍺", name="お酒")
@@ -1362,7 +1432,8 @@ class Body:
         eat=False: 作るだけ (A87. 作り置きにする). 食べないので, お腹・栄養・食事の記録・傷みで壊すお腹は動かさない."""
         d = next(x for x in DISHES if x[0] == did)
         b = self.rec()
-        first = not self._cooked(did)
+        f_before = self.fam_F(did)
+        first = f_before <= 0
         eff = self._skill_for(did)
         short = max(0.0, d[3] - eff)                 # 腕前の足りない分
         if used is None:
@@ -1376,12 +1447,17 @@ class Body:
         if dirty:
             self.app.home.add(dishes=8)
         b["cooked"][did] = b["cooked"].get(did, 0) + 1
+        b.setdefault("fam_seen", {})[did] = b["cooked"][did]     # 回数の記録は残すが, 重みと二重に数えない
+        # 作り慣れの重み (S95): スキルと状態で身につき方が変わる. 泥酔では身につかない (状態の関数はペアリングと共通)
+        w = (0.5 + 0.5 * self.app.life.skill("cook") / 100.0) * self.state_factor(t)["cook_mult"] * random.uniform(0.6, 1.4)
+        if d[3] > BASIC and w > 0:
+            b.setdefault("fam", {})[did] = round(float(b["fam"].get(did, 0) or 0) + w, 4)
         notes = [note] if note else []
         if first:
             notes.append("作り方を調べながら作った")
         if fail:
             notes.append("うまくいかず、味がいまいちだった" if short > 15 else "少し焦がしてしまった")
-        if b["cooked"][did] == FAMILIAR and d[3] > BASIC:
+        if f_before < 0.75 <= self.fam_F(did) and d[3] > BASIC:
             notes.append("%sは作り慣れてきた" % d[1])
         if not eat:
             return {"text": "。".join(["%sを作った" % d[1]] + notes), "q": round(q * (0.6 if bad else 1.0), 3), "fail": fail or bad, "bad": bad}
@@ -1432,8 +1508,10 @@ class Body:
         items = [{"id": i, "name": self.app.items.catalog_name(i), "count": self.app.items.count(i)} for i in ITEM_MEALS
                  if self.app.items.count(i) > 0]
         from . import alcohol as _alc
-        drinks = [{"id": i, "name": self.app.items.catalog_name(i), "count": self.app.items.count(i)} for i in _alc.DRINKS
-                  if self.app.items.count(i) > 0]
+        drinks = [{"id": i, "name": self.app.items.catalog_name(i), "count": self.app.items.count(i),
+                   "kind": _alc.DRINKS[i][0],
+                   "pair": {g: _alc.pair_word(self.app, g, _alc.DRINKS[i][0]) for g in GENRE_LABEL}}
+                  for i in _alc.DRINKS if self.app.items.count(i) > 0]
         drunk = _alc.player_stage(self.app, now)
         last = b["meals"][-1] if b["meals"] else None
         hl = b["health"]

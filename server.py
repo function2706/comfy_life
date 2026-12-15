@@ -217,7 +217,7 @@ def route(method, path, q, body):
     else:
         b = body or {}
         if path == "/api/act":
-            opts = {k: b[k] for k in ("place", "pose", "poses", "pick", "dish", "koi", "kara", "stock") if b.get(k)}
+            opts = {k: b[k] for k in ("place", "pose", "poses", "pick", "dish", "koi", "kara", "stock", "drink") if b.get(k)}
             if b.get("in_talk") or b["action"] in facetalk_mod.PITCH:      # 話しかける (S56): 会話の中なら振る, 外なら会話の始まりに
                 return a.face_pitch(b["action"], lambda: a.act(b["action"], cid, opts=opts or None), cid=cid)
             return a.act(b["action"], cid, opts=opts or None)
@@ -296,6 +296,9 @@ def route(method, path, q, body):
         if path == "/api/dine/order":             # 店で注文する (S75): pick (id) / auto (おまかせ) / same (相手と同じもの)
             with a.lock:
                 return a.dine.order(b.get("id"), how=b.get("how") or "pick", drink=b.get("drink"))
+        if path == "/api/dine/recommend":         # 相手の料理に合いそうなお酒を勧める (S95)
+            with a.lock:
+                return a.dine.recommend(b.get("kind"))
         if path == "/api/dine/leave":             # 一人で入った店を, 食べ終える前に出る
             with a.lock:
                 if not a.dine.solo_now():

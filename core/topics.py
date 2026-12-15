@@ -22,7 +22,7 @@ from .places import expand_keys as _expand_keys
 
 TAGS = {"books": "本", "movies": "映画", "food": "食べ物", "sweets": "甘いもの", "animals": "動物", "nature": "自然", "sea": "海",
         "amusement": "遊園地", "shopping": "買い物", "fashion": "服", "games": "ゲーム", "work": "仕事", "money": "お金",
-        "gossip": "噂話", "sports": "運動", "cooking": "料理", "stars": "星",
+        "gossip": "噂話", "alcohol": "お酒", "sports": "運動", "cooking": "料理", "stars": "星",
         "mystery": "推理もの", "romance": "恋愛もの", "action": "アクションもの", "horror": "ホラー", "anime": "アニメ"}
 # 行き先 → 系統
 PLACE_TAGS = {"park": ["nature"], "riverside": ["nature"], "shopping_street": ["shopping", "food"], "station": ["shopping"],
@@ -291,6 +291,12 @@ class Topics:
         recent = [h for h in st.get("topic_tags") or [] if now - h["t"] < 3 * 86400 and h["tag"] in x["tags"]]
         lv = nori_mod.level(st, now)
         shared = cid in (x.get("with") or []) or x.get("src") == "weather"     # 天気の話: 同じ日を過ごしている
+        if "alcohol" in (x.get("tags") or []):  # お酒の話: 乗り方は相手の好き度で決まる (S95)
+            from . import alcohol as alc_mod
+            if alc_mod.minor(char):
+                taste = -0.5                    # 20歳未満は気まずい (少し逆効果)
+            else:
+                taste = {"like": 0.7, "social": 0.0, "no": -0.7}.get(alc_mod.profile(self.app, char, st).get("like"), 0.0)
         if x.get("src") == "weather":           # 暑がり・寒がりほど「ほんとに」と乗る (S59)
             taste = max(-0.6, min(0.6, 1.2 * (season_mod.sense(self.app, char)["cold" if x.get("ref") == "cold" else "heat"] - 1.0)))
         score = 26 * taste + 0.2 * (p.get("mood", 50) - 50) + (15 * (lv - 0.5) if lv is not None else 0) + 8 * fresh \
@@ -341,6 +347,18 @@ class Topics:
         t = self.app.persona_text(char, "topic.genre_" + kind) or self.REVEAL[kind]
         return t.replace("{genre}", TAGS[g])
 
+    def alcohol_line(self, char, st, x):
+        """お酒の話題への反応のひと言 (好き・付き合い・飲まない・20歳未満. S95). 無ければ None."""
+        if "alcohol" not in (x.get("tags") or []):
+            return None
+        from . import alcohol as alc_mod
+        if alc_mod.minor(char):
+            key = "alc.topic_minor"
+        else:
+            key = {"like": "alc.topic_like", "social": "alc.topic_social", "no": "alc.topic_no"}.get(
+                alc_mod.profile(self.app, char, st).get("like"), "alc.topic_social")
+        return alc_mod.line(self.app, char, key)
+
     def find(self, tid):
         x = next((x for x in self.all() if x["id"] == tid), None)
         if not x:
@@ -361,7 +379,7 @@ class Topics:
             with self.app.lock:
                 st = self.app.state(char["id"])
                 self.told(char, st, x, res, now)
-                rv = self.reveal(char, st, x, res, now)
+                rv = self.reveal(char, st, x, res, now) or self.alcohol_line(char, st, x)
                 e["text"] = "（%sをした）\n%s" % (x["text"], e.get("text", "")) + ("\n「%s」" % rv if rv else "")     # 何の話をしたか
                 self.app.save_state(char["id"])
                 self.app.save_log(char["id"])
@@ -384,7 +402,7 @@ class Topics:
             return "topic_ok", {}, {"topic": meta.get("topic_text", "")}
         res, vals = self.judge(char, st, x, now)
         self.told(char, st, x, res, now)
-        rv = self.reveal(char, st, x, res, now)
+        rv = self.reveal(char, st, x, res, now) or self.alcohol_line(char, st, x)
         trace = getattr(self.app, "trace", None)
         if trace:
             trace.add("topic", "話題を振った (メッセージ)", char["id"], now, topic=x["text"], res=res, reveal=rv, **vals)

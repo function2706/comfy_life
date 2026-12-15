@@ -174,7 +174,16 @@ class Taste:
             out.append(dict(d, ok=two["ok"], missing=two["missing"], why=two["why"],
                             min=int(round(app.body.cook_minutes(d["id"], two=True, rand=False))),
                             fav=d["id"] in k["fav"], ng=d["id"] in k["ng"]))
+        from . import alcohol as alc_mod
+        drinks = []
+        for kind in alc_mod.KINDS:                # 添えるお酒 (S95): 在庫のある種類と, 系統ごとの見立ての言葉だけ
+            iid = alc_mod.KIND_ITEM[kind]
+            n = app.items.count(iid)
+            if n > 0 or (not mine and kind != "nonalcohol"):
+                drinks.append({"kind": kind, "label": alc_mod.KIND_LABEL[kind], "count": n,
+                               "pair": {g: alc_mod.pair_word(app, g, kind) for g in GENRES}})
         return {"dishes": out, "hints": self.hints(char, st), "koi": [list(x) for x in KOI], "kara": [list(x) for x in KARA],
+                "drinks": drinks,
                 "stock": [dict(x, fav=x["name"] in [d[1] for d in body_mod.DISHES if d[0] in k["fav"]]) for x in app.body.stock_view()
                           if x["n"] > 0] if mine else [],     # 作り置きはあなたの家の冷蔵庫. 相手の家では出せない
                 "can_ask": time.time() - float(k.get("asked", 0)) >= ASK_COOL}
@@ -199,7 +208,12 @@ class Taste:
         k = self.known(st)
         n = sum(1 for s in k["served"] if s.get("did") == did and now - float(s.get("t", 0)) < SERVED_DAYS * 86400)
         bore = -0.15 * min(3, n)
-        x += fk + fr + fq + bore + random.gauss(0.0, 0.15)
+        pair = 0.0
+        if meal.get("drink"):                     # ペアリングの項 (S95): 本当の相性 × 出し方. 揺らぎは手ごたえの揺らぎに乗る
+            from . import alcohol as alc_mod
+            pair = 0.5 * alc_mod.pair_term(self.app, char, st, genre, meal["drink"], now,
+                                           her_satiety=float(st["params"].get("satiety", 50)))
+        x += fk + fr + fq + bore + pair + random.gauss(0.0, 0.15)
         bad = min((("koi+" if koi < p["koi"] else "koi-", fk), ("kara-" if kara > 0 else "kara+", fr), ("q", fq)),
                   key=lambda t: t[1])
         return x, bad[0] if bad[1] < -0.1 else "q"
@@ -273,6 +287,38 @@ class Taste:
         fill = 50 * (0.8 if meal.get("fail") else 1.0)
         fx["satiety"] = fill
         fx["hydration"] = 10
+        # 添えたお酒 (S95): 在庫から二人分まで使い, あなたの観測と相手の酔い・教わる場面へつなぐ
+        pair_lines = []
+        drink_kind = meal.get("drink")
+        if drink_kind:
+            from . import alcohol as alc_mod
+            genre0 = next(d[4] for d in body_mod.DISHES if d[0] == did)
+            iid = alc_mod.KIND_ITEM.get(drink_kind)
+            grams = alc_mod.DRINKS[iid][1] if iid else 0
+            her_got = False
+            if iid and app.items.count(iid) > 0:
+                app.items.add(iid, -1)
+                her_got = True
+            elif app.bonds.mode(char["id"]) == "visit" and alc_mod.can_drink(app, char, st):
+                her_got = True                    # 相手の家なら相手の在庫から
+            if her_got:
+                if alc_mod.can_drink(app, char, st) or drink_kind == "nonalcohol":
+                    alc_mod.add_her(app, char, st, grams, now)
+                    alc_mod.apply_habit(app, char, st, now)
+                term = alc_mod.pair_term(app, char, st, genre0, drink_kind, now,
+                                         her_satiety=float(st["params"].get("satiety", 50)))
+                if term >= 0.25:
+                    pair_lines.append(alc_mod.line(app, char, "alc.pair_good"))
+                elif term <= -0.25:
+                    pair_lines.append(alc_mod.line(app, char, "alc.pair_bad"))
+            if iid and app.items.count(iid) > 0:  # あなたも同じものを飲む (観測は飲む前の状態で)
+                alc_mod.observe_pair(app, genre0, drink_kind, now)
+                app.items.add(iid, -1)
+                alc_mod.add_player(app, grams, now)
+                alc_mod.note_player_drink(app, drink_kind, now, alone=False)
+            taught = alc_mod.teach_pair(app, char, st, genre0, now)
+            if taught:
+                pair_lines.append(alc_mod.line(app, char, "alc.teach_pair", drink=alc_mod.KIND_LABEL[taught]))
         # 知る: 喜べば好物・好きな系統が, 正直に言えば味付けの好みが分かることがある. 気を遣われたら分からない
         notes = []
         if did in p["fav"] and take in ("joy", "flat", "ok", "touched"):
@@ -307,6 +353,8 @@ class Taste:
         st["cooked_for"] = int(st.get("cooked_for", 0)) + 1
         app.trace.add("taste", "作ってあげた: %s → %s / %s" % (name, level, take), char["id"], now, x=round(x, 2), bad=bad)
         app.body.meal_note(char["id"], level)                 # 一緒に食べているなら, 食べながらの話に (engine.meal_with)
+        for pl in pair_lines:
+            text += "「%s」" % pl
         if notes:
             text += "\n（%s）" % "。".join(notes)
         return {"text": text, "override": True, "taken": True, "effects": fx, "pos": POS[take], "key": "_taste_" + take,

@@ -1,5 +1,5 @@
-"""お酒 (S86 = A80 段 1・S94 = 段 2): 品の純アルコール・体質と好み・酔いの値・二日酔い・判断の低下・
-自分で飲む (晩酌・交友・誘い)・約束を忘れる・深酒と口出し・終電.
+"""お酒 (S86 = A80 段 1・S94 = 段 2・S95 = 段 3): 品の純アルコール・体質と好み・酔いの値・二日酔い・判断の低下・
+自分で飲む (晩酌・交友・誘い)・約束を忘れる・深酒と口出し・終電・話題・ペアリング (相性表と見立て).
 
 - 持つのは体内の量 (純アルコール g) だけ. キャラは st["drink"] = {g, t, peak, peak_day},
   あなたは player.json の drink (同じ形. 体質は「ふつう」固定で、心理の値は作らない).
@@ -72,6 +72,15 @@ LINES = {
     "alc.heavy_calm": "……うん、言われてみれば。少し控えますね。",
     "alc.heavy_pushback": "……そんなに飲んでませんよ。ほっといてください。",
     "alc.last_train": "あ……終電、行っちゃいましたね。どうしましょう……。",
+    "alc.topic_like": "お酒の話？ いいですね、もっと聞かせてください。",
+    "alc.topic_social": "へえ、そうなんですね。……付き合い程度ですけど、話は聞きますよ。",
+    "alc.topic_no": "……お酒の話ですか。あんまり、興味はないです。",
+    "alc.topic_minor": "……お酒の話は、まだよく分からないです。",
+    "alc.pair_good": "あ、これ合いますね。選んでくれてありがとう。",
+    "alc.pair_bad": "……うーん、この組み合わせは、ちょっと合わないかも。",
+    "alc.recommend_yes": "じゃあ、それにしてみます。合うといいな。",
+    "alc.recommend_no": "……今日はいいです。別のものにします。",
+    "alc.teach_pair": "これには{drink}が合うんですよ。今度、試してみてください。",
 }
 SCENE_LABEL = {
     "alc.toast": "お酒で乾杯する",
@@ -98,6 +107,15 @@ SCENE_LABEL = {
     "alc.heavy_calm": "深酒を言われて、控えると受け入れる",
     "alc.heavy_pushback": "深酒を言われて、反発する",
     "alc.last_train": "店で飲んでいて終電を逃した",
+    "alc.topic_like": "お酒の話題に乗る（好き）",
+    "alc.topic_social": "お酒の話題への反応（付き合い程度）",
+    "alc.topic_no": "お酒の話題への反応（飲まない）",
+    "alc.topic_minor": "お酒の話題への反応（20歳未満）",
+    "alc.pair_good": "合うお酒を添えられて喜ぶ",
+    "alc.pair_bad": "合わないお酒を添えられて、いまいちと言う",
+    "alc.recommend_yes": "外食で勧められたお酒を受ける",
+    "alc.recommend_no": "外食で勧められたお酒を断る",
+    "alc.teach_pair": "合うお酒を教えてくれる（{drink} は種類の名前）",
 }
 
 
@@ -322,8 +340,15 @@ def prompt_tags(stage):
     return ""
 
 
-def line(app, char, key):
-    return app.persona_text(char, key) or LINES[key]
+def line(app, char, key, **kw):
+    t = app.persona_text(char, key) or LINES[key]
+    try:
+        fp, _sp, call = app.pronouns(char)
+    except Exception:                                   # noqa: BLE001
+        fp, call = "私", ""
+    for k, v in dict(kw, fp=fp, call=call, name=char.get("name", "")).items():
+        t = t.replace("{%s}" % k, str(v))
+    return t
 
 
 def drunk_line_key(app, char, st, now=None):
@@ -415,7 +440,7 @@ def maybe_hangover_line(app, char, st, now=None):
 
 
 # ================================================================ 段 2 (S94)
-# キャラが自分で飲む (晩酌・交友・誘い)・約束を忘れる・深酒と口出し・終電.
+# キャラが自分で飲む (晩酌・交友・誘い)・約束を忘れる・深酒と口出し・終電・話題・ペアリング (相性表と見立て).
 # 依存・離脱・断酒は作らない (設計どおり. 「飲んだ量の習慣」まで).
 
 def _day(t):
@@ -519,6 +544,151 @@ def _take_stock(app, fav_kind, cups):
             got += 1
             grams += DRINKS[iid][1]
     return got, grams
+
+
+# ---------------------------------------------------------------- ペアリング (S95)
+# 料理の系統 (body.GENRE_LABEL) × お酒の種類 (ノンアル除く) の本当の相性 c (-1〜+1). あなたには見えない.
+PAIR_C = {
+    "easy": {"beer": 0.3, "chuhai": 0.4, "highball": 0.3, "sake": -0.2, "wine": -0.1, "shochu": 0.1},
+    "wa":   {"beer": 0.2, "chuhai": 0.0, "highball": -0.1, "sake": 0.8, "wine": -0.3, "shochu": 0.5},
+    "yo":   {"beer": 0.2, "chuhai": -0.2, "highball": 0.1, "sake": -0.4, "wine": 0.8, "shochu": -0.3},
+    "chu":  {"beer": 0.7, "chuhai": 0.5, "highball": 0.6, "sake": -0.2, "wine": -0.4, "shochu": 0.3},
+    "men":  {"beer": 0.4, "chuhai": 0.2, "highball": 0.2, "sake": 0.1, "wine": -0.2, "shochu": 0.0},
+}
+PAIR_FULL_W = 20.0          # 出し方の「満ち」: 確かさ w がこれで満ちる (設計に値が無いのでここで決める)
+PAIR_WORD_W = 4.0           # 確かさがこれ未満の間は「よく分からない」
+
+
+def pair_c(genre, kind, char=None, st=None, app=None):
+    """本当の相性 c. 相手の好きな種類なら上乗せする (もてなしの効き目だけに使う. 見立てには入れない)."""
+    c = (PAIR_C.get(genre) or {}).get(kind)
+    if c is None:
+        return None
+    if app is not None and char is not None and st is not None:
+        if profile(app, char, st).get("fav") == kind:
+            c += 0.3
+    return max(-1.0, min(1.0, c))
+
+
+def pair_rec(app):
+    """あなたの見立て player.json の pairing = {"系統|種類": {m, w}}. 遡及はしない (空から)."""
+    return app.life.player_state().setdefault("pairing", {})
+
+
+def pair_sigma(app, now=None):
+    """観測のばらつき σ. 泥酔以上は None (数えない). 状態は body.state_factor と共通."""
+    now = now or time.time()
+    stf = app.body.state_factor(now)
+    if stf["pair_mult"] is None:
+        return None
+    skill = app.life.skill("cook")
+    return 0.5 * (1.3 - 0.8 * skill / 100.0) * stf["pair_mult"]
+
+
+def observe_pair(app, genre, kind, now=None, sigma=None, bias=None, center=None):
+    """ご飯とお酒を同じ食事で取ったときの観測を 1 つ見立てに入れる.
+    観測 = c + 偏り + 揺らぎ (揺らぎは σ の正規分布). 重み 1/σ² で平均する.
+    center を渡すと教わる観測 (相手の舌) として、その値を中心にする. 泥酔では数えない."""
+    now = now or time.time()
+    if genre not in PAIR_C or kind not in PAIR_C[genre]:
+        return None
+    if sigma is None:
+        sigma = pair_sigma(app, now)
+        if sigma is None:
+            return None
+        bias = app.body.state_factor(now)["pair_bias"] if bias is None else bias
+    else:
+        bias = 0.0 if bias is None else bias
+    c = PAIR_C[genre][kind] if center is None else center
+    obs = c + bias + random.gauss(0.0, sigma)
+    w = 1.0 / (sigma * sigma)
+    rec = pair_rec(app)
+    key = genre + "|" + kind
+    cur = rec.get(key) or {"m": 0.0, "w": 0.0}
+    tot = float(cur.get("w", 0) or 0) + w
+    cur = {"m": round((float(cur.get("m", 0) or 0) * float(cur.get("w", 0) or 0) + obs * w) / tot, 4),
+           "w": round(tot, 4)}
+    rec[key] = cur
+    return cur
+
+
+def pair_word(app, genre, kind):
+    """画面の言葉: 見立て (m/w) からだけ出す. 本当の c は出さない."""
+    cur = pair_rec(app).get(genre + "|" + kind) or {}
+    if float(cur.get("w", 0) or 0) < PAIR_WORD_W:
+        return "よく分からない"
+    m = float(cur.get("m", 0) or 0)
+    return "合う気がする" if m >= 0.25 else "いまいちな気がする" if m <= -0.25 else "悪くない"
+
+
+def pair_words(app, genre):
+    return {kind: pair_word(app, genre, kind) for kind in PAIR_C.get(genre, {})}
+
+
+def pair_serve_factor(app, genre, kind):
+    """出し方 = 0.4 + 0.3×min(1, w/満ち) + 0.3×料理スキル/100."""
+    w = float((pair_rec(app).get(genre + "|" + kind) or {}).get("w", 0) or 0)
+    return 0.4 + 0.3 * min(1.0, w / PAIR_FULL_W) + 0.3 * app.life.skill("cook") / 100.0
+
+
+def pair_term(app, char, st, genre, kind, now=None, her_satiety=None):
+    """もてなしの手ごたえへのペアリングの項. 効くのは本当の c × 出し方 (見立てではない).
+    飲まない・20歳未満に添えると下げる. 相手が満腹か酔っている以上なら半分、泥酔なら 0."""
+    now = now or time.time()
+    if kind == "nonalcohol":
+        return 0.0
+    if minor(char) or profile(app, char, st).get("like") == "no":
+        return -0.35
+    c = pair_c(genre, kind, char, st, app)
+    if c is None:
+        return 0.0
+    term = c * pair_serve_factor(app, genre, kind)
+    stage = her_stage(app, char, st, now)
+    if stage >= 3:
+        return 0.0
+    if (stage >= 2) or (her_satiety is not None and her_satiety > 85):
+        term *= 0.5
+    return term
+
+
+def teach_pair(app, char, st, genre, now=None):
+    """酒好きの相手が合うお酒を教えてくれることがある. 相手の舌での観測 1 つとして見立てに入る
+    (σ は好き度で決まり、好きな人ほど小さい. 相手も間違える). 教えた種類を返す. 無ければ None."""
+    now = now or time.time()
+    if not can_drink(app, char, st) or genre not in PAIR_C:
+        return None
+    s = profile(app, char, st)
+    if s.get("like") not in ("like", "social"):
+        return None
+    p = 0.35 if s.get("like") == "like" else 0.12
+    if random.random() >= p:
+        return None
+    # 相手は自分の舌 (c + 自分の揺らぎ) で一番合うと思う種類を言う. 好きな種類は少し寄る
+    best = max(PAIR_C[genre], key=lambda k: PAIR_C[genre][k] + (0.2 if s.get("fav") == k else 0.0)
+               + random.gauss(0.0, 0.35))
+    sigma = 0.35 if s.get("like") == "like" else 0.6
+    observe_pair(app, genre, best, now, sigma=sigma)
+    return best
+
+
+def note_player_drink(app, kind, now=None, alone=False):
+    """あなたが飲んだ記録と話題 (S95): 初めての種類・一人で晩酌したことが話題のたくわえに入る."""
+    now = now or time.time()
+    if kind not in KINDS or kind == "nonalcohol":
+        return None
+    ps = app.life.player_state()
+    seen = ps.setdefault("drink_kinds", [])
+    first = kind not in seen
+    if first:
+        seen.append(kind)
+    try:
+        if first:
+            app.topics.add("alcohol", "初めて%sを飲んだ話" % KIND_LABEL[kind], ["alcohol"], now)
+        elif alone:
+            app.topics.add("alcohol", "一人で晩酌した話", ["alcohol"], now)
+    except Exception:                                   # noqa: BLE001 話題のたくわえが無くても飲むこと自体は止めない
+        pass
+    return first
 
 
 def step(app, char, st, t, ctx=None):

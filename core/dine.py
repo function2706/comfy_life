@@ -208,6 +208,44 @@ class Dine:
         self._save()
         return {"text": "%sを頼んだ" % d["me"]["name"], "dine": self.view(now)}
 
+    def recommend(self, kind, now=None):
+        """相手が料理を選んだあと、合いそうなお酒を勧める (S95). 受けるかは好き度とそのときの酔い具合しだい."""
+        app = self.app
+        now = now or time.time()
+        d = self.rec()
+        if not d or d["stage"] != "order" or not d.get("with") or not d.get("her"):
+            raise ValueError("いまは勧められません")
+        if places_mod.kind_of(d["place"]) not in alc_mod.DRINK_PLACES:
+            raise ValueError("ここではお酒を頼めません")
+        if d.get("rec_done"):
+            raise ValueError("もう勧めました")
+        dd = next((x for x in alc_mod.SHOP_DRINKS if x[4] == kind and x[0] != "softdrink"), None)
+        if not dd:
+            raise ValueError("お酒のメニューにありません")
+        cid = d["with"]
+        char, st = app.chars[cid], app.state(cid)
+        d["rec_done"] = True
+        if not alc_mod.can_drink(app, char, st):
+            ok = False
+        else:
+            like = alc_mod.profile(app, char, st).get("like")
+            stage = alc_mod.her_stage(app, char, st, now)
+            p = {"like": 0.75, "social": 0.45}.get(like, 0.0) - 0.18 * stage
+            if alc_mod.profile(app, char, st).get("fav") == kind:
+                p += 0.15
+            if float(st["params"].get("satiety", 50)) > 85:
+                p -= 0.2
+            ok = random.random() < max(0.0, min(0.95, p))
+        if ok:
+            d["her_drink"] = {"id": dd[0], "name": dd[1], "price": dd[2], "grams": dd[3], "kind": dd[4],
+                              "recommended": True}
+        line = alc_mod.line(app, char, "alc.recommend_yes" if ok else "alc.recommend_no")
+        e = app.note_entry(char, st, now, "_dine_recommend", "お酒を勧めた", "🍺",
+                           "（%sには%sが合いそうだと勧めた）\n「%s」" % (d["her"]["name"], alc_mod.KIND_LABEL[kind], line))
+        app.save_state(cid)
+        self._save()
+        return {"ok": ok, "text": line, "entry": e, "dine": self.view(now)}
+
     def _to_food(self, d, t):
         d["stage"], d["t"] = "food", t
         d["next"] = t + self._serve_min(d, t) * 60
@@ -311,8 +349,13 @@ class Dine:
             app.her_fill(app.state(cid), g, t, d["next"], "dine")
         # お酒 (S86): 料理が来たときに飲む. 乾杯のひと言もここで
         me_drinks = d.get("me_drinks") or ([d["me_drink"]] if d.get("me_drink") else [])
+        if me_drinks and d.get("me"):
+            for kind in dict.fromkeys(x["kind"] for x in me_drinks):   # 同じ食事で 1 種類 1 観測 (二重に入れない)
+                alc_mod.observe_pair(app, d["me"]["genre"], kind, t)
         if me_drinks:
             alc_mod.add_player(app, sum(x["grams"] for x in me_drinks), t)
+            for kind in dict.fromkeys(x["kind"] for x in me_drinks):
+                alc_mod.note_player_drink(app, kind, t, alone=not d.get("with"))
         toast = ""
         if cid and d.get("her_drink") and cid in app.chars:
             char0, st0 = app.chars[cid], app.state(cid)
@@ -322,6 +365,19 @@ class Dine:
                     app.apply_effects(st0, {"mood": 2}, t)
                 alc_mod.apply_habit(app, char0, st0, t)   # 酒癖の振れ幅 (判定へ)
             toast = alc_mod.line(app, char0, "alc.toast")
+            if d.get("her"):                    # ペアリングの項と教わる場面 (S95)
+                term = alc_mod.pair_term(app, char0, st0, d["her"]["genre"], d["her_drink"]["kind"], t,
+                                         her_satiety=float(st0["params"].get("satiety", 50)))
+                if term:
+                    app.apply_effects(st0, {"mood": 4.0 * term}, t)
+                if d["her_drink"].get("recommended") and term >= 0.25:
+                    toast += "\n「%s」" % alc_mod.line(app, char0, "alc.pair_good")
+                elif d["her_drink"].get("recommended") and term <= -0.25:
+                    toast += "\n「%s」" % alc_mod.line(app, char0, "alc.pair_bad")
+                taught = alc_mod.teach_pair(app, char0, st0, d["her"]["genre"], t)
+                if taught:
+                    toast += "\n「%s」" % alc_mod.line(app, char0, "alc.teach_pair",
+                                                       drink=alc_mod.KIND_LABEL[taught])
         names = [x["name"] for x in (d.get("me"), d.get("her")) if x]
         cid = d.get("with")
         if not cid:
@@ -416,7 +472,10 @@ class Dine:
             hf = (1.0 if frac >= 1.0 else frac) if (ate or (left and frac >= EAT_PART)) else 0.0
             eff = {}
             if hf > 0 and her:
-                good = taste_mod.prefs(char)["genre"].get(her["genre"], 0.0) + random.gauss(0.0, 0.3) > 0.25
+                pair = 0.5 * alc_mod.pair_term(app, char, st, her["genre"], (d.get("her_drink") or {}).get("kind"), t,
+                                               her_satiety=float(st["params"].get("satiety", 50))) \
+                    if (d.get("her_drink") or {}).get("kind") else 0.0
+                good = taste_mod.prefs(char)["genre"].get(her["genre"], 0.0) + pair + random.gauss(0.0, 0.3) > 0.25
                 if not left:
                     eff["mood"] = 3 if good else 1
                     lines.insert(0, "「%s」" % self._line(char, "dine.done_good" if good else "dine.done_ok"))
@@ -485,7 +544,13 @@ class Dine:
                            for m in self._menu(d["place"], now)]
             out["auto_in"] = max(0, round((d["t"] + ORDER_MAX - now) / 60.0))
             if places_mod.kind_of(d["place"]) in alc_mod.DRINK_PLACES:
-                out["drinks"] = [{"id": x[0], "name": x[1], "price": x[2]} for x in alc_mod.SHOP_DRINKS]
+                her_genre = (d.get("her") or {}).get("genre")
+                out["drinks"] = [{"id": x[0], "name": x[1], "price": x[2], "kind": x[4],
+                                  "pair": alc_mod.pair_word(app, her_genre, x[4]) if her_genre else "",
+                                  "pair_all": {g: alc_mod.pair_word(app, g, x[4]) for g in body_mod.GENRE_LABEL}}
+                                 for x in alc_mod.SHOP_DRINKS]
                 out["drink_max"] = alc_mod.RESTAURANT_MAX if places_mod.kind_of(d["place"]) == "restaurant" else 4
                 out["her_drink"] = (d.get("her_drink") or {}).get("name")
+                out["can_recommend"] = bool(d.get("with") and d.get("her") and not d.get("rec_done"))
+                out["her_genre"] = body_mod.GENRE_LABEL.get(her_genre, "") if her_genre else ""
         return out

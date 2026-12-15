@@ -1004,6 +1004,12 @@ function dineCard(d, away) {
     try { const r = await api('/api/dine/order', { how, id, drink: S.dineDrink || [] }); S.dineDrink = []; toast(`📋 ${r.text}`, 'ok'); } catch (e) { toast(e.message, 'err'); }
     finally { S.busy = false; await refresh(); }
   };
+  const recommend = async (kind) => {
+    if (S.busy) return;
+    S.busy = true;
+    try { const r = await api('/api/dine/recommend', { kind }); toast(r.text, r.ok ? 'ok' : 'err'); } catch (e) { toast(e.message, 'err'); }
+    finally { S.busy = false; await refresh(); }
+  };
   const leave = async () => {
     if (S.busy) return;
     S.busy = true;
@@ -1020,8 +1026,13 @@ function dineCard(d, away) {
       d.her ? h('div', { class: 'muted small' }, `${d.name}は${d.her}${d.her_drink ? `と${d.her_drink}` : ''}にするらしい`) : '',
       (d.drinks || []).length ? h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' },
         h('span', { class: 'muted small' }, 'お酒：'),
-        ...d.drinks.map((x) => h('button', { class: 'btn small' + ((S.dineDrink || []).includes(x.id) ? ' primary' : ' ghost'),
+        ...d.drinks.map((x) => h('button', { class: 'btn small' + ((S.dineDrink || []).includes(x.id) ? ' primary' : ' ghost'), title: x.pair ? `${d.her ? d.name + 'の料理には' : ''}${x.pair}` : '', 
           onclick: () => { const cur = S.dineDrink || []; const n = cur.filter((y) => y === x.id).length; S.dineDrink = cur.length >= (d.drink_max || 1) ? (n ? cur.filter((y) => y !== x.id) : cur) : [...cur, x.id]; refresh(); } }, `${x.name} ${yen(x.price)}${(S.dineDrink || []).filter((y) => y === x.id).length > 1 ? ' ×' + (S.dineDrink || []).filter((y) => y === x.id).length : ''}`))) : '',
+      d.can_recommend ? h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' },
+        h('span', { class: 'muted small' }, `${d.name}に勧める：`),
+        ...(d.drinks || []).filter((x) => x.kind !== 'nonalcohol' && x.id !== 'softdrink').map((x) =>
+          h('button', { class: 'btn small ghost', disabled: S.busy, title: x.pair || '', onclick: () => recommend(x.kind) },
+            `${x.name}${x.pair ? '（' + x.pair + '）' : ''}`))) : '',
       ...(d.menu || []).map((m) => h('div', { class: 'row item-row' }, h('div', { style: 'flex:1' }, m.name, h('span', { class: 'muted small' }, `　${m.genre}・${yen(m.price)}前後`)),
         h('button', { class: 'btn small primary', disabled: S.busy || !m.ok, title: m.ok ? '' : 'お金が足りない', onclick: () => go('pick', m.id) }, 'これにする'))),
       h('div', { class: 'row', style: 'gap:6px;flex-wrap:wrap' },
@@ -1127,7 +1138,8 @@ function openMeal() {
         M.stock.filter((x) => x.bag).map((x) => row(`${x.name} ×${x.bag}`, x.word,
           h('button', { class: 'btn small', disabled: S.busy, onclick: () => eat('stock', x.sid) }, '食べる')))) : '',
       (M.drinks || []).length ? h('div', { class: 'pgroup' }, h('h4', {}, `お酒${M.drunk_word ? `（${M.drunk_word}）` : ''}`),
-        M.drinks.map((x) => row(`${x.name} ×${x.count}`, '', h('button', { class: 'btn small', disabled: S.busy, onclick: () => eat('drink', x.id) }, '飲む')))) : '',
+        M.drinks.map((x) => row(`${x.name} ×${x.count}`, Object.entries(x.pair || {}).map(([g, w]) => `${{easy:'かんたん',wa:'和食',yo:'洋食',chu:'中華',men:'麺'}[g]}：${w}`).join('・'), h('button', { class: 'btn small', disabled: S.busy, onclick: () => eat('drink', x.id) }, '飲む'))),
+        h('p', { class: 'hint' }, 'ご飯と一緒に飲むと、合い具合の見立てが少しずつ付きます。言葉は見立てで、外れていることもあります。')) : '',
       (M.home || M.theirs) && (M.items || []).length ? h('div', { class: 'pgroup' }, h('h4', {}, '買ってきたもの'),
         M.items.map((x) => row(`${x.name} ×${x.count}`, '', h('button', { class: 'btn small', disabled: S.busy, onclick: () => eat('item', x.id) }, '食べる')))) : '',
       !M.home && !M.place && !(M.stock || []).some((x) => x.bag) && !(M.theirs && (M.items || []).length) ? h('p', { class: 'muted' }, 'いまは食べられるところにいません。') : ''));
@@ -1144,7 +1156,7 @@ async function cookPicker(a) {
   const name = (T() || {}).name || '';
   const dlg = h('dialog', { class: 'modal', style: 'width:min(600px,94vw);height:auto;max-height:88vh;overflow:auto' });
   const close = () => { dlg.close(); dlg.remove(); };
-  const F = S.cookF = S.cookF || { can: true, genre: '', koi: '0', kara: '0' };
+  const F = S.cookF = S.cookF || { can: true, genre: '', koi: '0', kara: '0', drink: '' };
   let M = null;
   const load = async () => { M = (await api('/api/cook/menu', { character: cid })).menu; };
   try { await load(); } catch (e) { toast(e.message, 'err'); return; }
@@ -1152,7 +1164,7 @@ async function cookPicker(a) {
     if (S.busy) return;
     S.busy = true;
     try {
-      const r = await api('/api/act', { character: cid, action: 'cook', dish: d.id, koi: F.koi, kara: F.kara });
+      const r = await api('/api/act', { character: cid, action: 'cook', dish: d.id, koi: F.koi, kara: F.kara, drink: F.drink || undefined });
       handleActResult(r);
       if (r.refused) toast(`${name}に台所を借りられなかった`, 'err');
       close();
@@ -1162,7 +1174,7 @@ async function cookPicker(a) {
   const serve = async (x) => {          // 作り置きを温めて出す (S77)
     if (S.busy) return;
     S.busy = true;
-    try { const r = await api('/api/act', { character: cid, action: 'cook', stock: x.sid }); handleActResult(r); close(); } catch (e) { toast(e.message, 'err'); }
+    try { const r = await api('/api/act', { character: cid, action: 'cook', stock: x.sid, drink: F.drink || undefined }); handleActResult(r); close(); } catch (e) { toast(e.message, 'err'); }
     finally { S.busy = false; await refresh(); }
   };
   const ask = async () => {
@@ -1179,7 +1191,7 @@ async function cookPicker(a) {
     const row = (d) => h('div', { class: 'row item-row' },
       h('div', { style: 'flex:1' }, h('span', {}, d.name, h('span', { class: 'muted small' }, `　${d.genre_label}`),
         d.fav ? h('span', { class: 'small' }, '　♡好物') : '', d.ng ? h('span', { class: 'small down' }, '　苦手そう') : ''),
-        h('div', { class: 'muted small' }, d.ok ? `${d.hint || 'ふつう'}・目安 ${d.base}分` : `✗ ${d.why}`)),
+        h('div', { class: 'muted small' }, d.ok ? `${d.hint || 'ふつう'}・目安 ${d.base}分${F.drink ? '・添えるお酒は' + (((M.drinks || []).find((x) => x.kind === F.drink) || {}).pair || {})[d.genre] : ''}` : `✗ ${d.why}`)),
       h('button', { class: 'btn small', disabled: S.busy || !d.ok, title: d.ok ? `二人ぶん作って一緒に食べます（レシピの目安 ${d.base}分。腕前で前後します）` : d.why, onclick: () => go(d) },
         d.ok ? `作る（${d.min}分ほど）` : '作れない'));
     dlg.replaceChildren(h('div', { style: 'padding:16px' },
@@ -1195,6 +1207,10 @@ async function cookPicker(a) {
       h('div', { class: 'pgroup' }, h('h4', {}, '味付け'),
         h('div', { class: 'kind-tabs' }, ...(M.koi || []).map(([v, l]) => chip(F.koi === v, l, () => { F.koi = v; }))),
         h('div', { class: 'kind-tabs' }, ...(M.kara || []).map(([v, l]) => chip(F.kara === v, l, () => { F.kara = v; })))),
+      (M.drinks || []).length ? h('div', { class: 'pgroup' }, h('h4', {}, '添えるお酒'),
+        h('div', { class: 'kind-tabs' }, chip(!F.drink, 'なし', () => { F.drink = ''; }),
+          ...(M.drinks || []).map((x) => chip(F.drink === x.kind, `${x.label}${x.count ? ' ×' + x.count : ''}`, () => { F.drink = F.drink === x.kind ? '' : x.kind; }))),
+        h('p', { class: 'hint' }, '献立の欄に、あなたの見立て（合う気がする／悪くない／いまいちな気がする／よく分からない）を出します。見立ては外れていることもあります。')) : '',
       h('div', { class: 'pgroup' }, h('h4', {}, `献立（二人ぶんの食材を使う）　いま作れるもの ${ds.filter((d) => d.ok).length} / ${ds.length}`),
         h('div', { class: 'kind-tabs meal-filter' }, chip(F.can, 'いま作れるものだけ', () => { F.can = !F.can; }),
           chip(!F.genre, 'すべて', () => { F.genre = ''; }), ...gl.map(([g, l]) => chip(F.genre === g, l, () => { F.genre = F.genre === g ? '' : g; }))),
