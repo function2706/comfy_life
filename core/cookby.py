@@ -103,7 +103,7 @@ class CookBy:
         """料理中なら, 相手の場面を「料理中」に (手が離せない. 場所・服はそのまま)."""
         cb = st.get("cook_by")
         if cb and float(cb["t"]) <= t < float(cb["until"]):
-            return dict(s, label="台所で料理中", location="台所", activity="cooking", busy=True, pos=POS)
+            return dict(s, label="台所で料理中", location="台所", activity="cooking", busy=True, pos=POS, pkey=None)
         return s
 
     def can_offer(self, char, st, now):

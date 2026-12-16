@@ -254,6 +254,114 @@ def main():
         assert not bad, bad
         print("キーが全部定義にある (%d) / 組み込みの行動に文の直書きが無い: OK" % len(keys))
 
+        # 2b. 場面の文 (A88 段 b: 生活の型・お風呂・寝込み・相手の家・お泊り): 移す前の直書きと 1 字も変わらない
+        from core import lifetype
+        OLD_SCENE = {   # 移す前 (core/lifetype.py・clean.py・care.py・visit.py・stay.py の直書き) の文
+            "scene.sleep": "sleeping, lying on bed, closed eyes, bedroom, blanket",
+            "scene.morning": "bathroom, mirror, brushing hair, morning routine",
+            "scene.breakfast": "eating breakfast, dining table, toast, coffee cup",
+            "scene.lunch": "eating lunch, dining table",
+            "scene.cooking": "kitchen, cooking, frying pan",
+            "scene.dinner": "eating dinner, dining table, rice bowl, miso soup",
+            "scene.bath": "hallway, bathroom door, steam",
+            "scene.bath_skip": "bedroom, sitting on bed, tired, pajamas",
+            "scene.night": "bedroom, sitting on bed, reading book",
+            "scene.errand": "outdoors, shopping street, walking, holding shopping bag",
+            "scene.errand_wait": "outdoors, street, cafe, sitting",
+            "scene.commute": "outdoors, street, walking, holding bag",
+            "scene.ready": "bedroom, getting ready, holding bag",
+            "scene.relax": "living room, sitting on sofa, relaxing",
+            "scene.sick": "sick, in bed, pajamas, under blanket, flushed face, fever",
+            "scene.host": "indoors, at home, relaxed",
+            "scene.work.office": "office, sitting at desk, computer, working",
+            "scene.work.office_rest": "office, eating lunch, lunch box",
+            "scene.work.shop_rest": "break room, sitting, eating, drinking tea",
+            "scene.work.night_rest": "break room, sitting, eating, night",
+            "scene.work.freelance": "bedroom, sitting at desk, computer, working",
+            "scene.class": "classroom, sitting at desk, taking notes",
+            "scene.class_rest": "cafeteria, eating lunch",
+            "scene.work.shop.supermarket": "supermarket, working, apron, store clerk",
+            "scene.work.shop.convenience": "convenience store, working, apron, store clerk",
+            "scene.work.shop.drugstore": "drugstore, working, apron, store clerk",
+            "scene.work.shop.bookstore": "bookstore, working, apron, store clerk",
+            "scene.work.shop.electronics": "electronics store, working, apron, store clerk",
+            "scene.work.shop.mall": "shopping mall, clothing store, working, apron, store clerk",
+            "scene.work.shop.cafe": "cafe, waitress, working, apron, store clerk",
+            "scene.work.shop.family": "family restaurant, waitress, working, apron, store clerk",
+            "scene.work.shop.fastfood": "fast food restaurant, counter, working, apron, store clerk",
+            "scene.work.shop.restaurant": "restaurant, waitress, working, apron, store clerk",
+            "scene.work.shop.generic": "shop, working, apron, store clerk",
+            "scene.work.night.supermarket": "supermarket, night, working",
+            "scene.work.night.convenience": "convenience store, night, working",
+            "scene.work.night.drugstore": "drugstore, night, working",
+            "scene.work.night.bookstore": "bookstore, night, working",
+            "scene.work.night.electronics": "electronics store, night, working",
+            "scene.work.night.mall": "shopping mall, clothing store, night, working",
+            "scene.work.night.cafe": "cafe, waitress, night, working",
+            "scene.work.night.family": "family restaurant, waitress, night, working",
+            "scene.work.night.fastfood": "fast food restaurant, counter, night, working",
+            "scene.work.night.restaurant": "restaurant, waitress, night, working",
+            "scene.work.night.generic": "workplace, night, working",
+            "scene.hobby.drawing": "bedroom, drawing, sketchbook, sitting at desk",
+            "scene.hobby.reading": "living room, reading book, sitting on sofa",
+            "scene.hobby.game": "bedroom, playing video game, holding controller",
+            "scene.hobby.movie": "living room, watching tv, sitting on sofa",
+            "scene.hobby.cleaning": "bedroom, cleaning, tidying up",
+            "scene.hobby.baking": "kitchen, baking, apron",
+            "scene.hobby.music": "bedroom, headphones, listening to music",
+            "scene.hobby.stretching": "living room, stretching, yoga mat",
+        }
+        defs = {o["id"]: o for o in store.load(os.path.join(store.DEFAULTS, "prompts.json"))}
+        for k, v in OLD_SCENE.items():
+            assert defs[k]["pos"] == v and defs[k]["neg"] == ("smile" if k == "scene.sick" else ""), (k, defs.get(k))
+        # 生活の型の全部の場面: 型 × 勤め先の総当たりで、予定の行はキーだけを持ち、引いた文が移す前と同じ
+        seen_keys = set()
+        for tid in lifetype.TYPES:
+            for wp in [None] + list(lifetype.SHIFT_SHOPS) + list(lifetype.SERVICE_SHOPS) + ["supermarket:2", "cafe:2"]:
+                for slot in (0, 1, 2, 3):
+                    c = {"id": "t", "name": "t", "age": 22, "outfit_outing": "OUT",
+                         "life": {"type": tid, "off": [], "slot": slot, "workplace": wp, "chrono": 0, "seed": "t"}}
+                    try:
+                        rows = lifetype.build(c)
+                    except Exception:
+                        continue    # 勤め先の無いシフト等 (型と勤め先の合わない組)
+                    for r in rows:
+                        assert r.get("pkey") in OLD_SCENE and not r["pos"] and not r["neg"], (tid, wp, r)
+                        seen_keys.add(r["pkey"])
+        assert seen_keys <= set(OLD_SCENE), seen_keys - set(OLD_SCENE)
+        assert lifetype.default_activity()["pkey"] == "scene.relax"
+        # 場面の解決: キーの行は定義の文に、手で pos を書いた行と以前の形 (直書き) はそのまま (キーで上書きしない)
+        sc = app._norm_scene({"activity": "bath", "label": "入浴中", "pkey": "scene.bath"}, char, "schedule")
+        assert (sc["pos"], sc["neg"], sc["pkey"]) == (OLD_SCENE["scene.bath"], "", "scene.bath"), sc
+        sc = app._norm_scene({"activity": "bath", "label": "入浴中", "pkey": "scene.bath", "pos": "hand written", "neg": "x"}, char, "schedule")
+        assert (sc["pos"], sc["neg"], sc["pkey"]) == ("hand written", "x", None), sc
+        sc = app._norm_scene({"activity": "bath", "label": "入浴中", "pos": OLD_SCENE["scene.bath"]}, char, "schedule")
+        assert (sc["pos"], sc["pkey"]) == (OLD_SCENE["scene.bath"], None), sc
+        # 組み立てた絵の文: 場面の層がキーを持ち、文は移す前と同じ。定義を直すと次の絵に効く (🧩 の書き戻し先も定義)
+        char2 = dict(char, schedule=[{"days": "all", "from": "00:00", "to": "24:00", "activity": "bath", "label": "入浴中",
+                                     "location": "浴室", "pos": "", "neg": "", "pkey": "scene.bath", "effects": {}}],
+                     default_activity=lifetype.default_activity())
+        pos2, neg2, parts2 = app.build_prompt(char2, st, dt)
+        sp = [p for p in parts2 if p["src"].startswith("場面")][0]
+        assert sp.get("key") == "scene.bath" and sp["pos"] == OLD_SCENE["scene.bath"] and OLD_SCENE["scene.bath"] in pos2, sp
+        assert (promptedit.resolve(app, sp, cid, None)[0] or {}).get("t") == "prompt"
+        app.prompts.set("scene.bath", "edited bath", "")
+        pos3, _, parts3 = app.build_prompt(char2, st, dt)
+        assert "edited bath" in pos3 and OLD_SCENE["scene.bath"] not in pos3, pos3
+        app.prompts.set("scene.bath", OLD_SCENE["scene.bath"], "")
+        # 寝込み・相手の家・お泊り・お風呂を飛ばす: 重ねた場面もキーと移す前の文
+        base = {"activity": "relax", "label": "くつろぎ中", "location": "リビング", "pos": OLD_SCENE["scene.relax"],
+                "neg": "", "pkey": "scene.relax", "away": False, "asleep": False, "busy": False, "outing": False}
+        sick = app.care.sick_scene(char, {"ill": {"until": time.time() + 3600, "level": 2}}, dict(base), time.time())
+        assert (sick["pkey"], sick["pos"], sick["neg"]) == ("scene.sick", OLD_SCENE["scene.sick"], "smile"), sick
+        assert app.care.sick_scene(char, {}, dict(base), time.time())["pkey"] == "scene.relax"   # かかっていなければそのまま
+        # 直書きが残っていない (対象のモジュール)
+        for f in ("lifetype.py", "clean.py", "care.py", "visit.py", "stay.py"):
+            src = open(os.path.join(core_dir, f), encoding="utf-8").read()
+            for v in OLD_SCENE.values():
+                assert v not in src, (f, v)
+        print("場面の文 (A88 段 b): %d キーが移す前と 1 字も変わらない / 型×勤め先の総当たり / 定義を直すと効く: OK" % len(OLD_SCENE))
+
         # 3. まとめて削除
         idir = store.dpath("images", cid)
         os.makedirs(idir, exist_ok=True)

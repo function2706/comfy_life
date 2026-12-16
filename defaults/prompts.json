@@ -161,6 +161,377 @@
   "neg": ""
  },
  {
+  "id": "scene.sleep",
+  "label": "場面: 就寝中",
+  "where": "生活の型の睡眠（予定に睡眠が無い人の既定も）",
+  "pos": "sleeping, lying on bed, closed eyes, bedroom, blanket",
+  "neg": ""
+ },
+ {
+  "id": "scene.morning",
+  "label": "場面: 身支度中",
+  "where": "起きてからの身支度",
+  "pos": "bathroom, mirror, brushing hair, morning routine",
+  "neg": ""
+ },
+ {
+  "id": "scene.breakfast",
+  "label": "場面: 朝ごはん",
+  "where": "起きてからの食事",
+  "pos": "eating breakfast, dining table, toast, coffee cup",
+  "neg": ""
+ },
+ {
+  "id": "scene.lunch",
+  "label": "場面: お昼ごはん",
+  "where": "家でのお昼",
+  "pos": "eating lunch, dining table",
+  "neg": ""
+ },
+ {
+  "id": "scene.cooking",
+  "label": "場面: 夕飯の支度",
+  "where": "家で夕飯を作っている",
+  "pos": "kitchen, cooking, frying pan",
+  "neg": ""
+ },
+ {
+  "id": "scene.dinner",
+  "label": "場面: 夕ごはん",
+  "where": "家での夕ごはん（夜勤の人の夕ごはんも）",
+  "pos": "eating dinner, dining table, rice bowl, miso soup",
+  "neg": ""
+ },
+ {
+  "id": "scene.bath",
+  "label": "場面: 入浴中",
+  "where": "お風呂（生活の型・自分から入る・借りる）",
+  "pos": "hallway, bathroom door, steam",
+  "neg": ""
+ },
+ {
+  "id": "scene.bath_skip",
+  "label": "場面: お風呂を飛ばした",
+  "where": "疲れてお風呂は明日にした夜",
+  "pos": "bedroom, sitting on bed, tired, pajamas",
+  "neg": ""
+ },
+ {
+  "id": "scene.night",
+  "label": "場面: 寝る前のひととき",
+  "where": "寝る前の自室",
+  "pos": "bedroom, sitting on bed, reading book",
+  "neg": ""
+ },
+ {
+  "id": "scene.errand",
+  "label": "場面: 買い物に出ている",
+  "where": "休みの日の買い物",
+  "pos": "outdoors, shopping street, walking, holding shopping bag",
+  "neg": ""
+ },
+ {
+  "id": "scene.errand_wait",
+  "label": "場面: 外で時間をつぶしている",
+  "where": "講義とバイトのあいだの短い空き",
+  "pos": "outdoors, street, cafe, sitting",
+  "neg": ""
+ },
+ {
+  "id": "scene.commute",
+  "label": "場面: 通勤・通学・帰宅",
+  "where": "行き帰りの移動",
+  "pos": "outdoors, street, walking, holding bag",
+  "neg": ""
+ },
+ {
+  "id": "scene.ready",
+  "label": "場面: 出かける準備",
+  "where": "出かける前の支度",
+  "pos": "bedroom, getting ready, holding bag",
+  "neg": ""
+ },
+ {
+  "id": "scene.relax",
+  "label": "場面: くつろぎ中",
+  "where": "予定のない時間（普段）",
+  "pos": "living room, sitting on sofa, relaxing",
+  "neg": ""
+ },
+ {
+  "id": "scene.sick",
+  "label": "場面: 寝込んでいる",
+  "where": "風邪で家で休んでいる",
+  "pos": "sick, in bed, pajamas, under blanket, flushed face, fever",
+  "neg": "smile"
+ },
+ {
+  "id": "scene.host",
+  "label": "場面: 家で一緒に過ごしている",
+  "where": "相手の家に来ている・泊まっている間の相手",
+  "pos": "indoors, at home, relaxed",
+  "neg": ""
+ },
+ {
+  "id": "scene.work.office",
+  "label": "場面: 仕事中（会社員）",
+  "where": "職場で仕事中",
+  "pos": "office, sitting at desk, computer, working",
+  "neg": ""
+ },
+ {
+  "id": "scene.work.office_rest",
+  "label": "場面: 昼休み（会社員）",
+  "where": "職場での昼休み",
+  "pos": "office, eating lunch, lunch box",
+  "neg": ""
+ },
+ {
+  "id": "scene.work.shop_rest",
+  "label": "場面: 休憩中（店）",
+  "where": "勤め先の店での休憩",
+  "pos": "break room, sitting, eating, drinking tea",
+  "neg": ""
+ },
+ {
+  "id": "scene.work.night_rest",
+  "label": "場面: 休憩中（夜勤）",
+  "where": "夜勤の休憩",
+  "pos": "break room, sitting, eating, night",
+  "neg": ""
+ },
+ {
+  "id": "scene.work.freelance",
+  "label": "場面: 家で仕事中",
+  "where": "在宅・フリーランスの仕事",
+  "pos": "bedroom, sitting at desk, computer, working",
+  "neg": ""
+ },
+ {
+  "id": "scene.class",
+  "label": "場面: 大学で講義中",
+  "where": "学生の講義",
+  "pos": "classroom, sitting at desk, taking notes",
+  "neg": ""
+ },
+ {
+  "id": "scene.class_rest",
+  "label": "場面: 学食でお昼",
+  "where": "学生のお昼",
+  "pos": "cafeteria, eating lunch",
+  "neg": ""
+ },
+ {
+  "id": "scene.work.shop.supermarket",
+  "label": "場面: スーパーで働いている",
+  "where": "シフト・販売/サービス業・学生のバイトの勤め先",
+  "pos": "supermarket, working, apron, store clerk",
+  "neg": ""
+ },
+ {
+  "id": "scene.work.shop.convenience",
+  "label": "場面: コンビニで働いている",
+  "where": "シフト・販売/サービス業・学生のバイトの勤め先",
+  "pos": "convenience store, working, apron, store clerk",
+  "neg": ""
+ },
+ {
+  "id": "scene.work.shop.drugstore",
+  "label": "場面: ドラッグストアで働いている",
+  "where": "シフト・販売/サービス業・学生のバイトの勤め先",
+  "pos": "drugstore, working, apron, store clerk",
+  "neg": ""
+ },
+ {
+  "id": "scene.work.shop.bookstore",
+  "label": "場面: 本屋で働いている",
+  "where": "シフト・販売/サービス業・学生のバイトの勤め先",
+  "pos": "bookstore, working, apron, store clerk",
+  "neg": ""
+ },
+ {
+  "id": "scene.work.shop.electronics",
+  "label": "場面: 家電量販店で働いている",
+  "where": "シフト・販売/サービス業・学生のバイトの勤め先",
+  "pos": "electronics store, working, apron, store clerk",
+  "neg": ""
+ },
+ {
+  "id": "scene.work.shop.mall",
+  "label": "場面: ショッピングモールで働いている",
+  "where": "シフト・販売/サービス業・学生のバイトの勤め先",
+  "pos": "shopping mall, clothing store, working, apron, store clerk",
+  "neg": ""
+ },
+ {
+  "id": "scene.work.shop.cafe",
+  "label": "場面: カフェで働いている",
+  "where": "シフト・販売/サービス業・学生のバイトの勤め先",
+  "pos": "cafe, waitress, working, apron, store clerk",
+  "neg": ""
+ },
+ {
+  "id": "scene.work.shop.family",
+  "label": "場面: ファミリーレストランで働いている",
+  "where": "シフト・販売/サービス業・学生のバイトの勤め先",
+  "pos": "family restaurant, waitress, working, apron, store clerk",
+  "neg": ""
+ },
+ {
+  "id": "scene.work.shop.fastfood",
+  "label": "場面: ファストフード店で働いている",
+  "where": "シフト・販売/サービス業・学生のバイトの勤め先",
+  "pos": "fast food restaurant, counter, working, apron, store clerk",
+  "neg": ""
+ },
+ {
+  "id": "scene.work.shop.restaurant",
+  "label": "場面: レストランで働いている",
+  "where": "シフト・販売/サービス業・学生のバイトの勤め先",
+  "pos": "restaurant, waitress, working, apron, store clerk",
+  "neg": ""
+ },
+ {
+  "id": "scene.work.shop.generic",
+  "label": "場面: 店で働いている",
+  "where": "勤め先の店が分からないとき",
+  "pos": "shop, working, apron, store clerk",
+  "neg": ""
+ },
+ {
+  "id": "scene.work.night.supermarket",
+  "label": "場面: スーパーで夜勤中",
+  "where": "夜勤の勤め先",
+  "pos": "supermarket, night, working",
+  "neg": ""
+ },
+ {
+  "id": "scene.work.night.convenience",
+  "label": "場面: コンビニで夜勤中",
+  "where": "夜勤の勤め先",
+  "pos": "convenience store, night, working",
+  "neg": ""
+ },
+ {
+  "id": "scene.work.night.drugstore",
+  "label": "場面: ドラッグストアで夜勤中",
+  "where": "夜勤の勤め先",
+  "pos": "drugstore, night, working",
+  "neg": ""
+ },
+ {
+  "id": "scene.work.night.bookstore",
+  "label": "場面: 本屋で夜勤中",
+  "where": "夜勤の勤め先",
+  "pos": "bookstore, night, working",
+  "neg": ""
+ },
+ {
+  "id": "scene.work.night.electronics",
+  "label": "場面: 家電量販店で夜勤中",
+  "where": "夜勤の勤め先",
+  "pos": "electronics store, night, working",
+  "neg": ""
+ },
+ {
+  "id": "scene.work.night.mall",
+  "label": "場面: ショッピングモールで夜勤中",
+  "where": "夜勤の勤め先",
+  "pos": "shopping mall, clothing store, night, working",
+  "neg": ""
+ },
+ {
+  "id": "scene.work.night.cafe",
+  "label": "場面: カフェで夜勤中",
+  "where": "夜勤の勤め先",
+  "pos": "cafe, waitress, night, working",
+  "neg": ""
+ },
+ {
+  "id": "scene.work.night.family",
+  "label": "場面: ファミリーレストランで夜勤中",
+  "where": "夜勤の勤め先",
+  "pos": "family restaurant, waitress, night, working",
+  "neg": ""
+ },
+ {
+  "id": "scene.work.night.fastfood",
+  "label": "場面: ファストフード店で夜勤中",
+  "where": "夜勤の勤め先",
+  "pos": "fast food restaurant, counter, night, working",
+  "neg": ""
+ },
+ {
+  "id": "scene.work.night.restaurant",
+  "label": "場面: レストランで夜勤中",
+  "where": "夜勤の勤め先",
+  "pos": "restaurant, waitress, night, working",
+  "neg": ""
+ },
+ {
+  "id": "scene.work.night.generic",
+  "label": "場面: 夜勤中",
+  "where": "夜勤の勤め先が店でないとき",
+  "pos": "workplace, night, working",
+  "neg": ""
+ },
+ {
+  "id": "scene.hobby.drawing",
+  "label": "場面: 趣味のお絵かき",
+  "where": "休みの日の趣味の時間",
+  "pos": "bedroom, drawing, sketchbook, sitting at desk",
+  "neg": ""
+ },
+ {
+  "id": "scene.hobby.reading",
+  "label": "場面: 読書の時間",
+  "where": "休みの日の趣味の時間",
+  "pos": "living room, reading book, sitting on sofa",
+  "neg": ""
+ },
+ {
+  "id": "scene.hobby.game",
+  "label": "場面: ゲームをしている",
+  "where": "休みの日の趣味の時間",
+  "pos": "bedroom, playing video game, holding controller",
+  "neg": ""
+ },
+ {
+  "id": "scene.hobby.movie",
+  "label": "場面: 映画を観ている",
+  "where": "休みの日の趣味の時間",
+  "pos": "living room, watching tv, sitting on sofa",
+  "neg": ""
+ },
+ {
+  "id": "scene.hobby.cleaning",
+  "label": "場面: 部屋の片付け",
+  "where": "休みの日の趣味の時間",
+  "pos": "bedroom, cleaning, tidying up",
+  "neg": ""
+ },
+ {
+  "id": "scene.hobby.baking",
+  "label": "場面: おやつを作っている",
+  "where": "休みの日の趣味の時間",
+  "pos": "kitchen, baking, apron",
+  "neg": ""
+ },
+ {
+  "id": "scene.hobby.music",
+  "label": "場面: 音楽を聴いている",
+  "where": "休みの日の趣味の時間",
+  "pos": "bedroom, headphones, listening to music",
+  "neg": ""
+ },
+ {
+  "id": "scene.hobby.stretching",
+  "label": "場面: ストレッチをしている",
+  "where": "休みの日の趣味の時間",
+  "pos": "living room, stretching, yoga mat",
+  "neg": ""
+ },
+ {
   "id": "intim.pov",
   "label": "大人の場面: 一人称",
   "where": "大人の場面の絵すべてに付く（あなたの目線。あなたは絵に映さない）",

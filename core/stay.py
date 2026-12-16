@@ -363,8 +363,9 @@ class Stay:
             return dict(base, label="お風呂を借りている" if w["mode"] == "guest" else base.get("label") or "入浴中", location="浴室")
         if base.get("asleep"):
             return dict(base, label="泊まっていて、寝ている" if w["mode"] == "guest" else base.get("label") or "就寝中", location=where)
+        pr = self.app.prompts.get("scene.host")
         return dict(base, activity="stay", label="あなたの家に泊まりに来ている" if w["mode"] == "guest" else "家で一緒に過ごしている",
-                    location=where, away=False, busy=False, asleep=False, outing=False, pos="indoors, at home, relaxed", neg="")
+                    location=where, away=False, busy=False, asleep=False, outing=False, pos=pr["pos"], neg=pr["neg"], pkey="scene.host")
 
     def allows(self, a, cid):
         """添い寝は, 泊まっていて親密なときだけ (相手の家・招いたとき. 同居はこれまでどおり).

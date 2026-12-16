@@ -86,8 +86,9 @@ class Clean:
         rng = random.Random("bath:%s:%s" % (char["id"], d))
         if rng.random() >= 0.25 + 0.5 * (1.0 - fussy(self.app, char)):
             return base
+        pr = self.app.prompts.get("scene.bath_skip")
         return dict(base, activity="bath_skip", label="疲れてお風呂は明日にした", location="自室", busy=False,
-                    pos="bedroom, sitting on bed, tired, pajamas", neg="", effects={})
+                    pos=pr["pos"], neg=pr["neg"], pkey="scene.bath_skip", effects={})
 
     # ------------------------------------------------------------------ 毎時
     def _near(self, cid, now):
@@ -123,7 +124,7 @@ class Clean:
         st["clean_bath"] = now
         # 上がったら, 来ている間の場面は engine.tick が作り直す (来客の上書きが無くなったとき)
         st["override"] = {"activity": "bath", "label": "シャワーを借りている" if guest else "入浴中", "location": "浴室",
-                          "busy": True, "until": now + BATH_MIN * 60, "outfit": "", "pos": "hallway, bathroom door, steam", "neg": "",
+                          "busy": True, "until": now + BATH_MIN * 60, "outfit": "", "pos": "", "neg": "", "pkey": "scene.bath",
                           "effects": {"hygiene": 150, "stress": -10}, "from_action": "_clean_bath"}
         key = "quiet"
         if self._near(cid, now):

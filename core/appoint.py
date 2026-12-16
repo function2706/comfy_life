@@ -431,7 +431,7 @@ class Appoint:
             if x["cid"] == cid and x.get("ask_now") and x["status"] in ("set", "waiting") and x.get("made", 0) <= t <= self.grace(x):
                 if base.get("away") or base.get("outing"):
                     return dict(base, activity="relax", label="家にいる", location=places_mod.home_label(self.app, char), away=False, outing=False,
-                                pos="indoors, at home", neg="")
+                                pos="indoors, at home", neg="", pkey=None)
                 return base
         return base
 
