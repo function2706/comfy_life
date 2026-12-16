@@ -111,11 +111,14 @@ f.onload = () => setTimeout(async () => {
         tabBtn('money').click();
         const okClick = !d.getElementById('tab-money').hidden;
         tabBtn('solo').click();
+        w.renderCommands(); w.renderMoney();   // 誰かとタブの食事中の欄・お金タブの内職も二重/押せる形になっていないか
         const calls = d.querySelectorAll('.call-panel').length;
         const meals = [...d.querySelectorAll('.solo-now')].filter((el) => el.textContent.includes('食事中（定食')).length;
         const soloCmds = [...d.querySelectorAll('#tab-solo .cat .cmd')];
         const phone = soloCmds.filter((el) => el.textContent.includes('スマホを見る'));
-        const okCmds = soloCmds.length > 0 && soloCmds.every((el) => el.disabled || phone.includes(el));
+        const moneyTask = [...d.querySelectorAll('#tab-money .cmd')].filter((el) => el.textContent.includes('内職する'));
+        const okCmds = soloCmds.length > 0 && soloCmds.every((el) => el.disabled || phone.includes(el))
+          && moneyTask.every((el) => el.disabled);
         out.push('away-' + mode + (okStage && okTabs && okClick && calls === 1 && meals === 1 && okCmds ? ':OK'
           : ':NG(stage=' + okStage + ' tabs=' + okTabs + ' click=' + okClick + ' call=' + calls + ' meal=' + meals + ' cmds=' + okCmds + ')'));
       }
@@ -130,7 +133,9 @@ f.onload = () => setTimeout(async () => {
       f.style.width = '375px'; await sleep(300);
       const sr = stage.getBoundingClientRect(), dr = side.getBoundingClientRect();
       tabBtn('solo').scrollIntoView();
-      const okPhone = within(ov.getBoundingClientRect(), sr) && dr.top >= sr.bottom - 1 && hit(tabBtn('solo'));
+      const card = ov.querySelector('.away-card');
+      const okPhone = within(ov.getBoundingClientRect(), sr) && sr.height > 100 && card && card.getBoundingClientRect().height > 0
+        && dr.top >= sr.bottom - 1 && hit(tabBtn('solo'));   // 一人でも覆いの置き場の高さが 0 にならない
       out.push('away-phone' + (okPhone ? ':OK' : ':NG(ov=' + JSON.stringify(ov.getBoundingClientRect()) + ' stage=' + JSON.stringify(sr) + ' sideTop=' + dr.top + ')'));
       f.style.width = '1280px'; await sleep(300);
       S.view.on_call = null; S.view.meal_now = null;
@@ -217,6 +222,25 @@ f.onload = () => setTimeout(async () => {
       w.drawItems();
       out.push('pop-items-away' + (S.itemsDlg.textContent.includes('いま持っている物') && S.itemsDlg.textContent.includes('カバンは空')
         && noOverlap(cols(S.itemsDlg)) ? ':OK' : ':NG'));
+      // 渡すボタンは 1 か所だけ: 外では家の行 (置いてある物) に付かず, カバンの行だけ。家でも両列に出ない
+      {
+        const savedWith = S.view.with, gift = { id: 'cookies', icon: '🍪', name: 'クッキー', kind: 'sweets', count: 3, home: 2, bag: 1, bought: 0,
+          free: false, fits: true, word: '', giftable: true, drop: false, servings: 3 };
+        S.view.with = { name: '相手', character: 'x', available: { gift: { ok: true } } };
+        S.itemsKind = '';
+        const giveIn = (col) => [...cols(S.itemsDlg)[col].querySelectorAll('button')].filter((b) => b.textContent.includes('に渡す')).length;
+        S.view.items = Object.assign({}, savedItems, { at_home: false, items: [gift], away_home: [], bag_load: 1 });
+        w.drawItems();
+        const awayGive = [giveIn(0), giveIn(1)];
+        S.view.items = Object.assign({}, savedItems, { at_home: true, items: [gift], away_home: [], bag_load: 1 });
+        w.drawItems();
+        const homeGive = [giveIn(0), giveIn(1)];
+        out.push('pop-items-give' + (awayGive.join() === '0,1' && homeGive.join() === '1,0' ? ':OK'
+          : ':NG(away=' + awayGive + ' home=' + homeGive + ')'));
+        S.view.with = savedWith;
+        S.view.items = Object.assign({}, savedItems, { at_home: false, items: [], away_home: (savedItems.items || []).slice(0, 3), bag_load: 0 });
+        w.drawItems();
+      }
       // スマホ幅: 欄は上下に並び, 重ならない
       f.style.width = '375px'; await sleep(300);
       const c375 = cols(S.itemsDlg);
@@ -720,7 +744,7 @@ def main():
     print("focus keep:", res)
     items = res.split()
     bad = [x for x in items if not (x.endswith(":OK") or x.endswith(":NONE"))]
-    assert items and not bad and {"map-select:OK", "map-time:OK", "map-top:OK", "resume:OK", "gal-who:OK"} <= set(items) and all(any(x.startswith("plan-" + m) and x.endswith(":OK") for x in items) for m in ("add", "fallback", "auto"))         and any(x.startswith("chat") and x.endswith(":OK") for x in items)         and sum(1 for x in items if x.startswith("scroll-") and x.endswith(":OK")) >= 5 and {"scroll-plan0:OK", "scroll-plan1:OK", "pop-tabs-gone:OK", "pop-items:OK", "pop-items-away:OK", "pop-items-phone:OK", "pop-people:OK", "pop-people-phone:OK"} <= set(items)         and {"quiz-apology:OK", "quiz-thanks:OK"} <= set(items) and "sound0:OK" in items         and {"owned:OK", "shop-tabs:OK", "sell-colors:OK", "outfit-shoes:OK", "outfit-deco:OK", "outfit-group:OK", "coord-swatch:OK", "scroll-save:OK", "scroll-pd-chat:OK", "scroll-pd-stage:OK", "scroll-shoplist:OK", "shoes-in:OK", "guest-coord:OK", "narrow-shop:OK", "narrow-dress:OK"} <= set(items)         and sum(1 for x in items if x.startswith("forfeit") and x.endswith(":OK")) >= 5         and sum(1 for x in items if x.startswith("table") and x.endswith(":OK")) >= 2         and "scroll-lab:OK" in items and sum(1 for x in items if x.startswith("lab") and x.endswith(":OK")) >= 10, res
+    assert items and not bad and {"map-select:OK", "map-time:OK", "map-top:OK", "resume:OK", "gal-who:OK"} <= set(items) and all(any(x.startswith("plan-" + m) and x.endswith(":OK") for x in items) for m in ("add", "fallback", "auto"))         and any(x.startswith("chat") and x.endswith(":OK") for x in items)         and sum(1 for x in items if x.startswith("scroll-") and x.endswith(":OK")) >= 5 and {"scroll-plan0:OK", "scroll-plan1:OK", "pop-tabs-gone:OK", "pop-items:OK", "pop-items-away:OK", "pop-items-give:OK", "pop-items-phone:OK", "pop-people:OK", "pop-people-phone:OK"} <= set(items)         and {"quiz-apology:OK", "quiz-thanks:OK"} <= set(items) and "sound0:OK" in items         and {"owned:OK", "shop-tabs:OK", "sell-colors:OK", "outfit-shoes:OK", "outfit-deco:OK", "outfit-group:OK", "coord-swatch:OK", "scroll-save:OK", "scroll-pd-chat:OK", "scroll-pd-stage:OK", "scroll-shoplist:OK", "shoes-in:OK", "guest-coord:OK", "narrow-shop:OK", "narrow-dress:OK"} <= set(items)         and sum(1 for x in items if x.startswith("forfeit") and x.endswith(":OK")) >= 5         and sum(1 for x in items if x.startswith("table") and x.endswith(":OK")) >= 2         and "scroll-lab:OK" in items and sum(1 for x in items if x.startswith("lab") and x.endswith(":OK")) >= 10, res
     print("ALL OK")
 
 

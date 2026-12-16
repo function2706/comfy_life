@@ -752,9 +752,11 @@ function renderSoloTab() {
       Object.entries(so.skills || {}).map(([id, label]) => btn('📚', `${label}の練習`, () => { S.practiceOpen = false; soloStart('practice', id); })),
       ...(((v.earn || {}).quals) || []).filter((q) => !q.have && !q.place).map((q) => btn('🎓', `${q.label}の勉強`, () => { S.practiceOpen = false; soloStart('practice', 'qual:' + q.id); },
         `勉強時間 ${Math.round(q.study)}／目安 ${q.study_need}時間（${q.skills.map((s) => SKILL_NAME[s.id]).join('・')}も少し伸びる）`))) : null,
-    (v.appoints || []).some((x) => x.status === 'set' || x.status === 'waiting') ? h('div', { class: 'cat' },
-      h('div', { class: 'cat-title' }, '約束（自分でその場所へ出向く）'),
-      (v.appoints || []).filter((x) => x.status === 'set' || x.status === 'waiting').map((x) => appointLine(x, true))) : null,
+    (() => { const aps = (v.appoints || []).filter((x) => (x.status === 'set' || x.status === 'waiting')
+        && !(awayNow && x.remain < 6 * 3600 && x.remain > -2700));   // 近い約束は覆いにも出るので二重にしない (S138)
+      return aps.length ? h('div', { class: 'cat' },
+        h('div', { class: 'cat-title' }, '約束（自分でその場所へ出向く）'),
+        aps.map((x) => appointLine(x, true))) : null; })(),
     planSection(v),
     h('div', { class: 'cat' }, h('div', { class: 'cat-title' }, 'スマホ'),
       h('div', { class: 'cmds' }, h('button', { class: 'cmd', disabled: S.busy, onclick: () => openChat(), title: '連絡先の人を選んで、メッセージの種類か電話を選ぶ（誰かといるときも使えます）' },
@@ -1377,7 +1379,8 @@ function renderCommands() {
   if (face) out.push(face);
   const dn = S.view.dine;
   if (dn && dn.with === (t.character || t.id)) out.push(dineCard(dn));
-  const mc = mealCard(S.view.meal_now);
+  const awayNow = !!AWAY[(S.view.presence || {}).mode] && !S.freeOn;   // 覆いにも食事中の欄が出るので二重にしない (S138)
+  const mc = awayNow ? null : mealCard(S.view.meal_now);
   if (mc) out.push(mc);
   if (t.visit) out.push(visitCard(t.visit));
   if (t.stay && (t.stay.staying || t.stay.offered || t.stay.can_ask || t.stay.bath_offered)) out.push(stayCard(t.stay));
@@ -2555,7 +2558,9 @@ function drawItems() {
     if (home && !it.free && side === 'bag' && it.bag) ops.push(h('button', { class: 'btn small ghost', disabled: S.busy,
       title: 'カバンから出す', onclick: () => bagSet(it.id, -1) }, '出す'));
     if (side === 'home') ops.push(drop(it));
-    ops.push(give(it));
+    // 渡すは 1 か所だけ: 家では家の行 (カバンにしか無ければカバンの行), 外ではカバンの行だけ
+    // (外で家の行=置いてある物に付けると, 使えないはずの物から渡せるように見える)
+    if (side === ((home && (it.home > 0 || it.free)) ? 'home' : 'bag')) ops.push(give(it));
     return h('div', { class: 'pop-row' + ((!home && side === 'home' && !it.free) ? ' dim' : '') },
       h('span', { class: 'pop-name' }, `${it.icon} ${it.name}`),
       h('span', { class: 'pop-count' }, `×${n}${u(it)}`),
@@ -4931,7 +4936,8 @@ function renderMoney() {
         h('button', { class: 'cmd', disabled: S.busy || !ok('work'), why: (v.presence || {}).mode !== 'none' ? presWhy() : (((v.solo || {}).plain || []).find((p) => p.id === 'work') || {}).why || '', onclick: () => soloStart('work'),
           title: '仕事に行きます（そばに誰かいれば告げてから）。戻ったときに働いた時間ぶん稼げます（画面を開いているあいだだけ。閉じたらそこまで）' },
           h('span', { class: 'ic' }, '💼'), h('span', {}, '仕事に行く'), h('small', { class: 'muted' }, '離れた時間ぶん')),
-        h('button', { class: 'cmd', disabled: S.busy || !!v.side_job, why: v.side_job ? v.side_job.reason : '', onclick: openTask,
+        h('button', { class: 'cmd', disabled: S.busy || !!v.side_job || !!AWAY[(v.presence || {}).mode],
+          why: v.side_job ? v.side_job.reason : (AWAY[(v.presence || {}).mode] ? presWhy() : ''), onclick: openTask,
           title: '家でパズルを解いて稼ぎます。難しさ・速さ・ミスで稼ぎが決まります' },
           h('span', { class: 'ic' }, '🧵'), h('span', {}, '内職する'),
           h('small', { class: 'muted' }, v.side_job ? v.side_job.reason.replace(/^.*（(.*)）$/, '$1') : 'パズルを解く'))),
@@ -5376,7 +5382,10 @@ function drawPeople() {
   const ps = [...(S.view.people || [])].sort((a, b) =>
     ((b.mode ? 1 : 0) - (a.mode ? 1 : 0)) || ((b.last_met || 0) - (a.last_met || 0)));
   const mode = statMode();
-  const stages = [...new Map(ps.map((p) => [p.stage, p.stage_label])).entries()];
+  // 間柄のチップは近い順に固定 (並びが最近会った順に引きずられない). 付き合っている印は段階の名前から外す
+  const stageOrder = ['live', 'visit', 'contact', 'known'];
+  const stages = [...new Map(ps.map((p) => [p.stage, String(p.stage_label || p.stage).split('・付き合っている')[0]])).entries()]
+    .sort((a, b) => ((stageOrder.indexOf(a[0]) + 1 || 99) - (stageOrder.indexOf(b[0]) + 1 || 99)));
   const curStage = stages.some(([s]) => s === S.peopleStage) ? S.peopleStage : '';
   S.peopleStage = curStage;
   const shown = curStage ? ps.filter((p) => p.stage === curStage) : ps;
@@ -5394,7 +5403,8 @@ function drawPeople() {
       stages.map(([s, label]) => chip(s, label, ps.filter((x) => x.stage === s).length))),
     h('div', { class: 'pop-list' }, shown.length ? shown.map((x) => h('button', {
       class: 'people-row' + (x.id === S.peopleSel ? ' on' : '') + (x.mode ? ' near' : ''),
-      onclick: () => { S.peopleSel = x.id; drawPeople(); } },
+      onclick: () => { S.peopleSel = x.id; drawPeople();
+        const dl = S.peopleDlg.querySelector('.people-detail .pop-list'); if (dl) dl.scrollTop = 0; } },
       face(x, 'small'),
       h('span', { class: 'people-row-main' },
         h('span', {}, h('b', {}, x.name), h('span', { class: 'tag bond' + (x.mode ? '' : ' apart'), style: 'margin-left:6px' },
