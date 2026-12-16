@@ -2,7 +2,7 @@
 
 スマホからも家の画面 (/) をそのまま使う (A91). 一時データでサーバを立て, ヘッドレスのブラウザ (Edge か Chrome) で
 幅 375px の枠に画面を開いて確かめる. はみ出しは「横にスクロールする欄の中」は数えない (欄の中で流せるので).
-- タブ (一人で・お金・持ち物・関係性・ログ・情報) と, 家に来てもらった形での「誰かと」のサブタブすべて
+- タブ (一人で・お金・ログ・情報) と持ち物・関係性のポップ (S130), 家に来てもらった形での「誰かと」のサブタブすべて
 - 主なダイアログ (食事・家の様子・日記・買うものリスト・スマホ・カレンダー・地図・予定・ギャラリー・説明書)
 - 設定の全部の節. 節の一覧の検索欄が幅いっぱいにならない (以前はほかの節が見えなかった)
 - 生成ジョブの欄の ✕ が画面の中 (以前は外に出て閉じられなかった)
@@ -51,7 +51,10 @@ f.onload = () => setTimeout(async () => {
   };
   const check = (name) => { const o = over(); out.push(name + (o ? ':NG(' + o + ')' : ':OK')); };
   try {
-    for (const t of ['solo', 'money', 'items', 'people', 'log', 'info']) { w.showTab(t); await sleep(300); check('tab-' + t); }
+    for (const t of ['solo', 'money', 'log', 'info']) { w.showTab(t); await sleep(300); check('tab-' + t); }
+    for (const [btn, name] of [['btn-items', 'pop-items'], ['btn-people', 'pop-people']]) {
+      closeModal(); d.getElementById(btn).click(); await sleep(300); check(name); closeModal();
+    }
     // 誰かと: 家に来てもらっている形にして, サブタブを順に
     const gcid = ((S.view.people || [])[0] || {}).id, now0 = Date.now() / 1000;
     await w.api('/api/save/set', { path: ['player', 'presence', 'with'], value: { cid: gcid, mode: 'guest', t: now0, until: now0 + 36000 } });
@@ -215,7 +218,7 @@ def main():
     items = res.split()
     bad = [x for x in items if not (x.endswith(":OK") or x.endswith(":NONE"))]
     need = {"tab-solo:OK", "dlg-map:OK", "dlg-chat:OK", "set-data:OK", "snav-q:OK", "jobs-close:OK", "phone-full:OK", "games:OK", "games-started:OK",
-            "gen-badge:OK", "drawer:OK", "map-pinch:OK", "map-tap:OK", "longpress:OK", "shortpress:OK"}
+            "gen-badge:OK", "drawer:OK", "pop-items:OK", "pop-people:OK", "map-pinch:OK", "map-tap:OK", "longpress:OK", "shortpress:OK"}
     assert items and not bad and need <= set(items) and sum(1 for x in items if x.startswith("with-")) >= 3, res
     print("ALL OK")
 

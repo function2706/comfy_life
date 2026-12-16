@@ -948,6 +948,7 @@ class Items:
                 "stock": {i: n for i, n in ps["stock"].items() if i in CATALOG and (i not in ADULT or adult)},
                 "owned": self.owned(ps),
                 "free_kinds": list(FREE_KINDS),
+                "bag_load": self.bag_load(), "bag_cap": BAG_CAP,   # 画面では数字を出さず言葉と帯にする (A106)
                 "in_debt": self.app.life.in_debt()}
 
     @staticmethod

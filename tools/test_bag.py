@@ -136,6 +136,11 @@ def main():
         assert I.count("rice") == 3, "外で買う分は上限なし"
         v = I.view()
         assert v["at_home"] is False and {x["id"] for x in v["away_home"]} >= {"novel"}, v["away_home"]
+        # 持ち物ポップのカバンの帯 (A106): 量と上限が画面へ渡る. 空なら 0 (言葉は画面で)
+        assert v["bag_cap"] == items_mod.BAG_CAP and 0 < v["bag_load"] <= v["bag_cap"], (v["bag_load"], v["bag_cap"])
+        reset()
+        v = I.view()
+        assert v["bag_load"] == 0 and v["bag_cap"] == items_mod.BAG_CAP, (v["bag_load"], v["bag_cap"])
         print("bag: OK")
 
         # ---- 5. 閉じていた間の家での行動は家の物. 同居相手が焚くお香は家に置いてある物だけ

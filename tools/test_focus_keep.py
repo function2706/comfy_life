@@ -5,8 +5,10 @@
 一時データでサーバを立て, ヘッドレスのブラウザ (Edge か Chrome) で画面を開いて確かめる.
 - 画面の上の「🗺 地図」で開いた地図が, 描き直しで閉じない (A40)
 - 地図の時刻を決めて調べる: プルダウン・時刻の欄にフォーカスを置いたまま描き直しても, フォーカスが残る
-- 予定の画面 (挿入する・置き換える・未指定時コマンド・自動の応答のタブの欄すべて. 左右の欄のスクロール位置も)・一人でタブのほかの欄・お金・ログ・関係性・
-  持ち物のタブ・トークの約束の欄 (出ている欄はすべて)
+- 予定の画面 (挿入する・置き換える・未指定時コマンド・自動の応答のタブの欄すべて. 左右の欄のスクロール位置も)・一人でタブのほかの欄・お金・ログ・
+  トークの約束の欄 (出ている欄はすべて)
+- 持ち物・関係性のポップ (S130 = A106・A108): 上の帯から開く・タブは無い・種類のチップと人の選び直しのあとのスクロール位置・
+  家 / 外 / カバンが空 / 誰もいない / スマホ幅で欄どうしが重ならない
 - 設定の「表示」の知らせの音の欄 (A33)
 - 設定の「ランダムな人のくじ」: 1 行 1 つの欄のフォーカス・打ちかけの空行が描き直しで消えない・スクロール位置 (12/12)
 - 設定の検索バー・組み込みの絵のプロンプトの絞り込みと文の欄・長い一覧と検索結果のスクロール位置・節で保存しても位置が残る (12/07)
@@ -104,7 +106,8 @@ f.onload = () => setTimeout(async () => {
         S.view.meal_now = { label: '定食', remain: 10 };
         closeModal(); w.showTab('solo'); w.renderAway(); w.renderSoloTab();
         const okStage = !ov.hidden && within(ov.getBoundingClientRect(), stage.getBoundingClientRect());
-        const okTabs = ['solo', 'money', 'items', 'people', 'log', 'info'].every((tb) => hit(tabBtn(tb)));
+        const okTabs = ['solo', 'money', 'log', 'info'].every((tb) => hit(tabBtn(tb)))
+          && ['btn-items', 'btn-shoplist', 'btn-people'].every((id) => hit(d.getElementById(id)));
         tabBtn('money').click();
         const okClick = !d.getElementById('tab-money').hidden;
         tabBtn('solo').click();
@@ -142,8 +145,8 @@ f.onload = () => setTimeout(async () => {
     S.planDlg.close();
     // 3. 一人で: 本を読む・映画のジャンルなど, 一人でタブのほかの欄
     await keepAll(() => { closeModal(); w.showTab('solo'); S.readOpen = 'movie'; w.renderSoloTab(); }, '#tab-solo', 'solo');
-    // 4. お金・ログ・関係性・持ち物のタブ
-    for (const tb of ['money', 'log', 'people', 'items']) await keepAll(() => { closeModal(); w.showTab(tb); }, '#tab-' + tb, tb);
+    // 4. お金・ログのタブ
+    for (const tb of ['money', 'log']) await keepAll(() => { closeModal(); w.showTab(tb); }, '#tab-' + tb, tb);
     // 4a. 家の様子: 音楽のジャンル・香り・焚き方のプルダウン (S61)
     await keepAll(() => { closeModal(); w.openHome(); }, 'dialog.home-dlg', 'home');
     // 4a2. ステージの ✏️ 表示中のセリフを直す: 当たったセリフの欄 (12/13). 性格の無いキャラなら付けてから
@@ -179,12 +182,73 @@ f.onload = () => setTimeout(async () => {
         out.push(name + i + (el2 && want > 0 && Math.abs(el2.scrollTop - want) <= 1 ? ':OK' : ':NG(' + (el2 ? el2.scrollTop : 'gone') + '/' + want + ')'));
       }
     };
-    for (const tb of ['solo', 'money', 'log', 'people', 'items']) await keepScrollAll(() => { closeModal(); w.showTab(tb); }, '#tab-' + tb, 'scroll-' + tb);
+    for (const tb of ['solo', 'money', 'log']) await keepScrollAll(() => { closeModal(); w.showTab(tb); }, '#tab-' + tb, 'scroll-' + tb);
     // 予定の画面の左 (その日の流れ)・右 (組む欄)
     await keepScrollAll(() => { closeModal(S.planDlg); w.showTab('solo'); S.planMode = 'add'; w.openPlan(); }, 'dialog.plan-dlg', 'scroll-plan');
     if (S.planDlg) S.planDlg.close();
     await keepScrollAll(() => { closeModal(); w.openMap(); S.mapSel = 'park'; w.renderMap(); }, 'dialog[open]', 'scroll-map');
     closeModal(); low.remove();
+    // 4e. 持ち物・関係性のポップ (S130 = A106・A108): 上の帯から開く・タブは無い・チップと人の選び直し・
+    //     家 / 外 / カバンが空 / スマホ幅で欄どうしが重ならない (重なりを数える)・スクロール位置
+    {
+      const overlap = (a, b) => { const x = a.getBoundingClientRect(), y = b.getBoundingClientRect();
+        return x.left < y.right - 1 && y.left < x.right - 1 && x.top < y.bottom - 1 && y.top < x.bottom - 1; };
+      const noOverlap = (els) => els.every((a, i) => els.slice(i + 1).every((b) => !overlap(a, b)));
+      const cols = (dlg) => [...dlg.querySelectorAll('.pop-col')];
+      out.push('pop-tabs-gone' + (!d.querySelector('#tabs button[data-tab="items"]') && !d.querySelector('#tabs button[data-tab="people"]')
+        && !d.getElementById('tab-items') && !d.getElementById('tab-people') ? ':OK' : ':NG'));
+      // 持ち物: 家 (いまの状態) で開き, チップを押して絞り, 描き直しても絞り込みとスクロールが戻らない
+      closeModal(); d.getElementById('btn-items').click();
+      const idlg = S.itemsDlg;
+      const chipBtns = [...idlg.querySelectorAll('.pop-chips button')];
+      if (chipBtns.length > 1) chipBtns[1].click();
+      const kindKept = S.itemsKind;
+      const ilist = idlg.querySelectorAll('.pop-list')[0];
+      ilist.scrollTop = 24;
+      const iwant = ilist.scrollTop;
+      await w.refresh(); await w.refresh();
+      const ilist2 = S.itemsDlg.querySelectorAll('.pop-list')[0];
+      out.push('pop-items' + (S.itemsDlg.open && cols(S.itemsDlg).length === 2 && noOverlap(cols(S.itemsDlg))
+        && S.itemsKind === kindKept && Math.abs(ilist2.scrollTop - iwant) <= 1 ? ':OK'
+        : ':NG(kind=' + S.itemsKind + '/' + kindKept + ' scroll=' + ilist2.scrollTop + '/' + iwant + ')'));
+      // 外: 家の物は薄く, 右は「いま持っている物」. カバンが空の形も (画面側で状態を作る)
+      const savedItems = S.view.items;
+      S.view.items = Object.assign({}, savedItems, { at_home: false, items: [], away_home: (savedItems.items || []).slice(0, 3), bag_load: 0 });
+      w.drawItems();
+      out.push('pop-items-away' + (S.itemsDlg.textContent.includes('いま持っている物') && S.itemsDlg.textContent.includes('カバンは空')
+        && noOverlap(cols(S.itemsDlg)) ? ':OK' : ':NG'));
+      // スマホ幅: 欄は上下に並び, 重ならない
+      f.style.width = '375px'; await sleep(300);
+      const c375 = cols(S.itemsDlg);
+      out.push('pop-items-phone' + (c375.length === 2 && !overlap(c375[0], c375[1])
+        && c375[1].getBoundingClientRect().top >= c375[0].getBoundingClientRect().bottom - 1 ? ':OK' : ':NG'));
+      f.style.width = '1280px'; await sleep(300);
+      S.view.items = savedItems; S.itemsKind = '';
+      S.itemsDlg.close();
+      // 関係性: 一覧から選び直し, 描き直しても選んだ人とスクロールが戻らない
+      closeModal(); d.getElementById('btn-people').click();
+      const rows = [...S.peopleDlg.querySelectorAll('.people-row')];
+      if (rows.length > 1) rows[1].click();
+      const selKept = S.peopleSel;
+      const plist = S.peopleDlg.querySelector('.people-list-col .pop-list');
+      plist.scrollTop = 24;
+      const pwant = plist.scrollTop;
+      await w.refresh(); await w.refresh();
+      const plist2 = S.peopleDlg.querySelector('.people-list-col .pop-list');
+      out.push('pop-people' + (S.peopleDlg.open && cols(S.peopleDlg).length === 2 && noOverlap(cols(S.peopleDlg))
+        && S.peopleSel === selKept && Math.abs(plist2.scrollTop - pwant) <= 1 ? ':OK'
+        : ':NG(sel=' + S.peopleSel + '/' + selKept + ' scroll=' + plist2.scrollTop + '/' + pwant + ')'));
+      // 誰もいない形 (画面側で状態を作る) とスマホ幅
+      const savedPeople = S.view.people;
+      S.view.people = []; S.peopleSel = null; w.drawPeople();
+      const emptyOk = S.peopleDlg.textContent.includes('まだ知っている人がいません');
+      S.view.people = savedPeople; w.drawPeople();
+      f.style.width = '375px'; await sleep(300);
+      const p375 = cols(S.peopleDlg);
+      out.push('pop-people-phone' + (emptyOk && p375.length === 2 && !overlap(p375[0], p375[1]) ? ':OK' : ':NG(empty=' + emptyOk + ')'));
+      f.style.width = '1280px'; await sleep(300);
+      S.peopleDlg.close(); closeModal();
+    }
     // 4d. 誰かと → ゲーム: 罰ゲーム・勝負の形の欄 (A12. お金・行き先・呼び方・禁止のプルダウン, 形, n).
     // 時刻しだいで同居相手がそばにいないので, セーブエディタで家に来てもらっている形にする (あとで消す)
     const gcid = ((S.view.people || [])[0] || {}).id;
@@ -656,7 +720,7 @@ def main():
     print("focus keep:", res)
     items = res.split()
     bad = [x for x in items if not (x.endswith(":OK") or x.endswith(":NONE"))]
-    assert items and not bad and {"map-select:OK", "map-time:OK", "map-top:OK", "resume:OK", "gal-who:OK"} <= set(items) and all(any(x.startswith("plan-" + m) and x.endswith(":OK") for x in items) for m in ("add", "fallback", "auto"))         and any(x.startswith("chat") and x.endswith(":OK") for x in items)         and sum(1 for x in items if x.startswith("scroll-") and x.endswith(":OK")) >= 5 and {"scroll-plan0:OK", "scroll-plan1:OK"} <= set(items)         and {"quiz-apology:OK", "quiz-thanks:OK"} <= set(items) and "sound0:OK" in items         and {"owned:OK", "shop-tabs:OK", "sell-colors:OK", "outfit-shoes:OK", "outfit-deco:OK", "outfit-group:OK", "coord-swatch:OK", "scroll-save:OK", "scroll-pd-chat:OK", "scroll-pd-stage:OK", "scroll-shoplist:OK", "shoes-in:OK", "guest-coord:OK", "narrow-shop:OK", "narrow-dress:OK"} <= set(items)         and sum(1 for x in items if x.startswith("forfeit") and x.endswith(":OK")) >= 5         and sum(1 for x in items if x.startswith("table") and x.endswith(":OK")) >= 2         and "scroll-lab:OK" in items and sum(1 for x in items if x.startswith("lab") and x.endswith(":OK")) >= 10, res
+    assert items and not bad and {"map-select:OK", "map-time:OK", "map-top:OK", "resume:OK", "gal-who:OK"} <= set(items) and all(any(x.startswith("plan-" + m) and x.endswith(":OK") for x in items) for m in ("add", "fallback", "auto"))         and any(x.startswith("chat") and x.endswith(":OK") for x in items)         and sum(1 for x in items if x.startswith("scroll-") and x.endswith(":OK")) >= 5 and {"scroll-plan0:OK", "scroll-plan1:OK", "pop-tabs-gone:OK", "pop-items:OK", "pop-items-away:OK", "pop-items-phone:OK", "pop-people:OK", "pop-people-phone:OK"} <= set(items)         and {"quiz-apology:OK", "quiz-thanks:OK"} <= set(items) and "sound0:OK" in items         and {"owned:OK", "shop-tabs:OK", "sell-colors:OK", "outfit-shoes:OK", "outfit-deco:OK", "outfit-group:OK", "coord-swatch:OK", "scroll-save:OK", "scroll-pd-chat:OK", "scroll-pd-stage:OK", "scroll-shoplist:OK", "shoes-in:OK", "guest-coord:OK", "narrow-shop:OK", "narrow-dress:OK"} <= set(items)         and sum(1 for x in items if x.startswith("forfeit") and x.endswith(":OK")) >= 5         and sum(1 for x in items if x.startswith("table") and x.endswith(":OK")) >= 2         and "scroll-lab:OK" in items and sum(1 for x in items if x.startswith("lab") and x.endswith(":OK")) >= 10, res
     print("ALL OK")
 
 
