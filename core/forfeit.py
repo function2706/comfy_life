@@ -77,7 +77,7 @@ BANS = {"phone": "スマホ", "snack": "おやつ"}
 CALLS = ("名前で呼び捨て", "{player}さま", "先輩", "ご主人さま", "{player}くん", "{player}ちゃん")
 SKIN = {"hug": "ハグ", "lap": "膝枕", "aan": "あーん", "pat": "頭をなでる"}   # 絵の文は組み込みの絵のプロンプト forfeit.skin.<id>
 PHOTO_KEYS = ("forfeit.photo.1", "forfeit.photo.2", "forfeit.photo.3")
-TICKET_REQ = {     # 券であなたが頼めること: (名前, 重さ, 効き目). 絵の文は forfeit.ticket.<id> (date は絵なし)
+TICKET_REQ = {     # 券であなたが頼めること: (名前, 重さ, 効き目). 絵の文は forfeit.ticket.<id> (date・secret は絵なし: 記録だけ)
     "lap": ("膝枕して", 0.45, {"heart": 6, "shyness": 8}),
     "cook": ("手料理を作って", 0.25, {"heart": 3, "energy": -6}),
     "massage": ("肩をもんで", 0.2, {"heart": 2, "energy": -3}),

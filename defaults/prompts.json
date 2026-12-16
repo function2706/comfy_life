@@ -238,13 +238,6 @@
   "neg": ""
  },
  {
-  "id": "forfeit.ticket.secret",
-  "label": "券: 本音をひとつ聞かせて",
-  "where": "何でも言うことを一つ聞く券（本音をひとつ聞かせて）",
-  "pos": "embarrassed, looking away, blush",
-  "neg": ""
- },
- {
   "id": "forfeit.pose_fallback",
   "label": "罰ゲーム: ポーズ（予備）",
   "where": "着せ替え・ポーズの罰で、選べるポーズが無いとき",
