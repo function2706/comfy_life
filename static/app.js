@@ -3923,7 +3923,8 @@ function freePicker(th) {
 /* ---- オフラインの間のまとめ (S132): 開いたときに一度だけ. 読んだら普段に戻る.
    上にまとめのカードと返事待ちのメッセージ, 過ごし方は日ごとに畳んで列に揃える (長い結果は押して開く) */
 const OFF_ICON = { sleep: '😴', work: '💼', parttime: '💼', meal: '🍚', move: '🚶', out: '🧭', jog: '🏃', chores: '🧹',
-  practice: '📖', rest: '🛋', home: '🏠', appoint: '📅', exam: '📝', with: '🤝', kakeibo: '🧾', diary: '📓' };
+  practice: '📖', rest: '🛋', home: '🏠', appoint: '📅', exam: '📝', with: '🤝', kakeibo: '🧾', diary: '📓',
+  read: '📚', movie: '🎬' };
 function renderOffline() {
   const rep = S.view.offline_report;
   if (!rep || S.offlineShown === rep.to) return;
@@ -3936,7 +3937,8 @@ function renderOffline() {
   const waiting = msgs.filter((m) => (S.view.approaches || []).some((x) => x.cid === m.cid && x.choices));
   const rest = msgs.filter((m) => !waiting.includes(m));
   const wage = rep.wage != null ? rep.wage : (rep.works || []).reduce((x, w) => x + (w.pay || 0), 0);
-  const spent = wage - rep.pay;
+  const pay = rep.pay || 0;
+  const spent = wage - pay;
   const card = (icon, label, main, sub) => h('div', { class: 'off-card' },
     h('div', { class: 'muted small' }, `${icon} ${label}`), h('div', { class: 'off-card-main' }, main),
     sub ? h('div', { class: 'muted small' }, sub) : '');
@@ -3971,9 +3973,9 @@ function renderOffline() {
     h('h3', {}, '🌙 画面を閉じていたあいだ', helpBtn('offline')),
     h('p', { class: 'muted small' }, `${t(rep.from)} 〜 ${t(rep.to)}`),
     h('div', { class: 'off-cards' },
-      card('💰', 'お金', `${rep.pay >= 0 ? '+' : ''}${yen(rep.pay)}`,
+      card('💰', 'お金', `${pay >= 0 ? '+' : ''}${yen(pay)}`,
         wage ? `給料 +${yen(wage)}${spent > 0 ? `・使った分 -${yen(spent)}` : spent < 0 ? `・ほかに +${yen(-spent)}` : ''}` : ''),
-      card('💪', '体力', `${Math.round(rep.stamina[0])} → ${Math.round(rep.stamina[1])}`),
+      card('💪', '体力', rep.stamina ? `${Math.round(rep.stamina[0])} → ${Math.round(rep.stamina[1])}` : '—'),
       card('🤝', '会った人', meets.length ? `${meets.length}件` : 'なし'),
       card('📱', 'メッセージ', msgs.length ? `${msgs.length}件` : 'なし', waiting.length ? `返事待ち ${waiting.length}件` : ''),
       card('📞', '電話', calls.length ? `${calls.length}件` : 'なし')),

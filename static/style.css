@@ -641,7 +641,7 @@ button.hcard:disabled { cursor: default; }
 .off-row-head { display: grid; grid-template-columns: 92px 22px minmax(84px, auto) 1fr; gap: 6px; align-items: baseline; }
 .off-time { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .off-label { font-weight: 600; white-space: nowrap; }
-.off-sum { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.off-sum { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .off-detail { padding: 4px 0 6px 120px; line-height: 1.6; }
 @media (max-width: 560px) {
   .off-row-head { grid-template-columns: 80px 20px 1fr; }
