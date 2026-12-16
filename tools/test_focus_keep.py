@@ -108,11 +108,14 @@ f.onload = () => setTimeout(async () => {
         tabBtn('money').click();
         const okClick = !d.getElementById('tab-money').hidden;
         tabBtn('solo').click();
+        w.renderCommands(); w.renderMoney();   // 誰かとタブの食事中の欄・お金タブの内職も二重/押せる形になっていないか
         const calls = d.querySelectorAll('.call-panel').length;
         const meals = [...d.querySelectorAll('.solo-now')].filter((el) => el.textContent.includes('食事中（定食')).length;
         const soloCmds = [...d.querySelectorAll('#tab-solo .cat .cmd')];
         const phone = soloCmds.filter((el) => el.textContent.includes('スマホを見る'));
-        const okCmds = soloCmds.length > 0 && soloCmds.every((el) => el.disabled || phone.includes(el));
+        const moneyTask = [...d.querySelectorAll('#tab-money .cmd')].filter((el) => el.textContent.includes('内職する'));
+        const okCmds = soloCmds.length > 0 && soloCmds.every((el) => el.disabled || phone.includes(el))
+          && moneyTask.every((el) => el.disabled);
         out.push('away-' + mode + (okStage && okTabs && okClick && calls === 1 && meals === 1 && okCmds ? ':OK'
           : ':NG(stage=' + okStage + ' tabs=' + okTabs + ' click=' + okClick + ' call=' + calls + ' meal=' + meals + ' cmds=' + okCmds + ')'));
       }
@@ -127,7 +130,9 @@ f.onload = () => setTimeout(async () => {
       f.style.width = '375px'; await sleep(300);
       const sr = stage.getBoundingClientRect(), dr = side.getBoundingClientRect();
       tabBtn('solo').scrollIntoView();
-      const okPhone = within(ov.getBoundingClientRect(), sr) && dr.top >= sr.bottom - 1 && hit(tabBtn('solo'));
+      const card = ov.querySelector('.away-card');
+      const okPhone = within(ov.getBoundingClientRect(), sr) && sr.height > 100 && card && card.getBoundingClientRect().height > 0
+        && dr.top >= sr.bottom - 1 && hit(tabBtn('solo'));   // 一人でも覆いの置き場の高さが 0 にならない
       out.push('away-phone' + (okPhone ? ':OK' : ':NG(ov=' + JSON.stringify(ov.getBoundingClientRect()) + ' stage=' + JSON.stringify(sr) + ' sideTop=' + dr.top + ')'));
       f.style.width = '1280px'; await sleep(300);
       S.view.on_call = null; S.view.meal_now = null;

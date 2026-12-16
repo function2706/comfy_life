@@ -752,9 +752,11 @@ function renderSoloTab() {
       Object.entries(so.skills || {}).map(([id, label]) => btn('📚', `${label}の練習`, () => { S.practiceOpen = false; soloStart('practice', id); })),
       ...(((v.earn || {}).quals) || []).filter((q) => !q.have && !q.place).map((q) => btn('🎓', `${q.label}の勉強`, () => { S.practiceOpen = false; soloStart('practice', 'qual:' + q.id); },
         `勉強時間 ${Math.round(q.study)}／目安 ${q.study_need}時間（${q.skills.map((s) => SKILL_NAME[s.id]).join('・')}も少し伸びる）`))) : null,
-    (v.appoints || []).some((x) => x.status === 'set' || x.status === 'waiting') ? h('div', { class: 'cat' },
-      h('div', { class: 'cat-title' }, '約束（自分でその場所へ出向く）'),
-      (v.appoints || []).filter((x) => x.status === 'set' || x.status === 'waiting').map((x) => appointLine(x, true))) : null,
+    (() => { const aps = (v.appoints || []).filter((x) => (x.status === 'set' || x.status === 'waiting')
+        && !(awayNow && x.remain < 6 * 3600 && x.remain > -2700));   // 近い約束は覆いにも出るので二重にしない (S138)
+      return aps.length ? h('div', { class: 'cat' },
+        h('div', { class: 'cat-title' }, '約束（自分でその場所へ出向く）'),
+        aps.map((x) => appointLine(x, true))) : null; })(),
     planSection(v),
     h('div', { class: 'cat' }, h('div', { class: 'cat-title' }, 'スマホ'),
       h('div', { class: 'cmds' }, h('button', { class: 'cmd', disabled: S.busy, onclick: () => openChat(), title: '連絡先の人を選んで、メッセージの種類か電話を選ぶ（誰かといるときも使えます）' },
@@ -1377,7 +1379,8 @@ function renderCommands() {
   if (face) out.push(face);
   const dn = S.view.dine;
   if (dn && dn.with === (t.character || t.id)) out.push(dineCard(dn));
-  const mc = mealCard(S.view.meal_now);
+  const awayNow = !!AWAY[(S.view.presence || {}).mode] && !S.freeOn;   // 覆いにも食事中の欄が出るので二重にしない (S138)
+  const mc = awayNow ? null : mealCard(S.view.meal_now);
   if (mc) out.push(mc);
   if (t.visit) out.push(visitCard(t.visit));
   if (t.stay && (t.stay.staying || t.stay.offered || t.stay.can_ask || t.stay.bath_offered)) out.push(stayCard(t.stay));
@@ -4879,7 +4882,8 @@ function renderMoney() {
         h('button', { class: 'cmd', disabled: S.busy || !ok('work'), why: (v.presence || {}).mode !== 'none' ? presWhy() : (((v.solo || {}).plain || []).find((p) => p.id === 'work') || {}).why || '', onclick: () => soloStart('work'),
           title: '仕事に行きます（そばに誰かいれば告げてから）。戻ったときに働いた時間ぶん稼げます（画面を開いているあいだだけ。閉じたらそこまで）' },
           h('span', { class: 'ic' }, '💼'), h('span', {}, '仕事に行く'), h('small', { class: 'muted' }, '離れた時間ぶん')),
-        h('button', { class: 'cmd', disabled: S.busy || !!v.side_job, why: v.side_job ? v.side_job.reason : '', onclick: openTask,
+        h('button', { class: 'cmd', disabled: S.busy || !!v.side_job || !!AWAY[(v.presence || {}).mode],
+          why: v.side_job ? v.side_job.reason : (AWAY[(v.presence || {}).mode] ? presWhy() : ''), onclick: openTask,
           title: '家でパズルを解いて稼ぎます。難しさ・速さ・ミスで稼ぎが決まります' },
           h('span', { class: 'ic' }, '🧵'), h('span', {}, '内職する'),
           h('small', { class: 'muted' }, v.side_job ? v.side_job.reason.replace(/^.*（(.*)）$/, '$1') : 'パズルを解く'))),
