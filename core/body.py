@@ -580,7 +580,7 @@ class Body:
         if _ha > 0:
             ps["stamina"] = max(0.0, float(ps.get("stamina", 100)) - _ha)
             ps["drink"]["peak_day"] = datetime.fromtimestamp(t).strftime("%Y-%m-%d")
-            ps["drink"]["peak"] = ps["drink"].get("g", 0)
+            ps["drink"]["peak"] = 0.0   # 昨夜の peak を残すと翌日も繰り返す (alcohol.daily と同じ)
             note = (note + "・" if note else "") + "二日酔いで頭が重い"
         b["today"] = {}
         if note:

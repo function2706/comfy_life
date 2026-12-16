@@ -113,6 +113,7 @@ def main():
         char["age"] = 28
 
         # ---- 夜の誘い: 在庫か店があるときだけ・昼間は誘わない
+        st["drink"] = {"g": 0, "t": night, "peak": 0, "peak_day": ""}   # 交友で飲んだ分が残ると酔いで誘えなくなる (乱数依存だった)
         assert alc.invite_ok(app, char, st, night), "在庫がある夜は誘える"
         assert not alc.invite_ok(app, char, st, datetime(2026, 12, 15, 12, 0).timestamp())
         st["sake"]["like"] = "no"
@@ -182,6 +183,19 @@ def main():
         st.pop("money_talk", None)
         app.moneytalk.tick(char, st, now)
         assert not st.get("money_talk"), "量が少なければ口を出さない"
+        # 口を出すかのくじは 1 日 1 回だけ (tick のたびに引き直さない)
+        app.life.player_state()["drink_week"] = {alc._day(now): alc.HEAVY_WEEK_G * 2}
+        st.pop("alc_heavy_day", None)
+        st.pop("alc_heavy_roll_day", None)
+        st.pop("money_talk", None)
+        moneytalk_mod.random = StubRandom(0.99)
+        app.moneytalk.tick(char, st, now)
+        assert not st.get("money_talk")
+        moneytalk_mod.random = StubRandom(0.0)
+        app.moneytalk.tick(char, st, now)
+        moneytalk_mod.random = real_mt_random
+        assert not st.get("money_talk"), "同じ日にくじを引き直さない"
+        app.life.player_state()["drink_week"] = {}
 
         # ---- 終電: 過ぎたらタクシーか泊まり、終電前は起きない
         late = datetime(2026, 12, 16, 3, 0).timestamp()
@@ -211,6 +225,16 @@ def main():
             assert alc.last_train_return(app, char, st, "izakaya", early, together=False) is None
             app.geo.last_departure = real_last
             assert alc.last_train_return(app, char, st, "cafe", late, together=False) is None, "飲む店でなければ終電の話にしない"
+            # もともと電車・バスの無い区間は、終電を逃したことにならない (昼でも起きない)
+            app.geo.last_departure = lambda a, b, t, known=None: None
+            assert not alc.missed_last_train(app, "izakaya", "home:" + cid, late), "便の無い区間では終電の話にしない"
+            app.geo.last_departure = real_last
+            # 一緒で泊まれる仲でなければ、お金が無くても泊まりにはならずタクシーになる
+            app.bonds.set_stage(cid, "contact")
+            app.life.her_money(st)["a"] = 0
+            alc.random = StubRandom(0.0)
+            rec = alc.last_train_return(app, char, st, "izakaya", late, together=True)
+            assert rec and rec["how"] == "taxi" and rec["fare"] == 1200, rec
             alc.random = real_alc_random
             app.geo.options = real_options
         finally:

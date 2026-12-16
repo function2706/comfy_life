@@ -161,7 +161,8 @@ def can_drink(app, char, st):
     """お酒 (アルコール) を飲めるか. 20 歳未満・飲まない人は飲めない."""
     if minor(char):
         return False
-    return profile(app, char, st).get("like") != "no"
+    s = profile(app, char, st)
+    return s.get("like") != "no" and s.get("tol") != "none"
 
 
 def _decay(rec, tol, now):
@@ -367,7 +368,7 @@ def her_shop_drink(app, char, st, place, now=None):
     if minor(char):
         return shop_drink("softdrink")
     s = profile(app, char, st)
-    if s.get("like") == "no" or her_effective(app, char, st, now) >= float(s.get("stop", 60)):
+    if s.get("like") == "no" or s.get("tol") == "none" or her_effective(app, char, st, now) >= float(s.get("stop", 60)):
         return shop_drink("nonalcohol")
     fav = s.get("fav")
     cands = [d for d in SHOP_DRINKS if d[4] != "nonalcohol"]
@@ -388,7 +389,7 @@ def daily(app, char, st, t):
     if amt > 0:
         app.apply_effects(st, {"health": -amt, "energy": -amt, "mood": -3}, t)
         rec["peak_day"] = datetime.fromtimestamp(t).strftime("%Y-%m-%d")
-        rec["peak"] = rec.get("g", 0)
+        rec["peak"] = 0.0   # 昨夜の peak を残すと、翌日も同じ peak で二日酔いが繰り返す
         # 二日酔いのひと言は、その日に初めて会ったときに言う (日付が変わった瞬間は寝ていることが多い)
         st["hangover"] = {"day": rec["peak_day"], "shown": False}
     return amt
@@ -765,7 +766,14 @@ def missed_last_train(app, place, home, t):
     try:
         if app.geo.walk_min(place, home, t) <= 30:
             return False
-        return app.geo.last_departure(place, home, t) is None
+        if app.geo.last_departure(place, home, t) is not None:
+            return False
+        # もともと電車・バスの無い区間は「終電を逃した」ではない (昼でもタクシー/泊まりになる. S94 精査).
+        # その運行日の昼に便がある区間だけ、終電を過ぎた扱いにする
+        from . import transit as transit_mod
+        day = transit_mod.service_day(t)
+        noon = datetime(day.year, day.month, day.day, 12).timestamp()
+        return app.geo.last_departure(place, home, noon) is not None
     except Exception:                                   # noqa: BLE001 場所が解決できないときは終電の話にしない
         return False
 
@@ -800,7 +808,9 @@ def last_train_return(app, char, st, place, t, together=False):
         stay_p = 0.25 + 0.5 * max(0.0, (aff - 50.0) / 50.0) + 0.1 * her_stage(app, char, st, t)
     elif not together:
         stay_p = 0.35
-    how = "stay" if (random.random() < min(0.9, stay_p) or not can_taxi) else "taxi"
+    # 一緒で泊まれる仲でなければ泊まりにはできない (お金が無くてもタクシーで帰る. 足りない分は払える分だけ)
+    stay_ok = (not together) or (stage in ("visit", "live"))
+    how = "stay" if (stay_ok and (random.random() < min(0.9, stay_p) or not can_taxi)) else "taxi"
     if how == "taxi":
         _her_pay(app, st, fare)
     rec = {"t": t, "place": place, "how": how, "fare": fare if how == "taxi" else 0, "shown": False}

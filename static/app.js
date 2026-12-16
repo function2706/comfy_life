@@ -998,6 +998,7 @@ async function takeMedicine() {
 // 献立は系統といま作れるかで絞れる. 足りない食材は買うものリストに入れられる (S71)
 // 店での飲食 (S75): 入るまで待つ → 注文 → 出てくるまで待つ → 食べる. 注文はここで (おまかせ・同じもの)
 function dineCard(d, away) {
+  if (d.stage !== 'order' && (S.dineDrink || []).length) S.dineDrink = [];   // 注文の段を過ぎたら選択は残さない (次の店に持ち越さない)
   const go = async (how, id) => {
     if (S.busy) return;
     S.busy = true;
@@ -1007,7 +1008,7 @@ function dineCard(d, away) {
   const leave = async () => {
     if (S.busy) return;
     S.busy = true;
-    try { const r = await api('/api/dine/leave', {}); if (r.left && r.left.text) toast(r.left.text, 'ok'); } catch (e) { toast(e.message, 'err'); }
+    try { const r = await api('/api/dine/leave', {}); S.dineDrink = []; if (r.left && r.left.text) toast(r.left.text, 'ok'); } catch (e) { toast(e.message, 'err'); }
     finally { S.busy = false; await refresh(); }
   };
   const who = d.with ? `${d.name}と` : '';
