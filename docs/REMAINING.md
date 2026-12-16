@@ -107,6 +107,7 @@
 | S147 スマホだけで伝えられることを、会って・会話の中でも | F44 | 軽〜中 | 要（段 1 の洗い出しを項目に書く） | 前提なし。`core/facetalk.py` の `PITCH` を触るので S146 と同時に進めない（続けて進めるのがよい） | `core/facetalk.py`・`defaults/actions.json`・`core/engine.py`・`core/regard.py`・`static/app.js`・性格プリセット |
 | S148 言わずに会ったことを、あとから打ち明ける | A116 | 軽〜中 | 不要（項目に書いた） | S144 のあとが望ましい（重さの式に掛け目を掛けるだけで乗る）。前提ではない。`core/rivalview.py` を触るので S143・S144 と同時に進めない | `core/rivalview.py`（`_told`・`judge`・`tell`）・`core/chat.py`・`core/facetalk.py`・`defaults/actions.json`・性格プリセット |
 | S151 付き合いが長くなると慣れる | A118 | 重 | 要（なじみの増え方・掛け目の形・いつもの会い方の覚え方を、数える道具で決めて項目に書く） | 前提なし。`bonds.realize` を触るので S145 と、`cool_down` の日数を触るので S116 と同時に進めない（S145 のあとが望ましい: 短い飽きの形を先に決める） | `core/bonds.py`（`realize`・`cool_down`・`log_with`）・`core/engine.py`（`HABITUATE`・`SATURATE`）・`core/waves.py`・`core/regard.py`・`core/manners.py`・`tools/check_familiar.py`（新規） |
+| S152 好感度が高いと表情が笑顔に固まる | F46 | 軽〜中 | 不要（項目に書いた） | 前提なし。絵の文の定義を `defaults/prompts.json` へ移す S98（A88。muse のプルリク #1 と段 b・c）と所が重なるので、同時に進めない（出ていればそのプルリクに合わせて足す） | `defaults/params.json`（`tags`）・`core/engine.py`（`build_prompt`・`active_tags`）・`defaults/prompts.json` |
 | S150 料理待ちの「料理の話」が食べている場面になる | F45 | 軽 | 不要（項目に書いた） | 前提なし。S141（F41。S100 の点検）と同じ食事の途中の判定（`body.meal_state`）のまわりなので、続けて進めるのがよい（同時に進めない） | `core/engine.py`（`meal_with`）・`tools/test_dine_talk.py`（新規） |
 | S149 「今何してるの？」に正直に / 嘘で答える | A117 | 中 | 要（嘘の釣り合いの数を、数える道具で決めて項目に書く） | S148 のあとが望ましい（同じ `told_plan`・`judge` を使う）。前提ではない。`core/rivalview.py` を触るので S143・S144・S148 と同時に進めない。新しいセリフは全性格ぶん（別コミット） | `core/phonetalk.py`（`_who_answer`）・`core/react.py`（`re_answer`）・`core/rivalview.py`・`core/bonds.py`・`tools/check_jealousy.py`・性格プリセット |
 | S144 伝えずに会ったときの重さを、会った長さと中身で変える | A115 | 軽〜中 | 不要（項目に書いた） | 前提なし。S143 と同じ `bonds.notice` のまわりを触るので同時に進めない（続けて進めるのがよい） | `core/rivalview.py`（`judge`・`met_what`）・`core/bonds.py`（`notice`・`met_mins`）・`tools/check_jealousy.py` |
@@ -327,6 +328,20 @@
   - 料理を待つあいだの料理の話（「何にした？」「楽しみですね」）を出すなら、セリフが全性格ぶん要る（28 性格が `food_talk` の食べながらのセリフを持っている）。上の直しでは出さない（待ちのあいだは今の「話す」）。待ちの料理の話を足すかは、着手のときにユーザーに聞く。
 - テスト: 新しく `tools/test_dine_talk.py`（seat / order / food の段では `meal=none`・eat の段で食べ終える時刻の前は `out`・食べ終えた / 外食の記録が無い / 別の人との外食は `none`・店にいなければ `out` にしない）。`test_meal_talk`・`test_dine`・`test_meal_parting`。`test_dine` は表示に絵文字があるので `PYTHONIOENCODING=utf-8`（`run_test.py` から流せば要らない）。
 - 遡及: 無し（場面とセリフの選び方だけ）。
+
+### F46 好感度が高いと、表情が笑顔に固まる — 軽〜中
+
+- 状態: 未着手・追加 12/16（ユーザー「いま好感度高いと表情が笑顔に固定化される」。A118 の慣れの話に関連して）。まとまり S152（群 5）。
+- 原因（12/16 に確かめた）: 値ごとの状態の層（`defaults/params.json` の `tags`。`engine.active_tags` → `build_prompt` の「状態: …」）に笑顔の語が 2 つある。
+  - 好感度 `affection>=80, asleep=false` → `loving gaze, gentle smile`。好感度はその場の感情ではなく積み上がった気持ちで、一度 80 を超えるとほぼ下がらないので、どの絵にも `gentle smile` が付き続ける。
+  - 機嫌 `mood>=75, asleep=false` → `smile, happy, cheerful`。
+  - 状態の層は、行動・反応の層の表情（`looking down`・`pout`・`teary eyes` など）と**並べて足されるだけ**で、どちらを優先するかの決まりが無い。拗ねている・落ち込んでいる反応の絵にも笑顔の語が混ざる。
+- 直し方（着手時に確かめる。最小の形）:
+  - 好感度の状態タグから表情の語（`gentle smile`）を外す。好感度は「その場の顔」ではないので、出すなら目線・距離のような、表情とぶつからない語だけ（`loving gaze` を残すかは、絵で確かめて決める）。
+  - 表情の優先: 反応 > 行動 > 状態。反応か行動の層に表情の語があれば、状態の層の表情の語（機嫌の `smile` など）は外す。表情の語の一覧は `defaults/prompts.json` の定義に置き、コードはキーで引く（プロンプトは直書きしない決まり）。外したことは層の一覧に「除外」として見せる（今の `remove_tags` と同じ見せ方）。照れの赤み（`_blush_by_shyness`）は表情ではなく顔色なので、外さない。
+  - 機嫌の笑顔も、機嫌が高い間ずっと付くので、反応・行動に表情が無いとき（ふだんの場面）だけ付く形で足りるかを確かめる。
+- テスト: 好感度 90・機嫌ふつうで、反応に表情が無い場面の絵の文に `smile` が無い / 機嫌 80 で反応が `pout` のとき `smile` が入らない / 反応に表情が無ければ機嫌の `smile` は残る / 照れの `blush` は反応の表情があっても残る。`test_promptedit`・絵の文を組むテスト。
+- 遡及: 無し（これから作る絵だけ。作った絵は作り直さない）。
 
 ## 機能追加
 
