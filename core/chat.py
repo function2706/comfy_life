@@ -707,6 +707,9 @@ class Chat:
                 if _stage >= 2:
                     st["date_promise_drunk"] = _stage
                     st["date_promise_t"] = now
+                else:       # 素面で応じ直したら、前の酔った約束の印は残さない (S94 精査)
+                    st.pop("date_promise_drunk", None)
+                    st.pop("date_promise_t", None)
                 app.manners.favor(st, "invite", now)          # 誘いに乗ってくれた (お礼の心当たり)
                 return "invite_yes", {"heart": 3, "mood": 3}, extra
             return "invite_no", {}, extra

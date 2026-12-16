@@ -616,7 +616,7 @@ class Body:
         if _ha > 0:
             ps["stamina"] = max(0.0, float(ps.get("stamina", 100)) - _ha)
             ps["drink"]["peak_day"] = datetime.fromtimestamp(t).strftime("%Y-%m-%d")
-            ps["drink"]["peak"] = ps["drink"].get("g", 0)
+            ps["drink"]["peak"] = 0.0   # 昨夜の peak を残すと翌日も繰り返す (alcohol.daily と同じ)
             note = (note + "・" if note else "") + "二日酔いで頭が重い"
         b["today"] = {}
         if note:
@@ -1117,16 +1117,20 @@ class Body:
                     return MENU_INFO[mid][0]
         return None
 
-    def recent_meal_genre(self, now=None):
-        """いま食べている / 直近 90 分の食事の系統 (ペアリングの観測用)."""
+    def recent_meal(self, now=None):
+        """いま食べている / 直近 90 分の食事の (系統, 食事の時刻). 無ければ (None, None)."""
         now = now or time.time()
         m = self.eating(now)
         if m:
-            return self.genre_of_label(m.get("label"))
+            return self.genre_of_label(m.get("label")), m.get("t")
         meals = self.rec().get("meals") or []
         if meals and now - float(meals[-1].get("t", 0)) <= 90 * 60:
-            return self.genre_of_label(meals[-1].get("label"))
-        return None
+            return self.genre_of_label(meals[-1].get("label")), meals[-1].get("t")
+        return None, None
+
+    def recent_meal_genre(self, now=None):
+        """いま食べている / 直近 90 分の食事の系統 (ペアリングの観測用)."""
+        return self.recent_meal(now)[0]
 
     def drink_item(self, iid, now=None):
         """持ち物のお酒を 1 杯飲む (家でも外の行き先でも. S86). 買ってその場で飲む形もこれ."""
@@ -1136,9 +1140,9 @@ class Body:
         now = now or time.time()
         if iid not in alc_mod.DRINKS or app.items.count(iid) <= 0:
             raise ValueError("それは持っていません")
-        genre = self.recent_meal_genre(now)       # 飲む前の状態で観測する (酔う前の σ)
+        genre, meal_t = self.recent_meal(now)     # 飲む前の状態で観測する (酔う前の σ)
         if genre:
-            alc_mod.observe_pair(app, genre, alc_mod.DRINKS[iid][0], now)
+            alc_mod.observe_pair_meal(app, genre, alc_mod.DRINKS[iid][0], meal_t, now)
         app.items.add(iid, -1)
         kind, grams, _price = alc_mod.DRINKS[iid]
         alc_mod.add_player(app, grams, now)

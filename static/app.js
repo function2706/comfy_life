@@ -998,6 +998,7 @@ async function takeMedicine() {
 // 献立は系統といま作れるかで絞れる. 足りない食材は買うものリストに入れられる (S71)
 // 店での飲食 (S75): 入るまで待つ → 注文 → 出てくるまで待つ → 食べる. 注文はここで (おまかせ・同じもの)
 function dineCard(d, away) {
+  if (d.stage !== 'order' && (S.dineDrink || []).length) S.dineDrink = [];   // 注文の段を過ぎたら選択は残さない (次の店に持ち越さない)
   const go = async (how, id) => {
     if (S.busy) return;
     S.busy = true;
@@ -1013,7 +1014,7 @@ function dineCard(d, away) {
   const leave = async () => {
     if (S.busy) return;
     S.busy = true;
-    try { const r = await api('/api/dine/leave', {}); if (r.left && r.left.text) toast(r.left.text, 'ok'); } catch (e) { toast(e.message, 'err'); }
+    try { const r = await api('/api/dine/leave', {}); S.dineDrink = []; if (r.left && r.left.text) toast(r.left.text, 'ok'); } catch (e) { toast(e.message, 'err'); }
     finally { S.busy = false; await refresh(); }
   };
   const who = d.with ? `${d.name}と` : '';
@@ -1138,7 +1139,7 @@ function openMeal() {
         M.stock.filter((x) => x.bag).map((x) => row(`${x.name} ×${x.bag}`, x.word,
           h('button', { class: 'btn small', disabled: S.busy, onclick: () => eat('stock', x.sid) }, '食べる')))) : '',
       (M.drinks || []).length ? h('div', { class: 'pgroup' }, h('h4', {}, `お酒${M.drunk_word ? `（${M.drunk_word}）` : ''}`),
-        M.drinks.map((x) => row(`${x.name} ×${x.count}`, Object.entries(x.pair || {}).map(([g, w]) => `${{easy:'かんたん',wa:'和食',yo:'洋食',chu:'中華',men:'麺'}[g]}：${w}`).join('・'), h('button', { class: 'btn small', disabled: S.busy, onclick: () => eat('drink', x.id) }, '飲む'))),
+        M.drinks.map((x) => row(`${x.name} ×${x.count}`, Object.entries(x.pair || {}).filter(([, w]) => w).map(([g, w]) => `${{easy:'かんたん',wa:'和食',yo:'洋食',chu:'中華',men:'麺'}[g]}：${w}`).join('・'), h('button', { class: 'btn small', disabled: S.busy, onclick: () => eat('drink', x.id) }, '飲む'))),
         h('p', { class: 'hint' }, 'ご飯と一緒に飲むと、合い具合の見立てが少しずつ付きます。言葉は見立てで、外れていることもあります。')) : '',
       (M.home || M.theirs) && (M.items || []).length ? h('div', { class: 'pgroup' }, h('h4', {}, '買ってきたもの'),
         M.items.map((x) => row(`${x.name} ×${x.count}`, '', h('button', { class: 'btn small', disabled: S.busy, onclick: () => eat('item', x.id) }, '食べる')))) : '',
@@ -1191,7 +1192,7 @@ async function cookPicker(a) {
     const row = (d) => h('div', { class: 'row item-row' },
       h('div', { style: 'flex:1' }, h('span', {}, d.name, h('span', { class: 'muted small' }, `　${d.genre_label}`),
         d.fav ? h('span', { class: 'small' }, '　♡好物') : '', d.ng ? h('span', { class: 'small down' }, '　苦手そう') : ''),
-        h('div', { class: 'muted small' }, d.ok ? `${d.hint || 'ふつう'}・目安 ${d.base}分${F.drink ? '・添えるお酒は' + (((M.drinks || []).find((x) => x.kind === F.drink) || {}).pair || {})[d.genre] : ''}` : `✗ ${d.why}`)),
+        h('div', { class: 'muted small' }, d.ok ? `${d.hint || 'ふつう'}・目安 ${d.base}分${F.drink && (((M.drinks || []).find((x) => x.kind === F.drink) || {}).pair || {})[d.genre] ? '・添えるお酒は' + (((M.drinks || []).find((x) => x.kind === F.drink) || {}).pair || {})[d.genre] : ''}` : `✗ ${d.why}`)),
       h('button', { class: 'btn small', disabled: S.busy || !d.ok, title: d.ok ? `二人ぶん作って一緒に食べます（レシピの目安 ${d.base}分。腕前で前後します）` : d.why, onclick: () => go(d) },
         d.ok ? `作る（${d.min}分ほど）` : '作れない'));
     dlg.replaceChildren(h('div', { style: 'padding:16px' },

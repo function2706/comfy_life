@@ -170,7 +170,11 @@ class MoneyTalk:
             return False
         over_me = alc_mod.heavy_over(alc_mod.player_week(self.app, now))
         over_her = alc_mod.heavy_over(alc_mod.her_week(self.app, char, st, now))
-        if over_me > 0 and random.random() < alc_mod.heavy_comment_p(self.app, char, st, over_me, now):
+        # 口を出すかのくじは 1 日 1 回だけ (tick のたびに引き直すと、見込みがほぼ確実になる. S94 精査)
+        roll_today = st.get("alc_heavy_roll_day") != day
+        if over_me > 0 and roll_today:
+            st["alc_heavy_roll_day"] = day
+        if over_me > 0 and roll_today and random.random() < alc_mod.heavy_comment_p(self.app, char, st, over_me, now):
             st["alc_heavy_day"] = now
             st["money_talk"] = {"what": "お酒の量", "amount": 0, "t": now, "kind": "alc_player_heavy"}
             self.app.trace.add("alcohol", "あなたの深酒に気づいた", char["id"], now, over=round(over_me, 2))

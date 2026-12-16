@@ -211,8 +211,11 @@ class Taste:
         pair = 0.0
         if meal.get("drink"):                     # ペアリングの項 (S95): 本当の相性 × 出し方. 揺らぎは手ごたえの揺らぎに乗る
             from . import alcohol as alc_mod
-            pair = 0.5 * alc_mod.pair_term(self.app, char, st, genre, meal["drink"], now,
-                                           her_satiety=float(st["params"].get("satiety", 50)))
+            iid = alc_mod.KIND_ITEM.get(meal["drink"])
+            # 実際に添えられる場合だけ (在庫が無く相手の家でもなければ、出していないお酒で手ごたえを動かさない)
+            if iid and (self.app.items.count(iid) > 0 or self.app.bonds.mode(char["id"]) == "visit"):
+                pair = 0.5 * alc_mod.pair_term(self.app, char, st, genre, meal["drink"], now,
+                                               her_satiety=float(st["params"].get("satiety", 50)))
         x += fk + fr + fq + bore + pair + random.gauss(0.0, 0.15)
         bad = min((("koi+" if koi < p["koi"] else "koi-", fk), ("kara-" if kara > 0 else "kara+", fr), ("q", fq)),
                   key=lambda t: t[1])

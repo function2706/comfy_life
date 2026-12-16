@@ -199,6 +199,54 @@ def main():
         st["drink"] = {"g": 70, "t": now, "peak": 70, "peak_day": ""}
         assert app.askhelp.accept_chance(char, st) != sober_help
         assert app.forfeit.readiness(char, st, now) != sober_ready
+        # 精査で直した所: 二日酔いが翌々日も繰り返さない / 体質「飲めない」/ 止める線で無理に飲ませない
+        st["sake"] = {"tol": "normal", "like": "like", "habit": "same", "fav": "beer", "stop": 90}
+        st["drink"] = {"g": 70, "t": now - DAY, "peak": 70, "peak_day": _d2.datetime.fromtimestamp(now - DAY).strftime("%Y-%m-%d")}
+        st["params"].update(health=100, energy=100, mood=50)
+        alc.daily(app, char, st, now)
+        h_after = st["params"]["health"]
+        assert h_after < 100
+        alc.daily(app, char, st, now + DAY)
+        assert st["params"]["health"] == h_after, "二日酔いが翌々日も繰り返している"
+        st["sake"] = {"tol": "none", "like": "like", "habit": "same", "fav": "beer", "stop": 90}
+        st["drink"] = {"g": 0, "t": now, "peak": 0, "peak_day": ""}
+        assert not alc.can_drink(app, char, st), "体質「飲めない」でも飲める扱いになっている"
+        assert alc.her_shop_drink(app, char, st, "izakaya", now)[0] == "nonalcohol"
+        assert alc.her_cups(app, char, st, now) == 0
+        app.items.add("beer", 2)
+        assert app._drink_together(char, st, now, {}) == "refuse_none"
+        assert alc.her_effective(app, char, st, now) == 0, "飲めない相手に飲ませている"
+        # 止める線: cups=0 のとき相手の分は増えない (あなただけ飲む)
+        st["sake"] = {"tol": "normal", "like": "like", "habit": "same", "fav": "beer", "stop": 30}
+        st["drink"] = {"g": 32, "t": now, "peak": 32, "peak_day": ""}
+        alc.player_rec(app).update(g=0, t=now, peak=0, peak_day="")
+        app.items.add("beer", 2)
+        app._drink_together(char, st, now, {})
+        assert alc.her_effective(app, char, st, now) == 32, "止める線を越えて飲ませている"
+        assert alc.player_effective(app, now) > 0
+        # 店: 居酒屋でも画面の上限 (4杯) を越えられない・お酒の無い店では頼めない・一人なら酒代も含めて足りるか見る
+        for place, ids, money in (("izakaya", ["beer"] * 5, 50000), ("cafe", ["beer"], 50000), ("izakaya", ["beer"], 100)):
+            menu = app.dine._menu(place, now)
+            app.life.player_state()["money"] = money
+            app.presence.rec()["dine"] = {"place": place, "with": None, "stage": "order", "t": now,
+                                          "next": now + 600, "me": None, "her": None}
+            try:
+                app.dine.order(menu[0]["id"], now, drink=ids)
+                raise AssertionError((place, ids, money))
+            except ValueError:
+                pass
+            app.presence.rec().pop("dine", None)
+        app.life.player_state()["money"] = 50000
+        # 未成年に酒は贈れない (ノンアルは贈れる品ではないので、ここでは酒だけ見る)
+        char["age"] = 17
+        app.items.add("wine_bottle", 4)
+        try:
+            app.give_item("wine_bottle", cid)
+            raise AssertionError("未成年にワインを贈れている")
+        except ValueError:
+            pass
+        char["age"] = 28
+        assert places.age_ok("bar", "x"), "年齢が読めないときに落ちる"
         print("ok")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

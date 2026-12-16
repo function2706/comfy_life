@@ -673,4 +673,9 @@ def min_age(pid):
 def age_ok(pid, age):
     """age 歳のキャラがその行き先に入れるか."""
     need = min_age(pid)
-    return need <= 0 or int(age or 99) >= need
+    if need <= 0:
+        return True
+    try:
+        return int(age or 99) >= need
+    except (TypeError, ValueError):
+        return True

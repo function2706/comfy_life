@@ -41,6 +41,7 @@ def main():
         # ---- ペアリング: 見立ては空から・観測で c に寄る
         assert alc.pair_rec(app) == {}, "見立ての遡及はしない (空から)"
         assert alc.pair_word(app, "wa", "sake") == "よく分からない"
+        assert alc.pair_word(app, "wa", "nonalcohol") == "", "相性の無い種類に言葉は出さない"
         _random.seed(7)
         alc.random.seed(7)
         for _ in range(60):
@@ -127,6 +128,9 @@ def main():
         char["age"] = 19
         assert alc.teach_pair(app, char, st, "wa", now) is None, "20歳未満は教えない"
         char["age"] = 28
+        st["drink"] = {"g": 120.0, "t": now, "peak": 0.0, "peak_day": ""}
+        assert alc.teach_pair(app, char, st, "wa", now) is None, "泥酔では教えない"
+        st["drink"] = {"g": 0.0, "t": now, "peak": 0.0, "peak_day": ""}
 
         # ---- 話題: 初めての種類・一人で晩酌・乗り方は好き度
         ps.pop("drink_kinds", None)
@@ -148,6 +152,22 @@ def main():
         char["age"] = 28
         assert app.topics.alcohol_line(char, st, x)
 
+        # ---- 手ごたえのペア項: 実際に添えられないときは効かない
+        import core.taste as taste_mod
+        calls = []
+        real_pair_term = alc.pair_term
+        alc.pair_term = lambda *a, **k: calls.append(1) or 0.5
+        try:
+            while app.items.count("sake_bottle") > 0:
+                app.items.add("sake_bottle", -1)
+            app.taste.flavor(char, st, {"did": "teishoku", "drink": "sake"}, now)
+            assert not calls, "在庫が無ければペア項は効かない"
+            app.items.home_add("sake_bottle", 1)
+            app.taste.flavor(char, st, {"did": "teishoku", "drink": "sake"}, now)
+            assert calls, "在庫があればペア項が効く"
+        finally:
+            alc.pair_term = real_pair_term
+
         # ---- 一人の食事とお酒: 観測が 1 回だけ入る (閉じて開き直しても二重に入らない)
         alc.pair_rec(app).pop("wa|beer", None)
         b["meals"] = [{"t": now, "how": "cook", "label": "ご飯と味噌汁", "where": "", "price": 0}]
@@ -156,6 +176,8 @@ def main():
         body.drink_item("beer", now)
         w1 = alc.pair_rec(app)["wa|beer"]["w"]
         assert w1 > 0
+        body.drink_item("beer", now + 60)
+        assert alc.pair_rec(app)["wa|beer"]["w"] == w1, "同じ食事で何杯飲んでも観測は 1 つ"
         app.life.save_player()
         app2 = engine.App()                                # 開き直す
         assert alc.pair_rec(app2)["wa|beer"]["w"] == w1, "開き直しても観測は増えない"
@@ -176,6 +198,12 @@ def main():
             raise AssertionError("二度は勧められない")
         except ValueError:
             pass
+        st["sake"]["like"] = "like"
+        # ノンアルの勧めは飲まない人でも受けられる
+        d["rec_done"] = False
+        st["sake"]["like"] = "no"
+        r = app.dine.recommend("nonalcohol", now)
+        assert r["ok"] is True, "ノンアルなら受けられる"
         st["sake"]["like"] = "like"
 
         # ---- 作り慣れ: 遡及は一度だけ・言葉が変わらない
