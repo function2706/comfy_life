@@ -308,47 +308,64 @@ def dish_of(did):
 
 
 def assign_slots(need, have):
-    """枠ごとに使う食材を決める: [(id か None, 合い具合)]。核・主役・脇の順に、合い具合の高いもの、
-    同じなら残りの多いものから。脇は合うものが無ければ None (省く)。同じ品を二つの枠で使えば 2 回分。"""
+    """枠ごとに使う食材を決める: [(id か None, 合い具合)]。同じ品を二つの枠で使えば 2 回分。
+    枠の順に貪欲に取ると、脇の本来の食材を前の脇が代役に取ってしまう (野菜炒めの玉ねぎ等) ので、
+    全体の割り当てで比べる: 核・主役がそろうこと、主役の合い具合、脇が埋まること、合い具合の合計、
+    同じなら残りの多いもの、それも同じなら id の順、の順に良いものを選ぶ (買うものリストの料理からの画面と同じ選び方)。脇は合うものが無ければ None (省く)。"""
     from .items import ROLES
-    left = dict(have)
-    out = []
-    for slot in need:
-        cands = [(slot_fit(slot, i), left.get(i, 0), i) for i in ROLES if left.get(i, 0) > 0]
-        cands = [c for c in cands if c[0] > 0]
-        if not cands:
-            out.append((None, 0.0))
-            continue
-        fit, _n, pick = max(cands, key=lambda c: (c[0], c[1]))
-        left[pick] -= 1
-        out.append((pick, fit))
-    return out
+    rel = sorted(i for i in ROLES if have.get(i, 0) > 0 and any(slot_fit(slot, i) > 0 for slot in need))
+    pos = {i: j for j, i in enumerate(rel)}
+    fits = [[(pos[i], i, slot_fit(slot, i)) for i in rel if slot_fit(slot, i) > 0] for slot in need]
+    from functools import lru_cache
+
+    @lru_cache(maxsize=None)
+    def best(si, left):
+        """si 以降の枠の (比べる値, 割り当て)。left は rel ごとの残り (枠の数で頭打ち)。"""
+        if si == len(need):
+            return (0, 0.0, 0, 0.0, 0), ()
+        slot = need[si]
+        score, rest = best(si + 1, left)          # この枠は空ける
+        out = (score, (None,) + rest)
+        for j, iid, fit in fits[si]:
+            if not left[j]:
+                continue
+            nl = list(left)
+            nl[j] -= 1
+            score, rest = best(si + 1, tuple(nl))
+            cand = ((score[0] + (slot[0] != "side"),
+                     score[1] + (fit if slot[0] == "main" else 0.0),
+                     score[2] + (slot[0] == "side"),
+                     score[3] + (fit if slot[0] != "core" else 0.0),
+                     score[4] + min(have.get(iid, 0), 9)), (iid,) + rest)
+            if cand[0] > out[0]:
+                out = cand
+        return out
+
+    _score, picks = best(0, tuple(min(have[i], len(need)) for i in rel))
+    return [(pick, slot_fit(slot, pick) if pick else 0.0) for slot, pick in zip(need, picks)]
 
 
 def assess(did, used):
     """使った食材 (id の並び) から、その献立の出来の係数を見る (S114)。
     {factor (出来ばえに掛ける), fit (合い具合の平均), skipped (省いた脇の数), main (主役に使った id),
-     swapped (主役を本来と代えたか)}。used が空 (相手の家の食材など分からない) なら係数は 1。"""
+     swapped (主役を本来と代えたか)}。used が空 (相手の家の食材など分からない) なら係数は 1。
+    枠への当てはめは assign_slots と同じ全体の割り当てで見る (表示と取り出しで係数がずれないように)。"""
     d = dish_of(did)
     if not d or not used:
         return {"factor": 1.0, "fit": 1.0, "skipped": 0, "main": None, "swapped": False}
-    pool = list(used)
+    have = {}
+    for i in used:
+        have[i] = have.get(i, 0) + 1
     fits, skipped, main, swapped = [], 0, None, False
-    for slot in d[2]:
-        best, best_fit = None, 0.0
-        for i in pool:
-            f = slot_fit(slot, i)
-            if f > best_fit:
-                best, best_fit = i, f
-        if best is None:
+    for slot, (pick, fit) in zip(d[2], assign_slots(d[2], have)):
+        if not pick:
             if slot[0] == "side":
                 skipped += 1
             continue
-        pool.remove(best)
         if slot[0] != "core":
-            fits.append(best_fit)
+            fits.append(fit)
         if slot[0] == "main":
-            main, swapped = best, best not in slot_want(slot)
+            main, swapped = pick, pick not in slot_want(slot)
     fit = sum(fits) / len(fits) if fits else 1.0
     factor = (0.7 + 0.3 * fit) * (1.0 - 0.06 * skipped)
     return {"factor": round(max(0.5, factor), 3), "fit": round(fit, 3), "skipped": skipped,

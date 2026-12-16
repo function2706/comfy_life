@@ -77,6 +77,11 @@ def _dish(did):
     return next(d for d in body_mod.DISHES if d[0] == did)
 
 
+def swap_weight(factor, skill, pride):
+    """代えた・省いた献立の重み (S114): factor < 1 ほど、腕前と高慢さが高いほど小さくなる。"""
+    return factor ** (1.0 + min(1.0, max(0.0, skill) / 100.0) + 0.5 * max(0.0, pride))
+
+
 class CookBy:
     def __init__(self, app):
         self.app = app
@@ -146,7 +151,7 @@ class CookBy:
                 * (0.25 if did in recent else 1.0) * (0.4 if diff <= body_mod.BASIC else 1.0)
             # 代えた・省いた献立は、腕前が高く高慢なほど避ける (S114. traits から連続値)
             pride = float(app.traits(char).get("pride", 0.0))
-            w *= factor ** (1.0 + (1.0 - min(1.0, sk / 100.0)) + 0.5 * max(0.0, pride))
+            w *= swap_weight(factor, sk, pride)
             cands.append((did, w))
         if not cands:
             return None

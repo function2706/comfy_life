@@ -16,7 +16,7 @@ import tempfile
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from core import body as body_mod, engine, store  # noqa: E402
+from core import body as body_mod, cookby as cookby_mod, engine, store  # noqa: E402
 from core.items import FOODS, KITCHEN, ROLES  # noqa: E402
 from testclock import fix_noon  # noqa: E402
 
@@ -144,6 +144,20 @@ def main():
         assert picks - {None}, picks
         set_items({})
         assert app.cookby.pick(char, st, "mine") is None
+
+        # ---- 割り当ては全体で見る: 脇の本来の食材を前の脇が代役に取らない (表示の係数と取り出しが一致)
+        set_items({"rice": 2, "pork": 2, "onion": 1})
+        d = dish("stirfry")       # 玉ねぎは炒め野菜の代役 (0.8) でもあるが、本来は甘い野菜の脇 (1.0)
+        assert [x["use_id"] for x in d["slots"]] == ["rice", "pork", None, "onion"], d["slots"]
+        assert d["factor"] == body_mod.assess("stirfry", ["rice", "pork", "onion"])["factor"] == 0.94, d
+        assert B.take("stirfry") == ["rice", "pork", "onion"]
+        # 主役の合い具合は脇を埋めることより先: ナポリタンは玉ねぎを主役にし、キャベツで脇を埋めない
+        got = body_mod.assign_slots(body_mod.dish_of("napolitan")[2], {"pasta": 1, "onion": 1, "cabbage": 1})
+        assert [g for g, _f in got] == ["pasta", "onion", None], got
+        # 代えた献立の重み: 腕前・高慢さが高いほど避ける。本来どおり (係数 1) なら変わらない
+        assert cookby_mod.swap_weight(0.9, 100, 0) < cookby_mod.swap_weight(0.9, 0, 0) < 1.0
+        assert cookby_mod.swap_weight(0.9, 100, 1) < cookby_mod.swap_weight(0.9, 100, 0)
+        assert cookby_mod.swap_weight(1.0, 100, 1) == 1.0
 
         # ---- 作って食べる: 代えた・省いた分だけ出来が下がる向き (係数を直接見る) と、記録の名前
         set_items({"rice": 2, "pork": 2})

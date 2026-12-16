@@ -84,7 +84,7 @@ def main():
         expect("drugstore", moving=True)
         P.rec()["travel"] = {"how": "transit", "dir": "go", "to": "near:cafe", "t0": now - 60, "arr": now + 600}
         here = expect("near:cafe", moving=True)
-        assert here["kind"] == "cafe" and "coffee" in here["ids"] or here["ids"], here
+        assert here["kind"] == "cafe" and "coffee_beans" in here["ids"], here
         P.rec()["travel"] = {"how": "taxi", "dir": "back", "to": places.HOME_ME, "t0": now - 60, "arr": now + 600}
         assert I.shop_here() is None, "家へ帰る途中は絞り込みを出さない"
 
@@ -124,14 +124,43 @@ def main():
                 assert all(c["id"] in CATALOG and c["fit"] > 0 for c in s["candidates"]), (r["id"], s)
 
         def reverse_missing(recipe, owned):
-            """画面 (slRecipeAssign) と同じ選び方で、✗ の枠の買う品を (必須, あれば良い) に分ける。"""
-            left = {i: (o.get("home", 0) + o.get("bag", 0)) for i, o in owned.items()}
+            """画面 (slRecipeAssign) と同じ全体の割り当てで、✗ の枠の買う品を (必須, あれば良い) に分ける。"""
+            have = {i: (o.get("home", 0) + o.get("bag", 0)) for i, o in owned.items()}
+            rel = sorted({c["id"] for slot in recipe["slots"] for c in slot["candidates"]
+                          if have.get(c["id"], 0) > 0})
+            pos = {i: j for j, i in enumerate(rel)}
+            fits = [[(pos[c["id"]], c["id"], c["fit"]) for c in slot["candidates"] if c["id"] in pos]
+                    for slot in recipe["slots"]]
+            for f in fits:
+                f.sort(key=lambda x: x[1])
+            from functools import lru_cache
+
+            @lru_cache(maxsize=None)
+            def best(si, left):
+                if si == len(recipe["slots"]):
+                    return (0, 0.0, 0, 0.0, 0), ()
+                slot = recipe["slots"][si]
+                score, rest = best(si + 1, left)
+                out = (score, (None,) + rest)
+                for j, iid, fit in fits[si]:
+                    if not left[j]:
+                        continue
+                    nl = list(left)
+                    nl[j] -= 1
+                    score, rest = best(si + 1, tuple(nl))
+                    cand = ((score[0] + (slot["kind"] != "side"),
+                             score[1] + (fit if slot["kind"] == "main" else 0.0),
+                             score[2] + (slot["kind"] == "side"),
+                             score[3] + (fit if slot["kind"] != "core" else 0.0),
+                             score[4] + min(have.get(iid, 0), 9)), (iid,) + rest)
+                    if cand[0] > out[0]:
+                        out = cand
+                return out
+
+            _score, picks = best(0, tuple(min(have[i], len(recipe["slots"])) for i in rel))
             miss, nice = [], []
-            for slot in recipe["slots"]:
-                cands = [c for c in slot["candidates"] if left.get(c["id"], 0) > 0]
-                cands.sort(key=lambda c: (-c["fit"], -left.get(c["id"], 0)))
-                if cands:
-                    left[cands[0]["id"]] -= 1
+            for slot, pick in zip(recipe["slots"], picks):
+                if pick:
                     continue
                 buy = min(slot["want"], key=lambda i: CATALOG[i]["price"] / float(CATALOG[i].get("servings", 1)))
                 (nice if slot["kind"] == "side" else miss).append(buy)
@@ -164,6 +193,10 @@ def main():
         assert reverse_missing(gyu, I.owned()) == ([], [])
         # 同じ品を2枠で使う: 玉ねぎ1回分では、主役（甘い野菜）と脇（彩り野菜）の両方は埋まらない
         check_all({"pasta": 1, "onion": 1}, "重なり")
+        # 同点の候補の選び方 (合い具合・残りが同じ) が画面と献立でずれると、✗ の枠が食い違う所
+        # (ナポリタン: じゃがいもときのこ。ミートパスタ: トマトときのこ)
+        check_all({"pasta": 2, "potato": 1, "mushroom": 1, "pork": 1, "salmon": 1, "eggs": 2}, "同点1")
+        check_all({"tomato": 1, "mushroom": 1, "mince": 1, "pork": 1}, "同点2")
         # 家電が無ければ ✗ に入る (献立の画面と同じ)
         I.ps()["items"] = {"rice": 1, "eggs": 1, "negi": 1}
         chahan = next(r for r in recipes if r["id"] == "chahan")
