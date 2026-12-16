@@ -24,6 +24,8 @@
 - 誰かと → お願いのコーデの「家でも靴を履いてもらう」のチェックが描き直しで外れない (S68)
 - 🧪 NSFW の確かめ用の欄 (サーバを確かめ用で起動): 数秒ごとの更新と描き直しでフォーカスが外れない・スクロール位置が戻らない
 - 外出中・仕事中・就寝中・そばを離れている間の覆い (S138): 絵の側だけにかかり右の欄が押せる・通話と食事の欄が二重に出ない・家事などが押せて見えない・スマホ幅でも欄が下に出る・覆いのスクロールとフォーカスが描き直しで戻らない
+- 食べる画面の献立の内訳 (S114: 核・主役・脇の開閉と、窓のスクロール位置が描き直しで戻らない)
+- 買うものリストの料理から (S131: 献立の検索欄・系統・選んだ献立が描き直しで戻らない、窓のスクロール位置)
 - 欄を離れたら, 待っていた描き直しをする
 
     python tools/test_focus_keep.py
@@ -149,6 +151,22 @@ f.onload = () => setTimeout(async () => {
     for (const tb of ['money', 'log']) await keepAll(() => { closeModal(); w.showTab(tb); }, '#tab-' + tb, tb);
     // 4a. 家の様子: 音楽のジャンル・香り・焚き方のプルダウン (S61)
     await keepAll(() => { closeModal(); w.openHome(); }, 'dialog.home-dlg', 'home');
+    // 4a3. 食べる画面 (S114): 献立の内訳 (details) を開いたまま描き直しても閉じず、窓のスクロール位置が戻らない
+    {
+      closeModal(); w.openMeal();
+      const dlg = d.querySelector('dialog[open]');
+      const det = dlg && dlg.querySelector('details.dish-detail');
+      if (!det) out.push('meal-detail:NONE');
+      else {
+        det.open = true; dlg.scrollTop = 120;
+        const want = dlg.scrollTop;
+        await w.refresh(); await w.refresh();
+        const dlg2 = d.querySelector('dialog[open]');
+        const det2 = dlg2 && dlg2.querySelector('details.dish-detail');
+        out.push('meal-detail' + (det2 && det2.open && Math.abs(dlg2.scrollTop - want) <= 1 ? ':OK' : ':NG'));
+      }
+      closeModal();
+    }
     // 4a2. ステージの ✏️ 表示中のセリフを直す: 当たったセリフの欄 (12/13). 性格の無いキャラなら付けてから
     {
       const cid = S.boot.characters[0].id, ch = (await w.api('/api/character?id=' + cid)).character;
@@ -465,6 +483,28 @@ f.onload = () => setTimeout(async () => {
     const sd = d.querySelector('dialog[open]');
     out.push('narrow-shop' + (sd.scrollWidth - sd.clientWidth <= 1 ? ':OK' : ':NG(' + (sd.scrollWidth - sd.clientWidth) + ')'));
     f.style.width = '1280px'; await sleep(400);
+    // 4g2. 買うものリストの料理から (S131): 検索欄・系統・選んだ献立が描き直しで戻らない。窓のスクロール位置も
+    closeModal(); S.slRecipeQ = 'チャーハン'; S.slRecipeGenre = 'chu'; S.slRecipe = 'chahan';
+    w.openShopList('recipe');
+    {
+      const q0 = d.querySelector('dialog[open] .sl-recipe-q');
+      const head0 = d.querySelector('dialog[open] .sl-head');
+      const slot0 = d.querySelector('dialog[open] .sl-slot');
+      S.slDlg.style.height = '200px'; S.slDlg.scrollTop = 120;
+      const want3 = S.slDlg.scrollTop;
+      await w.refresh(); w.drawShopList(); await sleep(100);
+      const q1 = d.querySelector('dialog[open] .sl-recipe-q');
+      const okRecipe = q0 && q1 && q1.value === 'チャーハン' && head0 && slot0
+        && d.querySelector('dialog[open]').textContent.includes('核: お米')
+        && Math.abs(S.slDlg.scrollTop - want3) <= 1;
+      out.push('shop-recipe' + (okRecipe ? ':OK' : ':NG'));
+      // スマホ幅 (375px) で、料理からの行が窓から横にはみ出さない
+      f.style.width = '375px'; await sleep(600); w.drawShopList();
+      const sd2 = d.querySelector('dialog[open]');
+      out.push('narrow-shop-recipe' + (sd2.scrollWidth - sd2.clientWidth <= 1 ? ':OK' : ':NG(' + (sd2.scrollWidth - sd2.clientWidth) + ')'));
+      f.style.width = '1280px'; await sleep(400);
+      S.slDlg.style.height = ''; S.slRecipeQ = ''; S.slRecipeGenre = '';
+    }
     S.slDlg.close();
     // 4h. 設定の服の一覧 (S35): 売る色を色の丸で切り替える (全部付いている = 空, 1 つ外すと 13 色)
     closeModal(); S.cz = Object.assign(S.cz || {}, { olist: { tab: 'bottom', sel: 'p_miniskirt', q: '', style: '', season: false } });

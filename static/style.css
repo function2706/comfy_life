@@ -1412,3 +1412,22 @@ body.phone-only .chat-close { display: none; }
   .topbar .brand, .topbar .chip.home, .topbar .chip.weather { display: none; }   /* 上の帯のボタンが増えたぶん (S130) */
   .topbar .spacer { min-width: 0; }
 }
+
+/* 買うものリストの行 (S131 = A107): 品・持っている・リスト・常備の列。売っている店は下にチップ */
+.sl-row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto auto; gap: 2px 10px; align-items: center; padding: 5px 2px; border-bottom: 1px solid rgba(255,255,255,.04); }
+.sl-head { border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+.sl-name { min-width: 0; overflow-wrap: anywhere; display: flex; flex-wrap: wrap; gap: 2px 6px; align-items: center; }
+.sl-have-col { min-width: 0; }
+.sl-step { display: inline-flex; align-items: center; gap: 2px; }
+.sl-step-head { text-align: center; }
+.sl-n { min-width: 2.6em; text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sl-places { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; }
+.place-chip { font-size: 12px; padding: 1px 7px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted, #999); }
+.place-chip.here { color: inherit; border-color: var(--accent, #e88); background: color-mix(in srgb, var(--accent, #e88) 16%, transparent); font-weight: 600; }
+.sl-slot { margin: 6px 0 10px; }
+.sl-recipe-q { width: 100%; box-sizing: border-box; }
+@media (max-width: 560px) {
+  .sl-row { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .sl-have-col { grid-column: 1 / -1; order: 5; }
+  .sl-head .sl-have-col, .sl-head > span:nth-child(2) { display: none; }
+}

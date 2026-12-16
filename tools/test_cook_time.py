@@ -43,7 +43,7 @@ def main():
 
         def fill(did, n=1):
             for slot in next(d for d in body_mod.DISHES if d[0] == did)[2]:
-                I.add(slot[0] if isinstance(slot, tuple) else slot, n)
+                I.add(body_mod.slot_want(slot)[0], n)
 
         def start(did, now):
             """作り始める (そばの相手に「今はしないで」と言われたら, 言い直す). 始めた記録を返す."""

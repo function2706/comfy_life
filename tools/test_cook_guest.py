@@ -60,7 +60,7 @@ def main():
 
         def start_cook():
             for slot in next(d for d in body_mod.DISHES if d[0] == "oyakodon")[2]:
-                app.items.add(slot[0] if isinstance(slot, tuple) else slot, 1)
+                app.items.add(body_mod.slot_want(slot)[0], 1)
             for _ in range(10):
                 st.pop("ask_out", None)
                 r = app.body.cook("oyakodon", time.time())

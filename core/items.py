@@ -125,6 +125,33 @@ FOODS = {
     "salmon": ("protein", "fish", 2), "saba": ("protein", "fish", 2), "tuna_can": ("protein", "fish", 1),
     "eggs": ("protein", "egg", 5), "tofu": ("protein", "egg", 2), "natto": ("protein", "egg", 3),
 }
+
+# 食材の役割 (S114 = A102): 献立の主役・脇の枠は役割で代えがきく。値は合い具合 0〜1 (本来の食材は 1.0)。
+# 献立を足すたびに食材を書き直さないため、料理名ではなく役割で持つ。食べ合わせの表はまだ無い (役割同士で後から足せる)。
+ROLES = {
+    "rice": {"ご飯": 1.0}, "bread": {"パン": 1.0}, "udon": {"うどん": 1.0}, "soba": {"そば": 1.0},
+    "pasta": {"パスタ": 1.0}, "chukamen": {"中華麺": 1.0},
+    "onion": {"甘い野菜": 1.0, "香味": 0.6, "汁の具": 0.7, "炒め野菜": 0.8, "付け合わせ野菜": 0.4, "生野菜": 0.4, "彩り野菜": 0.5},
+    "carrot": {"甘い野菜": 0.8, "根菜": 1.0, "汁の具": 0.8, "炒め野菜": 0.6, "彩り野菜": 0.7, "付け合わせ野菜": 0.5},
+    "cabbage": {"葉野菜": 1.0, "炒め野菜": 1.0, "汁の具": 0.8, "生野菜": 0.8, "付け合わせ野菜": 0.8, "甘い野菜": 0.5},
+    "daikon": {"根菜": 1.0, "汁の具": 1.0, "付け合わせ野菜": 0.7, "芋": 0.5, "炒め野菜": 0.4},
+    "potato": {"芋": 1.0, "汁の具": 0.9, "根菜": 0.7, "甘い野菜": 0.4},
+    "spinach": {"葉野菜": 1.0, "汁の具": 0.9, "付け合わせ野菜": 0.9, "炒め野菜": 0.7, "生野菜": 0.5},
+    "tomato": {"トマト": 1.0, "彩り野菜": 1.0, "生野菜": 1.0, "付け合わせ野菜": 0.7, "甘い野菜": 0.4},
+    "mushroom": {"きのこ": 1.0, "汁の具": 0.9, "炒め野菜": 0.7, "彩り野菜": 0.8, "甘い野菜": 0.4},
+    "negi": {"香味": 1.0, "汁の具": 1.0, "炒め野菜": 0.6, "葉野菜": 0.5, "付け合わせ野菜": 0.4},
+    "moyashi": {"炒め野菜": 1.0, "汁の具": 0.7, "葉野菜": 0.5, "生野菜": 0.4},
+    "pork": {"肉": 1.0, "豚": 1.0, "挽肉": 0.6, "鍋の主材": 1.0, "具": 0.6},
+    "chicken": {"肉": 1.0, "鶏": 1.0, "挽肉": 0.6, "鍋の主材": 1.0, "具": 0.6},
+    "beef": {"肉": 1.0, "牛": 1.0, "挽肉": 0.6, "鍋の主材": 0.9, "具": 0.6},
+    "mince": {"肉": 0.9, "挽肉": 1.0, "鍋の主材": 0.6, "具": 0.5},
+    "salmon": {"魚": 1.0, "鮭": 1.0, "鍋の主材": 0.9, "具": 0.6, "ツナ": 0.5},
+    "saba": {"魚": 1.0, "さば": 1.0, "鍋の主材": 0.7, "具": 0.5, "ツナ": 0.4},
+    "tuna_can": {"魚": 0.8, "ツナ": 1.0, "具": 1.0},
+    "eggs": {"卵": 1.0, "具": 1.0, "鍋の主材": 0.4},
+    "tofu": {"豆腐": 1.0, "具": 0.5, "鍋の主材": 0.8, "卵": 0.3},
+    "natto": {"納豆": 1.0, "具": 0.4},
+}
 FCAT_LABEL = {"staple": "主食", "veg": "野菜", "meat": "肉", "fish": "魚", "egg": "卵・豆腐・納豆"}
 NUT = {i: (n, s) for i, (n, _c, s) in FOODS.items()}
 # 以前の食材 (栄養の 3 つにまとめた品. S71 で品ごとに分けた) → 配り直す先 (回数を順に配る. 先頭が買うものリスト・常備の代わり)
@@ -143,7 +170,7 @@ CATALOG = {i: {"id": i, "name": n, "icon": ic, "kind": k, "price": p, "places": 
                "essential": k in ESSENTIAL_KINDS}
            for i, n, ic, k, p, pl, tg, gf in _C}
 for _i, (_n, _c, _s) in FOODS.items():
-    CATALOG[_i].update(nut=_n, fcat=_c, servings=_s)
+    CATALOG[_i].update(nut=_n, fcat=_c, servings=_s, roles=ROLES.get(_i, {}))
 for _i, _s in SERVINGS.items():
     CATALOG[_i]["servings"] = _s
 TAG_LABEL = {"food": "食べ物", "tea": "お茶", "sweets": "甘いもの", "practical": "実用品", "books": "本", "flowers": "花",
@@ -926,6 +953,28 @@ class Items:
         tags = CATALOG[iid]["tags"]
         return {"liked": any(t in lk for t in tags), "disliked": any(t in dk for t in tags)}
 
+    def shop_here(self):
+        """いまの店（行き先・向かっている店）で買える品 (A107): {place, moving, label, icon, ids} か None。
+        移動中は行き先 (dest)、家へ帰る途中と家（あなたの家・相手の家）は無し。
+        支店 (supermarket:2)・いちばん近い店 (near:cafe) は sold_at が種類と置いていない品で判じる。
+        NSFW がオフなら ADULT は除く。品を売っていない行き先（公園など）も無し。"""
+        out = self.app.activity.outdoor()
+        if not out:
+            return None
+        moving = bool(out.get("moving"))
+        place = out.get("dest") if moving else out.get("place")
+        if not place or places_mod.is_home(place):
+            return None
+        adult = self.app.intimacy.on()
+        ids = [i for i, c in CATALOG.items() if sold_at(c, place) and (adult or i not in ADULT)]
+        if not ids:
+            return None
+        kind = places_mod.kind_of(place)
+        base = places_mod.PLACES.get(place) or places_mod.PLACES.get(kind) or {}
+        label = places_mod.near_label(place) if places_mod.is_near(place) else (base.get("label") or kind)
+        return {"place": place, "kind": kind, "moving": moving, "label": label,
+                "icon": base.get("icon") or "🏪", "ids": sorted(ids)}
+
     def view(self):
         ps = self.ps()
         adult = self.app.intimacy.on()          # NSFW モード (A90) がオフなら, 避妊具などは出さない
@@ -949,6 +998,7 @@ class Items:
                 "owned": self.owned(ps),
                 "free_kinds": list(FREE_KINDS),
                 "bag_load": self.bag_load(), "bag_cap": BAG_CAP,   # 画面では数字を出さず言葉と帯にする (A106)
+                "shop_here": self.shop_here(),
                 "in_debt": self.app.life.in_debt()}
 
     @staticmethod

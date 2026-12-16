@@ -132,14 +132,21 @@ class CookBy:
         for did, _, _, diff, genre, _ in body_mod.DISHES:
             if did == "rice" or diff > sk + 12:
                 continue
-            if src == "mine" and not app.body.can_make(did, have, 2)["ok"]:
-                continue
+            factor = 1.0
+            if src == "mine":
+                can = app.body.can_make(did, have, 2)
+                if not can["ok"]:
+                    continue
+                factor = can["factor"]
             if any_ok:
                 return did
             if src == "hers" and diff > body_mod.BASIC and random.random() > 0.55:
                 continue
             w = 2.0 ** (1.5 * p["genre"][genre]) * (2.5 if did in p["fav"] else 0.3 if did in p["ng"] else 1.0) \
                 * (0.25 if did in recent else 1.0) * (0.4 if diff <= body_mod.BASIC else 1.0)
+            # 代えた・省いた献立は、腕前が高く高慢なほど避ける (S114. traits から連続値)
+            pride = float(app.traits(char).get("pride", 0.0))
+            w *= factor ** (1.0 + (1.0 - min(1.0, sk / 100.0)) + 0.5 * max(0.0, pride))
             cands.append((did, w))
         if not cands:
             return None
@@ -232,7 +239,7 @@ class CookBy:
         if w and w.get("cid") == char["id"] and w.get("until"):
             w["until"] = max(float(w["until"]), until + 40 * 60)
             app.bonds.save()
-        name = _dish(did)[1]
+        name = body_mod.dish_name(did, used)
         e = self._say(char, st, now, key, pre, "\n（%sが%sを作り始めた。%d分ほど）" % (char.get("name", ""), name, max(1, round(mins))),
                       {"dish": name})
         app.save_state(char["id"])
@@ -243,6 +250,7 @@ class CookBy:
         lots: 使った食材の日持ち (見た目では分からず傷んでいた食材があれば, 味が落ちて失敗の扱い. S83)."""
         app = self.app
         q, fail = body_mod.quality(self.skill(char, st), _dish(did)[3])
+        q *= body_mod.assess(did, (lots and [x.get("id") for x in lots if x.get("id")]) or [])["factor"]
         if app.items.lot_bad(lots or [])[1]:
             q, fail = q * 0.6, True
         level = "bad" if fail else "good" if q * random.uniform(0.85, 1.1) >= 0.95 else "ok"     # 上手でも, ふつうの日はある
@@ -256,7 +264,7 @@ class CookBy:
     def _fed(self, char, st, t, did, src, used, q, fail, home_dirty=True, lots=None):
         """あなたも食べた: 食事の記録・お腹・栄養. 帳簿・お礼の心当たり. 洗い物はあなたの家なら."""
         app = self.app
-        r = app.body.eat_made(t, "%sの作った%s" % (char.get("name", ""), _dish(did)[1]), did, q, fail, used=used or None,
+        r = app.body.eat_made(t, "%sの作った%s" % (char.get("name", ""), body_mod.dish_name(did, used or [])), did, q, fail, used=used or None,
                               lots=lots, share=char["id"])
         app.attach.give(char, st, "her", 2, "ご飯を作ってくれた")
         app.manners.favor(st, "cook", t)
