@@ -1155,7 +1155,7 @@ class Games:
         if m["phase"] == "hand_end" and m["hand_no"] not in (game.get("mj_counted") or []):
             game["mj_counted"] = ((game.get("mj_counted") or []) + [m["hand_no"]])[-8:]
             if not game.get("mj_acc"):
-                game["mj_acc"] = mjstats.new_acc() if m["hand_no"] <= 1 else {}   # 途中から始めた試合は印なし (分母に入れない)
+                game["mj_acc"] = mjstats.new_acc() if m["hand_no"] <= 1 else {"stats_v": 0}   # 途中から始めた試合は印なし (分母に入れない。空 dict だと _ensure が印を付けてしまう)
             mjstats.count_hand(game["mj_acc"], m, her=table_mod.seat_of(tbl, "char"))
         evs, m["events"] = m.get("events") or [], []
         me, her = 0, table_mod.seat_of(tbl, "char")

@@ -45,8 +45,12 @@ def _ensure(a):
 
 
 def count_hand(a, m, her=None):
-    """局の終わり 1 回ぶんを数える。her: 相手キャラの席 (フリー卓では None)。"""
+    """局の終わり 1 回ぶんを数える。her: 相手キャラの席 (フリー卓では None)。
+    4 人麻雀だけが対象: 3 人卓は親の頻度・順位の幅が違うので、同じ分母に混ぜない (数えない)。"""
+    if m.get("n") != 4:
+        return a
     _ensure(a)
+    a["players"] = 4
     res = m.get("result") or {}
     wins = res.get("wins") or []
     moved = res.get("moved") or [0] * m["n"]
@@ -174,7 +178,7 @@ def finish_acc(a, m, rank, opp_net=None, abandoned=False):
 def summarize(recs):
     """新しい指標のまとめ。recs: acc の並び (印のない古い試合は分母に入れない)。
     順位が要るもの (オーラスの逆転) は、final_rank のある acc だけ。"""
-    v2 = [a for a in recs if a and a.get("stats_v") == 2]
+    v2 = [a for a in recs if a and a.get("stats_v") == 2 and a.get("players", 4) == 4]
     n = len(v2)
 
     def tot(k, src=None):

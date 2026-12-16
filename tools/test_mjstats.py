@@ -20,9 +20,9 @@ from core import freetable as FT, mj4, mjstats  # noqa: E402
 
 
 def hand(dealer=0, riichi=(False,) * 4, melds=None, wins=None, moved=None, points=None,
-         how=None, tenpai=None, nagashi=None, wind=0, kyoku=0, length="hanchan"):
+         how=None, tenpai=None, nagashi=None, wind=0, kyoku=0, length="hanchan", n=4):
     wins = wins or []
-    return {"n": 4, "length": length, "wind": wind, "kyoku": kyoku, "first": 0, "dealer": dealer,
+    return {"n": n, "length": length, "wind": wind, "kyoku": kyoku, "first": 0, "dealer": dealer,
             "points": points or [25000] * 4, "riichi": list(riichi),
             "melds": melds or [[] for _ in range(4)],
             "result": {"wins": wins, "moved": moved or [0] * 4, "how": how or ("ロン" if wins else "流局"),
@@ -97,6 +97,15 @@ def main():
     st = ft.stats()
     assert st["games"] == 2 and st["hands"] == 17 and st["win"] == round(100 * 7 / 17, 1), st
     assert st["v2"]["games"] == 1 and st["v2"]["hands"] == 7 and st["v2"]["riichi_win"] == 100.0, st["v2"]
+    # 3 人卓は数えない (親の頻度・順位の幅が違うので 4 人の分母に混ぜない)。印だけあっても分母に入らない
+    a3 = mjstats.new_acc()
+    mjstats.count_hand(a3, hand(n=3, wins=[win(0, 1, [["立直", 1]], 1)]), her=1)
+    assert not a3.get("hands"), a3
+    assert mjstats.summarize([dict(a, players=3)])["games"] == 0
+    # 途中から数え始めた試合 (印なし) は、局を数えても分母に入らない
+    amid = {"stats_v": 0}
+    mjstats.count_hand(amid, hand(wins=[win(0, 1, [["立直", 1]], 1)]), her=1)
+    assert amid["hands"] == 1 and mjstats.summarize([amid])["games"] == 0, amid
     print("麻雀の新しい指標・整合性・過去記録の分母: OK")
 
 

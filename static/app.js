@@ -8275,6 +8275,7 @@ function freeStatsEl(inInfo) {           // inInfo: 情報タブの中 (見出�
         row([['流局の収支', `${s.v2.draw_pts > 0 ? '+' : ''}${s.v2.draw_pts.toLocaleString()} 点`],
           ['聴牌料', `${s.v2.draw_tenpai_pts > 0 ? '+' : ''}${s.v2.draw_tenpai_pts.toLocaleString()}`],
           ['ノーテン罰符', `${s.v2.draw_noten_pts > 0 ? '+' : ''}${s.v2.draw_noten_pts.toLocaleString()}`],
+          ['流し満貫', `${s.v2.nagashi_pts > 0 ? '+' : ''}${s.v2.nagashi_pts.toLocaleString()}`],
           ['途中流局', `${s.v2.abortive}`],
           ['持ち点の最高', s.v2.points_max == null ? '—' : s.v2.points_max.toLocaleString()],
           ['持ち点の最低', s.v2.points_min == null ? '—' : s.v2.points_min.toLocaleString()],
@@ -8319,7 +8320,7 @@ function renderInfo() {
       + `・副露時和了率 ${pc(v.call_win)}・親の和了率 ${pc(v.dealer_win)}・親かぶり率 ${pc(v.kaburi)}`
       + `・満貫以上 ${v.mangan}・最高打点 ${v.best_win == null ? '—' : v.best_win.toLocaleString()}`
       + `・平均翻 ${v.avg_han == null ? '—' : v.avg_han}・平均符 ${v.avg_fu == null ? '—' : v.avg_fu}`
-      + `・相手へ放銃 ${v.vs_deal_in}・相手からロン ${v.vs_ron}・相手の和了 ${v.vs_her_wins}（ツモ ${v.vs_her_tsumo}）`
+      + `・相手へ放銃 ${v.vs_deal_in}・相手からロン ${v.vs_ron}・相手の和了 ${v.vs_her_wins}（ツモ ${v.vs_her_tsumo}）・相手の放銃 ${v.vs_her_deal_in}`
       + (v.yaku.length ? `　役　${v.yaku.map((y) => `${y.name} ${y.n}`).join('・')}` : ''));
   };
   const games = (d.games || []).length ? d.games.map((g) => h('details', { class: 'info-game' },
