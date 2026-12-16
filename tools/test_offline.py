@@ -106,10 +106,13 @@ def main():
         app.presence.declare("work", time.time() - 4 * 3600)
         p["beat"] = time.time() - 3 * 3600
         g = app.outdoor.check_gap()
-        assert g and p["mode"] == "none" and app.offline.report(), g
+        still = (app.offline.report() or {}).get("still")       # 開いた時刻がまだ勤めの途中なら, 職場にいるまま (test_offline_reopen)
+        assert g and p["mode"] == ("work" if still else "none") and app.offline.report(), g
         # オフラインモードを切れば, 家で静かに過ごしていただけ
         app.offline.ack()
         app.save_settings({"offline": {"enabled": False}})
+        if p["mode"] != "none":                 # 上で職場にいるまま開いた: 家に戻ってから閉じた
+            app.presence.back()
         p["beat"] = time.time() - 5 * 3600
         g = app.outdoor.check_gap()
         assert g is None and app.offline.report() is None

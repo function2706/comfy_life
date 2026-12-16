@@ -6,6 +6,7 @@
   (いつもの「戻る」の出迎えと二重にしない). 寝ていれば何も言わない
 - いられる時間を過ぎても帰らなければ, 先に帰る (メッセージ・機嫌と好感度). 出先で別の人と会っても, 先に帰る
 - 仕事に行く・寝るは, 泊まっていなければ今までどおり別れる. お泊りなら仕事に行っても残り, 帰れば機嫌だけ動く
+- 上がってすぐ入り直す (15 分以内に同じ種類の 2 度目): 答えは引き直さず「どうぞ」のまま, 2 度目も返事の記録が出る
 - 二人で出かけるのは今までどおり (外で会っているに変わる. left_t は残らない)
 - 画面を閉じていた間に帰った / 時間が過ぎた (outdoor.check_gap)
 
@@ -285,6 +286,22 @@ def main():
                 app.come_back()
             print("家事・招いた相手 %s: OK | %s" % (ans, last_ask()["text"]))
         fix["ans"] = "ok"
+
+        # ---- 10b. 上がってすぐ入り直す (15 分以内の 2 度目): 答えは引き直さないが, 2 度目も返事の記録が出る (12/13 不具合: 反応がなかった)
+        invite()
+        st.pop("ask_out", None)
+        n0 = len(app.log(cid))
+        r1 = app.solo.start("bath", None, None)
+        assert r1.get("started") == "bath" and r1.get("done"), r1
+        app.come_back()
+        fix["ans"] = "no"                       # 2 度目は引き直さない (くじが「今はしないで」でも, さっきの「どうぞ」のまま)
+        r2 = app.solo.start("bath", None, None)
+        asks = [x for x in app.log(cid)[n0:] if x["action"] == "_ask_out"]
+        assert r2.get("started") == "bath" and r2.get("done") and len(asks) == 2, (r2, [x["text"] for x in asks])
+        assert app.home.last_key == "home.busy_ok", app.home.last_key
+        app.come_back()
+        fix["ans"] = "ok"
+        print("入り直す・招いた相手: OK |", r2["done"])
 
         # ---- 11. 声をかけずに始める: 記録もひと言もなく, その間だけ相手の寂しさが募る (好感度が低いほど弱い)
         invite()

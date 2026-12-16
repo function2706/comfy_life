@@ -118,6 +118,48 @@ def main():
             raise AssertionError("家にいるのに鳴らせた")
         except ValueError:
             pass
+
+        def to_door():
+            S.start("out", place="home:" + cid)
+            if app.presence.rec().get("travel"):
+                app.geo.tick(app.presence.rec()["travel"]["arr"] + 1)
+            assert (app.presence.view(time.time()).get("door") or {}).get("kind") == "front"
+
+        def go_home():
+            if B.mode(cid) == "visit":
+                B.end()
+            app.come_back()
+            if app.presence.rec().get("travel"):
+                app.geo.tick(app.presence.rec()["travel"]["arr"] + 1)
+
+        # 相手が自分でお風呂に入っている最中 (行動の表に無い上書き _clean_bath) に鳴らしても落ちない (12/13 実機: 落ちて自宅へ移った)
+        for i in range(6):
+            st["override"] = {"activity": "bath", "label": "入浴中", "location": "浴室", "busy": True, "until": time.time() + 1800,
+                              "outfit": "", "pos": "hallway, bathroom door, steam", "neg": "", "effects": {}, "from_action": "_clean_bath"}
+            to_door()
+            r = S.door_ring()
+            assert r["started"] in ("visit", "out"), r
+            assert (app.presence.rec()["mode"] == "out") == (r["started"] == "out"), (r, app.presence.rec()["mode"])
+            go_home()
+        # 鳴らしたあとの判定が途中で落ちても, 玄関先のまま (家にいることにならない)
+        st["override"] = {"activity": "relax", "label": "くつろぎ", "location": "部屋", "until": time.time() + 9e6}
+        to_door()
+        real = app.drop_in
+        app.drop_in = lambda *a, **k: (_ for _ in ()).throw(KeyError("わざと"))
+        try:
+            S.door_ring()
+            raise AssertionError("落ちたのに通った")
+        except KeyError:
+            pass
+        finally:
+            app.drop_in = real
+        assert app.presence.rec()["mode"] == "out", app.presence.rec()["mode"]
+        assert (app.presence.view(time.time()).get("door") or {}).get("kind") == "front"
+        assert app.geo.where(time.time()) == "home:" + cid
+        r = S.door_ring()                           # 落ちた一度は数えない: もう一度鳴らせる
+        assert r["started"] in ("visit", "out"), r
+        go_home()
+        print("door ring while bathing / ring error keeps the door: OK")
         st["override"] = {"activity": "relax", "label": "くつろぎ", "location": "部屋", "until": time.time() + 9e6}
         got = {"visit": 0, "out": 0}
         for i in range(40):

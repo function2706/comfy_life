@@ -102,6 +102,9 @@ input.search-box:focus { border-color: var(--accent); }
   transition: opacity .3s, transform .3s; z-index: 2; }
 .stage.dlg-top .dialogue { bottom: auto; top: 56px; }
 .stage.dlg-top .stage-tools { top: auto; bottom: 18px; }
+/* ボタンの列が会話欄にかからないように: 会話欄の高さぶん列を縮め, 入りきらない分は左へ折り返す (隠しているときは縮めない) */
+.layout:not(.gaming) .stage-tools { flex-wrap: wrap-reverse; max-height: calc(100% - 76px - var(--dlg-space, 170px)); }
+.layout:not(.gaming) .stage.dlg-hidden .stage-tools { max-height: calc(100% - 70px); }
 .stage.dlg-below .stage-img, .stage.dlg-below .stage-empty { height: calc(100% - var(--dlg-space, 170px)); }
 .stage.dlg-below .dialogue { bottom: 10px; background: var(--panel); backdrop-filter: none; }
 .stage.dlg-compact .dialogue { min-height: 0; padding: 16px 18px 8px; }

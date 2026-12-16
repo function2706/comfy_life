@@ -262,6 +262,29 @@ def main():
                     "posing, showing outfit", "posing, peace sign"):
             assert tag not in forfeit_src, tag
         assert not ({"forfeit.ticket.date", "forfeit.ticket.secret"} & ids), "絵の無い券にキーを作らない"
+        # 移しかえで中身を変えない: 定義の文は、移す前に core/forfeit.py に直書きされていた文と 1 字も違わない
+        # (secret の文は元のコードでも使われていなかったので、キーにしていない。date は空だった)
+        _defs = {o["id"]: o for o in store.load(os.path.join(store.DEFAULTS, "prompts.json"))}
+        _want = {"forfeit.skin.hug": "hugging, embrace, close-up, blush",
+                 "forfeit.skin.lap": "lap pillow, lying on lap, smile, blush",
+                 "forfeit.skin.aan": "feeding, holding spoon, say ah, blush",
+                 "forfeit.skin.pat": "headpat, hand on head, blush, smile",
+                 "forfeit.photo.1": "making a funny face, silly face, puffed cheeks, tongue out",
+                 "forfeit.photo.2": "funny face, cross-eyed, pulling cheeks",
+                 "forfeit.photo.3": "cosplay, cat ears, embarrassed, blush, peace sign",
+                 "forfeit.ticket.lap": "lap pillow, lying on lap, looking down at viewer, smile",
+                 "forfeit.ticket.cook": "cooking, kitchen, apron, smile",
+                 "forfeit.ticket.massage": "massaging shoulders, from behind, smile",
+                 "forfeit.ticket.dress": "posing, showing outfit, blush",
+                 "forfeit.pose_fallback": "posing, peace sign, blush",
+                 "forfeit.pose_embarrassed": "embarrassed, blush"}
+        assert {k for k in ids if k.startswith("forfeit.")} == set(_want), "forfeit のキーは 13 件"
+        for _k, _v in _want.items():
+            assert _defs[_k]["pos"] == _v and _defs[_k]["neg"] == "", (_k, _defs[_k])
+        # ポーズの予備 + 照れ: 移す前は 1 つの文 "posing, peace sign, blush, embarrassed, blush" で、
+        # 組み立ての重複除去 (join_tags) で blush は 1 つになる。層に分けても同じ組み立てになる
+        assert engine.join_tags([_want["forfeit.pose_fallback"], _want["forfeit.pose_embarrassed"]]) == \
+            engine.join_tags(["posing, peace sign, blush, embarrassed, blush"])
         # 罰ゲームの絵の層: key / pose を持ち、🧩 の書き戻し先が引ける。定義を直せば次の絵に効く (A88)
         from datetime import datetime as _dt
         _char, _st = app4.chars[cid], app4.state(cid)

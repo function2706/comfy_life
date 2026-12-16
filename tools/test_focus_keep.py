@@ -13,6 +13,7 @@
 - トークの自撮りから開いた 🧩 の引き出しが, トークの描き直しで先頭へ戻らない (12/07)
 - 誰かとタブ・ステージの 🧩 の引き出し (描き直し・開き直し・新しい記録で差し替わる)・買うものリスト (＋ / − で描き直す) のスクロール位置 (F30・12/12)
 - 家の様子の音楽・香りのプルダウン (S61)
+- ステージの ✏️ 表示中のセリフを直すダイアログの欄 (12/13)
 - 誰かと → ゲームの「罰ゲーム・勝負の形を選んで遊ぶ」の欄 (A12. 家に来てもらっている形にして. 脱ぐ段階の名前・タグの欄も. S29)
 - 誰かと → お願いの服の棚の名前で探す欄・系統のプルダウン (S37. 以前は「部品で合わせる」のプルダウン)
 - 服の棚で選んだ服が描き直しで戻らない・コーデの下書きの色の見本 / 買うものリストの服の区分のタブと色の丸 / 服の一覧の売る色 (S35・S37)・一式の靴の欄 (S54)・コスプレの装飾の欄と分け方 (S62)・靴下の性質のチェック (タイツ. 12/13)
@@ -99,6 +100,16 @@ f.onload = () => setTimeout(async () => {
     for (const tb of ['money', 'log', 'people', 'items']) await keepAll(() => { closeModal(); w.showTab(tb); }, '#tab-' + tb, tb);
     // 4a. 家の様子: 音楽のジャンル・香り・焚き方のプルダウン (S61)
     await keepAll(() => { closeModal(); w.openHome(); }, 'dialog.home-dlg', 'home');
+    // 4a2. ステージの ✏️ 表示中のセリフを直す: 当たったセリフの欄 (12/13). 性格の無いキャラなら付けてから
+    {
+      const cid = S.boot.characters[0].id, ch = (await w.api('/api/character?id=' + cid)).character;
+      if (!ch.persona_id) { ch.persona_id = S.boot.personas[0].id; await w.api('/api/character/save', { data: ch }); await w.loadBoot(); }
+      const pd = await w.api('/api/persona?id=' + encodeURIComponent(ch.persona_id));
+      const k = Object.keys(pd.persona.lines).find((x) => String([].concat(pd.persona.lines[x])[0]).length > 8);
+      const e = { who: cid, action_name: 'x', text: String([].concat(pd.persona.lines[k])[0]).replace(/\{[A-Za-z0-9_]+\}/g, '') };
+      await keepAll(async () => { closeModal(S.lineDlg); await w.openLineEdit(e); }, 'dialog.line-dlg', 'line-edit');
+      if (S.lineDlg) S.lineDlg.close();
+    }
     // 4b. スクロール位置 (F9): 右の欄の各タブ・地図で, 欄の中をスクロールしたまま描き直しても, 先頭に戻らない (app.js の scrollMarks).
     //     欄を低くして必ずスクロールできるようにし, その中でスクロールできる入れ子の欄 (買うものリストなど) も, あれば全部確かめる
     const low = d.createElement('style');

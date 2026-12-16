@@ -148,6 +148,8 @@ def main():
         app.outdoor.check_gap(time.time() + 7200)
         assert P.rec()["mode"] == "none" and (I.count("cabbage") > n_veg or I.ps()["shop_list"].get("cabbage")), P.rec()
         P.rec()["beat"] = P.rec()["input"] = time.time()
+        if (app.doing_now() or {}).get("kind") == "meal":     # 開いた時刻 (いま + 2 時間) が閉じていた間の食事の途中だった: 終えてから
+            app.body.meal_end()
 
         # 家・ほかの外出 (店でない) では買い足せない
         assert S.shop_more_why()

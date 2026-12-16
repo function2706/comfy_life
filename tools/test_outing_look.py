@@ -94,7 +94,7 @@ def main():
             assert c["trip"] == "none" and c["spot"] == spot, (aid, c["trip"], c["spot"])
             got = looks()
             assert got and all(word in t for t in got if "歩きながら" not in t) and not any("歩きながら" in t for t in got), (aid, got)
-            # 「料理の話をする」は食べる所でだけ押せる (押せる = 本当にできる)
+            # 出先の「料理の話をする」は食べる所でだけ押せる (押せる = 本当にできる. 家などで一緒に食べる食事は tools/test_meal_talk.py)
             av = app.available(char, st, datetime.now())
             assert bool(av.get("food_talk", {}).get("ok")) == (spot == "eat"), (aid, av.get("food_talk"))
             if spot == "eat":
@@ -118,7 +118,7 @@ def main():
                 print("料理の話:", " / ".join(sorted(seen))[:300])
             checked += 1
         assert checked == 4
-        # 出かけていない (家) では押せない
+        # 出かけていない (家) で, 一緒に食べてもいなければ押せない
         st["override"] = None
         assert not app.available(char, st, datetime.now()).get("food_talk", {}).get("ok")
         print("OK: 着いた記録が画面に届く・様子を見るの文が移動中 / 着いた先で変わる (4 か所)・料理の話は食べる所でだけ")

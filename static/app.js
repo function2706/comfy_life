@@ -629,8 +629,9 @@ function cmdButton(a) {
     st.cooldown ? `連続実行で効果減 (あと${Math.ceil(st.cooldown / 60)}分)` : ''].filter(Boolean).join('\n');
   const od = (S.view.outdoor || {}).places || {};
   const pl = a.override && a.override.outing && a.override.place ? od[a.override.place] : null;    // お出かけの行き先 (表から)
-  const why = (S.view.blocked || {})[isMoneyAction(a) || a.category !== 'system' ? 'social' : ''];
-  return h('button', { class: 'cmd', disabled: !st.ok || S.busy || !!why, why: why || (!st.ok && st.why) || '', title: [why, tip, pl ? `行き先: ${(a.places || []).length > 1 ? '選べます' : pl.label}` : ''].filter(Boolean).join('\n'),
+  // 一人でしていることの途中で止まるかは, コマンドごとにサーバーが決める (available の ok / why. 料理中でも会話・見るはできる)
+  const why = st.ok ? '' : st.why || '';
+  return h('button', { class: 'cmd', disabled: !st.ok || S.busy, why, title: [why, tip, pl ? `行き先: ${(a.places || []).length > 1 ? '選べます' : pl.label}` : ''].filter(Boolean).join('\n'),
     onclick: () => (S.view.on_face && FACE_PITCH.has(a.id) ? facePick(a.id)       // 会って話している途中: 会話の中で振る (S56)
       : ['gift', 'expensive_gift'].includes(a.id) ? giftPicker(a.id) : a.id === 'talk_topic' ? topicPicker(tid(), false)
       : a.id === 'cook' ? cookPicker(a)
@@ -5716,6 +5717,8 @@ Negative: ${im.neg}`;
     S.pdSpoil = false;
     fillPromptDrawer(e, { pin: true, im });
   };
+  $('#lb-album').hidden = !im.path;
+  $('#lb-album').onclick = () => openAlbumOf(im.path);
   $('#lb-delete').onclick = async () => {
     if (!confirm('この画像を消しますか？（ファイルも削除され、元に戻せません）')) return;
     try {
@@ -5731,6 +5734,84 @@ Negative: ${im.neg}`;
   $('#lightbox').showModal();
 }
 
+// 表示中の画像と同じプロンプトの画像 (ギャラリーのシチュエーション別の, そのまとまり) へ. 誰の画像かは問わない (全員)
+async function openAlbumOf(path) {
+  if (!path) return toast('表示中の画像がありません');
+  let g;
+  try { g = await api('/api/album?path=' + encodeURIComponent(path)); } catch (err) { return toast(err.message, 'err'); }
+  if (!g.items.length) return toast('この画像はギャラリーにありません（消えたか、記録に残っていない画像です）');
+  if ($('#lightbox').open) $('#lightbox').close();
+  S.galMode = 'prompt'; S.galWho = ''; S.galKey = g.key;
+  if ($('#gallery-dlg').open) { $('#gal-who').value = ''; await drawGallery(); } else await openGallery();
+}
+
+// 表示中のセリフを直す: 性格のセリフ集 (未記入の場面は共通のセリフ) から, この文に出ている行を探す.
+// 置換文字 ({call} など) の外の文字が, 順に文の中にあれば当たり. 直すと, その性格のセリフ集に書く (共通のセリフは書き換えない)
+const LINE_PH = /\{[A-Za-z0-9_]+\}/g;
+function lineHit(tpl, text) {
+  const parts = String(tpl || '').split(LINE_PH).map((x) => x.trim()).filter((x) => x.length >= 2);
+  const len = parts.reduce((n, x) => n + x.length, 0);
+  if (len < 4) return 0;
+  let at = 0;
+  for (const x of parts) { const i = text.indexOf(x, at); if (i < 0) return 0; at = i + x.length; }
+  return len;
+}
+async function openLineEdit(e) {
+  if (!e || !e.text) return toast('表示中のセリフがありません');
+  const c = S.boot.characters.find((x) => x.id === (e.who || tid())) || {};      // ステージの記録には who が無い (いまの相手)
+  if (!c.persona_id) return toast(`${c.name || 'この人'}には性格プリセットがありません（設定 → キャラクターで選ぶと、セリフを直せます）`);
+  let d;
+  try { d = await api('/api/persona?id=' + encodeURIComponent(c.persona_id)); } catch (err) { return toast(err.message, 'err'); }
+  const p = d.persona;
+  p.lines = p.lines || {};
+  const hits = [];
+  for (const [k, v] of Object.entries(d.keys || {})) {
+    const ls = [].concat(p.lines[k] || []).map(String);
+    ls.forEach((t, i) => { const n = lineHit(t, e.text); if (n) hits.push({ k, i, t, n, v }); });
+    if (!ls.length && v.text) { const n = lineHit(v.text, e.text); if (n) hits.push({ k, i: -1, t: String(v.text), n, v }); }
+  }
+  hits.sort((a, b) => b.n - a.n);
+  const shown = hits.slice(0, 6);
+  if (!S.lineDlg) { S.lineDlg = h('dialog', { class: 'modal home-dlg line-dlg' }); document.body.append(S.lineDlg); }
+  const dlg = S.lineDlg;
+  const save = async () => {
+    const changed = shown.filter((x) => x.ta.value.trim() && x.ta.value.trim() !== x.t);
+    if (!changed.length) return toast('直したところがありません');
+    for (const x of changed) {
+      const ls = [].concat(p.lines[x.k] || []).map(String);
+      if (x.i >= 0) ls[x.i] = x.ta.value.trim(); else ls.push(x.ta.value.trim());
+      p.lines[x.k] = ls;
+    }
+    try {
+      await api('/api/persona/save', { persona: p });
+      SE.personaData = null;
+      await loadBoot();
+      dlg.close();
+      toast(`「${p.name}」のセリフ集を直しました（次にこの場面で出るときから使われます）`, 'ok');
+    } catch (err) { toast(err.message, 'err'); }
+  };
+  dlg.replaceChildren(h('div', { style: 'padding:16px' },
+    h('div', { class: 'row' }, h('h3', { style: 'margin:0' }, '✏️ セリフを直す'), h('div', { class: 'spacer' }),
+      h('button', { class: 'btn ghost small', onclick: () => dlg.close() }, '✕')),
+    h('div', { class: 'hint' }, `表示中: ${e.text}`),
+    h('p', { class: 'muted small' }, `${c.name}の性格「${p.name}」のセリフ集を直します。置換文字（{call} {fp} など）はそのまま残してください。表示中の文は変わらず、次からこの場面で使われます。`),
+    shown.length ? shown.map((x) => {
+      x.ta = h('textarea', { rows: 2, value: x.t });
+      return h('div', { class: 'card pl-row' },
+        h('div', { class: 'card-head' }, h('b', {}, x.v.scene || x.k), h('code', { class: 'muted small' }, x.k)),
+        h('div', { class: 'hint' }, x.i >= 0 ? `この性格のセリフ（${[].concat(p.lines[x.k]).length} 通りのうちの 1 つ）`
+          : 'いまは共通のセリフ（この性格では未記入）。直すと、この性格のセリフとして足されます'),
+        x.ta);
+    }) : h('p', {}, e.text_src === 'llm' ? 'このセリフは LLM で作ったものなので、セリフ集にはありません。'
+      : 'この文に合うセリフが、セリフ集・共通のセリフに見つかりませんでした（決まった文で組み立てる場面は、ここからは直せません）。'),
+    hits.length > shown.length ? h('p', { class: 'muted small' }, `ほかにも ${hits.length - shown.length} 件が当たりました。合うものが無ければ、設定 → 性格プリセットで探してください。`) : '',
+    h('div', { class: 'row', style: 'margin-top:10px' },
+      h('button', { class: 'btn ghost', onclick: () => { dlg.close(); SE.personaSel = p.id; SE.personaData = null; openSettings('personas'); } }, 'セリフ集を開く'),
+      h('div', { class: 'spacer' }),
+      shown.length ? h('button', { class: 'btn', onclick: save }, '保存') : '')));
+  if (!dlg.open) dlg.showModal();
+}
+
 // 服の一覧のサンプル画像を大きく見る (ギャラリーと同じ拡大表示)
 function openSampleLightbox(o) {
   $('#lb-img').src = imgUrl(o.sample);
@@ -5738,7 +5819,7 @@ function openSampleLightbox(o) {
   $('#lb-text').textContent = `${o.icon || '👕'} ${o.name}（サンプル）`;
   $('#lb-meta').textContent = `${((S.boot.outfits || {}).kinds || {})[o.kind] || ''}・大胆さ ${o.bold || 0}`;
   $('#lb-prompt').textContent = `服装: ${o.pos}${o.neg ? '\n\nNegative: ' + o.neg : ''}`;
-  $('#lb-stage').hidden = $('#lb-delete').hidden = $('#lb-prompt-edit').hidden = true;
+  $('#lb-stage').hidden = $('#lb-delete').hidden = $('#lb-prompt-edit').hidden = $('#lb-album').hidden = true;
   $('#lightbox').showModal();
 }
 
@@ -8070,6 +8151,8 @@ function bind() {
       await refresh();
     } catch (e) { toast(e.message, 'err'); }
   });
+  $('#btn-album').addEventListener('click', () => openAlbumOf($('#stage-img').dataset.rel));
+  $('#btn-line-edit').addEventListener('click', () => openLineEdit(S.current));
   $('#btn-snap').addEventListener('click', async () => {
     try { const r = await api('/api/generate', withT({})); showEntry(r.entry, false); if (r.job) trackJob(r.job); await refresh(); } catch (e) { toast(e.message, 'err'); }
   });
