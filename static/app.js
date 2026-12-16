@@ -1086,7 +1086,8 @@ function openMeal() {
       h('div', { style: 'flex:1' },
         h('span', {}, d.label || d.name, h('span', { class: 'muted small' }, `　${d.genre_label}`)),
         h('div', { class: 'muted small' }, sub),
-        h('details', { class: 'dish-detail' }, h('summary', { class: 'small muted' }, '内訳'),
+        h('details', { class: 'dish-detail', open: !!(F.open || {})[d.id],
+          ontoggle: (e) => { (F.open = F.open || {})[d.id] = e.target.open; } }, h('summary', { class: 'small muted' }, '内訳'),
           ...(d.slots || []).map(slotLine),
           (d.missing_nice || []).length && d.ok
             ? h('button', { class: 'btn small ghost', disabled: S.busy, title: '脇の食材を買うものリストに入れます（無くても作れます）', onclick: () => toList({ missing: d.missing_nice }) }, 'あれば良い物をリストへ')
