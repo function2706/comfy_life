@@ -898,6 +898,39 @@
   "food_talk.hima_flat__hima_close_true": [
    "……話はあとで。冷めるから。"
   ],
+  "food_talk.meal_mine__meal_lv_ne_bad__hima_ok": [
+   "おいしいね。{call}、これどうやって味つけしたの？"
+  ],
+  "food_talk.meal_mine__meal_lv_ne_bad__hima_hit": [
+   "これ、思ってたよりずっとおいしい……。また作ってくれる？"
+  ],
+  "food_talk.meal_mine__meal_lv_ne_bad__hima_ne_flat__roll_lt_30": [
+   "今度一緒に作らない？ 段取りなら{fp}が考えるから。"
+  ],
+  "food_talk.meal_mine__meal_lv_bad__hima_ne_flat": [
+   "……ちょっと味が濃いかも。でも、作ってくれたのはうれしい。"
+  ],
+  "food_talk.meal_hers__meal_lv_ne_bad__hima_ok": [
+   "味、どう？ ……べつに、気にしてるわけじゃないけど。"
+  ],
+  "food_talk.meal_hers__meal_lv_ne_bad__hima_hit": [
+   "おいしい？ ……そう。ならよかった。"
+  ],
+  "food_talk.meal_hers__meal_lv_ne_bad__hima_ne_flat__roll_lt_30": [
+   "次は何がいい？ 先に言ってくれたら、買い物しておく。"
+  ],
+  "food_talk.meal_hers__meal_lv_bad__hima_ne_flat": [
+   "ごめん、今日のは失敗した。無理して食べなくていいから。"
+  ],
+  "food_talk.meal_stock__meal_lv_ne_bad__hima_ok": [
+   "作り置きでも、温めればちゃんとおいしいね。"
+  ],
+  "food_talk.meal_stock__meal_lv_ne_bad__hima_hit": [
+   "これ、作った日より味がしみてる。"
+  ],
+  "food_talk.meal_stock__meal_lv_bad__hima_ne_flat": [
+   "……これ、ちょっと日がたちすぎてるかも。味が変わってない？"
+  ],
   "stargazing.default": [
    "わぁ……星って、こんなに見えるんだ。"
   ],
@@ -3958,20 +3991,38 @@
   "ap.leave_tired.call": [
    "すまない、少し疲れた……今日はこのへんで帰ってもいいか"
   ],
+  "ap.leave_tired.call_meal": [
+   "すまない、まだ途中なのに少し疲れた……今日はこのへんで帰ってもいいか"
+  ],
   "ap.leave_sleepy.call": [
    "すまない、少し眠くなってきた……今日はこのへんにしてもいいか"
+  ],
+  "ap.leave_sleepy.call_meal": [
+   "すまない、食べている途中なのに眠くなってきた……今日はこのへんにしてもいいか"
   ],
   "ap.leave_sick.call": [
    "すまない、少し具合が悪くて……先に帰らせてもらえないか"
   ],
+  "ap.leave_sick.call_meal": [
+   "食事の途中にすまない、少し具合が悪くて……先に帰らせてもらえないか"
+  ],
   "ap.leave_early.call": [
    "明日の朝が早いんだ。そろそろ帰る"
+  ],
+  "ap.leave_early.call_meal": [
+   "途中にすまない。明日の朝が早いんだ。先に帰る"
   ],
   "ap.leave_call.call": [
    "すまない、今連絡が来て……急いで帰らないといけなくなった"
   ],
+  "ap.leave_call.call_meal": [
+   "食事の途中にすまない、今連絡が来て……急いで帰らないといけなくなった"
+  ],
   "ap.leave_mood.call": [
    "……今日は、もう帰ってもいいか"
+  ],
+  "ap.leave_mood.call_meal": [
+   "……途中にすまない。今日は、もう帰ってもいいか"
   ],
   "leave.stay": [
    "……少しだけだぞ"

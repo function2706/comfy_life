@@ -2563,6 +2563,39 @@
   "food_talk.hima_flat__hima_close_true": [
    "……話は食べ終わってからにしよう。冷めちゃう。"
   ],
+  "food_talk.meal_mine__meal_lv_ne_bad__hima_ok": [
+   "おいしいね。{call}、これ火を入れる時間はどれくらい？"
+  ],
+  "food_talk.meal_mine__meal_lv_ne_bad__hima_hit": [
+   "これ、すごくおいしい。また作ってほしいな。再現性も確かめたいし。"
+  ],
+  "food_talk.meal_mine__meal_lv_ne_bad__hima_ne_flat__roll_lt_30": [
+   "今度一緒に作ろうよ。分量、量りながらやってみたいの。"
+  ],
+  "food_talk.meal_mine__meal_lv_bad__hima_ne_flat": [
+   "……ちょっと塩分が多いかも。次は少しずつ足していくといいよ。"
+  ],
+  "food_talk.meal_hers__meal_lv_ne_bad__hima_ok": [
+   "どう？ 味つけ、少し変えてみたんだけど。"
+  ],
+  "food_talk.meal_hers__meal_lv_ne_bad__hima_hit": [
+   "おいしい？ よかった。じゃあこの配合で覚えておく。"
+  ],
+  "food_talk.meal_hers__meal_lv_ne_bad__hima_ne_flat__roll_lt_30": [
+   "次は何がいい？ 作ったことないものにも挑戦したいな。"
+  ],
+  "food_talk.meal_hers__meal_lv_bad__hima_ne_flat": [
+   "ごめん、今日のは失敗。たぶん火が強すぎた。無理しないでね。"
+  ],
+  "food_talk.meal_stock__meal_lv_ne_bad__hima_ok": [
+   "作り置き、温め直しても味がちゃんと残ってるね。"
+  ],
+  "food_talk.meal_stock__meal_lv_ne_bad__hima_hit": [
+   "時間をおくと味がしみるんだよね。中まで均一になってる。"
+  ],
+  "food_talk.meal_stock__meal_lv_bad__hima_ne_flat": [
+   "……これ、ちょっと日がたちすぎてるかも。味が変わってる。"
+  ],
   "ap.worry_you.call": [
    "ねえ、{call}。顔色、悪くない？ ……ちょっと、体温測らせて。"
   ],
@@ -3969,20 +4002,38 @@
   "ap.leave_tired.call": [
    "ごめん、ちょっと疲れた。今日はこのへんで帰ってもいい？"
   ],
+  "ap.leave_tired.call_meal": [
+   "ごめん、まだ途中だけど、ちょっと疲れた。今日はこのへんで帰ってもいい？"
+  ],
   "ap.leave_sleepy.call": [
    "ごめん、眠くなってきた。頭が回らなくなる前に、今日はこのへんにしない？"
+  ],
+  "ap.leave_sleepy.call_meal": [
+   "途中でごめん、眠くて手が止まってきた。今日はこのへんにしない？"
   ],
   "ap.leave_sick.call": [
    "ごめん、少し体調がよくない。先に帰る"
   ],
+  "ap.leave_sick.call_meal": [
+   "食べてる途中にごめん。少し体調がよくない。先に帰る"
+  ],
   "ap.leave_early.call": [
    "明日の朝が早い。睡眠時間を確保したいから、そろそろ帰る"
+  ],
+  "ap.leave_early.call_meal": [
+   "途中でごめん。明日の朝が早いから、睡眠時間を考えると、もう帰らないと"
   ],
   "ap.leave_call.call": [
    "ごめん、今連絡が来た。急いで戻らないといけない"
   ],
+  "ap.leave_call.call_meal": [
+   "食べてる途中にごめん、今連絡が来た。急いで戻らないといけない"
+  ],
   "ap.leave_mood.call": [
    "……今日は、もう帰ってもいい？"
+  ],
+  "ap.leave_mood.call_meal": [
+   "……途中だけど、今日は、もう帰ってもいい？"
   ],
   "leave.stay": [
    "……もう少しだけね"

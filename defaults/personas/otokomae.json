@@ -2614,6 +2614,39 @@
   "food_talk.hima_flat__hima_close_true": [
    "……話は食ってからにしよう。"
   ],
+  "food_talk.meal_mine__meal_lv_ne_bad__hima_ok": [
+   "うまいな。{call}、これはどう味をつけたんだ？"
+  ],
+  "food_talk.meal_mine__meal_lv_ne_bad__hima_hit": [
+   "これはうまい。また作ってくれると嬉しい。"
+  ],
+  "food_talk.meal_mine__meal_lv_ne_bad__hima_ne_flat__roll_lt_30": [
+   "今度は一緒に作らないか。力仕事なら任せてくれ。"
+  ],
+  "food_talk.meal_mine__meal_lv_bad__hima_ne_flat": [
+   "……少し味が濃いな。だが、作ってくれた気持ちはありがたい。"
+  ],
+  "food_talk.meal_hers__meal_lv_ne_bad__hima_ok": [
+   "味はどうだ。合わなければ遠慮なく言ってくれ。"
+  ],
+  "food_talk.meal_hers__meal_lv_ne_bad__hima_hit": [
+   "そうか、うまいならよかった。"
+  ],
+  "food_talk.meal_hers__meal_lv_ne_bad__hima_ne_flat__roll_lt_30": [
+   "次は何がいい。食べたいものを言ってくれ。"
+  ],
+  "food_talk.meal_hers__meal_lv_bad__hima_ne_flat": [
+   "すまない、今日のは失敗だ。無理に食べなくていい。"
+  ],
+  "food_talk.meal_stock__meal_lv_ne_bad__hima_ok": [
+   "作り置きでも、温めれば十分うまいな。"
+  ],
+  "food_talk.meal_stock__meal_lv_ne_bad__hima_hit": [
+   "作った日より味がしみているな。"
+  ],
+  "food_talk.meal_stock__meal_lv_bad__hima_ne_flat": [
+   "……これは日がたちすぎているな。味が変わっている。"
+  ],
   "ap.worry_you.call": [
    "なあ、{call}。顔色が悪いぞ。大丈夫か？"
   ],
@@ -4020,20 +4053,38 @@
   "ap.leave_tired.call": [
    "すまない、少し疲れた。今日はこのへんで帰ってもいいか"
   ],
+  "ap.leave_tired.call_meal": [
+   "まだ途中なのにすまないが、少し疲れた。今日はこのへんで帰ってもいいか"
+  ],
   "ap.leave_sleepy.call": [
    "すまない、眠くなってきた。今日はこのへんにしないか"
+  ],
+  "ap.leave_sleepy.call_meal": [
+   "途中にすまない、眠くて箸が進まなくなってきた。今日はこのへんにしないか"
   ],
   "ap.leave_sick.call": [
    "すまない、少し具合がよくない。先に帰らせてもらう"
   ],
+  "ap.leave_sick.call_meal": [
+   "食事の途中にすまない。少し具合がよくない。先に帰らせてもらう"
+  ],
   "ap.leave_early.call": [
    "明日の朝が早いんだ。そろそろ帰る"
+  ],
+  "ap.leave_early.call_meal": [
+   "途中にすまない。明日の朝が早いんだ。先に帰る"
   ],
   "ap.leave_call.call": [
    "すまない、今連絡が来た。急いで戻らないといけない"
   ],
+  "ap.leave_call.call_meal": [
+   "食事の途中にすまない、今連絡が来た。急いで戻らないといけない"
+  ],
   "ap.leave_mood.call": [
    "……今日は、もう帰ってもいいか"
+  ],
+  "ap.leave_mood.call_meal": [
+   "……途中にすまない。今日は、もう帰ってもいいか"
   ],
   "leave.stay": [
    "……少しだけだぞ"
