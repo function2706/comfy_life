@@ -328,9 +328,13 @@ ASK_FIT_ELSE = 6
 
 
 def _ap_text(app, cid, ap):
+    """待っている働きかけの文面 (トークから). 同じ働きかけの印 (ap) が付いたいちばん新しい文 / 印の無い以前の記録は時刻で.
+    閉じていた間に来たメッセージは, トークでは届いた時刻にさかのぼるが, 待っている働きかけの時刻は開いた時刻のまま
+    (offline._messages). 以前は時刻だけで探して見つからず,「観た？」に肯定・否定が出なかった."""
     t = float(ap.get("t") or 0)
     for it in reversed(app.chat.load(cid)["items"]):
-        if it.get("who") == "her" and it.get("kind") == "approach" and abs(float(it.get("t", 0)) - t) < 1:
+        if it.get("who") == "her" and it.get("kind") == "approach" and (
+                abs(float(it.get("t", 0)) - t) < 1 or (it.get("ap") and it["ap"] == ap.get("id") and float(it.get("t", 0)) <= t + 1)):
             return it.get("text") or ""
     return ""
 

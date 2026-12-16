@@ -599,17 +599,18 @@ class Body:
         return {"text": "%s（%s円）" % (text, format(paid, ",")), "money": -paid}
 
     # ------------------------------------------------------------------ 食べる
-    def _eat(self, t, how, label, nutri, full, price=0, where="", note="", hold=True, fill=True):
+    def _eat(self, t, how, label, nutri, full, price=0, where="", note="", hold=True, fill=True, share=None):
         """食べた (お腹・栄養・食事の記録). 食べる道はすべてここを通り, ここで食事中が始まる (meal_begin).
         お腹・栄養は, 食べている間 (食事中の終わりまで) に少しずつ入る (fill_add → digest. 相手と同じ形).
         hold=False は, 食べている時間をほかで持っている所だけ (店の外食: 待つ・注文・食べる・会計の流れ. core/dine.py).
-        fill=False: お腹・栄養はもう入れてある (外食は食べる段のあいだに入る. dine._served)."""
+        fill=False: お腹・栄養はもう入れてある (外食は食べる段のあいだに入る. dine._served).
+        share: 一緒に同じものを食べている相手の id (食事中の記録の with. 食べながら「料理の話をする」に使う)."""
         b = self.rec()
         b["meals"].append({"t": t, "how": how, "label": label, "where": where, "price": price})
         del b["meals"][:-60]
         gain = {"full": round(float(full), 2), "nutri": {k: round(float(nutri.get(k, 0)), 2) for k in NUTRI}}
         if fill:
-            m = self.eating() if hold and self.meal_begin(label, t) else None
+            m = self.eating() if hold and self.meal_begin(label, t, how, share) else None
             if not (m and self.fill_start(t, m["until"], gain)):      # 食事中にならない (閉じていた間の食事など): その場で食べ終えた
                 self._fill(gain)
         self.app.life.save_player()
@@ -638,9 +639,10 @@ class Body:
             self.app.life.save_player()
 
     # ------------------------------------------------------------------ 食事中 (場所によらない 1 つの記録. presence の meal)
-    def meal_begin(self, label, t):
+    def meal_begin(self, label, t, how=None, share=None):
         """食べ始めた (t): 食べ終えるまで食事中 (EAT_MIN: 一人 / そばに誰か). 家・相手の家・出先のどこでも同じ. 食事中になったら True.
         閉じていた間の食事は終わる時刻も過去なので, 何も止めない. 休んでいる途中なら, 休むは先に終える.
+        how: 食べ方 (cook = あなたが作った / made = 作ってもらった / stock = 作り置き など). share: 一緒に食べている相手の id.
         例外: 食事中にもう一つ食べても延びない (その分は残りの時間に割って入る). 家事・内職など別のことの途中なら食事中にしない (その場で食べ終えた扱い. そちらが続く)."""
         app = self.app
         until = t + random.uniform(*EAT_MIN[bool(app.bonds.company(t))]) * 60
@@ -653,14 +655,52 @@ class Body:
             app.come_back(quiet=True)
         elif d and d["kind"] not in ("cook", "call"):      # 料理の出来上がり (料理の枠を終える直前)・ながら電話は食事中に
             return False
-        app.presence.rec()["meal"] = {"label": label, "t": round(t, 1), "until": round(until, 1)}
+        m = {"label": label, "t": round(t, 1), "until": round(until, 1)}
+        if how:
+            m["how"] = how
+        if share:
+            m["with"] = share
+        app.presence.rec()["meal"] = m
         app.presence.save()
         return True
+
+    def meal_note(self, cid, level):
+        """一緒に食べている食事 (with が cid) に, 味の出来 (good / ok / bad. 作った人の腕と相手の口に合ったか) を添える."""
+        m = self.eating()
+        if m and m.get("with") == cid and level:
+            m["lv"] = level
+            self.app.presence.save()
 
     def eating(self, now=None):
         """食事中ならその記録 ({label, t, until}). 食べ終えていれば None."""
         m = self.app.presence.rec().get("meal")
         return m if m and m["until"] > (now or time.time()) else None
+
+    def meal_state(self, cid, now=None, st=None):
+        """cid との食事の途中 (S100): 食べている / 料理を待っているなら {kind: eat|wait, until, src}, 無ければ None.
+        店 (dine の food / eat)・場所によらない食事中 (meal の with)・あなたが作ってあげている途中 (solo の cook)・
+        相手が作っている途中 (cook_by) を 1 つの判定にまとめる. 場面の表示 (F27) と別れの言い出し (F28) で共有する."""
+        app = self.app
+        now = now or time.time()
+        rec = app.presence.rec()
+        d = rec.get("dine") or {}
+        if d.get("with") == cid and d.get("stage") in ("food", "eat") and float(d.get("next", 0)) > now:
+            return {"kind": "wait" if d["stage"] == "food" else "eat", "until": float(d["next"]), "src": "dine"}
+        m = self.eating(now)
+        w = app.bonds.with_rec() or {}
+        if m and (m.get("with") == cid or (not m.get("with") and (w.get("cid") == cid or app.bonds.living() == cid))):
+            return {"kind": "eat", "until": float(m["until"]), "src": "meal"}
+        sl = rec.get("solo") or {}
+        if rec.get("mode") == "busy" and sl.get("kind") == "cook" and sl.get("for") == cid:
+            done = float(sl.get("t", 0)) + float(sl.get("need", 0)) * 60
+            if now < done:
+                return {"kind": "wait", "until": done, "src": "solo"}
+        if st is None and cid in getattr(app, "chars", {}):
+            st = app.state(cid)
+        cb = (st or {}).get("cook_by") or {}
+        if cb and float(cb.get("t", 0)) <= now < float(cb.get("until", 0)):
+            return {"kind": "wait", "until": float(cb["until"]), "src": "cook_by"}
+        return None
 
     def meal_tick(self, now=None):
         """食べ終える時刻を過ぎた: 食事中を終える (心拍のたび. 閉じていた間も時刻で). 終えたら知らせ, 無ければ None."""
@@ -1095,7 +1135,7 @@ class Body:
         """家で温め直せるか (電子レンジかガスコンロ)."""
         return self.app.items.count("microwave") > 0 or self.app.items.count("stove") > 0
 
-    def _eat_stock_at(self, e, t, bag=False, cold=False):
+    def _eat_stock_at(self, e, t, bag=False, cold=False, share=None):
         """作り置き (bag: お弁当) を 1 回分食べる (在席の確かめはしない). 傷んでいれば, 箸が進まないか, お腹を壊す (食材しだい).
         cold: 温め直せず, 冷たいまま (少し落ちる)."""
         d = next(x for x in DISHES if x[0] == e["did"])
@@ -1122,7 +1162,7 @@ class Body:
                 notes.append("少し味が落ちていた")
         nutri = {k: 13.0 * w * q * (0.8 if fail else 1.0) * part for k, w in prof.items()}
         label = ("お弁当（%s）" if bag else "作り置きの%s") % d[1]
-        r = self._eat(t, "stock", label, nutri, fill(prof, fail) * part, note="。".join(notes))
+        r = self._eat(t, "stock", label, nutri, fill(prof, fail) * part, note="。".join(notes), share=share)
         self._sick(t, sick, r)
         return dict(r, sick=sick)
 
@@ -1186,7 +1226,7 @@ class Body:
         self.app.solo.note("meal", text, now)
         return {"text": text}
 
-    def stock_serve(self, sid, now=None):
+    def stock_serve(self, sid, now=None, share=None):
         """作り置きを相手に出す (S77): 2 回分以上あれば二人で食べ (あなたも 1 回分食べる), 1 回分なら相手のぶんだけ.
         相手の手ごたえに使う食事 (taste.serve の meal) を返す. 傷んでいれば出来ばえが落ち, 失敗の扱い."""
         now = now or time.time()
@@ -1199,7 +1239,7 @@ class Body:
                 "q": round(float(e["q"]) * STOCK_Q * (0.6 if bad else 1.0) * (COLD_Q if cold else 1.0), 3),
                 "fail": bool(e.get("fail")) or bad, "stock": True, "two": int(e["n"]) >= 2}
         if meal["two"]:
-            r = self._eat_stock_at(e, now, cold=cold)
+            r = self._eat_stock_at(e, now, cold=cold, share=share)
             meal["you"] = r["text"]
             self.app.solo.note("meal", r["text"], now, id="e%d" % int(now * 1000), icon="🍲", name="作り置き")
         self._stock_take(e, bag=False)
@@ -1270,7 +1310,7 @@ class Body:
             easy = soon or easy
         return max(easy, key=lambda d: (sum((100 - n[k]) * w for k, w in d["nut"].items()), d["familiar"], -d["gap"]))
 
-    def cook_at(self, did, t, used=None, q_mult=1.0, note="", dirty=True, lots=None, fresh_only=False, eat=True):
+    def cook_at(self, did, t, used=None, q_mult=1.0, note="", dirty=True, lots=None, fresh_only=False, eat=True, share=None):
         """自炊して食べる (行動パターンからも. 家にいる扱い. 在席の確かめはしない).
         出来ばえは腕前 (_skill_for: スキル・作り慣れ・初めて) と難しさの差: 届かないほど崩れやすく, 栄養とお腹の入り方が落ちる.
         失敗しても食べられる. 作った回数を数える (作り慣れ).
@@ -1306,18 +1346,18 @@ class Body:
         qe, part, spoil_notes, sick = self.spoil(lots, q)      # 傷んだ食材を使った (S83)
         nutri = {k: 13.0 * w * qe * (0.8 if fail else 1.0) * part for k, w in prof.items()}
         notes += spoil_notes
-        r = self._eat(t, "cook", d[1], nutri, fill(prof, fail) * min(1.0, q_mult + 0.05) * part, note="。".join(notes))
+        r = self._eat(t, "cook", d[1], nutri, fill(prof, fail) * min(1.0, q_mult + 0.05) * part, note="。".join(notes), share=share)
         self._sick(t, sick, r)
         return dict(r, q=round(q * (0.6 if bad else 1.0), 3), fail=fail or bad, bad=bad)
 
-    def eat_made(self, t, label, did, q, fail, used=None, note="", lots=None):
+    def eat_made(self, t, label, did, q, fail, used=None, note="", lots=None, share=None):
         """誰かが作ってくれた献立を食べる (S72): 出来ばえ q・失敗 fail は作った人の腕前から (quality). used: 使った食材
         (無ければ献立の枠の最初の候補で栄養を見る). 作り慣れ・料理のスキルは動かない (作ったのはあなたではない)."""
         d = next(x for x in DISHES if x[0] == did)
         prof = _nut_of(used or [self._opts(s)[0] for s in d[2]])
         q, part, notes, sick = self.spoil(lots, q)              # 気づかずに傷んだ食材を使っていた (S83)
         nutri = {k: 13.0 * w * q * (0.8 if fail else 1.0) * part for k, w in prof.items()}
-        r = self._eat(t, "made", label, nutri, fill(prof, fail) * part, note="。".join(x for x in [note] + notes if x))
+        r = self._eat(t, "made", label, nutri, fill(prof, fail) * part, note="。".join(x for x in [note] + notes if x), share=share)
         return self._sick(t, sick, r)
 
     def eat_item_at(self, iid, t):

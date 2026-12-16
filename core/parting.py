@@ -25,6 +25,9 @@
 (leave_time. end_live. 終わる END_WARN 前に一度). 「もう少しだけいない？」で引き止めれば, 相手のいまの気持ち (いたい見込み) しだいで
 END_MORE 延びる (延ばすたびに応じにくくなる) か, それでも帰る. 返事がないまま時間が来たら, 別れの一言を残して解散する (timeup).
 以前は何も言わずに一時シーンが消え, そのまま一人で家へ歩き出していた.
+食事の途中 (S100 F28): 食事中・料理を待っている間 (body.meal_state) は, 切り上げ・「そろそろ帰る？」を
+食べ終わるまで延ばし, 時間切れもいられる時間をその分延ばす. よっぽど帰りたいとき (切り上げの見込みが
+大きい・体調が悪い・ひどく眠い・言い争いの最中) は食事中でも言い出す.
 家での時間切れ (12/01): あなたの家に来ている (guest)・相手の家にいる (visit) ときも, いられる時間 (with.until) の END_WARN 前に
 leave_time_guest / leave_time_visit で一度言い, 時間が来たら別れの一言 (leave.timeup_guest / leave.timeup_visit. 機嫌がふつう以下は _flat)
 を残して別れる. 以前は何も言わずに相手が消えていた (コマンドを押した瞬間に別れていた). 泊まり・留守番・手伝いの間は対象外 (別の作り).
@@ -69,6 +72,13 @@ SCENE = {"leave.stay": "相手から早めに帰ると言い出して, 引き止
          "leave.timeup_guest_flat": "あなたの家に遊びに来ていて, いられる時間が来たので帰る (機嫌はふつう以下)",
          "leave.timeup_visit": "相手の家にあなたが来ていて, 時間が来たのであなたを帰す (機嫌がいい)",
          "leave.timeup_visit_flat": "相手の家にあなたが来ていて, 時間が来たのであなたを帰す (機嫌はふつう以下)"}
+# 食事の途中でも切り上げる (よっぽど帰りたい. S100 F28): 途中であることを踏まえた言い方 (性格の ap.leave_<理由>.call_meal)
+MEAL_TEXT = {"sick": "食べてる途中にごめんなさい。ちょっと具合が悪くて……今日は先に帰らせてください。",
+             "sleepy": "せっかく食べてるのにごめんなさい、眠くて限界で……今日はこのへんで帰ってもいいですか。",
+             "tired": "途中でごめんなさい。ちょっと疲れちゃって……今日はこのへんで帰ってもいいですか。",
+             "mood": "……ごめんなさい、食べてる途中だけど、今日はもう帰ります。",
+             "call": "食べてる途中にごめんなさい、いま連絡が来て。急いで帰らないといけなくなりました。",
+             "early": "途中でごめんなさい。明日の朝が早いので、今日はこのへんで帰りますね。"}
 TIME_AP = {"meet": "leave_time", "guest": "leave_time_guest", "visit": "leave_time_visit"}
 DOOR_AP = {"meet": "leave_door_meet", "guest": "leave_door_guest", "visit": "leave_door_visit"}     # 時間が来て「じゃあ, 帰るね」(A71. core/aim.py)
 
@@ -193,6 +203,48 @@ class Parting:
             w["early"] = 2.0
         return random.choices(list(w), list(w.values()))[0]
 
+    def meal_urgent(self, char, st, now):
+        """食事の途中でも帰りたがる強さ (0〜1, S100 F28): 切り上げの見込みと, 体調・眠気・機嫌・言い争いから連続値で."""
+        p = st["params"]
+        u = max(0.0, self.cut_chance(char, st, now) - 0.08) * 3.0
+        if p.get("health", 90) < 35:
+            u += 0.5
+        if p.get("sleepiness", 0) >= 90:
+            u += 0.3
+        if p.get("mood", 50) < 20 or p.get("stress", 0) > 85:
+            u += 0.3
+        if st.get("fight") or st.get("chores_fight"):
+            u += 0.5
+        return min(1.0, u)
+
+    def meal_hold(self, char, st, now):
+        """食事の途中なので別れを言い出さず延ばすなら, その食事の記録. よっぽど帰りたいときは None (言い出す)."""
+        ms = self.app.body.meal_state(char["id"], now, st)
+        if not ms:
+            return None
+        u = self.meal_urgent(char, st, now)
+        # くじは食事ごとに一度だけ (何度も呼ばれて, いつか当たる形にしない)
+        if u >= 0.5 or (u > 0 and random.Random("%s:%s:%s" % (char["id"], ms["src"], round(ms["until"]))).random() < u):
+            return None
+        return ms
+
+    def meal_defer(self, char, st, r, kind, now):
+        """時間切れが食事中に来た: 食べ終わるまでいられる時間を延ばしたら True (S100 F28)."""
+        ms = self.meal_hold(char, st, now)
+        if not ms:
+            return False
+        until = self.app.aim.cap(char, r, kind, ms["until"] + 120, now)
+        if until <= now:
+            return False
+        r["until"] = until
+        r.pop("warned", None)
+        if kind in ("guest", "visit"):
+            self.app.bonds.save()
+            if (st.get("override") or {}).get("activity") == "guest":
+                st["override"]["until"] = until
+        self.app.trace.add("parting", "食事の途中なので時間を延ばした", char["id"], now, until=until, kind=kind)
+        return True
+
     def cut_live(self, char, st, now):
         """会っている間 (state_view のたび): 会って 45 分から 30 分ごとに, その時の状態で切り上げるかを考え, 当たれば
         その 30 分のうちに言い出す. 言い出したら記録を返す."""
@@ -224,6 +276,12 @@ class Parting:
             return None
         if not c.get("at") or now < c["at"] or st.get("approach") or st.get("game") or app.phonetalk.rec():
             return None
+        ms = self.meal_hold(char, st, now)
+        if ms:                                   # 食事の真っ最中 (S100 F28): 食べ終わるまで延ばす (見込みは消さない)
+            c["at"] = ms["until"] + 60
+            app.trace.add("parting", "食事の途中なので切り上げを延ばした", cid, now, at=c["at"])
+            app.save_state(cid)
+            return None
         rests = (st.get("override") or {}).get("rests") or []
         if any(0 <= now - float(r) < 3600 for r in rests):
             c["at"] = now + 30 * 60               # ひと休みした直後: 少しあとに延ばす
@@ -231,7 +289,8 @@ class Parting:
             return None
         why = c.get("why") or self.cut_why(char, st, now)
         d = datetime.fromtimestamp(now)
-        e = app.presence.fire(char, st, now, app.context(char, st, d, app.scene_at(char, st, d)), force="leave_" + why)
+        meal = {"ev": "call_meal", "ev_text": MEAL_TEXT[why]} if why in MEAL_TEXT and app.body.meal_state(cid, now, st) else {}
+        e = app.presence.fire(char, st, now, app.context(char, st, d, app.scene_at(char, st, d)), force="leave_" + why, **meal)
         c.update(why=why, n=int(c.get("n", 0)) + 1)
         c.pop("at")
         st["part_her"] = now
@@ -336,6 +395,8 @@ class Parting:
             return None
         if st.get("approach") or st.get("game") or app.phonetalk.rec():
             return None
+        if app.body.meal_state(char["id"], now, st):     # 食事の途中 (S100 F28): 「そろそろ帰る？」は時間の声かけなので,
+            return None                                   # よっぽどのときも食べ終わってから (帰りたいときは切り上げ cut_live が言う)
         d = datetime.fromtimestamp(now)
         e = app.presence.fire(char, st, now, app.context(char, st, d, app.scene_at(char, st, d)),
                               force=TIME_AP.get(ov.get("mode"), "leave_time"))

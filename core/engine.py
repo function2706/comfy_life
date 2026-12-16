@@ -137,7 +137,7 @@ MY_KIND_ICON = {"rest": "🛋", "chores": "🧹", "practice": "📚", "out": "�
                 "back": "🏠", "side_job": "🧵", "invest": "📈", "offline": "🌙"}
 PERSONA_ORDER = ["teinei", "osananajimi", "aneki", "ottori", "ojousama", "kedakai", "tsundere", "sadist", "itazura", "cool", "mukuchi", "jimuteki",
                  "rikejo", "otokomae", "genki", "tenshin", "fushigi", "hitonatsukko", "uchiki", "hikutsu", "byoujaku", "boyish", "shikkari", "yareyare", "rakuten", "seijitsu",
-                 "amaenbo"]
+                 "amaenbo", "mujaki"]
 
 
 def hm(s):
@@ -671,9 +671,10 @@ class App:
                 return {"kind": "game", "label": "%sとのミニゲーム" % self.chars[c].get("name", "")}
         return None
 
-    def blocked(self, what):
+    def blocked(self, what, act=None):
         """what (solo = 一人の行動 / side_job = 内職 / social = 誰かとすること / game = ミニゲーム / cook = 自炊) を
-        いま始められない理由 (押す前に画面に出す). 始められるなら None."""
+        いま始められない理由 (押す前に画面に出す). 始められるなら None.
+        act (social のとき): そのコマンド. 料理中でも, 台所に立ったままできること (会話・見る. solo.COOK_SIDE) は止めない."""
         if what in ("solo", "side_job", "cook"):
             ow = self.out_with()                # 誰かと出かけている / 相手の家にいる途中: 一人ですること (家事・ジョギング・出かける…) はできない
             if ow:
@@ -687,6 +688,10 @@ class App:
             return None                         # 続き
         if what == "social" and d["kind"] == "meal":
             return None                         # 食べながら話すのはかまわない
+        if what == "social" and d["kind"] == "cook" and d["label"] == "料理":
+            if act is not None and act.get("category") in solo_mod.COOK_SIDE:
+                return None                     # 料理しながら話す・様子を見るのはかまわない (料理は続く)
+            return "料理の途中です（話す・見ることはできます。ほかは「料理をやめる」で終えてから）"
         if d["kind"] == "call":
             if what in ("solo", "cook"):
                 return None                     # ながら電話: 手が空く一人のこと (家事・休む・歩き / 電車) はできる. 行動ごとの可否は solo.start
@@ -1161,8 +1166,17 @@ class App:
             if ov.get("hotel_night") and base.get("asleep") and not trip and not (st.get("intim") or {}).get("cur") \
                     and not (getattr(self, "intimscene", None) and self.intimscene.active(char["id"])):
                 s.update(asleep=True, busy=False, activity="sleep", label="ホテルで寝ている")     # 泊まっている夜 (NSFW 段 4)
-            return self._apply_dress(char, st, self.cookby.scene(st, s, dt.timestamp()), dt)
-        return self._apply_dress(char, st, self.cookby.scene(st, base, dt.timestamp()), dt)
+            return self._apply_dress(char, st, self._meal_wait_scene(char, st, self.cookby.scene(st, s, dt.timestamp()), dt.timestamp()), dt)
+        return self._apply_dress(char, st, self._meal_wait_scene(char, st, self.cookby.scene(st, base, dt.timestamp()), dt.timestamp()), dt)
+
+    def _meal_wait_scene(self, char, st, s, t):
+        """あなたが料理を作るのを相手が待っている間 (S100 F27): 予定の食事どきの「食べている」場面にしない.
+        場所・服はそのまま, busy にはしない (話しかけられる). 店で待っている間は dine の段の場面が既にある."""
+        ms = self.body.meal_state(char["id"], t, st) if hasattr(self, "body") else None
+        if ms and ms["kind"] == "wait" and ms["src"] == "solo" and ((self.bonds.with_rec() or {}).get("cid") == char["id"] or self.bonds.living() == char["id"]):
+            return dict(s, label="料理ができるのを待っている", activity="meal_wait", busy=False, asleep=False,
+                        pos="sitting, waiting, looking towards the kitchen")
+        return s
 
     def phase_at(self, dt):
         mins = dt.hour * 60 + dt.minute
@@ -1223,7 +1237,24 @@ class App:
         ctx["tv_seen"] = self.tv.seen_ctx(char, st, dt.timestamp()) if ctx["apart"] else 0      # 前の晩に観た番組をまだ話していない (S61)
         ctx["tv_serial_on"] = 0 if ctx["apart"] else self.tv.serial_on(char, st, dt.timestamp())     # 一緒に追っている連続ドラマの時間
         ctx["outside"] = False if ctx["apart"] else self.posing.outside(char["id"])     # そばにいて外か (ふれあいの場所の条件. S57)
+        ctx["meal"] = self.meal_with(char["id"], ctx, dt.timestamp())      # 一緒に食べている食事 (食べながら「料理の話をする」)
+        ctx["meal_lv"] = ((self.body.eating(dt.timestamp()) or {}).get("lv") or "none") if ctx["meal"] in ("mine", "hers", "stock") else "none"   # その味の出来 (good / ok / bad)
         return ctx
+
+    MEAL_WITH = {"cook": "mine", "made": "hers", "stock": "stock"}
+
+    def meal_with(self, cid, ctx, t):
+        """いま cid と一緒に食べている食事: out = 一緒に出かけた店で過ごしている (spot=eat) / mine = あなたが作った /
+        hers = 作ってもらった / stock = 作り置きを温めた / none = 一緒に食べていない. 店のほかは, 食事中の記録の with で見る
+        (場所によらない 1 つの食事中. core/body.py の meal_begin)."""
+        if ctx.get("spot") == "eat":
+            return "out"
+        if ctx.get("apart"):
+            return "none"
+        m = self.body.eating(t)
+        if not m or m.get("with") != cid:
+            return "none"
+        return self.MEAL_WITH.get(m.get("how"), "none")
 
     @staticmethod
     def _spot(st, scene, t):
@@ -1385,7 +1416,9 @@ class App:
             self._outing_arrived(char, st, ov, now)       # 一緒に移動して行き先に着いた: そこでの反応と絵
             changed = True
         if ov and ov.get("until", 0) <= now and st.get("override") is ov:      # 着いて置き換わった (来客) なら, そちらは残す
-            if self.parting._meeting_out(char, st, now) is ov and self.aim.door(char, st, ov, "meet", now):
+            if self.parting._meeting_out(char, st, now) is ov and self.parting.meal_defer(char, st, ov, "meet", now):
+                pass                                      # 食事の途中 (S100 F28): 食べ終わるまで時間を延ばす
+            elif self.parting._meeting_out(char, st, now) is ov and self.aim.door(char, st, ov, "meet", now):
                 pass                                      # 時間が来た: 「じゃあ, 帰るね」を出して少し待つ (A71)
             else:
                 if self.parting._meeting_out(char, st, now) is ov:
@@ -1438,7 +1471,12 @@ class App:
         if not (act and act.get("replace_scene")):
             sp = {"src": "場面: " + scene["label"], "pos": scene["pos"], "neg": scene["neg"]}
             ov = st.get("override") or {}
-            ova = (self.action(ov["from_action"]) or {}).get("override") if scene.get("source") == "override" and ov.get("from_action") else None
+            ova = None
+            if scene.get("source") == "override" and ov.get("from_action"):
+                try:
+                    ova = self.action(ov["from_action"]).get("override")
+                except KeyError:            # 行動の表に無い内部の上書き (自分で入るお風呂 _clean_bath・街で合流 _join など)
+                    ova = None
             if ova and (ova.get("pos") or "") == (scene["pos"] or "") and (ova.get("neg") or "") == (scene["neg"] or ""):
                 sp["ov"] = ov["from_action"]        # 行動の一時シーンの定義のまま: 🧩 でその定義に書き戻せる (promptedit の act_ov)
             parts.append(sp)
@@ -1762,6 +1800,7 @@ class App:
         moving = self.outing_moving(st, now)
         ocid, oov = self.outing_now(now)
         social_block = self.blocked("social")     # 一人でしていることの途中 (家事・内職など): 誰かとすることは, 終えてから (act と同じ)
+        social_side = bool(social_block) and self.blocked("social", {"category": solo_mod.COOK_SIDE[0]}) is None     # 料理中: 会話・見るはできる
         move_on = ocid == char["id"]               # 一緒にお出かけ中: 移動のコマンドで次の場所へ (移動の途中なら, 行き先を変える)
         otrip = self.outing_trip(st, now) if move_on else None
         cur_pl = (otrip["to"] if otrip["dir"] == "go" else None) if otrip else (oov or {}).get("place")
@@ -1791,7 +1830,8 @@ class App:
                         out[a["id"]].pop("why")
             if out[a["id"]]["ok"] and moving and not self.moving_ok(a) and not out[a["id"]].get("move_on"):     # お出かけの移動中: 着いてから
                 out[a["id"]].update(ok=False, why="移動中です（着いてから）")
-            if out[a["id"]]["ok"] and social_block and not (ctx["apart"] and a.get("category") in ("連絡", "会う")):
+            if out[a["id"]]["ok"] and social_block and not (ctx["apart"] and a.get("category") in ("連絡", "会う")) \
+                    and not (social_side and a.get("category") in solo_mod.COOK_SIDE):
                 out[a["id"]].update(ok=False, why=social_block)
             pa = "go_home" if a["id"] == "taxi_home" else a["id"]
             if pa in parting_mod.PART_ACTIONS:      # 引き止められている: もう一度押すなら, 確かめてから
@@ -2043,7 +2083,7 @@ class App:
                 raise ValueError("いまは%sと一緒にいません（連絡するか、会いに行きましょう）" % char.get("name", ""))
             if a.get("category") != "system" and not opts.get("deliver") and not opts.get("approach") \
                     and not (apart and a.get("category") in ("連絡", "会う")) and not opts.get("appointment"):
-                why = self.blocked("social")
+                why = self.blocked("social", a)
                 if why:
                     raise ValueError(why)
             ctx.update(opts.get("ctx") or {})
@@ -2525,7 +2565,8 @@ class App:
             elif a.get("category") != "system" and not opts.get("deliver"):
                 self.presence.touch(now)
                 if self.presence.rec()["mode"] == "busy" and not (apart and a.get("category") == "連絡") \
-                        and not self.task_active():       # スマホなら続けられる
+                        and not self.task_active() \
+                        and not (self.solo.cooking() and a.get("category") in solo_mod.COOK_SIDE):     # スマホなら・料理しながら話すなら続けられる
                     # 作業中・一人の時間の途中でも, 話しかけられて応じたら, そこでおしまい (一人の時間の結果は残す)
                     ll = self.presence.back(now)
                     if ll:
@@ -4052,7 +4093,7 @@ class App:
                     raise ValueError("作り置きは家にあります")
                 if self.presence.rec().get("mode") != "none" and self.presence.at(now) not in ("here", "idle"):
                     raise ValueError("いまは出せません（%s）" % self.presence.view(now)["label"])
-                meal = self.body.stock_serve(opts["stock"], now)
+                meal = self.body.stock_serve(opts["stock"], now, share=cid)
                 self.cookby.fed_her(cid, now)       # 夕飯があなたの担当の日は, これで済み (S72)
                 return self.act("cook", cid, opts={"cooked": True, "meal": meal})
             if theirs and self.presence.rec().get("mode") != "none":
@@ -5341,7 +5382,8 @@ class App:
                 except KeyError:
                     aid = None
             p = self.presence.rec()
-            if ans == "accept" and p.get("mode") == "busy" and (p.get("solo") or {}).get("kind") in solo_mod.KINDS                     and not (self.presence.find(ap.get("id")) or {}).get("apart"):
+            if ans == "accept" and p.get("mode") == "busy" and (p.get("solo") or {}).get("kind") in solo_mod.KINDS \
+                    and (p.get("solo") or {}).get("kind") != "cook"                    and not (self.presence.find(ap.get("id")) or {}).get("apart"):
                 ll = self.presence.back()          # そばで話しかけられて応じた: 一人の時間はそこまで (結果は残す)
                 if ll:
                     self.solo.finish(ll)
@@ -5668,7 +5710,7 @@ class App:
         return {"lab": bool(self.lab), "lab_applied": applied, "settings": self.settings, "params": self.params, "worlds": self.worlds_view(), "relations": self.relations,
                 "others": self.others_list(), "defs": self.defs_list(), "people": self.street.unregistered(), "catalog": items_mod.Items.catalog(adult=self.intimacy.on()), "outfits": self.wardrobe.catalog_view(), "poses": self.posing.catalog_view(), "prompts": [x for x in self.prompts.all() if self.intimacy.on() or not x["id"].startswith("intim.")], "newface": self.encounters.pools(), "puzzles": puzzles.catalog(), "persona_likes": items_mod.PERSONA_LIKES,
                 "routine": {"days": self.offline.cfg()["days"], "labels": offline_mod.DO_LABEL, "meal_how": offline_mod.MEAL_HOW, "meal_places": offline_mod.MEAL_PLACES}, "actions": [a for a in self.actions if not a.get("intim") or self.intimacy.on()], "world": self.world,
-                "characters": [{"id": c["id"], "name": c.get("name", "")} for c in self.chars.values()],
+                "characters": [{"id": c["id"], "name": c.get("name", ""), "persona_id": c.get("persona_id") or ""} for c in self.chars.values()],
                 "character": self.char(), "placeholders": list(comfy.PLACEHOLDERS),
                 "has_workflow": os.path.exists(store.dpath("workflow.json")), "minigames": self.minigames, "stage_slots": self.games.stage_slots(),
                 "events": self.events, "approaches": [a for a in self.approaches if not a.get("intim") or self.intimacy.on()],
@@ -6214,8 +6256,12 @@ class App:
             self.state(char["id"])["override"] = None
             self.save_state(char["id"])
 
-    def album(self, cid=None, key=None):
-        """アルバム: シチュエーション (= 合成後のプロンプト) ごとのまとまり. key を指定すればその中の画像."""
+    def album(self, cid=None, key=None, path=None):
+        """アルバム: シチュエーション (= 合成後のプロンプト) ごとのまとまり. key を指定すればその中の画像.
+        path (表示中の画像): その画像と同じプロンプトのまとまり (誰の画像かは問わない. 見つからなければ空)."""
+        if path and not key:
+            im = next((im for c in self.chars for e in self.log(c) for im in e.get("images") or [] if im.get("path") == path), None)
+            key = self.prompt_key(im.get("pos", ""), im.get("neg", "")) if im else "-"
         groups = {}
         for e in (e for c in ([cid] if cid in self.chars else list(self.chars)) for e in self.log(c)):   # 全員分 (cid で絞れる)
             for im in e.get("images") or []:

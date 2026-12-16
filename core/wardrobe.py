@@ -181,7 +181,8 @@ PERSONA_STYLE = {
     "uchiki": ("natural", "girly"), "sadist": ("mode", "jirai"), "itazura": ("street", "casual"), "hikutsu": ("casual", "natural"),
     "byoujaku": ("natural", "elegant"), "hitonatsukko": ("casual", "girly"), "fushigi": ("natural", "jirai"),
     "rikejo": ("casual", "mode"), "shikkari": ("elegant", "casual"), "yareyare": ("casual", "street"),
-    "rakuten": ("casual", "sporty"), "seijitsu": ("elegant", "natural")}
+    "rakuten": ("casual", "sporty"), "seijitsu": ("elegant", "natural"),
+    "mujaki": ("casual", "jirai")}
 STYLE_COLORS = {"casual": ("white", "navy", "grey", "blue", "beige"), "girly": ("pink", "white", "light_blue", "beige", "red"),
                 "elegant": ("white", "beige", "navy", "black", "grey"), "street": ("black", "khaki", "grey", "red", "yellow"),
                 "natural": ("beige", "brown", "khaki", "green", "white"), "mode": ("black", "white", "grey", "navy", "purple"),

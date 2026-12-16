@@ -386,14 +386,18 @@ class Home:
         since = 0.0 if live else float((app.bonds.with_rec() or {}).get("t", 0))      # 招いた相手: 今回来てからのことだけ
         if float(last.get("t", 0)) < since:
             last = {}
-        if last.get("ans") == "ok" and last.get("group") == group and now - float(last.get("t", 0)) < 15 * 60:
-            return {"ans": "ok", "cid": cid, "live": live, "entry": None, "text": None, "again": True}     # さっき「どうぞ」と言われた
-        odds = self.out_odds(char, st, app.bonds.with_rec() if not live else None, now, group, live)
-        ans = random.choices(list(odds), list(odds.values()))[0]
-        app.trace.add("guest", "一人のことを告げた", cid, now, group=group, live=live, ans=ans, **{k: round(v, 3) for k, v in odds.items()})
-        st["ask_out"] = {"t": now, "ans": ans, "group": group}
+        again = last.get("ans") == "ok" and last.get("group") == group and now - float(last.get("t", 0)) < 15 * 60
+        if again and live:
+            return {"ans": "ok", "cid": cid, "live": live, "entry": None, "text": None, "again": True}     # さっき「どうぞ」と言われた (反応は呼ぶ側の go_busy で)
+        if again:
+            ans = "ok"                                   # さっき「どうぞ」と言われた: 答えは引き直さないが, 声をかければ返事はする (上がってすぐ入り直す など)
+        else:
+            odds = self.out_odds(char, st, app.bonds.with_rec() if not live else None, now, group, live)
+            ans = random.choices(list(odds), list(odds.values()))[0]
+            app.trace.add("guest", "一人のことを告げた", cid, now, group=group, live=live, ans=ans, **{k: round(v, 3) for k, v in odds.items()})
+            st["ask_out"] = {"t": now, "ans": ans, "group": group}
         name = char.get("name", "")
-        res = {"ans": ans, "cid": cid, "live": live, "entry": None,
+        res = {"ans": ans, "cid": cid, "live": live, "entry": None, "again": again,
                "text": {"ok": "（%sに声をかけた）" % name,
                         "no": "（%sに「今はしないで」と言われて、やめておいた）" % name if group == "home"
                         else "（%sに引き止められて、出かけるのをやめた）" % name,

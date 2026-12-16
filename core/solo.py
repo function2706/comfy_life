@@ -57,7 +57,10 @@ KINDS = {
     # 料理 (S74): 「食べる」の自炊・お世話の「ご飯を作る」から始める (一人の時間の一覧からは始めない). 時間が来たら出来上がる (cook_tick)
     "cook": {"label": "料理する", "icon": "🍳", "mode": "busy", "doing": "料理中", "go": "go_busy"},
 }
-COOK_PLAIN = 30.0     # 献立を選ばずに相手に作る (お世話の「ご飯を作る」) ときのふだんの分. 献立を選ぶのは S55
+# 料理の途中でも, 台所に立ったままできる誰かとのこと (コマンドの分類). これは料理を止めない. ほかは「料理をやめる」で終えてから.
+# 相手からの話しかけに応じても料理は続く (応じた先のコマンドがこれ以外なら, そのコマンドで料理は途中でやめたことになる)
+COOK_SIDE = ("会話", "見る")
+COOK_PLAIN = 30.0    # 献立を選ばずに相手に作る (お世話の「ご飯を作る」) ときのふだんの分. 献立を選ぶのは S55
 COOK_KEEP = 5.0       # 始めてこの分までにやめたら, 食材は戻す (まだ手をつけていない)
 COOK_EARLY = 0.75     # 作る分のこの割合を過ぎてやめたら, 少し早めに切り上げて食べる
 # 作ってあげている間の相手のひと言 (性格プリセットで差し替え. core/keys.py)
@@ -427,7 +430,8 @@ class Solo:
         here = cid in app.bonds.company(done_t)
         meal = None
         if sl.get("dish"):                        # 献立つき (S55): あなたも食べる (食事の記録・お腹・栄養). 出来ばえは相手の手ごたえにも
-            r = app.body.cook_at(sl["dish"], done_t, used=sl.get("used") or [], dirty=not here, lots=sl.get("lots"))
+            r = app.body.cook_at(sl["dish"], done_t, used=sl.get("used") or [], dirty=not here, lots=sl.get("lots"),
+                                 share=cid if here else None)
             app.life.tire(2)
             self.note("meal", r["text"], done_t, id="e%d" % int(done_t * 1000), icon="🍳", name="自炊")
             meal = {"did": sl["dish"], "koi": sl.get("koi", 0), "kara": sl.get("kara", 0), "q": r["q"], "fail": r["fail"]}
@@ -594,9 +598,15 @@ class Solo:
         if pr.get("mode") != "out" or app.geo.moving(now) or d.get("kind") != "front" \
                 or app.geo.where(now) != "home:" + str(d.get("cid")):
             raise ValueError("相手の家の前にいるときに鳴らせます")
+        was = {k: pr.get(k) for k in ("mode", "solo", "since")}
         pr["mode"] = "none"                    # 玄関先から訪ねる (arrive_then の visit と同じ. 出てこなければ drop_in がまた外出にする)
         pr.pop("solo", None)
-        return app.drop_in(d["cid"], now)
+        try:
+            return app.drop_in(d["cid"], now)
+        except Exception:                      # 途中で落ちたら玄関先に戻す (戻さないと「家にいる」になり, 自宅へ移ったように見えた)
+            pr.update(was)
+            app.presence.save()
+            raise
 
     def bath_at_host(self):
         """相手の家に泊まっていて, お風呂を借りた (core/stay.py が頼み・答えを済ませてから). 声はもうかけてある."""

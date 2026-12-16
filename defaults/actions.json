@@ -4833,10 +4833,10 @@
   "name": "料理の話をする",
   "icon": "🥢",
   "category": "会話",
-  "when": "free=true, outing=true, spot=eat",
+  "when": "free=true, meal!=none",
   "cooldown": 20,
   "effects": {},
-  "pos": "sitting at table, food on table, talking, restaurant",
+  "pos": "sitting at table, food on table, talking",
   "neg": "",
   "reactions": [
    {
@@ -4852,21 +4852,98 @@
    },
    {
     "text": "これ、おいしいですね。{call}のはどうですか？",
-    "when": "hima=ok",
+    "when": "meal=out, hima=ok",
+    "pos": "eating, smile, looking at viewer",
+    "neg": "",
+    "key": "hima_ok"
+   },
+   {
+    "text": "思ってたよりずっとおいしいです。……{call}のも、ひと口もらっていいですか？",
+    "when": "meal=out, hima=hit",
+    "pos": "eating, happy, smile, leaning forward",
+    "neg": "",
+    "priority": 1,
+    "key": "hima_hit"
+   },
+   {
+    "text": "この味つけ、家でも真似できそうですね。今度作ってみようかな。",
+    "when": "meal=out, hima!=flat, roll<30",
+    "pos": "eating, thinking, smile",
+    "neg": "",
+    "priority": 1,
+    "key": "hima_ne_flat__roll_lt_30"
+   },
+   {
+    "text": "おいしいです。{call}、これどうやって味つけしてるんですか？",
+    "when": "meal=mine, meal_lv!=bad, hima=ok",
     "pos": "eating, smile, looking at viewer",
     "neg": ""
    },
    {
-    "text": "思ってたよりずっとおいしいです。……{call}のも、ひと口もらっていいですか？",
-    "when": "hima=hit",
-    "pos": "eating, happy, smile, leaning forward",
+    "text": "これ、本当においしいです。……また作ってもらえたらうれしいな。",
+    "when": "meal=mine, meal_lv!=bad, hima=hit",
+    "pos": "eating, happy, smile, blush",
     "neg": "",
     "priority": 1
    },
    {
-    "text": "この味つけ、家でも真似できそうですね。今度作ってみようかな。",
-    "when": "hima!=flat, roll<30",
-    "pos": "eating, thinking, smile",
+    "text": "今度は一緒に作りませんか？ 隣で手伝いますから。",
+    "when": "meal=mine, meal_lv!=bad, hima!=flat, roll<30",
+    "pos": "eating, smile, looking at viewer",
+    "neg": "",
+    "priority": 1
+   },
+   {
+    "text": "……あの、ちょっと味が強いかも。でも、作ってくれたのはうれしいです。",
+    "when": "meal=mine, meal_lv=bad, hima!=flat",
+    "pos": "eating, awkward smile, looking at viewer",
+    "neg": "",
+    "priority": 1
+   },
+   {
+    "text": "味、どうですか？ ちょっと濃かったかなって、気になってて。",
+    "when": "meal=hers, meal_lv!=bad, hima=ok",
+    "pos": "eating, looking at viewer, slightly worried",
+    "neg": ""
+   },
+   {
+    "text": "よかった、おいしいって言ってもらえて。……作ったかいがありました。",
+    "when": "meal=hers, meal_lv!=bad, hima=hit",
+    "pos": "eating, happy, smile, blush",
+    "neg": "",
+    "priority": 1
+   },
+   {
+    "text": "次は何が食べたいですか？ 覚えておきますね。",
+    "when": "meal=hers, meal_lv!=bad, hima!=flat, roll<30",
+    "pos": "eating, smile, looking at viewer",
+    "neg": "",
+    "priority": 1
+   },
+   {
+    "text": "ごめんなさい、今日はちょっと失敗しちゃって……。無理して食べなくていいですからね。",
+    "when": "meal=hers, meal_lv=bad, hima!=flat",
+    "pos": "eating, embarrassed, looking down",
+    "neg": "",
+    "priority": 1
+   },
+   {
+    "text": "作り置きって、温め直してもちゃんとおいしいんですね。",
+    "when": "meal=stock, meal_lv!=bad, hima=ok",
+    "pos": "eating, smile, looking at viewer",
+    "neg": ""
+   },
+   {
+    "text": "これ、作った日より味がしみてる気がします。",
+    "when": "meal=stock, meal_lv!=bad, hima=hit",
+    "pos": "eating, happy, smile",
+    "neg": "",
+    "priority": 1
+   },
+   {
+    "text": "……これ、ちょっと日がたちすぎてるかも。味が少し変わってません？",
+    "when": "meal=stock, meal_lv=bad, hima!=flat",
+    "pos": "eating, frown, looking at food",
     "neg": "",
     "priority": 1
    },

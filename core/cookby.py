@@ -257,7 +257,7 @@ class CookBy:
         """あなたも食べた: 食事の記録・お腹・栄養. 帳簿・お礼の心当たり. 洗い物はあなたの家なら."""
         app = self.app
         r = app.body.eat_made(t, "%sの作った%s" % (char.get("name", ""), _dish(did)[1]), did, q, fail, used=used or None,
-                              lots=lots)
+                              lots=lots, share=char["id"])
         app.attach.give(char, st, "her", 2, "ご飯を作ってくれた")
         app.manners.favor(st, "cook", t)
         if src == "mine" and home_dirty:
@@ -317,6 +317,7 @@ class CookBy:
         here = app.bonds.together(cid, t) and app.bonds.together(cid, now)
         if here:
             r = self._fed(char, st, t, did, cb["src"], cb.get("used"), q, fail, lots=cb.get("lots"))
+            app.body.meal_note(cid, level)
             app.solo.note("meal", r["text"], t, id="e%d" % int(t * 1000), icon="🍳", name="ご飯")
             d = app.apply_effects(st, app.trait_effects(char, fx), t)     # お腹は食べ始め (出来上がり) から少しずつ
             self._say(char, st, now, "done_" + level, "", "\n（%s）" % r["text"], {"dish": _dish(did)[1]}, d)
@@ -429,6 +430,7 @@ class CookBy:
         """お礼に手料理をふるまってくれた (相手の家): 相手の腕で作ったものを, あなたも食べる. 書くことを返す."""
         did = self.pick(char, st, "hers") or "miso"
         q, fail, level, fx = self._cooked(char, st, did, t)
-        r = self.app.body.eat_made(t, "%sの作った%s" % (char.get("name", ""), _dish(did)[1]), did, q, fail)
+        r = self.app.body.eat_made(t, "%sの作った%s" % (char.get("name", ""), _dish(did)[1]), did, q, fail, share=char["id"])
+        self.app.body.meal_note(char["id"], level)
         self.app.apply_effects(st, self.app.trait_effects(char, fx), t)
         return r["text"]

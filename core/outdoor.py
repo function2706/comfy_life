@@ -244,6 +244,10 @@ class Outdoor:
                 msgs.append(ck["text"].replace("🍳 ", ""))
             elif ck.get("act"):
                 msgs.append("ご飯を作ってあげた")
+        if p.get("mode") == "busy":                    # 家事・休む・研鑽などの途中で閉じた: 最後の心拍で終えた (12/14).
+            res = app.come_back(at=beat, quiet=True)   # 以前は開いたあとも続いていて, 戻ると閉じていた間じゅうしていたことになった
+            if res.get("text"):
+                msgs.append(res["text"])
         # 誰かとのお出かけ: そのまま解散して, それぞれ家へ (帰り道は閉じた時刻から. 以前は開いた時刻に帰り道を組み, 運賃もそのときに払っていた).
         # 泊まる約束をして家から出てきていたなら, 一緒にその家へ戻る (そのあとは下の「一緒にいる」で)
         for cid in list(app.chars):
@@ -391,6 +395,14 @@ class Outdoor:
         # オフラインモード: 閉じていた間は, 予定 (勤務時間) に沿って過ごした
         with app.items.located(home=True):        # 閉じていた間の家での行動は家の物で (いまの居場所ではなく. A59)
             rep = app.offline.simulate(home_at, now, start=start, lead=lead)
+        still = (rep or {}).get("still")
+        if still:                                  # 開いたときもまだ勤めの途中: 職場・バイト先にいるまま (戻ると, 開いてからの分の給料)
+            app.presence.declare("work", now)
+            p = app.presence.rec()
+            p["pos"], p["arrived"], p["beat"] = still["place"], now, now
+            if still["do"] == "parttime":
+                p["job"], p["place"] = "parttime", still["place"]
+            app.presence.save()
         if not msgs and not rep:
             return None
         if rep:
