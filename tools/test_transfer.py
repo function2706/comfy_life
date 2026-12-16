@@ -37,6 +37,7 @@ def fresh(tmp):
 def main():
     a_dir, b_dir = tempfile.mkdtemp(prefix="kurashi_test_"), tempfile.mkdtemp(prefix="kurashi_test_")
     c_dir, d_dir = tempfile.mkdtemp(prefix="kurashi_test_"), tempfile.mkdtemp(prefix="kurashi_test_")
+    e_dir = tempfile.mkdtemp(prefix="kurashi_test_")
     try:
         # ---- 書き出す側: 記録・お金・新しい人 (自作の性格プリセット)・画像
         app = fresh(a_dir)
@@ -60,6 +61,14 @@ def main():
                    {"llm": {"api_key": "SECRET-KEY-123", "model": "m1"}, "comfy": {"host": "192.168.0.9"},
                     "auto_generate": False})
         store.save(store.dpath("workflow.json"), {"nodes": [{"id": 1}]})
+        prompts_a = store.sync_list_defaults("prompts.json")
+        for o in prompts_a:
+            if o["id"] == "photo":
+                o["pos"] = "edited selfie tag"
+        store.save(store.dpath("prompts.json"), prompts_a)
+        newface_a = store.sync_list_defaults("newface.json")
+        newface_a[0]["items"] = ["てすと名"]
+        store.save(store.dpath("newface.json"), newface_a)
         store.save(store.dpath("push.json"), {"priv": "PUSH-SECRET"})
         app.reload()
         mio = app.new_character("みお", stage="contact", pos="1girl, solo, short hair", persona_id="my_persona")
@@ -116,7 +125,16 @@ def main():
         store.save_persona(dict(p, name="こちらの性格"))
         store.save(store.dpath("settings.json"),
                    {"llm": {"api_key": "HERE-KEY", "model": "here"}, "comfy": {"host": "127.0.0.1"}})
+        prompts_b = store.sync_list_defaults("prompts.json")
+        for o in prompts_b:
+            if o["id"] == "chat_selfie":
+                o["pos"] = "here selfie tag"
+        store.save(store.dpath("prompts.json"), prompts_b)
         r = app2.import_world(base64.b64encode(data_i).decode())
+        prompts_b = {o["id"]: o for o in store.load(store.dpath("prompts.json"))}
+        assert prompts_b["photo"]["pos"] == "edited selfie tag", "こちらが既定のままならプロンプトの直しを取り込む"
+        assert prompts_b["chat_selfie"]["pos"] == "here selfie tag", "こちらも直してあるものは上書きしない"
+        assert store.load(store.dpath("newface.json"))[0]["items"] == ["てすと名"], "くじの直しも取り込む"
         assert store.WORLD == cur, "読み込んでも切り替えない"
         assert r["id"] != cur and r["id"] in [w["id"] for w in r["worlds"]["worlds"]], r
         assert r["added"] == [mio["id"]] and r["same"] == ["hina"] and not r["renamed"], r
@@ -213,9 +231,10 @@ def main():
         assert info_all["kind"] == "all" and len(info_all["worlds"]) >= 2, info_all
         assert "worlds.json" in za.namelist() and b"SECRET-KEY-123" not in b"".join(
             za.read(n) for n in za.namelist() if n.endswith(".json")), "丸ごとでも秘密は入れない"
-        # 空の data (まだ何も無い) へ: id もそのまま丸ごと戻る
-        store.DATA, store.WORLD = c_dir, None
-        r_all = transfer.import_world(data_all)
+        # 空の data へ: アプリを開いた直後 (一覧などが既定で作られただけ) でも丸ごと戻る
+        app3 = fresh(c_dir)
+        assert transfer._is_empty_data(), "開いただけの data は空として扱う"
+        r_all = app3.import_world(data_all)
         assert r_all["replaced"], r_all
         app3 = fresh(c_dir)
         assert {w["id"] for w in store.load_worlds()["worlds"]} == {w["id"] for w in info_all["worlds"]}
@@ -235,6 +254,38 @@ def main():
         assert keep["id"] in store.all_characters(), "いまのキャラは消えない"
         print("丸ごと (空でなければ足す): OK")
 
+        # ---- 細部: 秘密の節が無くても残る / 服と同じ id の行動は付け替えない / 項目の欠けた服は別物
+        assert transfer._keep_secrets({"comfy": {}}, {"llm": {"api_key": "K"}})["llm"]["api_key"] == "K"
+        fixed = transfer._rename_refs({"actions": [{"id": "my_outfit"}], "clothes": [{"id": "my_outfit"}],
+                                       "dress": {"id": "my_outfit"}, "bag": {"outfit:my_outfit": 1}},
+                                      {"my_outfit": "o_new"}, {}, {})
+        assert fixed["actions"][0]["id"] == "my_outfit" and fixed["clothes"][0]["id"] == "o_new", fixed
+        assert fixed["dress"]["id"] == "o_new" and fixed["bag"] == {"outfit:o_new": 1}, fixed
+        # 壊れたワールドの JSON: 一覧も含め、何も足さない
+        store.DATA, store.WORLD = b_dir, None
+        app2 = engine.App()
+        broken = _zip({transfer.MANIFEST: json.dumps({"format": transfer.FORMAT, "version": 2, "kind": "world",
+                                                       "world": {"name": "壊れた"}, "characters": []}),
+                       "lists/outfits.json": json.dumps([{"id": "broken_outfit", "name": "入らない服"}]),
+                       "world/player.json": "{broken"})
+        try:
+            app2.import_world(broken)
+            raise AssertionError("壊れた zip が読めてしまった")
+        except ValueError as e:
+            assert "壊れています" in str(e), e
+        assert not any(o["id"] == "broken_outfit" for o in store.load(store.dpath("outfits.json"))), "一部だけ足さない"
+        # 丸ごとの置き換えでも、知らない場所 (lists/settings.json) へは書かない
+        app5 = fresh(e_dir)
+        evil_all = _zip({transfer.MANIFEST: json.dumps({"format": transfer.FORMAT, "version": 2, "kind": "all",
+                                                         "worlds": [{"id": "w1", "name": "x"}], "characters": []}),
+                         "worlds.json": json.dumps({"current": "w1", "worlds": [{"id": "w1", "name": "x"}]}),
+                         "worlds/w1/cast.json": "[]", "lists/settings.json": json.dumps({"evil": True}),
+                         "marks/push.json": json.dumps({"evil": True})})
+        r_evil = app5.import_world(evil_all)
+        assert r_evil["replaced"] and not store.load(store.dpath("settings.json"), {}).get("evil"), r_evil
+        assert not os.path.exists(store.dpath("push.json")), "通知の鍵の場所へ書かない"
+        print("細部 (秘密・付け替えの範囲・壊れた zip・置き換えの書き先): OK")
+
         # ---- 壊れたもの・よそのもの・外へ出るパス
         for bad, msg in ((b"not a zip", "zip"), (_zip({"x.json": "{}"}), "comfy_life.json"),
                          (_zip({transfer.MANIFEST: json.dumps({"format": "other"})}), "セーブではありません"),
@@ -249,7 +300,7 @@ def main():
         assert not os.path.exists(os.path.join(a_dir, "evil.json"))
         print("ALL OK")
     finally:
-        for d in (a_dir, b_dir, c_dir, d_dir):
+        for d in (a_dir, b_dir, c_dir, d_dir, e_dir):
             shutil.rmtree(d, ignore_errors=True)
             shutil.rmtree(d + "_backup", ignore_errors=True)
 

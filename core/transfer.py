@@ -23,7 +23,7 @@ server.url・移行前のバックアップ data_backup/・使わなくなった
 読み込みは、いつも新しいワールドとして足す (いまのワールド・定義・一覧・画像は上書きしない):
   - キャラの定義・服・ポーズ・性格プリセット: 同じ id で同じ中身ならこちらのものを使い、中身が違えば
     新しい id で足して、読み込んだワールドとキャラの定義の中の参照を付け替える。
-  - くじ・プロンプトの直し: こちらに無いものだけ足す。
+  - くじ・プロンプトの直し: こちらに無いものは足し、こちらが既定のままなら直しを取り込む（こちらも直してあれば上書きしない）。
   - 設定・workflow: 勝手に当てない。読み込むときに選んだときだけ当て、当てる前のものは
     data_backup/transfer-<日時>/ へ写す。秘密の値は zip に無く、こちらの秘密はそのまま残る。
   - 丸ごとの zip: 空の data へ戻すときだけ丸ごと置き換え (id もそのまま)、そうでなければ
@@ -55,7 +55,7 @@ MAX_IMPORT = 1024 * 1024 * 1024          # 展開後の合計 (1GB) を超える
 SECRET_KEYS = ("api_key", "apikey", "token", "password", "secret", "authorization", "private_key", "credential")
 LIST_FILES = ("outfits.json", "poses.json", "newface.json", "prompts.json")
 # 一覧の「既定に増えた分を足した印」など (丸ごとの置き換えのときだけ一緒に運ぶ)
-MARK_FILES = ("outfits.json.seen", "poses.json.seen", "newface.json.seen",
+MARK_FILES = ("outfits.json.seen", "poses.json.seen", "newface.json.seen", "prompts.json.seen",
               "outfits.json.shops", "outfits.json.presets")
 
 
@@ -78,12 +78,17 @@ def strip_secrets(o):
 
 
 def _keep_secrets(new, old):
-    """当てる設定 (new) に、こちらの秘密の値 (old) を戻す (zip には秘密が入っていないため)."""
-    if isinstance(new, dict) and isinstance(old, dict):
-        out = dict(new)
+    """当てる設定 (new) に、こちらの秘密の値 (old) を戻す (zip には秘密が入っていないため).
+    書き出し側に節ごと無くても (llm が無い等)、こちらの秘密は消さない."""
+    if isinstance(old, dict):
+        out = dict(new) if isinstance(new, dict) else {}
         for k, v in old.items():
             if _is_secret_key(k):
                 out[k] = copy.deepcopy(v)
+            elif isinstance(v, dict) and any(_is_secret_key(kk) or isinstance(vv, dict) for kk, vv in v.items()):
+                kept = _keep_secrets(out.get(k), v)
+                if kept or k in out:
+                    out[k] = kept
             elif k in out:
                 out[k] = _keep_secrets(out[k], v)
         return out
@@ -125,9 +130,7 @@ def _custom_personas():
 
 
 def _list_data(fname):
-    """全体の一覧の中身 (服・ポーズ・くじは既定と合わせた形、プロンプトの直しはファイルそのまま)."""
-    if fname == "prompts.json":
-        return store.load(store.dpath(fname))
+    """全体の一覧の中身 (既定と合わせた形. プロンプトも一覧 [{id, pos, neg, …}])."""
     return store.sync_list_defaults(fname)
 
 
@@ -287,6 +290,8 @@ def _rename_refs(o, outfit_ren, pose_ren, persona_ren, key=None):
                     nk = head + (_outfit_key(rest, ren) if head == "outfit:" else ren.get(rest, rest))
             if k == "coord" and isinstance(v, dict):   # 区分 → 服の鍵
                 out[nk] = {slot: _outfit_key(val, outfit_ren) for slot, val in v.items()}
+            elif k == "id" and isinstance(v, str):
+                out[nk] = _rename_id_value(v, outfit_ren, key)
             else:
                 out[nk] = _rename_refs(v, outfit_ren, pose_ren, persona_ren, k)
         return out
@@ -299,8 +304,19 @@ def _rename_refs(o, outfit_ren, pose_ren, persona_ren, key=None):
             return _outfit_key(o, outfit_ren)
         if key in ("pose", "show"):
             return pose_ren.get(o, o)
-        if key == "id":
-            return _outfit_key(o, outfit_ren)
+        if o.startswith("outfit:"):        # 持ち物の品の id (outfit:<服の鍵>)
+            return "outfit:" + _outfit_key(o[len("outfit:"):], outfit_ren)
+        if o.startswith("pose:") or o.startswith("show:"):
+            head, rest = o.split(":", 1)
+            return head + ":" + pose_ren.get(rest, rest)
+    return o
+
+
+def _rename_id_value(o, outfit_ren, ctx):
+    """dict の id の値: 持っている服 (clothes[]) といまの服 (dress) のときだけ服の id として付け替える.
+    行動・出来事など、たまたま服と同じ id のものは触らない."""
+    if ctx in ("clothes", "dress"):
+        return _outfit_key(o, outfit_ren)
     return o
 
 
@@ -340,7 +356,9 @@ def _merge_list(fname, incoming, prefix):
         here = by_id.get(inc["id"])
         if here is not None and _same_item(here, inc):
             continue
-        twin = next((o for o in items if _same_item(o, inc)), None)
+        twin = next((o for o in items
+                     if store.obj_hash({k: v for k, v in o.items() if k != "id"})
+                     == store.obj_hash({k: v for k, v in inc.items() if k != "id"})), None)   # 別 id の同じ中身は完全一致だけ (項目の欠けたものが偶然当たらない)
         if twin is not None:            # 前に新しい id で足した同じ中身 (読み込み直しで重ねない)
             if twin["id"] != inc["id"]:
                 ren[inc["id"]] = twin["id"]
@@ -402,25 +420,38 @@ def _merge_personas(incoming):
 
 
 def _merge_simple_lists(z, entries):
-    """くじ (newface) とプロンプトの直し (prompts): こちらに無いものだけ足す (上書きしない)."""
+    """くじ (newface) とプロンプト (prompts): どちらも一覧 [{id, …}]。
+    こちらに無いものは足し、こちらが既定のままで書き出し側が直してあればその直しを取り込む。
+    こちらも直してあるものは上書きしない (キーで引くものなので別 id にはできない)."""
     added = {}
-    if "lists/newface.json" in entries:
-        inc = json.loads(z.read(entries["lists/newface.json"]).decode("utf-8-sig"))
-        if isinstance(inc, list):
-            items = store.sync_list_defaults("newface.json")
-            have = {o.get("id") for o in items if isinstance(o, dict)}
-            new = [o for o in inc if isinstance(o, dict) and o.get("id") and o["id"] not in have]
-            if new:
-                store.save(store.dpath("newface.json"), items + new)
-            added["newface"] = [o["id"] for o in new]
-    if "lists/prompts.json" in entries:
-        inc = json.loads(z.read(entries["lists/prompts.json"]).decode("utf-8-sig"))
-        if isinstance(inc, dict):
-            mine = store.load(store.dpath("prompts.json"), {}) or {}
-            new = {k: v for k, v in inc.items() if k not in mine}
-            if new:
-                store.save(store.dpath("prompts.json"), dict(mine, **new))
-            added["prompts"] = sorted(new)
+    for fname, label in (("newface.json", "newface"), ("prompts.json", "prompts")):
+        key = "lists/" + fname
+        if key not in entries:
+            continue
+        inc = json.loads(z.read(entries[key]).decode("utf-8-sig"))
+        if not isinstance(inc, list):
+            continue
+        items = store.sync_list_defaults(fname)
+        by_id = {o.get("id"): o for o in items if isinstance(o, dict)}
+        defaults = {o.get("id"): o for o in store.load(os.path.join(store.DEFAULTS, fname), []) or []
+                    if isinstance(o, dict)}
+        got = []
+        for o in inc:
+            if not isinstance(o, dict) or not o.get("id"):
+                continue
+            here = by_id.get(o["id"])
+            if here is None:
+                items.append(dict(o))
+                by_id[o["id"]] = items[-1]
+                got.append(o["id"])
+            elif _same_item(here, o):
+                continue
+            elif o["id"] in defaults and _same_item(here, defaults[o["id"]]) and not _same_item(o, defaults[o["id"]]):
+                here.update(copy.deepcopy(o))       # こちらは既定のまま: 書き出し側の直しを取り込む
+                got.append(o["id"])
+        if got:
+            store.save(store.dpath(fname), items)
+        added[label] = got
     return added
 
 
@@ -453,7 +484,11 @@ def _apply_settings(z, entries):
         inc = strip_secrets(json.loads(z.read(entries["settings.json"]).decode("utf-8-sig")) or {})
         inc = {k: v for k, v in inc.items() if not store._world_setting_key(k)}
         mine = store.load(store.dpath("settings.json"), {}) or {}
-        store.save(store.dpath("settings.json"), _keep_secrets(inc, mine))
+        kept = _keep_secrets(inc, mine)
+        for k, v in mine.items():       # ワールドごとの項目は全体の設定ではないので、こちらのものを残す
+            if store._world_setting_key(k):
+                kept[k] = v
+        store.save(store.dpath("settings.json"), kept)
         applied.append("settings")
     if "workflow.json" in entries:
         store.save(store.dpath("workflow.json"),
@@ -478,7 +513,7 @@ def _is_empty_data():
         mine = store.load(store.dpath(fname))
         if mine is None:
             continue
-        default = store.load(os.path.join(store.DEFAULTS, fname)) if fname != "prompts.json" else None
+        default = store.load(os.path.join(store.DEFAULTS, fname))
         if store.obj_hash(mine) != store.obj_hash(default):
             return False
     wid = meta["worlds"][0]["id"]
@@ -532,6 +567,8 @@ def _incoming(z, entries, folder):
         if key.startswith(folder + "/") and key.endswith(".json") and key.count("/") == 1:
             o = json.loads(z.read(entries[key]).decode("utf-8-sig"))
             if isinstance(o, dict) and o.get("id"):
+                if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", str(o["id"])) or ".." in str(o["id"]):
+                    raise ValueError("セーブの中に読めない id があります: %s" % o["id"])
                 out.append(o)
     return out
 
@@ -556,6 +593,21 @@ def _import_images(z, entries):
     return imgs
 
 
+def _validate_entries(z, entries, kind):
+    """書き込む前に、読む JSON が全部読めることと、丸ごとの置き換えで書く先が決まった所だけであることを確かめる
+    (途中で壊れていて、一部だけ足された / 消えた、にならないように)."""
+    for key, i in entries.items():
+        if key.endswith(".json") or key.endswith(".seen") or key.endswith(".shops") or key.endswith(".presets"):
+            try:
+                json.loads(z.read(i).decode("utf-8-sig"))
+            except (ValueError, UnicodeDecodeError):
+                raise ValueError("セーブの中の %s が壊れています" % key)
+    if kind == "all":
+        meta = json.loads(z.read(entries["worlds.json"]).decode("utf-8-sig")) if "worlds.json" in entries else None
+        if not isinstance(meta, dict) or not meta.get("worlds"):
+            raise ValueError("丸ごとのセーブに worlds.json がありません")
+
+
 def import_world(data, name=None, apply_settings=False):
     """zip (バイト列か base64 の文字列) を読み込む. 要約を返す (切り替えはしない).
 
@@ -564,6 +616,7 @@ def import_world(data, name=None, apply_settings=False):
     apply_settings のときだけ当てる (既定は当てない)。"""
     z, info, entries = _read_zip(data)
     with z:
+        _validate_entries(z, entries, info.get("kind"))
         if info.get("kind") == "all" and _is_empty_data():
             return _replace_all(z, info, entries, apply_settings)
 
@@ -676,18 +729,20 @@ def _replace_all(z, info, entries, apply_settings):
             os.remove(p)
     n = 0
     for key, i in entries.items():
-        if key.startswith("worlds/"):
-            full = store.dpath("worlds", *key.split("/")[1:])
-        elif key.startswith("characters/") or key.startswith("personas/"):
-            full = store.dpath(*key.split("/"))
-        elif key.startswith("lists/"):
-            full = store.dpath(key.split("/", 1)[1])
-        elif key.startswith("marks/"):
-            full = store.dpath(key.split("/", 1)[1])
+        parts = key.split("/")
+        if key.startswith("worlds/") and len(parts) >= 3:
+            full = store.dpath("worlds", *parts[1:])
+        elif (key.startswith("characters/") or key.startswith("personas/")) and len(parts) == 2 \
+                and parts[1].endswith(".json"):
+            full = store.dpath(*parts)
+        elif key.startswith("lists/") and len(parts) == 2 and parts[1] in LIST_FILES:
+            full = store.dpath(parts[1])
+        elif key.startswith("marks/") and len(parts) == 2 and parts[1] in MARK_FILES:
+            full = store.dpath(parts[1])
         elif key == "worlds.json":
             full = store.dpath("worlds.json")
         else:
-            continue
+            continue        # 設定・秘密・知らないファイルは、ここでは書かない
         os.makedirs(os.path.dirname(full), exist_ok=True)
         with open(full, "wb") as f:
             f.write(z.read(i))
