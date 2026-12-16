@@ -198,6 +198,11 @@ class Games:
             err += 0.1
         return skill, min(err, 0.8)
 
+    @staticmethod
+    def _layer(src, key):
+        """絵の層 1 つ (定義のキーを持つ。A88 段 c)。_record の act_pos に渡す形."""
+        return [{"src": src, "key": key}]
+
     def _record(self, cid, char, st, g, line, extra, act_pos, effects_key, label, image=True):
         """要所のログ記録を作り, 効果を適用し, 画像を出す."""
         now = time.time()
@@ -210,8 +215,11 @@ class Games:
         scene = self.app.scene_at(char, st, dt)
         text = self._fmt(self._text(char, line), char, scene, dt, extra)
         pseudo = {"id": "_game_" + g["id"], "name": "%s%s" % (g.get("name", ""), label),
-                  "icon": g.get("icon", "🎲"), "pos": ", ".join(x for x in (g.get("pos", ""), act_pos) if x),
+                  "icon": g.get("icon", "🎲"),
+                  "pos": ", ".join(x for x in (g.get("pos", ""), act_pos if isinstance(act_pos, str) else "") if x),
                   "neg": g.get("neg", "")}
+        if isinstance(act_pos, list):       # 絵の層 (罰ゲーム: key / pose で 🧩 から書き戻せる)
+            pseudo["more"] = act_pos
         pos, neg, parts = self.app.build_prompt(char, st, dt, pseudo, line)
         st["last_interaction"] = now
         entry = self.app._new_entry(cid, now, pseudo, text, deltas, scene, dt, pos, neg, parts)
@@ -853,7 +861,10 @@ class Games:
             if game["phase"] == "me_point":
                 look = random.choice(DIRS)
                 hit = look == direction
-                act_pos = "%s, %s" % (dirs.get(look, {}).get("look", ""), "surprised" if hit else "smile")
+                # 向きの文 (ゲームの定義) + 顔 (組み込みの絵のプロンプト)。並びは今までどおり
+                act_pos = [{"src": "ゲーム: あっち向いてホイ", "pos": dirs.get(look, {}).get("look", ""), "neg": ""},
+                           {"src": "ゲーム: あっち向いてホイの顔",
+                            "key": "game.face_surprised" if hit else "game.face_smile"}]
                 event, eff = ("point_me", "point_me") if hit else ("dodge_me", None)
                 if hit:
                     game["me"] += 1
@@ -1733,7 +1744,7 @@ class Games:
             result = sp["over"]
             game["over"] = result
             line = self._line(g, result, self._ctx(char, st, datetime.now(), game))
-            entry, job = self._record(cid, char, st, g, line, {}, "playing cards, table", result,
+            entry, job = self._record(cid, char, st, g, line, {}, self._layer("ゲーム: スピード", "game.speed"), result,
                                       "（%s）" % ("あなたの勝ち" if result == "win" else "あなたの負け"))
             return {"entry": entry, "job": job, "ended": result, "hint": None, "speed": self._speed_view(game)}
         return {"entry": None, "job": None, "hint": hint, "ended": None, "speed": self._speed_view(game),
@@ -1850,7 +1861,7 @@ class Games:
                            "steps": steps}
             self._round_end(cid, char, st, g, game, winner, steps, extra={"my_hand": d["result"]["my"], "her_hand": d["result"]["her"]},
                             label="（第%d回戦%s）" % (d["round"], " 倍プッシュ" if d["raised"] else ""),
-                            act_pos="holding cards, showing cards")
+                            act_pos=self._layer("ゲーム: ポーカー", "game.poker_show"))
             return None
         raise ValueError("不明な操作です: %s" % act)
 
@@ -1902,7 +1913,7 @@ class Games:
             winner, why = None, "%d で引き分け" % pv
         d["result"] = {"winner": winner, "why": why, "steps": steps, "me": pv, "her": av}
         self._round_end(cid, char, st, g, game, winner, steps, extra={"why": why, "my_value": pv, "her_value": av},
-                        label="（第%d回戦 %s）" % (d["round"], why), act_pos="holding cards, dealer")
+                        label="（第%d回戦 %s）" % (d["round"], why), act_pos=self._layer("ゲーム: ブラックジャック", "game.blackjack_dealer"))
 
     def _blackjack_move(self, cid, char, st, g, game, d, act, payload):
         if d["phase"] != "play":
@@ -2092,7 +2103,7 @@ class Games:
         self._round_end(cid, char, st, g, game, who, steps, pts=total,
                         extra={"yaku": yaku_text, "points": total},
                         label="（第%d局 %sのあがり %d文）" % (d["round"], "あなた" if who == "p" else char.get("name", ""), total),
-                        act_pos="hanafuda, holding cards")
+                        act_pos=self._layer("ゲーム: こいこい", "game.hanafuda"))
         return None
 
     def _kk_nagare(self, cid, char, st, g, game, d):
@@ -2305,7 +2316,7 @@ class Games:
         d["phase"] = "round_end"
         result = game["over"]
         line = self._line(g, result, self._ctx(char, st, datetime.now(), game))
-        entry, job = self._record(cid, char, st, g, line, {}, "playing cards", result,
+        entry, job = self._record(cid, char, st, g, line, {}, self._layer("ゲーム: ダウト", "game.doubt"), result,
                                   "（%s）" % ("あなたの勝ち" if result == "win" else "あなたの負け"))
         game["_entry"], game["_job"] = entry, job
         return result
@@ -2463,7 +2474,7 @@ class Games:
         game["over"] = result
         d["phase"] = "round_end"
         line = self._line(g, result, self._ctx(char, st, datetime.now(), game))
-        entry, job = self._record(cid, char, st, g, line, {}, "holding cards, joker card" if result == "win" else "", result,
+        entry, job = self._record(cid, char, st, g, line, {}, self._layer("ゲーム: ババ抜き", "game.oldmaid") if result == "win" else "", result,
                                   "（%s）" % ("あなたの勝ち" if result == "win" else "あなたの負け"))
         game["_entry"], game["_job"] = entry, job
         return result

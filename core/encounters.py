@@ -210,7 +210,7 @@ class Encounters:
             taken = self.taken_personas()
             ps = [p for p in ps if p.get("id") not in taken] or ps
         p = random.choice(ps) if ps else {}
-        look = ", ".join(x for x in ["1girl, solo"] + [random.choice(self.pool(k)) for k in ("hair_color", "hair_style", "eyes", "extra")]
+        look = ", ".join(x for x in [app.prompts.get("newface.base")["pos"]] + [random.choice(self.pool(k)) for k in ("hair_color", "hair_style", "eyes", "extra")]
                          if x)
         c = {"name": name, "player_call": "", "first_person": "", "persona_id": p.get("id", ""),
              "persona": p.get("persona", ""), "pos": look, "neg": "", "outfit_default": random.choice(self.pool("outfit")),

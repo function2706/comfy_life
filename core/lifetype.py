@@ -90,28 +90,29 @@ def shop_hours(pid):
 
 
 # ---------------------------------------------------------------------- 場面
-def _scene(activity, label, location, pkey, effects=None, outfit="", **flags):
+def _scene(activity, label, location, pkey, effects=None, outfit="", okey=None, **flags):
     # 絵の文は組み込みの絵のプロンプト (defaults/prompts.json) のキーで持つ. 文そのものは予定に書かない (A88 段 b)
-    s = {"activity": activity, "label": label, "location": location, "outfit": outfit, "pos": "", "neg": "", "pkey": pkey,
-         "effects": effects or {}}
+    # 服装も、決まった文 (エプロン・パジャマ) は okey で持つ (A88 段 c)。本人の服の文 (outfit) はそのまま
+    s = {"activity": activity, "label": label, "location": location, "outfit": outfit, "okey": okey,
+         "pos": "", "neg": "", "pkey": pkey, "effects": effects or {}}
     s.update(flags)
     return s
 
 
 SLEEP = _scene("sleep", "就寝中", "寝室", "scene.sleep", {"energy": 12, "sleepiness": -13},
-               "pajamas", asleep=True)
-MORNING = _scene("morning", "身支度中", "洗面所", "scene.morning", {"hygiene": 30}, "pajamas")
+               okey="outfit.pajamas", asleep=True)
+MORNING = _scene("morning", "身支度中", "洗面所", "scene.morning", {"hygiene": 30}, okey="outfit.pajamas")
 LUNCH = _scene("lunch", "お昼ごはん", "ダイニング", "scene.lunch", {"satiety": 60, "hydration": 30})
-COOKING = _scene("cooking", "夕飯の支度", "キッチン", "scene.cooking", {}, "apron, casual clothes")
+COOKING = _scene("cooking", "夕飯の支度", "キッチン", "scene.cooking", {}, okey="outfit.apron")
 DINNER = _scene("dinner", "夕ごはん", "ダイニング", "scene.dinner", {"satiety": 70, "hydration": 40})
 BATH = _scene("bath", "入浴中", "浴室", "scene.bath", {"hygiene": 120, "stress": -10}, busy=True)
-NIGHT = _scene("night", "寝る前のひととき", "自室", "scene.night", {}, "pajamas")
+NIGHT = _scene("night", "寝る前のひととき", "自室", "scene.night", {}, okey="outfit.pajamas")
 ERRAND = _scene("errand", "買い物に出ている", "商店街", "scene.errand", {"boredom": -6}, away=True)
 
 
 def _breakfast(m):
     label = "朝ごはん" if m < 570 else "遅めの朝ごはん" if m < 690 else "起きてからの食事"
-    return _scene("breakfast", label, "ダイニング", "scene.breakfast", {"satiety": 70, "hydration": 45}, "pajamas")
+    return _scene("breakfast", label, "ダイニング", "scene.breakfast", {"satiety": 70, "hydration": 45}, okey="outfit.pajamas")
 
 
 class _Week:
@@ -276,9 +277,9 @@ def _work_plan(char, life, rnd):
         label = "%sで%s" % (places_mod.PLACES[wp]["label"], "バイト中" if tid == "shift" else "仕事中")
         work = _scene("parttime" if tid == "shift" else "work", label, places_mod.PLACES[wp]["label"],
                       "scene.work.shop." + (places_mod.kind_of(wp) if places_mod.kind_of(wp) in SHOP_KINDS else "generic"),
-                      {"energy": -6, "boredom": -4}, "apron, casual clothes", away=True, workplace=wp)
+                      {"energy": -6, "boredom": -4}, okey="outfit.apron", away=True, workplace=wp)
         rest = _scene("lunch", "休憩中", places_mod.PLACES[wp]["label"], "scene.work.shop_rest",
-                      {"satiety": 55, "hydration": 30}, "apron, casual clothes", away=True)
+                      {"satiety": 55, "hydration": 30}, okey="outfit.apron", away=True)
         mid = _r5(s + length / 2.0 - 20)
         for d in range(7):
             if d not in off and d not in closed:
@@ -288,7 +289,8 @@ def _work_plan(char, life, rnd):
         work = _scene("work", label, places_mod.PLACES[wp]["label"] if wp else "職場",
                       "scene.work.night." + (places_mod.kind_of(wp) if wp and places_mod.kind_of(wp) in SHOP_KINDS else "generic"),
                       {"energy": -7, "boredom": -3},
-                      "apron, casual clothes" if wp else out_fit, away=True, **({"workplace": wp} if wp else {}))
+                      "" if wp else out_fit, okey="outfit.apron" if wp else None, away=True,
+                      **({"workplace": wp} if wp else {}))
         rest = _scene("lunch", "休憩中", "職場", "scene.work.night_rest", {"satiety": 55, "hydration": 30}, out_fit, away=True)
         for d in range(7):
             if d not in off:
@@ -300,7 +302,7 @@ def _work_plan(char, life, rnd):
         label = "%sでバイト中" % places_mod.PLACES[wp]["label"]
         job = _scene("parttime", label, places_mod.PLACES[wp]["label"],
                      "scene.work.shop." + (places_mod.kind_of(wp) if places_mod.kind_of(wp) in SHOP_KINDS else "generic"),
-                     {"energy": -6, "boredom": -4}, "apron, casual clothes", away=True, workplace=wp)
+                     {"energy": -6, "boredom": -4}, okey="outfit.apron", away=True, workplace=wp)
         kinds = {}
         for d in range(5):
             if d not in off:

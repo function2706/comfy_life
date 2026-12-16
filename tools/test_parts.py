@@ -283,7 +283,7 @@ def main():
         keep = c.get("outfit_default")
         char = dict(app.char(cid), outfit_default="", schedule=[], default_activity={})
         s = app._base_scene(char, datetime(2026, 1, 6, 15))
-        assert s["outfit"] == W_mod.DEFAULT_OUTFIT, s
+        assert s["outfit"] == app.prompts.get(W_mod.DEFAULT_OUTFIT_KEY)["pos"], s
         assert keep
         print("いつもの服が空: OK", s["outfit"])
 

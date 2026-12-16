@@ -37,8 +37,8 @@ AMB_LIKE = {"books": {"music:jazz": 0.3, "music:classical": 0.4}, "tea": {"music
             "food": {"music:kayo": 0.3}, "practical": {"music:lofi": 0.2, "smoke": -0.3},
             "fashion": {"music:hiphop": 0.4, "music:pop": 0.2}, "accessories": {"scent:rose": 0.3, "music:jazz": 0.2}}
 SMOKE_PERSONA = {"byoujaku": -0.6}          # 体の弱い人は煙が苦手
-PROMPT = {"music": "music, speaker, relaxed", "incense": "incense, thin smoke", "aroma": "aroma diffuser, mist",
-          "tv": "light from tv screen"}
+# 部屋の絵の文は組み込みの絵のプロンプト room.<種類> (A88 段 c). 層は種類ごとに分けて key を持つ
+PROMPT_KEYS = {"music": "room.music", "incense": "room.incense", "aroma": "room.aroma", "tv": "room.tv"}
 
 CHECK_SEC = 3600            # 見る間隔
 STALE_SEC = 6 * 3600        # 言ってきたまま答えずにいたら, うやむやに
@@ -767,23 +767,32 @@ class Ambience:
         return e
 
     # ------------------------------------------------------------------ 絵
-    def prompt_part(self, char, st, dt):
-        """あなたの家にいる相手の絵に足す雰囲気 (設定で外せる)."""
+    def prompt_parts(self, char, st, dt):
+        """あなたの家にいる相手の絵に足す雰囲気の層 (設定で外せる). 種類ごとに 1 層で、定義のキーを持つ (A88 段 c).
+        並びは今までどおり音楽・香り・テレビで、組み立てた文は 1 字も変わらない."""
         if not self.prompt_on() or self.app.bonds.mode(char["id"]) not in ("home", "guest"):
-            return None
+            return []
         t = dt.timestamp()
-        tags, src = [], []
+        out = []
         if self.playing(t):
-            tags.append(PROMPT["music"])
-            src.append("音楽")
+            out.append(("音楽", "music"))
         s = self.scent(t)
         if s:
-            tags.append(PROMPT[s["how"]])
-            src.append(HOW[s["how"]][0])
+            out.append((HOW[s["how"]][0], s["how"]))
         if self.watching(t) and (st.get("override") or {}).get("activity") not in ("movie", "tv"):   # 行動の絵に画面の光が無いとき
-            tags.append(PROMPT["tv"])
-            src.append("テレビ")
-        return {"src": "部屋: " + "・".join(src), "pos": ", ".join(tags), "neg": ""} if tags else None
+            out.append(("テレビ", "tv"))
+        return [{"src": "部屋: " + label, "key": PROMPT_KEYS[kind],
+                 "pos": self.app.prompts.get(PROMPT_KEYS[kind])["pos"],
+                 "neg": self.app.prompts.get(PROMPT_KEYS[kind])["neg"]} for label, kind in out]
+
+    def prompt_part(self, char, st, dt):
+        """部屋の層を 1 つにまとめたもの (今までの形で見る所用). 無ければ None."""
+        parts = self.prompt_parts(char, st, dt)
+        if not parts:
+            return None
+        return {"src": "部屋: " + "・".join(p["src"].split(": ", 1)[1] for p in parts),
+                "pos": ", ".join(p["pos"] for p in parts if p["pos"]),
+                "neg": ", ".join(p["neg"] for p in parts if p["neg"])}
 
     # ------------------------------------------------------------------ 表示
     def pending(self):

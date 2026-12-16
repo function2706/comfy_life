@@ -290,8 +290,10 @@ def main():
         print("組み合わせのコマンド: OK")
 
         # 既定の直し: 前の既定のまま手を入れていないものは今の既定に. 書き換えたもの・部位の無い自作は残す
-        olds = [dict(PO.OLD_DEFAULT["on_stomach"], id="on_stomach", type="pose", icon="🛏", outside_ok=False, neg=""),
-                dict(PO.OLD_DEFAULT["seiza"], id="seiza", type="pose", pos="seiza, my own words", icon="", outside_ok=True, neg=""),
+        # 旧既定の文はテスト側にだけ書く (コードには照合用ハッシュだけある)
+        olds = [{"name": "うつ伏せで頬杖", "pos": "lying, on stomach, head rest, looking at viewer", "bold": 1,
+                 "id": "on_stomach", "type": "pose", "icon": "🛏", "outside_ok": False, "neg": ""},
+                {"name": "正座", "bold": 0, "id": "seiza", "type": "pose", "pos": "seiza, my own words", "icon": "", "outside_ok": True, "neg": ""},
                 {"id": "mine", "type": "pose", "name": "自作", "pos": "jumping", "bold": 0},
                 {"id": "myshow", "type": "show", "name": "耳", "pos": "ear focus", "bold": 0}]
         app.posing.save_all(olds)

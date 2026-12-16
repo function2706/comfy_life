@@ -25,8 +25,8 @@ ORDER_MAX = 12 * 60        # 注文を選ばないまま, この秒数たてば 
 SEAT_MAX = 35              # 入るまでの待ちの上限 (分)
 EAT_PART = 0.3             # 食べている途中で出たとき, この割合より食べていれば, 食べた分だけ食事にする
 STAGE_LABEL = {"seat": "店に入るのを待っている", "order": "メニューを選んでいる", "food": "料理を待っている"}
-STAGE_POS = {"seat": "waiting in line, standing, shop entrance", "order": "sitting at table, holding menu, reading menu",
-             "food": "sitting at table, chatting, glass of water", "eat": "eating, food on table"}
+# 段の絵の文は組み込みの絵のプロンプト dine.<段> (A88 段 c). お出かけの場面の文に添える複合なので層のキーは付けない
+STAGE_KEYS = {"seat": "dine.seat", "order": "dine.order", "food": "dine.food", "eat": "dine.eat"}
 # 相手のひと言 (性格プリセットで差し替え. core/keys.py)
 LINES = {"dine.wait": "混んでますね。少し待ちましょうか。",
          "dine.wait_bad": "けっこう待ちましたね……。お腹がすいてきちゃいました。",
@@ -416,7 +416,8 @@ class Dine:
         base = d["ov0"]
         st = d["stage"]
         ov["label"] = STAGE_LABEL.get(st) or base["label"]
-        ov["pos"] = ", ".join(x for x in (base["pos"], STAGE_POS[st]) if x)
+        ov["pos"] = ", ".join(x for x in (base["pos"], self.app.prompts.get(STAGE_KEYS[st])["pos"]) if x)
+        ov.pop("pkey", None)   # 場面の文 + 段の文の複合: 定義 1 つから来る層ではないので書き戻さない
         if st == "seat":
             end = d["next"] + ORDER_MAX + 60 * 60
         elif st == "order":
