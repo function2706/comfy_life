@@ -133,7 +133,8 @@ def can_drink(app, char, st):
     """お酒 (アルコール) を飲めるか. 20 歳未満・飲まない人は飲めない."""
     if minor(char):
         return False
-    return profile(app, char, st).get("like") != "no"
+    s = profile(app, char, st)
+    return s.get("like") != "no" and s.get("tol") != "none"
 
 
 def _decay(rec, tol, now):
@@ -335,7 +336,7 @@ def her_shop_drink(app, char, st, place, now=None):
     if minor(char):
         return shop_drink("softdrink")
     s = profile(app, char, st)
-    if s.get("like") == "no" or her_effective(app, char, st, now) >= float(s.get("stop", 60)):
+    if s.get("like") == "no" or s.get("tol") == "none" or her_effective(app, char, st, now) >= float(s.get("stop", 60)):
         return shop_drink("nonalcohol")
     fav = s.get("fav")
     cands = [d for d in SHOP_DRINKS if d[4] != "nonalcohol"]
@@ -354,7 +355,7 @@ def daily(app, char, st, t):
     if amt > 0:
         app.apply_effects(st, {"health": -amt, "energy": -amt, "mood": -3}, t)
         rec["peak_day"] = datetime.fromtimestamp(t).strftime("%Y-%m-%d")
-        rec["peak"] = rec.get("g", 0)
+        rec["peak"] = 0.0   # 昨夜の peak を残すと、翌日も同じ peak で二日酔いが繰り返す
         # 二日酔いのひと言は、その日に初めて会ったときに言う (日付が変わった瞬間は寝ていることが多い)
         st["hangover"] = {"day": rec["peak_day"], "shown": False}
     return amt

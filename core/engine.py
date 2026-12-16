@@ -2021,34 +2021,45 @@ class App:
         """家で一緒にお酒を飲む (S86): 在庫から二人分. 相手の家は like「好き」なら置いてあるとみなす.
         返すのは反応の条件 alc の値 (toast / tipsy / drunk / refuse_none / refuse_minor / no_stock)."""
         prof = alc_mod.profile(self, char, st)
-        if alc_mod.minor(char) or prof.get("like") == "no":
-            # 飲めない・飲まない相手に勧めた: ノンアル / ソフトドリンクで付き合うが、印象は少し下がりうる
-            self._drink_stock(now, 1)
-            eff, _ = self.bonds.realize(char, st, {"mood": -1}, "_alc_refuse", now)
-            self.apply_effects(st, eff, now)
+        if alc_mod.minor(char) or prof.get("like") == "no" or prof.get("tol") == "none":
+            # 飲めない・飲まない相手に勧めた: ノンアルで付き合うが、お酒を勧めた分だけ印象は少し下がりうる.
+            # 在庫が無ければ勧めようがないので no_stock (印象も下げない)
+            if not any(self.items.count(iid) > 0 for iid in alc_mod.DRINKS):
+                return "no_stock"
+            offered = any(self.items.count(iid) > 0 for iid, (_k, g, _p) in alc_mod.DRINKS.items() if g > 0)
+            if self.items.count("nonalcohol") > 0:
+                self.items.add("nonalcohol", -1)       # 相手の分はノンアル
+            self._drink_stock(now, 1)                   # あなたの分
+            if offered:
+                eff, _ = self.bonds.realize(char, st, {"mood": -1}, "_alc_refuse", now)
+                self.apply_effects(st, eff, now)
             return "refuse_minor" if alc_mod.minor(char) else "refuse_none"
         at_theirs = self.body.at_theirs(now)
-        cups = alc_mod.her_cups(self, char, st, now, pace=1.0)
-        her_kinds = []
+        cups = alc_mod.her_cups(self, char, st, now, pace=1.0)   # 止める線では 0 (無理に 1 杯飲ませない)
+        her_kinds, her_grams = [], 0.0
         if at_theirs and prof.get("like") == "like":
             # 相手の家に置いてあるとみなす (在庫は減らない). 自分の好きな種類を出す
-            her_kinds = [prof.get("fav") or "beer"] * max(1, cups)
-            alc_mod.add_her(self, char, st, 14.0 * len(her_kinds), now)
+            her_kinds = [prof.get("fav") or "beer"] * cups
+            kind_g = {k: g for k, g, _p in alc_mod.DRINKS.values()}
+            her_grams = sum(kind_g.get(k, 14.0) for k in her_kinds)
+            if her_grams:
+                alc_mod.add_her(self, char, st, her_grams, now)
             self._drink_stock(now, 1)
         else:
-            got = self._drink_stock(now, 1 + max(1, cups))
+            got = self._drink_stock(now, 1 + cups)
             if not got:
                 return "no_stock"
             her_kinds = [alc_mod.DRINKS[iid][0] for iid in got[1:]]
             her_grams = sum(alc_mod.DRINKS[iid][1] for iid in got[1:])
             if her_grams:
                 alc_mod.add_her(self, char, st, her_grams, now)
-        if prof.get("fav") and prof["fav"] in her_kinds:
+        if her_grams and prof.get("fav") and prof["fav"] in her_kinds:
             self.apply_effects(st, {"mood": 2}, now)   # 好きな種類を飲むと機嫌が少し上がる
         stage = alc_mod.her_stage(self, char, st, now)
-        alc_mod.apply_habit(self, char, st, now)        # 酒癖の振れ幅 (判定へ. realize を通す)
-        if stage >= 1:
-            self.apply_effects(st, {"stress": -3 * stage}, now)   # ほろ酔いで少しほぐれる
+        if her_grams:
+            alc_mod.apply_habit(self, char, st, now)    # 酒癖の振れ幅 (判定へ. realize を通す)
+            if stage >= 1:
+                self.apply_effects(st, {"stress": -3 * stage}, now)   # ほろ酔いで少しほぐれる
         if stage >= 4:
             # つぶれる: 寝てしまい帰れない (泊まりの形に寄せる)
             w = self.bonds.with_rec() or {}
@@ -3128,7 +3139,8 @@ class App:
                   "base_name": it.get("base_name"), "slot": it.get("slot"), "okind": it.get("okind"), "ogroup": it.get("ogroup", ""),
                   "outer": (self.wardrobe.get(it.get("outfit")) or {}).get("kind") == wardrobe_mod.OUTER}
                  for it in items_mod.CATALOG.values()
-                 if it["giftable"] and items_mod.sold_at(it, pl) and not (it.get("outfit") and it["outfit"] in have)]
+                 if it["giftable"] and items_mod.sold_at(it, pl) and not (it.get("outfit") and it["outfit"] in have)
+                 and not (alc_mod.minor(char) and (alc_mod.DRINKS.get(it["id"]) or (None, 0, 0))[1] > 0)]   # 未成年に酒は贈らない
         if not items:
             return None
         items.sort(key=lambda x: (x["kind"] == "outfit", not x["outer"], x["price"]))
@@ -3213,6 +3225,8 @@ class App:
         it = items_mod.CATALOG.get(iid)
         if not it or not it["giftable"]:
             raise ValueError("プレゼントにできない品物です")
+        if (alc_mod.DRINKS.get(iid) or (None, 0, 0))[1] > 0 and alc_mod.minor(self.char(cid)):
+            raise ValueError("20歳未満にお酒は贈れません")
         if self.items.count(iid) <= 0:
             raise ValueError("%sを持っていません" % it["name"])
         if self.items.count(iid) < items_mod.unit(iid):       # 回分の品は 1 つ丸ごと渡す (開けかけは渡さない)

@@ -185,20 +185,24 @@ class Dine:
             m = next((x for x in menu if x["id"] == mid), None)
         if not m:
             raise ValueError("メニューにありません")
-        if not d.get("with") and m["price"] * 1.08 > app.life.player_state()["money"]:
-            raise ValueError("お金が足りません（%s円前後）" % format(m["price"], ","))
-        # お酒: 1 杯 (id) でも複数杯 (id の一覧) でも頼める. レストランは一人 2 杯まで (設計 A80)
+        # お酒: 1 杯 (id) でも複数杯 (id の一覧) でも頼める. レストランは一人 2 杯まで (設計 A80).
+        # 居酒屋・バーも画面の上限 (drink_max = 4) と同じだけに限る (画面で押せる = 本当にできる)
         drinks = []
-        if drink and places_mod.kind_of(d["place"]) in alc_mod.DRINK_PLACES:
+        if drink:
+            if places_mod.kind_of(d["place"]) not in alc_mod.DRINK_PLACES:
+                raise ValueError("ここではお酒は頼めません")
             ids = drink if isinstance(drink, (list, tuple)) else [drink]
             ids = [x for x in ids if x]
-            if places_mod.kind_of(d["place"]) == "restaurant" and len(ids) > alc_mod.RESTAURANT_MAX:
-                raise ValueError("レストランで頼めるお酒は%d杯までです" % alc_mod.RESTAURANT_MAX)
+            dmax = alc_mod.RESTAURANT_MAX if places_mod.kind_of(d["place"]) == "restaurant" else 4
+            if len(ids) > dmax:
+                raise ValueError("ここで頼めるお酒は%d杯までです" % dmax)
             for did in ids:
                 dd = alc_mod.shop_drink(did)
                 if not dd:
                     raise ValueError("お酒のメニューにありません")
                 drinks.append({"id": dd[0], "name": dd[1], "price": dd[2], "grams": dd[3], "kind": dd[4]})
+        if not d.get("with") and (m["price"] + sum(x["price"] for x in drinks)) * 1.08 > app.life.player_state()["money"]:
+            raise ValueError("お金が足りません（%s円前後）" % format(m["price"] + sum(x["price"] for x in drinks), ","))
         d["me"] = self._item(m)
         d["auto"] = how == "auto"
         if drinks:
