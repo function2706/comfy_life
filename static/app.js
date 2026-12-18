@@ -4415,7 +4415,8 @@ function mapXY(id) {
 function mapMe() {
   const od = (S.view || {}).outdoor || {};
   const tv = od.travel;
-  const a = tv && mapXY(tv.from), b = tv && mapXY(tv.to === 'home:me' || tv.dir !== 'home' ? tv.to : 'home:me');
+  // 行き先へ (帰りも, 戻る先そのもの. 以前は帰りを一律に自分の家へ描き, 泊めてもらっている家へ戻る印が遠くの家へ突っ走っていた. 12/18)
+  const a = tv && mapXY(tv.from), b = tv && (mapXY(tv.to) || mapXY('home:me'));
   if (tv && a && b) {
     const k = Math.min(1, Math.max(0, (Date.now() / 1000 - tv.t0) / Math.max(1, tv.arr - tv.t0)));
     return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
@@ -4725,13 +4726,13 @@ function renderMap() {
         : out ? `📍 ${mapName(od.here)}にいる${workAway ? '（仕事中）' : ''}` : mapWhere(od, pres)),
       h('div', { class: 'spacer' }),
       out ? h('button', { class: 'btn small primary', disabled: S.busy || (tv && tv.dir === 'home'), onclick: async () => { await comeBack(); renderMap(); } },
-        tv && tv.dir === 'home' ? '家へ向かっている' : tv ? '↩ 引き返す' : '🏠 帰る') : ''),
+        tv && tv.dir === 'home' ? `${tv.label || '家'}へ向かっている` : tv ? '↩ 引き返す' : '🏠 帰る') : ''),
     tv ? h('div', { style: 'height:6px;background:var(--line,#8884);border-radius:3px;margin-top:6px;overflow:hidden' },
       h('i', { style: `display:block;height:100%;width:${Math.round(prog * 100)}%;background:var(--accent,#d77)` })) : '',
     tv ? travelSteps(tv) : '',
     tv ? travelDoing(tv) : '',
     tv && tv.note ? h('div', { class: 'small muted' }, tv.note) : '',
-    tv ? h('div', { class: 'small muted' }, tv.dir === 'home' ? '家に着くまでは、まだ外です。行き先を押せば、いまの地点からそちらへ向かえます。'
+    tv ? h('div', { class: 'small muted' }, tv.dir === 'home' ? `${tv.label || '家'}に着くまでは、まだ外です。行き先を押せば、いまの地点からそちらへ向かえます。`
       : `着くまでは、${tv.label}でのことはできません。行き先を押せば、いまの地点から向かう先を変えられます。`,
       tv.how === 'transit' ? '（電車・バスに乗っていれば、次の駅で降りてそこから）' : '') : '',
     workAway ? h('div', { class: 'small muted' }, tv && tv.dir !== 'home' ? '行き先を押すと、仕事には行かずにそちらへ向かいます。'

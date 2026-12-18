@@ -153,7 +153,7 @@ def main():
             print("11/29 19:44 のパッチ: OK | 遊びに来ている形に戻す（残り 2 時間 11 分）・解散の記録を外す・出かけている間は待つ・一度だけ")
         if os.path.exists(real) and "20261218_bike_back_to_her_home" in open(real, encoding="utf-8").read():
             # 12/18 21:27: 着く前に引き返したコンビニに自転車が残った (移動の記録を捨てていた). 乗って行ったレミリアの家へ戻す.
-            # あのあと出かけていたら (いまの地点が変わっている) 触らない
+            # どこにいても (歩いて出かけた・戻った) 戻す. あのあと自転車に乗った・いま乗っているなら触らない
             for f in os.listdir(PDIR):
                 os.remove(os.path.join(PDIR, f))
             if os.path.exists(store.dpath("patches.json")):
@@ -162,20 +162,28 @@ def main():
             for w in (os.listdir(store.dpath("worlds")) if os.path.isdir(store.dpath("worlds")) else []):
                 shutil.rmtree(store.dpath("worlds", w))
             at = patches._load(real).UNTIL - 3600
+            T0 = patches._load(real).T0
             pp = lambda w: store.dpath("worlds", w, "player.json")  # noqa: E731
             gp = lambda w: store.dpath("worlds", w, "geo.json")  # noqa: E731
-            cases = {"wv1": ("convenience:6", "none", "convenience:6"), "wv2": ("convenience:6", "out", "park"),
-                     "wv3": ("convenience:6", "none", "home:me"), "wv4": ("home:me", "none", "convenience:6")}
-            for w, (veh, mode, pos) in cases.items():
+            lp = lambda w: store.dpath("worlds", w, "mylog.json")  # noqa: E731
+            walk = {"from": "pt:1,1", "to": "home:c036592b9", "how": "walk", "dir": "home"}
+            cases = {"wv1": ("convenience:6", walk, [{"t": T0 + 10, "text": "コンビニ（中島駅前店）へ出かけた"}]),
+                     "wv5": ("convenience:6", None, [{"t": T0 - 10, "text": "自転車で向かった"}]),
+                     "wv2": ("convenience:6", dict(walk, how="bike"), []),
+                     "wv3": ("convenience:6", None, [{"t": T0 + 10, "text": "コンビニへ向かった（自転車で3分ほど）"}]),
+                     "wv4": ("home:me", None, [])}
+            for w, (veh, tr, lg) in cases.items():
                 os.makedirs(os.path.dirname(pp(w)), exist_ok=True)
-                store.save(pp(w), {"presence": {"mode": mode, "pos": pos}})
+                store.save(pp(w), {"presence": {"mode": "out", "travel": tr} if tr else {"mode": "none"}})
                 store.save(gp(w), {"pts": {}, "veh": {"bicycle": veh, "car": "convenience:6"}})
-            assert patches.run(now=at) == [("20261218_bike_back_to_her_home", "自転車をレミリアの家へ戻した（1 件）")]
-            assert store.load(gp("wv1"))["veh"] == {"bicycle": "home:c036592b9", "car": "convenience:6"}
+                store.save(lp(w), lg)
+            assert patches.run(now=at) == [("20261218_bike_back_to_her_home", "自転車をレミリアの家へ戻した（2 件）")]
+            for w in ("wv1", "wv5"):
+                assert store.load(gp(w))["veh"] == {"bicycle": "home:c036592b9", "car": "convenience:6"}, w
             for w in ("wv2", "wv3", "wv4"):
                 assert store.load(gp(w))["veh"]["bicycle"] == cases[w][0], "ほかの形は触らない: " + w
             assert patches.run(now=at) == [], "二度は当てない"
-            print("12/18 21:27 のパッチ: OK | コンビニに残った自転車をレミリアの家へ・あのあと出かけていたら触らない・一度だけ")
+            print("12/18 21:27 のパッチ: OK | コンビニに残った自転車をレミリアの家へ（歩いて出かけた途中でも）・あのあと自転車に乗っていたら触らない・一度だけ")
 
         # ---------------------------------------------------------------- 更新での扱い (本物の git で)
         # 以前は git の出力全体を strip していて, status の 1 行目 " D patches/…" の行頭の空白が消え,
