@@ -628,6 +628,26 @@ button.hcard:disabled { cursor: default; }
 .request-box .row { justify-content: flex-end; }
 
 /* status */
+/* 留守中の報告 (S132): まとめのカード・返事待ち・日ごとの過ごし方 */
+.off-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(104px, 1fr)); gap: 8px; margin: 10px 0 16px; }
+.off-card { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+.off-card-main { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 2px 0; }
+.off-wait { background: #2f2633; border: 1px solid var(--accent-d); border-radius: 12px; padding: 10px 12px; }
+.off-day { margin: 4px 0 10px; }
+.off-day > summary { cursor: pointer; color: var(--muted); padding: 4px 0; }
+.off-row { padding: 3px 0; border-bottom: 1px dashed rgba(255,255,255,.06); }
+.off-row > summary { cursor: pointer; list-style: none; }
+.off-row > summary::-webkit-details-marker { display: none; }
+.off-row-head { display: grid; grid-template-columns: 92px 22px minmax(84px, auto) 1fr; gap: 6px; align-items: baseline; }
+.off-time { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.off-label { font-weight: 600; white-space: nowrap; }
+.off-sum { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.off-detail { padding: 4px 0 6px 120px; line-height: 1.6; }
+@media (max-width: 560px) {
+  .off-row-head { grid-template-columns: 80px 20px 1fr; }
+  .off-sum { grid-column: 3; }
+  .off-detail { padding-left: 12px; }
+}
 .pgroup { margin-bottom: 16px; }
 .pgroup h4 { margin: 0 0 8px; font-size: 12px; color: var(--muted); letter-spacing: .1em; font-weight: 500; }
 .prow { display: grid; grid-template-columns: 70px 1fr 38px; gap: 8px; align-items: center; margin: 7px 0; font-size: 13px; }

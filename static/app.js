@@ -3920,40 +3920,77 @@ function freePicker(th) {
         onclick: async () => { await sendChat(th.id, 'tell_free', { free: { ...sel } }); if (!S.chatPick) S.freeSel = {}; } }, '伝える')));
 }
 
-/* ---- オフラインの間のまとめ: 開いたときに一度だけ. 読んだら普段に戻る. 届いたメッセージにはここから返事できる */
+/* ---- オフラインの間のまとめ (S132): 開いたときに一度だけ. 読んだら普段に戻る.
+   上にまとめのカードと返事待ちのメッセージ, 過ごし方は日ごとに畳んで列に揃える (長い結果は押して開く) */
+const OFF_ICON = { sleep: '😴', work: '💼', parttime: '💼', meal: '🍚', move: '🚶', out: '🧭', jog: '🏃', chores: '🧹',
+  practice: '📖', rest: '🛋', home: '🏠', appoint: '📅', exam: '📝', with: '🤝', kakeibo: '🧾', diary: '📓',
+  read: '📚', movie: '🎬' };
 function renderOffline() {
   const rep = S.view.offline_report;
   if (!rep || S.offlineShown === rep.to) return;
   S.offlineShown = rep.to;
   const t = (x, f) => new Date(x * 1000).toLocaleString('ja-JP', f || { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
   const hm = (x) => t(x, { hour: '2-digit', minute: '2-digit' });
-  const dlg = h('dialog', { class: 'modal', style: 'width:min(640px,94vw);height:auto;max-height:86vh;overflow:auto' });
-  const close = async () => { dlg.close(); dlg.remove(); try { await api('/api/offline/ack', {}); } catch (e) { /* noop */ } await refresh(); };
+  const dlg = h('dialog', { class: 'modal off-dlg', style: 'width:min(640px,94vw);height:auto;max-height:86vh;overflow:auto' });
+  const close = async () => { if (dlg.open) dlg.close(); dlg.remove(); try { await api('/api/offline/ack', {}); } catch (e) { /* noop */ } await refresh(); };
+  dlg.addEventListener('cancel', (e) => { e.preventDefault(); close(); });   // Esc でも「閉じる」と同じく既読にする
+  const msgs = rep.messages || [], calls = rep.calls || [], meets = rep.meets || [];
+  const waiting = msgs.filter((m) => (S.view.approaches || []).some((x) => x.cid === m.cid && x.choices));
+  const rest = msgs.filter((m) => !waiting.includes(m));
+  const wage = rep.wage != null ? rep.wage : (rep.works || []).reduce((x, w) => x + (w.pay || 0), 0);
+  const pay = rep.pay || 0;
+  const spent = wage - pay;
+  const card = (icon, label, main, sub) => h('div', { class: 'off-card' },
+    h('div', { class: 'muted small' }, `${icon} ${label}`), h('div', { class: 'off-card-main' }, main),
+    sub ? h('div', { class: 'muted small' }, sub) : '');
+  const msgRow = (m, wait) => h('div', { class: 'row', style: 'align-items:flex-start' },
+    h('div', { style: 'flex:1' }, h('b', {}, m.name), h('span', { class: 'muted small' }, ` ${t(m.t)}`), h('div', {}, m.text),
+      m.auto_reply ? h('div', { class: 'muted small' }, `↳ 自動で返事（${(REPLY_POLICY.find((p) => p[0] === m.auto_reply.choice) || [])[1] || m.auto_reply.choice}）: ${m.auto_reply.text}`) : '',
+      m.mood < 0 ? h('div', { class: 'muted small' }, '（返事がなくて、少し気にしているかも）') : ''),
+    wait ? h('button', { class: 'btn small primary', onclick: async () => { await close(); openChat(m.cid); } }, '📱 トークで返す') : '');
+  // 過ごし方を日ごとに (古い日は畳む). 1 行は 時刻・アイコン・行動・結果の要約 の列で, 長い結果と予定の注は押して開く
+  const days = [], byDay = new Map();
+  for (const x of rep.timeline || []) {
+    const d = new Date(x.t * 1000), key = `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`;
+    if (!byDay.has(key)) { const day = { key, label: t(x.t, { month: 'numeric', day: 'numeric', weekday: 'short' }), items: [] }; byDay.set(key, day); days.push(day); }
+    byDay.get(key).items.push(x);
+  }
+  const row = (x) => {
+    const text = x.text || '';
+    const sum = text.length > 42 ? text.slice(0, 42) + '…' : text;
+    const head = h('span', { class: 'off-row-head' },
+      h('span', { class: 'off-time' }, `${hm(x.t)}〜${hm(x.end != null ? x.end : x.t)}`),
+      h('span', { class: 'off-icon' }, OFF_ICON[x.do] || '・'),
+      h('span', { class: 'off-label' }, (x.skipped ? '⚠ ' : '') + (x.label || x.do || '')),
+      h('span', { class: 'off-sum' }, sum));
+    const note = planNote(x);
+    if (text.length <= 42 && !note && !(x.meets || []).length)
+      return h('div', { class: 'off-row small' + (x.skipped ? ' muted' : '') }, head);
+    return h('details', { class: 'off-row small' + (x.skipped ? ' muted' : '') },
+      h('summary', {}, head),
+      h('div', { class: 'off-detail' }, text, note, (x.meets || []).length ? h('div', { class: 'muted' }, x.meets.join(' / ')) : ''));
+  };
   dlg.append(h('div', { style: 'padding:16px' },
     h('h3', {}, '🌙 画面を閉じていたあいだ', helpBtn('offline')),
     h('p', { class: 'muted small' }, `${t(rep.from)} 〜 ${t(rep.to)}`),
+    waiting.length ? h('div', { class: 'pgroup off-wait' }, h('h4', {}, '返事を待たれているメッセージ'),
+      waiting.map((m) => msgRow(m, true))) : '',
+    h('div', { class: 'off-cards' },
+      card('💰', 'お金', `${pay >= 0 ? '+' : ''}${yen(pay)}`,
+        [wage ? `給料 +${yen(wage)}` : '', spent > 0 ? `使った分 -${yen(spent)}` : spent < 0 ? `ほかに +${yen(-spent)}` : ''].filter(Boolean).join('・')),
+      card('💪', '体力', (rep.stamina && rep.stamina[1] != null) ? `${Math.round(rep.stamina[0])} → ${Math.round(rep.stamina[1])}` : '—'),
+      card('🤝', '会った人', meets.length ? `${meets.length}件` : 'なし'),
+      card('📱', 'メッセージ', msgs.length ? `${msgs.length}件` : 'なし', waiting.length ? `返事待ち ${waiting.length}件` : ''),
+      card('📞', '電話', calls.length ? `${calls.length}件` : 'なし')),
     h('div', { class: 'pgroup' }, h('h4', {}, 'どう過ごしたか'),
-      (rep.timeline || []).length ? rep.timeline.map((x) => h('div', { class: 'small' + (x.skipped ? ' muted' : '') },
-        `${t(x.t)}〜${hm(x.end)}　${x.label}：${x.text}`, planNote(x), (x.meets || []).length ? h('div', { class: 'muted' }, '　' + x.meets.join(' / ')) : ''))
+      days.length ? days.map((d, i) => h('details', { class: 'off-day', open: i >= days.length - 2 },
+        h('summary', { class: 'small' }, `${d.label}（${d.items.length}件）`),
+        d.items.map(row)))
         : h('div', { class: 'muted small' }, '家で静かに過ごした')),
-    (() => { const wage = rep.wage != null ? rep.wage : (rep.works || []).reduce((x, w) => x + (w.pay || 0), 0);          // 給料と, 使った分 (交通費・買い物・食事など) を分けて
-      const spent = wage - rep.pay;
-      return h('div', { class: 'small' }, `お金 ${rep.pay >= 0 ? '+' : ''}${yen(rep.pay)}`,
-        wage ? h('span', { class: 'muted' }, `（給料 +${yen(wage)}${spent > 0 ? `・使った分 -${yen(spent)}` : spent < 0 ? `・ほかに +${yen(-spent)}` : ''}）`) : '',
-        `・体力 ${Math.round(rep.stamina[0])} → ${Math.round(rep.stamina[1])}`); })(),
-    rep.meets.length ? h('div', { class: 'pgroup' }, h('h4', {}, '出会い'), rep.meets.map((m) => h('div', { class: 'small' }, m))) : '',
-    h('div', { class: 'pgroup' }, h('h4', {}, '届いたメッセージ'),
-      rep.messages.length ? rep.messages.map((m) => h('div', { class: 'row', style: 'align-items:flex-start' },
-        h('div', { style: 'flex:1' }, h('b', {}, m.name), h('span', { class: 'muted small' }, ` ${t(m.t)}`), h('div', {}, m.text),
-          m.auto_reply ? h('div', { class: 'muted small' }, `↳ 自動で返事（${(REPLY_POLICY.find((p) => p[0] === m.auto_reply.choice) || [])[1] || m.auto_reply.choice}）: ${m.auto_reply.text}`) : '',
-          m.mood < 0 ? h('div', { class: 'muted small' }, '（返事がなくて、少し気にしているかも）') : ''),
-        (() => {             // まだ返事を待っているメッセージなら, 返事を選ぶ (待ちが終わっていれば出さない)
-          const ap = (S.view.approaches || []).find((x) => x.cid === m.cid && x.choices);
-          if (!ap) return '';
-          return h('button', { class: 'btn small primary', onclick: async () => { await close(); openChat(m.cid); } }, '📱 トークで返す');
-        })())) : h('div', { class: 'muted small' }, 'なし')),
-    (rep.calls || []).length ? h('div', { class: 'pgroup' }, h('h4', {}, 'かかってきた電話'),
-      rep.calls.map((c) => h('div', { class: 'small' }, h('b', {}, c.name), h('span', { class: 'muted' }, ` ${t(c.t)}`), `　${c.label}`))) : '',
+    meets.length ? h('div', { class: 'pgroup' }, h('h4', {}, '出会い'), meets.map((m) => h('div', { class: 'small' }, m))) : '',
+    rest.length ? h('div', { class: 'pgroup' }, h('h4', {}, '届いたメッセージ'), rest.map((m) => msgRow(m, false))) : '',
+    calls.length ? h('div', { class: 'pgroup' }, h('h4', {}, 'かかってきた電話'),
+      calls.map((c) => h('div', { class: 'small' }, h('b', {}, c.name), h('span', { class: 'muted' }, ` ${t(c.t)}`), `　${c.label}`))) : '',
     h('div', { class: 'row', style: 'justify-content:flex-end;margin-top:12px' }, h('button', { class: 'btn primary', onclick: close }, '閉じる'))));
   document.body.append(dlg);
   dlg.showModal();
