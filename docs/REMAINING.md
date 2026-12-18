@@ -83,7 +83,6 @@
 | S116 日数・回数で区切るメタ判定をなくす | F34 | 中〜重 | 要（段 1 の洗い出し 105 件は済み 12/18。分類案の確定と置き換え方を項目に書く） | 前提なし。`core/regard.py`・`core/appoint.py` を触るので、S26・S60 と同時に進めない | `core/love.py`・`core/regard.py`・`core/appoint.py`・`core/moving.py`・`core/manners.py`・`core/parting.py`・`core/peers.py`・`core/shoesin.py`・`core/rivalview.py`・`core/stance.py`・`core/asktalk.py`・`core/cookby.py`・`defaults/actions.json` / `approaches.json`（`cooldown`） |
 | S120 振る舞いの出やすさを性格で決め打ちしない（既存の行動の見直し） | F35 | 重（段に分ける） | 要（段 1 の洗い出しは済み 12/18。数で比べる道具 `check_persona_spread` はまだ。`caution` の符号の向きは 12/18 に決めた: + が大胆に揃える・お金まわりは別の軸） | 前提なし。S116 と同じファイルを触るので同時に進めない。個人の値の作りは A90 と共通にする（S101 で済: `core/intimacy.py` の `vals` を共通の関数へ移す） | 段 1 は読むだけ（`core/` の traits を読む所・`core/traitvar.py`・`core/taste.py`）と `tools/check_persona_spread.py`（新規）。段 2 以降は種類ごとに決まる |
 | S140 性格「狂気を孕む無邪気」のセリフの作り直し | F40 | 中〜重 | 不要（項目に書いた） | 前提なし。こちらでやる（muse に頼まない） | `defaults/personas/mujaki.json` |
-| S147 スマホだけで伝えられることを、会って・会話の中でも | F44 | 軽〜中 | 要（段 1 の洗い出しを項目に書く） | 前提なし。（S146 = F43 は 12/18 に済） | `core/facetalk.py`・`defaults/actions.json`・`core/engine.py`・`core/regard.py`・`static/app.js`・性格プリセット |
 | S148 言わずに会ったことを、あとから打ち明ける | A116 | 軽〜中 | 不要（項目に書いた） | S144 のあとが望ましい（重さの式に掛け目を掛けるだけで乗る）。前提ではない。`core/rivalview.py` を触るので S143・S144 と同時に進めない | `core/rivalview.py`（`_told`・`judge`・`tell`）・`core/chat.py`・`core/facetalk.py`・`defaults/actions.json`・性格プリセット |
 | S151 付き合いが長くなると慣れる | A118 | 重 | 要（なじみの増え方・掛け目の形・いつもの会い方の覚え方を、数える道具で決めて項目に書く） | 前提なし。`cool_down` の日数を触るので S116 と同時に進めない（短い飽きの形は S145 = F42 で 12/18 に決めた: `bonds.tire`。コマンドごとの `st["tire"]` = {v, t}・半減 `tire_half`） | `core/bonds.py`（`realize`・`cool_down`・`log_with`）・`core/engine.py`（`HABITUATE`・`SATURATE`）・`core/waves.py`・`core/regard.py`・`core/manners.py`・`tools/check_familiar.py`（新規） |
 | S154 お礼と謝罪のバリエーションを充実させる | A119 | 中〜重 | 要（お礼の心当たり・謝る理由の一覧と、返事のまとまりを項目に書く） | 前提なし。`core/manners.py` を触るので S116・S143 と同時に進めない。新しいセリフは全性格ぶん（別コミット） | `core/manners.py`・`core/msgpick.py`・`core/memquiz.py`・`defaults/approaches.json`・`defaults/actions.json`・`core/appoint.py`・`core/visit.py`・`core/chat.py`・`static/app.js`・性格プリセット |
@@ -1858,18 +1857,6 @@ traits ではないが、同じ「性格で決め打ち」の形。traitvar の�
 - テスト: `check_persona`・`check_tone`・`test_personas`。
 - セリフ: この項目そのもの。
 
-### F44 スマホで伝えられることが、会って・会話の中では伝えられない — 軽〜中
-
-- 状態: 未着手・追加 12/16（ユーザー「こちらの忙しい時間帯とかのスマホで伝えられるのに会話で伝えられない項目が変」）。まとまり S147（群 5）。
-- いま（12/16）: 空いている時間を伝える（`tell_free`。`regard.tell_free`。A60）はスマホだけで、会って伝える行動にも会話の中（`facetalk.PITCH`）にも無い。ほかの人と会うと伝える（`tell_plan`）は会って言える（`actions.json`）が、会話の中には無い。
-- 直し方:
-  - 段 1（洗い出し）: スマホの `chat.KINDS` と会って伝える行動（`actions.json`）・会話の中（`facetalk.PITCH`）を並べ、「会っていても言えて自然なのに、スマホにしか無いもの」を一覧にして、ここに書く（遅れると伝える・居場所を聞くのように、離れているときだけ意味のあるものは除く）。
-  - 段 2: 一覧の項目を会って・会話の中でも言えるようにする。判定はスマホと同じ関数を通す（`tell_free` なら `regard.tell_free`。新しい道を作らない）。枠を選ぶ欄はスマホと同じ部品を使う。会話の中で言ったら、話を終わらせずに続ける（`tell_bday` と同じ扱い）。
-  - 選択肢の名前は意図の形で、スマホと同じ名前にする（同じ意味は同じボタン）。
-- セリフ: 会って言われたときの受け答えが今のスマホの文（📱『』）しか無ければ、会っての文を全性格ぶん（別コミット）。
-- テスト: 会って・会話の中で伝えても、スマホと同じ記録（`regard` の空いている時間・`told_plan`）が残る。新しい欄があれば `test_focus_keep` に足す。
-- 遡及: 無し。
-
 ## 機能追加
 
 方針（メッセージまわり）: メッセージは同居前に相手と触れ合う強い手段なので充実させる。ここで作る判定は対面の会話にも使い回す。以降は基本 LLM を使わない（使うとしても、フリー会話モードなどのベータ機能まで）。
@@ -2369,6 +2356,7 @@ traits ではないが、同じ「性格で決め打ち」の形。traitvar の�
 ### A117 「今何してるの？」に、正直に答える / 嘘をつく（嫌いな人・恋敵と会っているなら響く）— 中
 
 - 状態: 未着手・追加 12/16（ユーザー「まず正直に答える、嘘をつくに分ける。意義としてはそのキャラクターにとって嫌いなキャラクターや恋敵と会っているなら機嫌や好感度にデバフがかかるようにし、嘘をつくで避ける。ただバレたときが怖い」）。まとまり S149（群 5）。
+- 会って聞く（F44 の洗い出しで残した。12/19）: スマホの「誰といたか聞く」（`who_with`。`manners` の `who_with` → `phonetalk.answer_mode`）は、会っていても聞けて自然だが、会っての道（コマンド・会話の中の `facetalk.PITCH`）が無い。答え方（正直 / ごまかす）をここで作り直すので、会って・会話の中で聞けるようにするのも、ここで一緒にする（判定は同じ 1 本。会っての受け答えは全性格ぶん）。
 - いま（12/16）:
   - メッセージの「いま何してます？」（`presence` の「話そう」が問いかけ）への「答える」（`react` の `re_answer`）は一律で、合い方（`ASK_FIT`）とノリにしか効かない。誰といるか・何をしているかを見ない。
   - 電話の「誰かいるの？」（`phonetalk._company` → `_who_answer`）は、すでに正直に言う / ごまかすに分かれている。正直なら `rivalview.honest`（伝えてあった扱い）と、恋敵なら `bonds.notice`（k 0.6）。ごまかすと見抜かれるくじ（詮索・近い仲・家で上がる）で、見抜かれたら機嫌と信頼が下がる。

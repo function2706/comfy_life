@@ -72,17 +72,23 @@ SCENE_LABEL = {
     "face.kaburi_both": "対面の会話 / 話し出すのがあなたとかぶった: お互いに譲り合う",
 }
 # 会話の中で振れるもの (S56): 外の「話しかける」と同じ判定 (engine.act / anniv.say / topics.tell) を, 話を終わらせずに通す
+# スマホで伝えられることは, 会って言えて自然なら会話の中でも (F44): 空いている時間・ほかの人と会う・行かないで / 楽しんで・来客のこと.
+# どれも外のコマンド (会って伝える) と同じもので, 判定はスマホと同じ関数を通る (条件が合わなければ並ばない)
 PITCH = ("greet", "praise", "tease", "thank", "apologize", "ask_mood", "talk_topic", "consult_me", "comfort", "ask_single",
-         "confront", "food_talk", "ask_bday", "tell_bday", "congrats")
+         "confront", "food_talk", "ask_bday", "tell_bday", "congrats",
+         "tell_free", "tell_plan", "bind_stay", "bind_fun", "vm_ask", "vm_joke", "vm_press")
 PITCH_SAID = {"greet": "挨拶した", "praise": "褒めた", "tease": "からかった", "thank": "お礼を言った", "apologize": "謝った",
               "ask_mood": "「何かあった？」と聞いた", "talk_topic": "話題を振った", "consult_me": "相談した",
               "comfort": "悩みがないか聞いた", "ask_single": "付き合っている人がいるか聞いた",
               "confront": "ほかに会っている人のことを問い詰めた", "food_talk": "料理の話をした", "ask_bday": "誕生日を聞いた",
-              "tell_bday": "自分の誕生日を伝えた", "congrats": "「おめでとう」と言った"}
+              "tell_bday": "自分の誕生日を伝えた", "congrats": "「おめでとう」と言った",
+              "tell_free": "空いている時間を伝えた", "tell_plan": "ほかの人と会うと伝えた", "bind_stay": "行かないでほしいと言った",
+              "bind_fun": "楽しんできてと送り出した", "vm_ask": "誰か来ていたのか、さりげなく聞いた",
+              "vm_joke": "誰か来ていたでしょ、と冗談めかして言った", "vm_press": "誰が来ていたのか問い詰めた"}
 # 相手から話しかけてきて, 応じたらそのまま会話になる働きかけ (S56. 映画・テレビの最中にも出る)
 TALK_START = ("chat", "bored", "show", "date_look", "date_fun", "vent", "good_news")
 # 会話していないときに言うと, 相手が乗れば会話の始まりになるもの (問い詰めるは重い話なので, 一言のやりとりのまま)
-OPENERS = tuple(k for k in PITCH if k != "confront")
+OPENERS = tuple(k for k in PITCH if k not in ("confront", "vm_press"))
 NARRATION = {"asleep": "（うとうとして、そのまま眠ってしまった）", "keep": "（起こさないように、そっとしておいた）",
              "cover": "（起こさないように、何か掛けてあげた）", "wake": "（肩を軽くたたいて、起こした）"}
 # 表情・姿勢 (絵の「行動」の部品). start は「話したい」の絵そのもの (talk / happy と同じ様子とみなす)

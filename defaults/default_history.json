@@ -507,6 +507,9 @@
   "tell_bday": [
    "15e61770f9cfe94067ec4902dd136837"
   ],
+  "tell_free": [
+   "d4fabc47889ae96f2b25b454c593128c"
+  ],
   "tell_plan": [
    "28826e7d937a9cfe435046786df9146a",
    "a9e187f894a377e707f471dbce86a596"
@@ -2015,10 +2018,10 @@
  },
  "params": {
   "affection": [
+   "4d7d0355691181f1ef1f415631d521b3",
    "94c91f3887a49e3a7e74e26bdf0073cd",
    "3d1797e2d03cf2d7af96ebdd3b3ae896",
-   "74eb2efd7365306888c4709ef4d00e45",
-   "4d7d0355691181f1ef1f415631d521b3"
+   "74eb2efd7365306888c4709ef4d00e45"
   ],
   "boredom": [
    "b54601aec6f847d52c6d770d5a6364b5",

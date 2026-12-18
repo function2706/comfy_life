@@ -2309,6 +2309,9 @@ class App:
                 self.manners.favor(st, "consult", now)
                 ctx["consult"], _, ex = self.chat.consult_reply(char, st, pick, now, {})
                 extra.update(ex)
+            elif ma0 == "tell_free":     # 会って空いている時間を伝える (F44): 覚え方はメッセージと同じ (core/regard.py の tell_free. A60)
+                told = self.regard.parse_free(pick)
+                ctx["free_asked"] = bool(self.regard.tell_free(char, st, told, now, now))      # 聞かれていた: 反応の条件 free_asked
             elif ma0 == "tell_plan":     # 会って「X と〇〇してくるね」: 受け止めはメッセージと同じ (core/rivalview.py. A75)
                 other, what = self.rivalview.parse(cid, pick)
                 k, ex = self.rivalview.tell(char, st, other, what, now)

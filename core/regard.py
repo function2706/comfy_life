@@ -497,6 +497,15 @@ class Regard:
         ok, ng = words("ok"), words("ng")
         return "。".join(x for x in (ok and ok + "は空いている", ng and ng + "はふさがっている") if x)
 
+    @staticmethod
+    def parse_free(pick):
+        """空いている時間の選び ({"w1": "ok", "h3": "ng", ...}. 平日 w / 休日 h × FREE_SLOTS) を確かめる. 違えば ValueError.
+        メッセージ (core/msgpick.py) と会って伝える (F44) の両方がここを通る."""
+        keys = {d + str(i) for d in "wh" for i in FREE_SLOTS}
+        if not isinstance(pick, dict) or not pick or any(k not in keys or v not in ("ok", "ng") for k, v in pick.items()):
+            raise ValueError("空いている時間・ふさがっている時間を、一つ以上選んでください")
+        return dict(pick)
+
     def tell_free(self, char, st, told, sent, now):
         """伝えられた空いている時間を, 読んだときに覚える (伝えた時刻の重さで. あとから薄れる)."""
         when = datetime.fromtimestamp(sent)

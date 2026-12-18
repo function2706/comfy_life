@@ -912,6 +912,19 @@ function pickFace(a) {
     if (cid) quizDialog(cid, key, `${a.icon || ''} ${a.name}`, (tok) => doAct(a.id, undefined, undefined, tok));
     return;
   }
+  if (key === 'tell_free') {          // 会って空いている時間を伝える (F44): メッセージと同じ格子を窓で
+    const dlg = h('dialog', { class: 'modal', style: 'width:min(460px,94vw);height:auto;max-height:80vh;overflow:auto' });
+    const close = () => { dlg.close(); dlg.remove(); };
+    const box = h('div', {});
+    const draw = () => box.replaceChildren(freePicker((sel) => { close(); return doAct(a.id, undefined, undefined, sel); }, draw));
+    draw();
+    dlg.append(h('div', { style: 'padding:16px' }, h('h3', {}, `${a.icon || ''} ${a.name}`), box,
+      h('div', { class: 'row', style: 'justify-content:flex-end;margin-top:10px' }, h('button', { class: 'btn', onclick: close }, 'やめる'))));
+    dlg.addEventListener('cancel', () => dlg.remove());
+    document.body.append(dlg);
+    dlg.showModal();
+    return;
+  }
   if (key === 'tell_plan') {
     planDialog(((S.view || {}).picks || {}).tell_plan, `${a.icon || ''} ${a.name}`, (x) => doAct(a.id, undefined, undefined, `${x.who}|${x.what}`));
     return;
@@ -3141,7 +3154,8 @@ async function askVisitNow(cid) {
 const PICK_TITLE = { apology: '何を謝る？', thanks: '何のお礼？', consult: '何を相談する？', stamp: 'どのスタンプ？',
   movie_genre: 'どんな映画を観る？（おまかせなら相手が選ぶ）', peer: '誰のことを聞く？',
   intim_tease: '何をする？（相手が何かしている最中だと、邪魔に思われやすい）',
-  late: 'どのくらい遅れる？（伝えた分は待ってくれる。そのうちに着けば、黙って遅れるより軽い）' };
+  late: 'どのくらい遅れる？（伝えた分は待ってくれる。そのうちに着けば、黙って遅れるより軽い）',
+  free: 'いつ空いている？', plan: '誰と・何をしに会う？' };
 const PICK_KEY = { apology: 'reason', thanks: 'reason', consult: 'consult', stamp: 'stamp', late: 'late' };
 // 電話の対話 (A23 段 1. core/phonetalk.py): 通話中は, 相手のひとことに返し方を選んで返す. 返さずにいると「もしもし？」, それでも黙っていると相手から切れる.
 // 画面を閉じたら電話を置いたのと同じ (閉じている間に会話は進まない). 相手が話すたびに音・振動・(見ていなければ) 通知で知らせる
@@ -3221,8 +3235,10 @@ function talkLog(c, past) {
 // 会話の中で振る (S56): 外の「話しかける」と同じもの. 何のお礼か・どの話題か なども, この欄の中で選ぶ (窓を開かない:
 // 選んでいる間も相手の時間は進む. 迷っていると「聞いてる？」). 開いている段は FACE.menu に覚えて, 描き直しでも閉じない
 const FACE_PITCH = new Set(['greet', 'praise', 'tease', 'thank', 'apologize', 'ask_mood', 'talk_topic', 'consult_me', 'comfort', 'ask_single',
-  'confront', 'food_talk', 'ask_bday', 'tell_bday', 'congrats']);
-const PITCH_PICK = { thank: 'thanks', apologize: 'apology', consult_me: 'consult', talk_topic: 'topic', confront: 'confirm' };
+  'confront', 'food_talk', 'ask_bday', 'tell_bday', 'congrats', 'tell_free', 'tell_plan', 'bind_stay', 'bind_fun', 'vm_ask', 'vm_joke', 'vm_press']);
+// tell_free は枠の格子 (メッセージと同じ freePicker), tell_plan は「誰と → 何をしに」をボタンで 2 段 (F44)
+const PITCH_PICK = { thank: 'thanks', apologize: 'apology', consult_me: 'consult', talk_topic: 'topic', confront: 'confirm', vm_press: 'confirm',
+  tell_free: 'free', tell_plan: 'plan' };
 const ANNIV_PITCH = new Set(['ask_bday', 'tell_bday', 'congrats']);
 const ASK_PITCH = new Set(['ask_money', 'ask_work', 'ask_like', 'ask_family', 'lend_offer', 'borrow_ask', 'ask_repay']);     // 聞く・お金の話 (S84. core/asktalk.py)
 // 振る欄の状態: 対面は FACE, 電話は CALLP (S84). 開いている段 (menu) と中身の候補 (choices) を, 描き直しでも閉じないように覚える
@@ -3255,10 +3271,21 @@ function pitchBox(c, call) {
       h('div', { class: 'call-returns pitch-list' }, ...(c.back || []).map((o) => h('button', { class: 'chat-kind', disabled: S.busy, onclick: () => (call ? callBack(o.id) : faceBack(o.id)) }, o.label)), back));
   }
   const x = find(m);
-  const back = h('button', { class: 'chat-kind', onclick: () => { M.menu = 'list'; M.choices = null; redraw(); } }, '← 戻る');
+  const back = h('button', { class: 'chat-kind', onclick: () => {
+    if (x.pick === 'plan' && M.planWho) { M.planWho = null; redraw(); return; }      // 何をしに → 誰と に戻る
+    M.menu = 'list'; M.choices = null; redraw(); } }, '← 戻る');
   const go = (pick) => (call ? callPitch(m, pick) : facePitch(m, pick));
   let body;
-  if (x.pick === 'confirm') {
+  if (x.pick === 'free') {
+    body = [freePicker((sel) => go(sel), redraw)];
+  } else if (x.pick === 'plan') {
+    const pl = M.choices || { people: [], whats: [] };
+    const who = pl.people.find((p) => p.id === M.planWho);
+    body = !pl.people.length ? [h('span', { class: 'muted small' }, 'ほかに会う人がいない')]
+      : !who ? pl.people.map((p) => h('button', { class: 'chat-kind', disabled: S.busy, onclick: () => { M.planWho = p.id; redraw(); } }, p.name + (p.pre ? '（約束あり）' : '')))
+        : [h('span', { class: 'muted small' }, `${who.name}と:`),
+          ...pl.whats.map((w) => h('button', { class: 'chat-kind' + (w.id === who.pre ? ' on' : ''), disabled: S.busy, onclick: () => go(`${who.id}|${w.id}`) }, w.label))];
+  } else if (x.pick === 'confirm') {
     body = [h('button', { class: 'chat-kind', disabled: S.busy, onclick: () => go() }, `${x.icon || ''} 本当に${x.label}`)];
   } else if (M.choices == null) {
     body = [h('span', { class: 'muted small' }, '思い出している……')];
@@ -3278,7 +3305,8 @@ async function talkPick(x, call) {
   if (!kind) { if (call) callPitch(x.id); else facePitch(x.id); return; }
   M.menu = x.id; M.choices = null;
   redraw();
-  if (kind === 'confirm') return;
+  if (kind === 'confirm' || kind === 'free') return;
+  if (kind === 'plan') { M.planWho = null; M.choices = ((S.view || {}).picks || {}).tell_plan || { people: [], whats: [] }; redraw(); return; }
   let list = [];
   try {
     if (kind === 'thanks' || kind === 'apology') list = ((await api('/api/quiz', { id: call ? ((S.view || {}).on_call || {}).cid : tid(), kind })).choices || []);
@@ -3927,17 +3955,20 @@ function chatSendBox0(th) {
       h('div', { class: 'muted small' }, PICK_TITLE[pk] || ''),
       h('div', { class: 'chat-pick-list' + (pk === 'apology' ? ' long' : '') },
         ...P[pk].map((o) => btn(o.icon ? `${o.icon} ${o.label}` : o.label, () => sendChat(th.id, kind, { [PICK_KEY[pk]]: o.id }))))) : '',
-    S.chatPick === 'tell_free' && P.tell_free === 'free' && g.kinds.includes('tell_free') ? freePicker(th) : '');
+    S.chatPick === 'tell_free' && P.tell_free === 'free' && g.kinds.includes('tell_free')
+      ? freePicker((sel) => sendChat(th.id, 'tell_free', { free: sel }), drawChat) : '');
 }
 // 空いている時間を伝える (A60): 平日 / 休日 × 朝・昼・夕方・夜 を押すたびに 空いている ○ → ふさがっている × → 言わない と切り替え, 「伝える」で送る.
 // 相手は読んだときに覚え, 誘う時刻をそこへ寄せる (覚え方は性格しだい. 時間がたてば薄れる)
 const FREE_ROWS = [['w', '平日'], ['h', '休日']];
 const FREE_COLS = [[1, '朝'], [2, '昼'], [3, '夕方'], [4, '夜']];
-function freePicker(th) {
-  const sel = S.freeSel = S.freeSel || {};
+// メッセージ・会って伝える (窓)・会話の中 (振る欄) の 3 か所で同じ部品 (F44). onSend(選んだ枠) で送り, redraw で描き直す.
+// 選んでいる枠は S.freeTimeSel に覚える (描き直しでも消えない. 麻雀のフリー卓の S.freeSel とは別)
+function freePicker(onSend, redraw) {
+  const sel = S.freeTimeSel = S.freeTimeSel || {};
   const mark = { ok: '○ 空いている', ng: '× ふさがっている' };
   const cell = (k) => h('button', { class: 'chat-kind free-cell' + (sel[k] ? ' on ' + sel[k] : ''), disabled: S.busy,
-    onclick: () => { sel[k] = sel[k] === 'ok' ? 'ng' : sel[k] === 'ng' ? undefined : 'ok'; if (!sel[k]) delete sel[k]; drawChat(); } },
+    onclick: () => { sel[k] = sel[k] === 'ok' ? 'ng' : sel[k] === 'ng' ? undefined : 'ok'; if (!sel[k]) delete sel[k]; redraw(); } },
   sel[k] ? mark[sel[k]] : '—');
   return h('div', { class: 'chat-pick' },
     h('div', { class: 'muted small' }, 'ふだん空いている時間・ふさがっている時間を伝える（押すたびに ○ → × → 言わない）'),
@@ -3945,7 +3976,7 @@ function freePicker(th) {
       ...FREE_ROWS.flatMap(([d, w]) => [h('span', { class: 'muted small' }, w), ...FREE_COLS.map(([i]) => cell(d + i))])),
     h('div', { class: 'row', style: 'justify-content:flex-end' },
       h('button', { class: 'btn small primary', disabled: S.busy || !Object.keys(sel).length,
-        onclick: async () => { await sendChat(th.id, 'tell_free', { free: { ...sel } }); if (!S.chatPick) S.freeSel = {}; } }, '伝える')));
+        onclick: async () => { const x = { ...sel }; S.freeTimeSel = {}; await onSend(x); } }, '伝える')));
 }
 
 /* ---- オフラインの間のまとめ (S132): 開いたときに一度だけ. 読んだら普段に戻る.

@@ -1224,6 +1224,39 @@
   ]
  },
  {
+  "id": "tell_free",
+  "name": "空いている時間を伝える",
+  "icon": "🗓",
+  "category": "会話",
+  "when": "free=true",
+  "cooldown": 10,
+  "mood_action": "tell_free",
+  "pick": "tell_free",
+  "no_llm": true,
+  "effects": {
+   "mood": 0.5
+  },
+  "pos": "sitting together, talking",
+  "neg": "",
+  "reactions": [
+   {
+    "key": "asked",
+    "when": "free_asked=true",
+    "priority": 1,
+    "text": "教えてくれてありがとうございます。じゃあ、次はそのあたりで誘いますね。",
+    "effects": {
+     "mood": 1.5,
+     "trust": 1
+    }
+   },
+   {
+    "key": "default",
+    "when": "",
+    "text": "分かりました。覚えておきますね。"
+   }
+  ]
+ },
+ {
   "id": "bind_stay",
   "name": "引き止める",
   "icon": "🥺",
