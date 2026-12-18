@@ -405,6 +405,8 @@ class Street:
                 app.rivalview.spotted(char, st, pend["with"], now)     # あなたが誰かと一緒にいるのを見た (A75)
             if talk:
                 app.bonds.touch(st, now)
+                if not app.bonds.together(cid):
+                    app.rivalview.brief(cid, st, now)     # 立ち話をした (伝えずに会った重さの, いちばん軽い段. A115)
                 # 知り合いとは, 話の流れで連絡先を交換することも (あなたの話のうまさ・相手の機嫌と好感度・性格しだい)
                 if app.bonds.stage(cid) == "known" and random.random() < app.bonds.exchange_chance(char, st):
                     app.bonds.set_stage(cid, "contact", now)

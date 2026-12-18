@@ -850,17 +850,20 @@ class Bonds:
     def met_mins(self, cid, now, days=None):
         """最近 days 日にあなたが cid と会った量 (分. 泊まり > 相手の家・招く > 外で会う > 家で同居)."""
         since = self.with_day(now - (days or self.SEEN_DAYS) * 86400)
+        return sum(self.day_mins(v) for d, v in self.with_log(self.app.state(cid)).items() if d > since)
+
+    def day_mins(self, v):
+        """一緒にいた時間の記録の 1 日分 (with_log の値) を, 会った量 (分) に. met_mins と, 伝えずに会った重さ (rivalview.weight. A115) で共有."""
+        if not isinstance(v, dict):
+            return 0.0
+        forms = {m: float(v.get(m, 0)) for m in self.MIN_W}
+        allw = sum(forms.values())
+        aw = float(v.get("awake_with", 0))
         tot = 0.0
-        for d, v in self.with_log(self.app.state(cid)).items():
-            if d <= since or not isinstance(v, dict):
-                continue
-            forms = {m: float(v.get(m, 0)) for m in self.MIN_W}
-            allw = sum(forms.values())
-            aw = float(v.get("awake_with", 0))
-            if allw > 0:
-                tot += sum(self.MIN_W[m] * forms[m] for m in forms) * (aw / allw)      # 起きていた分を形の割合で
-            if allw - aw >= self.NIGHT_MIN and (forms["visit"] + forms["guest"]) > 0:
-                tot += self.NIGHT_W
+        if allw > 0:
+            tot += sum(self.MIN_W[m] * forms[m] for m in forms) * (aw / allw)      # 起きていた分を形の割合で
+        if allw - aw >= self.NIGHT_MIN and (forms["visit"] + forms["guest"]) > 0:
+            tot += self.NIGHT_W
         return tot
 
     def contact_mins(self, cid, now, days=None):

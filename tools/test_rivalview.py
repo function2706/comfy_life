@@ -118,7 +118,8 @@ def main():
         # 見たことと食い違う伝え方は信じない: 「友達」と聞いていても, 黙って泊まっていたら恋愛
         setup(None, rv_mod.STAY)
         k, say = R.judge(hina, sa, X, now)
-        assert R.view(A, X) == "romance" and say == "said_friend" and k == rv_mod.K_HID * rv_mod.K_SAID, (k, say)
+        want = rv_mod.K_HID * R.weight(X, [(day, sx["met_what"][day])]) * rv_mod.K_SAID      # 隠していた重さには中身と長さ (A115)
+        assert R.view(A, X) == "romance" and say == "said_friend" and abs(k - want) < 1e-9, (k, want, say)
         # 伝えていた泊まりなら, 見立ては動かない (友達と聞いて, そのとおりだった)
         setup("stay", rv_mod.STAY)
         k, say = R.judge(hina, sa, X, now)

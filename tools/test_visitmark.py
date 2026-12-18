@@ -166,7 +166,9 @@ def main():
             return r
         app.rivalview.judge = spy
         vm_mod.ID_BASE = 1.0
-        for told, stay, want in ((None, False, 1.5), ("home", False, 0.5), ("home", True, 2.0)):
+        from core import rivalview as rv_c          # 隠していた・嘘の重さには中身を掛ける (A115. この来訪の一緒にいた記録は無いので長さは 1)
+        cf = lambda lv: (rv_c.BASE[lv] / rv_c.BASE[rv_c.MEAL]) ** rv_c.CONTENT_EXP
+        for told, stay, want in ((None, False, rv_c.K_HID * cf(rv_c.HOME)), ("home", False, 0.5), ("home", True, rv_c.K_LIE * cf(rv_c.STAY))):
             fresh(stay=stay)
             sa["told_plan"] = {X: [{"t": t - 4 * 3600, "what": told}]} if told else {}
             got.clear()

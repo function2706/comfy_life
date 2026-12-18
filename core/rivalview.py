@@ -9,9 +9,13 @@
   気にしない / 軽く / その場で機嫌を損ねる / 黙って気にする に分かれる. 頻繁すぎる・恋愛と見ている X なら, 伺いそのものに腹を立てる.
   伝えたことは st["told_plan"][X] に残る (24 時間のうちに会えば「伝えてあった」).
 - 気づいたとき (judge. bonds.notice から): いちばん最近会った日が 伝えてあった ×0.5 / 伝えずに会った ×1.5 / 中身が違う (嘘) ×2.
+  伝えずに会った・嘘のときは, 伝えていなかった日々の中身と長さを掛ける (weight. A115): 中身はいちばん重かった段
+  (食事・お茶を 1 に, 立ち話 0.32・用事 0.5・遊び 1.6・家 1.9・泊まり 2.2), 長さはその日々に会った分の合計 (bonds.day_mins.
+  90 分で 1, 伸びるほど重いが 1.58 に頭打ち). 立ち話 (出先でばったり会って少し話した. core/street.py) は段 TALK として記録に残る.
   見たことから見立てを直す (同居・自覚・伝えていない遊び / 家 / 泊まり → 恋愛). 「友達」と伝えていたのに恋愛と分かれば ×1.3.
 - 出先で見かける (spotted): ばったり会った登録キャラ A が, あなたと一緒にいる X を見る (core/street.py).
 """
+import math
 import random
 import time
 from datetime import datetime
@@ -25,6 +29,10 @@ LV = {k: i for i, (k, _) in enumerate(LEVELS)}
 LABEL = dict(LEVELS)
 SHORT = {"errand": "用事", "meal": "ご飯", "fun": "お出かけ", "home": "家に行く話", "stay": "お泊まり"}
 BASE = (0.05, 0.2, 0.5, 0.7, 1.0)        # 中身ごとの受け止めの重さ (恋愛と見ている X に)
+TALK = -1                                # 立ち話 (出先でばったり会って少し話しただけ. core/street.py): 用事より下. 記録 (met_what) にだけ出る段
+TALK_BASE, TALK_MIN = 0.02, 10.0         # 立ち話の重さ (BASE と同じ物差し) と長さ (分)
+CONTENT_EXP = 0.5                        # 伝えずに会った重さの中身の掛け目 = (段の BASE / 食事の BASE) ** これ (A115)
+LEN_REF, LEN_TAU = 90.0, 90.0            # 長さの掛け目: 会った分 (分) が LEN_REF で 1, 伸びるほど重いが 1 / (1 - e^-1) = 1.58 に頭打ち
 FRIEND_F = 0.45                          # 友達と見ている X なら, この掛け目
 DATE_DO = ("date", "picnic", "stargazing")
 TOLD_WIN = 24 * 3600                     # 伝えてから, この間に会えば「伝えてあった」
@@ -114,6 +122,32 @@ class RivalView:
                 mw.pop(k, None)
         elif lv > d["lv"]:
             d["lv"] = lv
+
+    def brief(self, cid, st, t):
+        """出先でばったり会って少し立ち話をした (core/street.py. A115): 会った中身の記録に, 立ち話の段と長さを足す."""
+        mw = st.setdefault("met_what", {})
+        day = self.app.bonds.with_day(t)
+        d = mw.get(day)
+        if not d:
+            d = mw[day] = {"lv": TALK, "t": t}
+            for k in sorted(mw)[:-self.app.bonds.WITH_KEEP]:
+                mw.pop(k, None)
+        d["talk"] = round(float(d.get("talk", 0)) + TALK_MIN, 1)
+
+    def weight(self, other, days):
+        """伝えていなかった日々 [(日, {lv, t, talk})] の重さの掛け目 (A115): 中身 (いちばん重かった段) × 長さ (会った分の合計).
+        友達と見ているか (FRIEND_F) は, 食事との比なので消える (友達の軽さは恋敵の重さ rival_w の側で効いている).
+        一緒にいた時間の記録が無い日 (記録より古い・記録の前の版) は, 長さを LEN_REF (掛け目 1. いままでと同じ) とみなす."""
+        if not days:
+            return 1.0
+        lv = max(int(d.get("lv", 0)) for _, d in days)
+        c = ((TALK_BASE if lv < 0 else BASE[lv]) / BASE[MEAL]) ** CONTENT_EXP
+        lg = self.app.bonds.with_log(self.app.state(other))
+        m = 0.0
+        for day, d in days:
+            dm = self.app.bonds.day_mins(lg.get(day)) + float(d.get("talk", 0))
+            m += dm if dm > 0 else (TALK_MIN if int(d.get("lv", 0)) < 0 else LEN_REF)
+        return c * (1 - math.exp(-m / LEN_TAU)) / (1 - math.exp(-LEN_REF / LEN_TAU))
 
     def met_days(self, other, now):
         since = self.app.bonds.with_day(now - DAYS * 86400)
@@ -238,18 +272,21 @@ class RivalView:
         k, say = 1.0, None
         hidden_romance = False
         last = None
-        for _, d in days:
+        untold = []                          # 伝えていなかった日々 (隠していた・嘘). 重さに中身と長さを掛ける (A115)
+        for day, d in days:
             told = self._told(st, other, d["t"])
             st_ = "hidden" if told is None else ("lie" if d["lv"] > told else "told")
-            if st_ != "told" and d["lv"] >= FUN:
-                hidden_romance = True
+            if st_ != "told":
+                untold.append((day, d))
+                if d["lv"] >= FUN:
+                    hidden_romance = True
             last = st_
         if last == "told":
             k = K_TOLD
         elif last == "hidden":
-            k = K_HID
+            k = K_HID * self.weight(other, untold)
         elif last == "lie":
-            k, say = K_LIE, "lie"
+            k, say = K_LIE * self.weight(other, untold), "lie"
         old = (st.get("rview") or {}).get(other) or {}
         seen_rom = hidden_romance or app.bonds.stage(other) == "live" or app.bonds.romantic(other)
         if seen_rom:
