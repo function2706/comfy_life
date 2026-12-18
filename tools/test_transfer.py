@@ -1,7 +1,11 @@
 """セーブの書き出し・読み込み (core/transfer.py) の確認 (一時データ, 画像生成なし).
 
 - ワールド 1 つ / 丸ごと、服・ポーズ・性格が同じ id で中身が違うとき新しい id で足して参照が付け替わる
-- 同じ中身なら重ならない、秘密の値が zip に入らない、設定はチェックを入れたときだけ当たる
+- 往復: 書き出す → 空のデータに読み込む → もう一度書き出す、で全部の種類 (ワールドのファイル・キャラ・
+  性格・服/ポーズ/くじ/プロンプトの一覧・設定・workflow・画像と索引) の中身が一致する
+  (読み込みの印と、目印の時刻・新しいワールド id・名前の「（読み込み）」だけが違う)
+- 同じ中身なら重ならない、秘密の値 (入れ子・一覧の中・workflow の中も) が zip に入らない、
+  設定はチェックを入れたときだけ当たる
 - version 1 の zip も読める、丸ごとは空の data だけ置き換え・そうでなければ足す、既存データを壊さない
 
     python tools/test_transfer.py
@@ -38,6 +42,8 @@ def main():
     a_dir, b_dir = tempfile.mkdtemp(prefix="kurashi_test_"), tempfile.mkdtemp(prefix="kurashi_test_")
     c_dir, d_dir = tempfile.mkdtemp(prefix="kurashi_test_"), tempfile.mkdtemp(prefix="kurashi_test_")
     e_dir = tempfile.mkdtemp(prefix="kurashi_test_")
+    f_dir, g_dir = tempfile.mkdtemp(prefix="kurashi_test_"), tempfile.mkdtemp(prefix="kurashi_test_")
+    h_dir, i_dir = tempfile.mkdtemp(prefix="kurashi_test_"), tempfile.mkdtemp(prefix="kurashi_test_")
     try:
         # ---- 書き出す側: 記録・お金・新しい人 (自作の性格プリセット)・画像
         app = fresh(a_dir)
@@ -220,6 +226,11 @@ def main():
         r_v1 = app2.import_world(v1)
         assert r_v1["name"] == "旧セーブ" and not r_v1["settings_applied"], r_v1
         assert store.load(store.dpath("worlds", r_v1["id"], "player.json"))["money"] == 123
+        _, v1_again, _ = transfer.export_world(r_v1["id"])
+        ent_v1 = _entries(v1_again)
+        assert json.loads(ent_v1[transfer.MANIFEST])["version"] == 2, "読み込んだあとは version 2 で書き出す"
+        assert json.loads(ent_v1["world/player.json"])["money"] == 123
+        assert {"lists/outfits.json", "lists/poses.json", "settings.json"} <= set(ent_v1), ent_v1.keys()
         print("version 1 の zip: OK")
 
         # ---- 丸ごと書き出し: 空の data へは置き換え、そうでなければワールドごとに足す
@@ -253,6 +264,107 @@ def main():
         assert cur_d in ids_d and len(ids_d) == 1 + len(info_all["worlds"]), ids_d
         assert keep["id"] in store.all_characters(), "いまのキャラは消えない"
         print("丸ごと (空でなければ足す): OK")
+
+        # ---- 往復: 書き出す → 空のデータに読み込む → もう一度書き出す、で全部の種類が一致する
+        app6 = fresh(f_dir)
+        w6 = store.WORLD
+        app6.life.player_state()["money"] = 424242
+        app6.life.save_player()
+        p6 = dict(app6.personas[next(iter(app6.personas))], id="rt_persona", name="往復の性格")
+        store.save_persona(p6)
+        store.save_persona(dict(p6, id="rt_unused", name="往復の未使用性格"))
+        outfits6 = store.sync_list_defaults("outfits.json")
+        outfits6.append({"id": "rt_outfit", "name": "往復の服", "icon": "👚", "kind": "formal", "bold": 1,
+                         "outing_ok": True, "seasons": [], "price": 2000, "places": ["mall"], "when": "",
+                         "pos": "rt outfit pos", "neg": "", "tags": []})
+        store.save(store.dpath("outfits.json"), outfits6)
+        poses6 = store.sync_list_defaults("poses.json")
+        poses6.append({"id": "rt_pose", "type": "pose", "name": "往復のポーズ", "icon": "✌", "bold": 0,
+                       "outside_ok": True, "pos": "rt pose pos", "neg": ""})
+        store.save(store.dpath("poses.json"), poses6)
+        secrets = ["RT-SECRET-%d" % n for n in range(1, 7)]
+        store.save(store.dpath("settings.json"),
+                   {"llm": {"api_key": secrets[0], "model": "m6", "nested": {"token": secrets[1], "keep": "残る"}},
+                    "comfy": {"host": "192.168.0.6", "auth": {"password": secrets[2]}},
+                    "deep": [{"credential": secrets[3], "keep": 6}], "auto_generate": False})
+        store.save(store.dpath("workflow.json"), {"nodes": [{"id": 6, "api_key": secrets[4]}]})
+        store.save(store.dpath("push.json"), {"priv": secrets[5]})
+        prompts6 = store.sync_list_defaults("prompts.json")
+        for o in prompts6:
+            if o["id"] == "photo":
+                o["pos"] = "rt selfie tag"
+        store.save(store.dpath("prompts.json"), prompts6)
+        newface6 = store.sync_list_defaults("newface.json")
+        newface6[0]["items"] = ["往復名"]
+        store.save(store.dpath("newface.json"), newface6)
+        app6.reload()
+        rt = app6.new_character("往復さん", stage="contact", pos="1girl, solo", persona_id="rt_persona")
+        app6.chat.send(rt["id"], "thanks")
+        app6.reload()          # ふだん使っている data と同じく、後から増えた項目が補われた形で書き出す
+        png("hina/rt.png")
+        png("%s/icon.png" % rt["id"])
+        log6 = app6.log("hina")
+        log6.append({"id": "e_rt", "t": 2, "text": "往復の画像", "image": "hina/rt.png",
+                     "images": [{"path": "hina/rt.png", "pos": "p", "neg": "n", "t": 2}]})
+        app6.save_log("hina")
+        c6 = store.all_characters()[rt["id"]]
+        c6["icon"] = "%s/icon.png" % rt["id"]
+        c6["clothes"] = list(c6.get("clothes") or []) + [{"id": "rt_outfit", "from": "player"}]
+        store.save_character(c6)
+        st6_path = store.dpath("worlds", w6, "state", rt["id"] + ".json")
+        st6 = store.load(st6_path, {}) or {}
+        st6["prefs"] = {"outfit:rt_outfit": 3, "pose:rt_pose": 2, "show:rt_pose": 1}
+        st6["dress"] = {"id": "rt_outfit", "t": 2}
+        store.save(st6_path, st6)
+        app6.img_index.setdefault("k_rt", []).append({"path": "hina/rt.png", "seed": 6, "t": 2})
+        store.save(store.dpath("images", "index.json"), app6.img_index)
+
+        _, rt_world, _ = transfer.export_world(w6, images=True)
+        _, rt_all, _ = transfer.export_all(images=True)
+        for label, blob in (("ワールド", rt_world), ("丸ごと", rt_all)):
+            ent = _entries(blob)
+            raw = b"".join(ent.values())
+            for s in secrets:
+                assert s.encode() not in raw, (label, "秘密が zip に入った", s)
+            assert not any("push.json" in n for n in ent), (label, "通知の鍵は運ばない")
+            kinds = {n.split("/")[0] for n in ent}
+            assert {"characters", "personas", "lists", "images"} <= kinds, (label, kinds)
+            assert {"settings.json", "workflow.json", "images_index.json", transfer.MANIFEST} <= set(ent), label
+            assert {"lists/outfits.json", "lists/poses.json", "lists/newface.json",
+                    "lists/prompts.json"} <= set(ent), label
+            assert {"personas/rt_persona.json", "personas/rt_unused.json"} <= set(ent), label
+            s6 = json.loads(ent["settings.json"])
+            assert s6["llm"]["model"] == "m6" and s6["llm"]["nested"] == {"keep": "残る"}, (label, s6)
+            assert s6["comfy"] == {"host": "192.168.0.6", "auth": {}}, (label, s6)
+            assert s6["deep"] == [{"keep": 6}], (label, s6)
+            assert json.loads(ent["workflow.json"]) == {"nodes": [{"id": 6}]}, label
+        assert any(n.startswith("world/") for n in _entries(rt_world)), "ワールドのファイル"
+        assert any(n.startswith("worlds/") for n in _entries(rt_all)), "丸ごとのワールドのファイル"
+
+        # ワールド 1 つ: 空のデータへ (設定も当てる) → 読み込んだワールドをもう一度書き出す
+        app7 = fresh(g_dir)
+        r_rt = app7.import_world(rt_world, apply_settings=True)
+        app7.reload()
+        _, rt_world2, _ = transfer.export_world(r_rt["id"], images=True)
+        _assert_roundtrip(rt_world, rt_world2, "ワールド往復")
+        # 設定を当てない既定では、設定・workflow だけがこちらのもののまま (ほかは同じ往復)
+        app8 = fresh(h_dir)
+        r_rt8 = app8.import_world(rt_world)
+        assert not r_rt8["settings_applied"], r_rt8
+        app8.reload()
+        _, rt_world3, _ = transfer.export_world(r_rt8["id"], images=True)
+        ent3 = _entries(rt_world3)
+        assert json.loads(ent3["settings.json"]).get("comfy", {}).get("host") != "192.168.0.6", "既定では当てない"
+        assert "workflow.json" not in ent3, "workflow も既定では当てない"
+        _assert_roundtrip(rt_world, rt_world3, "ワールド往復 (設定なし)",
+                          skip={"settings.json", "workflow.json"})
+        # 丸ごと: 空のデータへ置き換え (設定も当てる) → 開き直さずにもう一度丸ごと書き出す
+        app9 = fresh(i_dir)
+        r_rt9 = app9.import_world(rt_all, apply_settings=True)
+        assert r_rt9["replaced"], r_rt9
+        _, rt_all2, _ = transfer.export_all(images=True)
+        _assert_roundtrip(rt_all, rt_all2, "丸ごと往復")
+        print("往復 (ワールド / 設定なし / 丸ごと・全部の種類・入れ子の秘密): OK")
 
         # ---- 細部: 秘密の節が無くても残る / 服と同じ id の行動は付け替えない / 項目の欠けた服は別物
         assert transfer._keep_secrets({"comfy": {}}, {"llm": {"api_key": "K"}})["llm"]["api_key"] == "K"
@@ -300,9 +412,42 @@ def main():
         assert not os.path.exists(os.path.join(a_dir, "evil.json"))
         print("ALL OK")
     finally:
-        for d in (a_dir, b_dir, c_dir, d_dir, e_dir):
+        for d in (a_dir, b_dir, c_dir, d_dir, e_dir, f_dir, g_dir, h_dir, i_dir):
             shutil.rmtree(d, ignore_errors=True)
             shutil.rmtree(d + "_backup", ignore_errors=True)
+
+
+def _entries(data):
+    z = zipfile.ZipFile(io.BytesIO(data))
+    return {n: z.read(n) for n in z.namelist()}
+
+
+def _assert_roundtrip(before, after, label, skip=()):
+    """書き出し → 空へ読み込み → もう一度書き出し、で中身が一致すること (全部の種類)。
+
+    違ってよいのは、目印の時刻・新しいワールド id・名前の「（読み込み）」と読み込みの印、
+    新しく足されたキャラの読み込みの印だけ。JSON は書式でなく中身で比べる。"""
+    a, b = _entries(before), _entries(after)
+    assert set(a) - set(skip) == set(b) - set(skip), (label, sorted(set(a) ^ set(b)))
+    for name in sorted(set(a) & set(b)):
+        if name in skip or a[name] == b[name]:
+            continue
+        ja, jb = json.loads(a[name]), json.loads(b[name])
+        if name == transfer.MANIFEST:
+            for o in (ja, jb):
+                o.pop("t", None)
+                o.pop("world_id", None)
+                if "workflow.json" in skip:      # 当てなければ workflow の有無もこちらのもの
+                    o.pop("workflow", None)
+                if isinstance(o.get("world"), dict):
+                    o["world"].pop("imported", None)
+                    o["world"]["name"] = (o["world"].get("name") or "").replace("（読み込み）", "")
+        elif name.startswith("characters/"):
+            ja.pop("imported", None)
+            jb.pop("imported", None)
+        assert ja == jb, (label, name,
+                          {k: (ja.get(k), jb.get(k)) for k in set(ja) | set(jb)
+                           if isinstance(ja, dict) and isinstance(jb, dict) and ja.get(k) != jb.get(k)})
 
 
 def _zip(files):
