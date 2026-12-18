@@ -34,7 +34,7 @@ def main():
         assert P[bid]["label"] != P[k]["label"] and places.kind_label(bid) == places.kind_label(k), (P[bid]["label"], P[k]["label"])
         assert P[bid]["does"] == P[k]["does"] and P[bid]["group"] == P[k]["group"]
         assert bid in places.OUT_PLACES and bid in places.ROUTINE_OUT
-        for tbl in (topics.PLACE_TAGS, rumor.PLACE_SECTOR, solo.SHOP_BASE, lifetype.SHOP_POS):
+        for tbl in (topics.PLACE_TAGS, rumor.PLACE_SECTOR, solo.SHOP_BASE):
             assert (k in tbl) == (bid in tbl) and tbl.get(bid) == tbl.get(k), (bid, tbl.get(bid))
         assert any(bid in v for v in appoint.LIKE_PLACES.values()) == any(k in v for v in appoint.LIKE_PLACES.values()), bid
         assert places.solo_kind(bid) == places.solo_kind(k)
@@ -179,8 +179,7 @@ def main():
             sched = lifetype.build(ch)
             jobs = [e for e in sched if e.get("workplace")]
             assert jobs and all(e["workplace"] == wp and places.PLACES[wp]["label"] in e["label"] for e in jobs), (wp, jobs[:1])
-            if k != wp:
-                assert lifetype.SHOP_POS[k] in jobs[0]["pos"]
+            assert jobs[0]["pkey"] == "scene.work.shop." + k and not jobs[0]["pos"], jobs[0]   # 2 店目も種類の文 (A88 段 b)
         assert any(":" in w for w in seen) and any(w in places.FIRST_NAME for w in seen), seen
         print("workplace: OK")
     finally:

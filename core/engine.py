@@ -160,7 +160,7 @@ def in_range(mins, frm, to):
 # 予定に睡眠が一つも無いキャラの, 既定の睡眠 (作ったばかりのキャラが一日中起きていることにならないように)
 DEFAULT_SLEEP = ("01:00", "07:00")
 DEFAULT_SLEEP_SCENE = {"activity": "sleep", "label": "就寝中", "location": "寝室", "asleep": True, "outfit": "pajamas",
-                       "pos": "sleeping, lying on bed, closed eyes, bedroom, blanket", "neg": "", "effects": {"energy": 12, "sleepiness": -12}}
+                       "pos": "", "neg": "", "pkey": "scene.sleep", "effects": {"energy": 12, "sleepiness": -12}}
 
 
 def day_match(spec, dt):
@@ -812,9 +812,16 @@ class App:
     # ------------------------------------------------------------------ scene / context
     def _norm_scene(self, e, char, src):
         asleep = bool(e.get("asleep"))
+        pos, neg, pkey = e.get("pos", ""), e.get("neg", ""), e.get("pkey")
+        if pkey and not pos and not neg:
+            # 場面の絵の文は組み込みの絵のプロンプトからキーで引く (A88 段 b. 生活の型・お風呂・寝込み・相手の家・お泊り)
+            pr = self.prompts.get(pkey)
+            pos, neg = pr["pos"], pr["neg"]
+        else:
+            pkey = None        # 手で文を書いた予定・以前の形 (pos 直書き) はそのまま. 定義には書き戻さない
         return {"activity": e.get("activity") or "relax", "label": e.get("label") or "",
                 "location": e.get("location") or "", "outfit": e.get("outfit") or "", "outfit_neg": "",
-                "pos": e.get("pos", ""), "neg": e.get("neg", ""), "effects": e.get("effects") or {},
+                "pos": pos, "neg": neg, "pkey": pkey, "effects": e.get("effects") or {},
                 "away": bool(e.get("away")), "asleep": asleep, "busy": bool(e.get("busy")),
                 # 服装固定 (着せ替えより優先). 未指定なら睡眠中の場面だけ固定
                 "fixed_outfit": bool(e.get("fixed_outfit", asleep)),
@@ -1153,6 +1160,7 @@ class App:
                 s["activity"] = "moving"
                 kind = (trip.get("segs") or [["walk"]])[i or 0][0]
                 s["pos"] = self.TRIP_POS.get(kind, self.TRIP_POS["walk"])       # 絵も移動の区間に (電車なら車内 など)
+                s["pkey"] = None
                 s["trip"] = kind                          # 条件 trip (様子を見るの文: 歩いている / 電車 / 車 など)
             elif ov.get("outing") and ov.get("arr", 0) > tt:            # お出かけの移動中 (以前の形の記録)
                 s["label"] = "%sへ向かっている" % ov.get("location", "")
@@ -1175,7 +1183,7 @@ class App:
         ms = self.body.meal_state(char["id"], t, st) if hasattr(self, "body") else None
         if ms and ms["kind"] == "wait" and ms["src"] == "solo" and ((self.bonds.with_rec() or {}).get("cid") == char["id"] or self.bonds.living() == char["id"]):
             return dict(s, label="料理ができるのを待っている", activity="meal_wait", busy=False, asleep=False,
-                        pos="sitting, waiting, looking towards the kitchen")
+                        pos="sitting, waiting, looking towards the kitchen", pkey=None)
         return s
 
     def phase_at(self, dt):
@@ -1470,6 +1478,9 @@ class App:
             parts.append({"src": "あなた", "pos": looks, "neg": ""})
         if not (act and act.get("replace_scene")):
             sp = {"src": "場面: " + scene["label"], "pos": scene["pos"], "neg": scene["neg"]}
+            if scene.get("pkey"):        # 定義 1 つから来る場面: 🧩 でその定義に書き戻せる (いまの定義の文で描く)
+                pr = self.prompts.get(scene["pkey"])
+                sp.update(pos=pr["pos"], neg=pr["neg"], key=scene["pkey"])
             ov = st.get("override") or {}
             ova = None
             if scene.get("source") == "override" and ov.get("from_action"):
