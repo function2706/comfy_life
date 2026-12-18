@@ -10,6 +10,7 @@
   目安: 平均はどの帯もほぼ同じ (差 0.1 以内), 高い帯ほど散らばりが大きい.
 - 伝えて会う (A75. core/rivalview.py): X と会う前の晩に毎回「X と遊びに行ってくるね」と伝える遊び方と, 伝えない遊び方で,
   A の機嫌の時間平均を比べる (嫉妬あり. X が友達 / 恋愛). 目安: 伝えるほうが下がらない (伝え損にならない. 差 -0.5 まで).
+  会った翌日 (0 時) に「X と遊んでた」と打ち明ける遊び方 (A116) も並べる. 目安: 伝える ≧ 打ち明ける ≧ 伝えない (どれも差 -0.5 まで).
 
     python tools/check_jealousy.py
     python tools/check_jealousy.py --weeks 4 --runs 3 --seed 7
@@ -32,6 +33,7 @@ MEET_A = {2: 180, 5: 300}                   # 曜日: A と外で会った分
 
 
 def mood_run(app, A, X, weeks, jealous, x_romance, seed, tell=False):
+    """tell: True = 会う前の晩に伝える / "after" = 会った翌日に打ち明ける (A116) / False = 伝えない."""
     """weeks 週ぶん, A の 5 分刻み (_step) と嫉妬の判定 (bonds.step) を進めて, 機嫌の平均と気づいた回数."""
     random.seed(seed)
     B = app.bonds
@@ -63,8 +65,10 @@ def mood_run(app, A, X, weeks, jealous, x_romance, seed, tell=False):
                     B.with_log(st)[day] = {"meet": m, "awake": 960, "awake_with": m}
                     if st is sx:
                         st.setdefault("met_what", {})[day] = {"lv": 2, "t": t1 + 13 * 3600}      # 遊び
-            if MEET_X.get(d1.weekday()) and tell:            # 前の晩 (0 時) に伝える
+            if MEET_X.get(d1.weekday()) and tell is True:    # 前の晩 (0 時) に伝える
                 app.rivalview.tell(ca, sa, X, "fun", t1)
+            if MEET_X.get(d0.weekday()) and tell == "after":   # 会った翌日 (0 時) に打ち明ける (A116)
+                app.rivalview.confess(ca, sa, X, "fun", t1)
         seen = dict(sa["jealous"])
         app._step(ca, sa, datetime.fromtimestamp(t + 150), 300 / 3600.0)
         B.step(ca, sa, t1, 300 / 3600.0)
@@ -127,15 +131,19 @@ def main():
                 print("  NG: 友達だけで機嫌が 2 より下がる")
         print("== 伝えて会う / 伝えずに会う (嫉妬あり. A の機嫌の時間平均. %d 週 × %d 回)" % (a.weeks, a.runs))
         for label, rom in (("友達", False), ("恋愛", True)):
-            yes, no = [], []
+            yes, aft, no = [], [], []
             for r in range(a.runs):
                 yes.append(mood_run(app, A, X, a.weeks, True, rom, a.seed + r, tell=True)[0])
+                aft.append(mood_run(app, A, X, a.weeks, True, rom, a.seed + r, tell="after")[0])
                 no.append(mood_run(app, A, X, a.weeks, True, rom, a.seed + r, tell=False)[0])
-            diff = statistics.mean(yes) - statistics.mean(no)
-            print("  %s: 伝える %.1f / 伝えない %.1f  差 %+.2f" % (label, statistics.mean(yes), statistics.mean(no), diff))
-            if diff < -0.5:
+            my, ma, mn = statistics.mean(yes), statistics.mean(aft), statistics.mean(no)
+            print("  %s: 伝える %.1f / 打ち明ける %.1f / 伝えない %.1f  差 (伝える−伝えない) %+.2f (打ち明ける−伝えない) %+.2f" % (label, my, ma, mn, my - mn, ma - mn))
+            if my - mn < -0.5:
                 ok = False
                 print("  NG: 伝えるほうが機嫌が下がる (伝え損)")
+            if ma - mn < -0.5 or my - ma < -0.5:
+                ok = False
+                print("  NG: 打ち明けるのが, 伝えないより下がる / 伝えるより上がる")
         print("== 好意の帯ごとの受け止めの掛け目 (知っている相手)")
         b = bands(app, A)
         for k, (m, sd) in b.items():

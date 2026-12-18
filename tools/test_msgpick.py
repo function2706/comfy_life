@@ -44,7 +44,7 @@ def main():
 
         # ---- 1. 送る欄: 謝る・お礼は記憶の問い (別の窓. A20. 中身は tools/test_memquiz.py)
         th = C.thread(cid)
-        assert [g["id"] for g in th["groups"]] == ["chat", "feel", "invite", "photo", "call"] and set(th["pick"]) == {"apology", "thanks", "consult", "stamp", "late", "tell_free", "tell_plan"}
+        assert [g["id"] for g in th["groups"]] == ["chat", "feel", "invite", "photo", "call"] and set(th["pick"]) == {"apology", "thanks", "consult", "stamp", "late", "tell_free", "tell_plan", "confess_met"}
         assert th["pick"]["apology"] == "quiz" and th["pick"]["thanks"] == "quiz"
         grouped = {k for g in th["groups"] for k in g["kinds"]}
         from core import react      # 相手のメッセージへの返しは「返す」のまとまりにだけ (返していないメッセージがあるとき)

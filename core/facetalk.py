@@ -76,13 +76,13 @@ SCENE_LABEL = {
 # どれも外のコマンド (会って伝える) と同じもので, 判定はスマホと同じ関数を通る (条件が合わなければ並ばない)
 PITCH = ("greet", "praise", "tease", "thank", "apologize", "ask_mood", "talk_topic", "consult_me", "comfort", "ask_single",
          "confront", "food_talk", "ask_bday", "tell_bday", "congrats",
-         "tell_free", "tell_plan", "bind_stay", "bind_fun", "vm_ask", "vm_joke", "vm_press")
+         "tell_free", "tell_plan", "confess_met", "bind_stay", "bind_fun", "vm_ask", "vm_joke", "vm_press")
 PITCH_SAID = {"greet": "挨拶した", "praise": "褒めた", "tease": "からかった", "thank": "お礼を言った", "apologize": "謝った",
               "ask_mood": "「何かあった？」と聞いた", "talk_topic": "話題を振った", "consult_me": "相談した",
               "comfort": "悩みがないか聞いた", "ask_single": "付き合っている人がいるか聞いた",
               "confront": "ほかに会っている人のことを問い詰めた", "food_talk": "料理の話をした", "ask_bday": "誕生日を聞いた",
               "tell_bday": "自分の誕生日を伝えた", "congrats": "「おめでとう」と言った",
-              "tell_free": "空いている時間を伝えた", "tell_plan": "ほかの人と会うと伝えた", "bind_stay": "行かないでほしいと言った",
+              "tell_free": "空いている時間を伝えた", "tell_plan": "ほかの人と会うと伝えた", "confess_met": "ほかの人と会っていたと打ち明けた", "bind_stay": "行かないでほしいと言った",
               "bind_fun": "楽しんできてと送り出した", "vm_ask": "誰か来ていたのか、さりげなく聞いた",
               "vm_joke": "誰か来ていたでしょ、と冗談めかして言った", "vm_press": "誰が来ていたのか問い詰めた"}
 # 相手から話しかけてきて, 応じたらそのまま会話になる働きかけ (S56. 映画・テレビの最中にも出る)

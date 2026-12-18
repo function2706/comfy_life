@@ -1257,6 +1257,27 @@
   ]
  },
  {
+  "id": "confess_met",
+  "name": "ほかの人と会ったと打ち明ける",
+  "icon": "🫢",
+  "category": "会話",
+  "when": "free=true",
+  "cooldown": 10,
+  "mood_action": "confess_met",
+  "pick": "confess_met",
+  "no_llm": true,
+  "effects": {},
+  "pos": "sitting together, talking",
+  "neg": "",
+  "reactions": [
+   {
+    "key": "default",
+    "when": "",
+    "text": "{cf}"
+   }
+  ]
+ },
+ {
   "id": "bind_stay",
   "name": "引き止める",
   "icon": "🥺",

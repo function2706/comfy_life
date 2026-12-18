@@ -83,10 +83,9 @@
 | S116 日数・回数で区切るメタ判定をなくす | F34 | 中〜重 | 要（段 1 の洗い出し 105 件は済み 12/18。分類案の確定と置き換え方を項目に書く） | 前提なし。`core/regard.py`・`core/appoint.py` を触るので、S26・S60 と同時に進めない | `core/love.py`・`core/regard.py`・`core/appoint.py`・`core/moving.py`・`core/manners.py`・`core/parting.py`・`core/peers.py`・`core/shoesin.py`・`core/rivalview.py`・`core/stance.py`・`core/asktalk.py`・`core/cookby.py`・`defaults/actions.json` / `approaches.json`（`cooldown`） |
 | S120 振る舞いの出やすさを性格で決め打ちしない（既存の行動の見直し） | F35 | 重（段に分ける） | 要（段 1 の洗い出しは済み 12/18。数で比べる道具 `check_persona_spread` はまだ。`caution` の符号の向きは 12/18 に決めた: + が大胆に揃える・お金まわりは別の軸） | 前提なし。S116 と同じファイルを触るので同時に進めない。個人の値の作りは A90 と共通にする（S101 で済: `core/intimacy.py` の `vals` を共通の関数へ移す） | 段 1 は読むだけ（`core/` の traits を読む所・`core/traitvar.py`・`core/taste.py`）と `tools/check_persona_spread.py`（新規）。段 2 以降は種類ごとに決まる |
 | S140 性格「狂気を孕む無邪気」のセリフの作り直し | F40 | 中〜重 | 不要（項目に書いた） | 前提なし。こちらでやる（muse に頼まない） | `defaults/personas/mujaki.json` |
-| S148 言わずに会ったことを、あとから打ち明ける | A116 | 軽〜中 | 不要（項目に書いた） | S144 は済（12/19。`rivalview.weight` の掛け目に乗せる）。`core/rivalview.py` を触るので S143 と同時に進めない | `core/rivalview.py`（`_told`・`judge`・`tell`）・`core/chat.py`・`core/facetalk.py`・`defaults/actions.json`・性格プリセット |
 | S151 付き合いが長くなると慣れる | A118 | 重 | 要（なじみの増え方・掛け目の形・いつもの会い方の覚え方を、数える道具で決めて項目に書く） | 前提なし。`cool_down` の日数を触るので S116 と同時に進めない（短い飽きの形は S145 = F42 で 12/18 に決めた: `bonds.tire`。コマンドごとの `st["tire"]` = {v, t}・半減 `tire_half`） | `core/bonds.py`（`realize`・`cool_down`・`log_with`）・`core/engine.py`（`HABITUATE`・`SATURATE`）・`core/waves.py`・`core/regard.py`・`core/manners.py`・`tools/check_familiar.py`（新規） |
 | S154 お礼と謝罪のバリエーションを充実させる | A119 | 中〜重 | 要（お礼の心当たり・謝る理由の一覧と、返事のまとまりを項目に書く） | 前提なし。`core/manners.py` を触るので S116・S143 と同時に進めない。新しいセリフは全性格ぶん（別コミット） | `core/manners.py`・`core/msgpick.py`・`core/memquiz.py`・`defaults/approaches.json`・`defaults/actions.json`・`core/appoint.py`・`core/visit.py`・`core/chat.py`・`static/app.js`・性格プリセット |
-| S149 「今何してるの？」に正直に / 嘘で答える | A117 | 中 | 要（嘘の釣り合いの数を、数える道具で決めて項目に書く） | S148 のあとが望ましい（同じ `told_plan`・`judge` を使う）。前提ではない。`core/rivalview.py` を触るので S143・S144・S148 と同時に進めない。新しいセリフは全性格ぶん（別コミット） | `core/phonetalk.py`（`_who_answer`）・`core/react.py`（`re_answer`）・`core/rivalview.py`・`core/bonds.py`・`tools/check_jealousy.py`・性格プリセット |
+| S149 「今何してるの？」に正直に / 嘘で答える | A117 | 中 | 要（嘘の釣り合いの数を、数える道具で決めて項目に書く） | S148 は済（12/19。`told_plan` の after・`judge` の after の段・`rivalview.confess`）。`core/rivalview.py` を触るので S143 と同時に進めない。新しいセリフは全性格ぶん（別コミット） | `core/phonetalk.py`（`_who_answer`）・`core/react.py`（`re_answer`）・`core/rivalview.py`・`core/bonds.py`・`tools/check_jealousy.py`・性格プリセット |
 | S143 一緒にいる最中に、よその人へ連絡する | A114 | 中 | 要（重さの式と、気づかれ方を項目に書く） | 前提なし。`core/bonds.py` の `seen_msg`（S78）を広げる。`core/manners.py` を触るので S116 と同時に進めない。新しいセリフは全性格ぶん（別コミット） | `core/bonds.py`・`core/engine.py`（連絡の入口 `_phoned` のあたり）・`core/manners.py`・`core/react.py`・性格プリセット |
 
 ### 群 6 画像の生成と表示
@@ -2285,19 +2284,6 @@ traits ではないが、同じ「性格で決め打ち」の形。traitvar の�
   - 同じ場で続けるほど重く（その場の連絡の数・長さで連続的に。回数の上限やゲートは置かない）。性格と個人の値（traits）で受け止めを散らす。好意が高いから必ず許す、とはしない。
   - 理由の記録（`life.add_reason`）とセリフ（その場の一言。見られたとき / 電話を終えたとき）。全性格ぶん（別コミット）。
 - テスト: 知り合い < 友達 < 恋敵の順に下がりが大きい / 電話はメッセージより大きく必ず気づかれる / 一人でいるときは何も起きない。くじは式で確かめる。`test_bonds`・`test_household`・`test_phone_talk`。
-- 遡及: 無し。
-
-### A116 言わずにほかのキャラと会ったことを、あとから打ち明ける — 軽〜中
-
-- 状態: 未着手・追加 12/16（ユーザー「これから誰かと会うだけじゃなく、言わずに誰かと会ったことの告白も必要。ただし言わないよりマシ程度に」）。まとまり S148（群 5）。
-- いま（12/16）: 伝える道は「X と〇〇してくるね」（`rivalview.tell`。`told_plan` に `{t, what}` を残す）だけ。`rivalview._told` は、会い始める 1 時間前〜24 時間後に伝えた分と、会っている最中に正直に答えた分（`now`）だけを「伝えてあった」と数える。会ったあとで打ち明ける道は無い。
-- 作り（最小の形: 新しい記録は作らず、`told_plan` に「あとから」の印を付けるだけ）:
-  - 行動「ほかの人と会ったと打ち明ける」（スマホ・会って・会話の中。誰と・何をしたかを選ぶ。欄は `tell_plan` と同じ部品）。`told_plan` に `{t, what, after: 会った日}` を残す。
-  - 重さ: `_told` が `after` の分も拾い、`judge` の掛け目を「伝えてあった」（0.5）と「隠していた」（1.5）の間にする（言わないよりマシ程度。目安 1.1〜1.2。言ったのが中身より軽ければ、今と同じく嘘 2.0）。打ち明けた時点で相手は知るので、`notice` をその場で軽めに呼ぶ（気づかれていなかった分を、打ち明けで知らせる形）。会ってから打ち明けるまでが長いほど掛け目は「隠していた」に近づく（連続の式。日数のゲートは置かない）。
-  - すでに気づかれたあとに打ち明けても、重さはほぼ戻らない（気づいた分は動かさない）。ただし、聞かれる前に言ったことは「正直さ」として少しだけ和らげる（機嫌のわずかな戻り。性格の値で散らす）。
-  - A115（S144）で重さに長さと中身が入れば、打ち明けた分もその重さに掛け目を掛ける形でそのまま乗る。
-- セリフ: 打ち明けられたときの受け答え（気づいていなかった / もう気づいていた / 言ったより重かった）を全性格ぶん（別コミット）。
-- テスト: 同じ会い方で、伝えてあった < 打ち明けた < 隠していた の順に下がりが大きい / 打ち明けが遅いほど隠していたに近い / 軽く言って重かったら嘘。`tools/check_jealousy.py` で時間平均の差を数える。`test_bonds`・`test_household`。
 - 遡及: 無し。
 
 ### A118 付き合いが長くなると慣れる（照れ・ドキドキが薄れ、好感度は動きにくく、小さなことが響き、会わないと焦る）— 重

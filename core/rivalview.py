@@ -13,6 +13,9 @@
   (食事・お茶を 1 に, 立ち話 0.32・用事 0.5・遊び 1.6・家 1.9・泊まり 2.2), 長さはその日々に会った分の合計 (bonds.day_mins.
   90 分で 1, 伸びるほど重いが 1.58 に頭打ち). 立ち話 (出先でばったり会って少し話した. core/street.py) は段 TALK として記録に残る.
   見たことから見立てを直す (同居・自覚・伝えていない遊び / 家 / 泊まり → 恋愛). 「友達」と伝えていたのに恋愛と分かれば ×1.3.
+- あとから打ち明ける (confess. A116): 「X と〇〇してた」(メッセージ・対面). told_plan に after (会った日) の印つきで残り,
+  気づいたときの掛け目は 伝えてあった と 隠していた の間 (打ち明けるのが早ければ ×1.1, 遅いほど ×1.5 に近づく. 中身と長さの掛け目は同じ).
+  言った中身より重ければ嘘. 気づかれていなければ打ち明けた時点で知る (notice), もう気づかれていたら重さは動かさず, 機嫌がわずかに戻る.
 - 出先で見かける (spotted): ばったり会った登録キャラ A が, あなたと一緒にいる X を見る (core/street.py).
 """
 import math
@@ -39,6 +42,9 @@ TOLD_WIN = 24 * 3600                     # 伝えてから, この間に会え�
 ASK_SPAN = 3 * 86400                     # 伺いの頻度を数える幅
 K_TOLD, K_HID, K_LIE, K_SAID = 0.5, 1.5, 2.0, 1.3
 DAYS = 14
+K_AFTER0, AFTER_TAU = 1.1, 3 * 86400     # あとから打ち明けた: すぐなら ×1.1, 会ってからの間が長いほど K_HID へ (3 日で 6 割寄る)
+CONFESS_K = 0.35                         # 打ち明けた時点で知る重さ (軽め): 黙っていれば気づかれないこともある分を, 打ち明けは必ず知られるので
+KNEW_BACK = 1.5                          # もう気づかれていたあとに打ち明けた: 機嫌のわずかな戻り (性格の値と揺らぎで散らす)
 
 LINES = {
     "rv.ok": "うん、わかりました。いってらっしゃい。",
@@ -48,6 +54,10 @@ LINES = {
     "rv.saw_romance": "……{who}とは、そういうことなんですね。",
     "rv.lie": "{who}と、本当は何してたんですか。……言ってたことと、違いますよね。",
     "rv.said_friend": "{who}のこと、友達って言ってませんでしたか。",
+    "rv.cf_ok": "そうだったんですね。{who}と{what}、楽しかったですか？",
+    "rv.cf_unaware": "……{who}と{what}だったんですね。言ってくれたのはいいですけど、ちょっと複雑です。",
+    "rv.cf_knew": "……知ってました。でも、自分から言ってくれたのは、少しうれしいです。",
+    "rv.cf_lie": "{what}、だけですか？ ……本当は、もっと違いましたよね。",
 }
 SCENE_LABEL = {
     "ok": "お伺い (X と〇〇してくるね) を聞いて, 気にしない ({who} に X の名前, {what} に中身)",
@@ -57,6 +67,10 @@ SCENE_LABEL = {
     "saw_romance": "あなたと X の様子から, 恋愛の仲だと察した ({who})",
     "lie": "伝えられていた中身と実際が違った (嘘) と分かった ({who})",
     "said_friend": "友達と伝えられていた X と, 恋愛の仲だと分かった ({who})",
+    "cf_ok": "あとから「X と〇〇してた」と打ち明けられた: あなたとの関係に自覚がなく, ただの近況として聞く ({who} {what})",
+    "cf_unaware": "あとから打ち明けられた: 気づいていなかった (言わないよりはまし, でも複雑. {who} {what})",
+    "cf_knew": "あとから打ち明けられた: もう気づいていた (重さは戻らないが, 自分から言ったことは少し和らぐ. {who} {what})",
+    "cf_lie": "あとから打ち明けられたが, 言った中身より実際は重かった (嘘. {who} {what} に言った中身)",
 }
 
 
@@ -158,22 +172,80 @@ class RivalView:
         """t0 に会い始めた日に, 前もって伝えてあった中身の段 (無ければ None)."""
         best = None
         for x in (st.get("told_plan") or {}).get(other) or []:
+            if x.get("after"):                                              # あとから打ち明けた分は _after で照らす (A116)
+                continue
             before = x["t"] - 3600 <= t0 <= x["t"] + TOLD_WIN              # 前もって (会う少し前に言ったのも)
             during = x.get("now") and t0 <= x["t"] <= t0 + 18 * 3600        # 会っている最中に正直に答えた
             if before or during:
                 best = max(-1 if best is None else best, LV.get(x["what"], 0))
         return best
 
+    def _after(self, st, other, day, t0):
+        """day (会った日) のことを, あとから打ち明けてあれば (言った段, 会い始めから打ち明けるまでの秒). 無ければ None (A116)."""
+        best = None
+        for x in (st.get("told_plan") or {}).get(other) or []:
+            if x.get("after") == day:
+                lv = LV.get(x["what"], 0)
+                if best is None or lv > best[0]:
+                    best = (lv, max(0.0, float(x["t"]) - float(t0)))
+        return best
+
+    @staticmethod
+    def k_after(delay):
+        """あとから打ち明けた掛け目: 伝えてあった (0.5) と隠していた (1.5) の間. 打ち明けが遅いほど隠していたに近い (連続)."""
+        return K_AFTER0 + (K_HID - K_AFTER0) * (1 - math.exp(-delay / AFTER_TAU))
+
+    def untold_day(self, cid, st, other, now):
+        """打ち明けるとしたらどの日のことか: 最近 DAYS 日で, 前もって伝えておらず, まだ打ち明けていない, いちばん最近会った日 (日, 記録)."""
+        for day, d in reversed(self.met_days(other, now)):
+            if self._told(st, other, d["t"]) is None and self._after(st, other, day, d["t"]) is None:
+                return day, d
+        return None
+
+    def confess(self, char, st, other, what, now, sent=None):
+        """「X と〇〇してた」をあとから打ち明けられた (A116). 反応のキー (cf_ok / cf_unaware / cf_knew / cf_lie) と {who, what}."""
+        app = self.app
+        cid = char["id"]
+        sent = sent or now
+        extra = {"who": app.chars[other].get("name", other), "what": SHORT[what]}
+        x = self.untold_day(cid, st, other, sent)
+        day, d = x if x else (app.bonds.with_day(sent), None)
+        told = st.setdefault("told_plan", {}).setdefault(other, [])
+        told.append({"t": sent, "what": what, "after": day})
+        del told[:-6]
+        if not d or not app.bonds.aware(cid):        # 会った記録が無い (その人の知らないところ) / 自覚がない: ただの近況
+            app.trace.add("rival", "打ち明けられた: 近況として", cid, now, other=other, what=what)
+            return "cf_ok", extra
+        lie = d["lv"] > LV[what]
+        knew = float((st.get("jealous") or {}).get(other, 0)) >= float(d["t"])
+        if knew:                                     # もう気づいていた: 重さは動かさない. 自分から言ったことは少しだけ和らぐ
+            if not lie:
+                back = KNEW_BACK * random.uniform(0.5, 1.4) * max(0.5, min(1.5, 2.0 - app.bonds.jealousy(char)))
+                eff, _ = app.bonds.realize(char, st, {"mood": back}, "_confess", now)
+                app.apply_effects(st, app.trait_effects(char, eff), now)
+            key = "cf_lie" if lie else "cf_knew"
+        else:                                        # 打ち明けで知る: 重さは judge (あとから打ち明けた掛け目. 嘘なら嘘)
+            app.bonds.notice(char, st, other, now, k=CONFESS_K)
+            key = "cf_lie" if lie else "cf_unaware"
+        app.trace.add("rival", "打ち明けられた", cid, now, other=other, what=what, day=day, knew=knew, lie=lie, key=key)
+        return key, extra
+
     # ------------------------------------------------------------------ お伺い
-    def options(self, cid, now=None):
-        """お伺いの欄: 誰と (cid 以外の顔ぶれ. 約束があればその中身を既定に) と, 中身."""
+    def options(self, cid, now=None, past=False):
+        """お伺いの欄: 誰と (cid 以外の顔ぶれ. 約束があればその中身を既定に) と, 中身.
+        past: あとから打ち明ける欄 (A116). 既定は, まだ伝えていない最近会った日の中身."""
         app = self.app
         now = now or time.time()
         ppl = []
+        st = app.state(cid) if past else None
         for o in app.chars:
             if o == cid or not app.bonds.stage(o):
                 continue
             pre = None
+            if past:
+                x = self.untold_day(cid, st, o, now)
+                ppl.append({"id": o, "name": app.chars[o].get("name", o), "pre": LEVELS[max(0, int(x[1]["lv"]))][0] if x else None})
+                continue
             for x in app.appoint.all():
                 if x.get("cid") == o and x.get("status") in ("set", "waiting") and now - 3600 <= float(x.get("t", 0)) <= now + TOLD_WIN:
                     pre = LEVELS[of_place(x.get("place"), x.get("do"))][0]
@@ -273,18 +345,26 @@ class RivalView:
         hidden_romance = False
         last = None
         untold = []                          # 伝えていなかった日々 (隠していた・嘘). 重さに中身と長さを掛ける (A115)
+        delay = None
         for day, d in days:
             told = self._told(st, other, d["t"])
-            st_ = "hidden" if told is None else ("lie" if d["lv"] > told else "told")
+            af = self._after(st, other, day, d["t"]) if told is None else None
+            if af:                               # あとから打ち明けた (A116): 言ったより重ければ嘘
+                st_ = "lie" if d["lv"] > af[0] else "after"
+                delay = af[1]
+            else:
+                st_ = "hidden" if told is None else ("lie" if d["lv"] > told else "told")
             if st_ != "told":
                 untold.append((day, d))
-                if d["lv"] >= FUN:
+                if st_ != "after" and d["lv"] >= FUN:          # 打ち明けた遊び・家・泊まりは, 伝えてあったのと同じく恋愛の決め手にしない
                     hidden_romance = True
             last = st_
         if last == "told":
             k = K_TOLD
         elif last == "hidden":
             k = K_HID * self.weight(other, untold)
+        elif last == "after":
+            k = self.k_after(delay or 0.0) * self.weight(other, untold)
         elif last == "lie":
             k, say = K_LIE * self.weight(other, untold), "lie"
         old = (st.get("rview") or {}).get(other) or {}

@@ -50,7 +50,8 @@ KINDS = {
     "ask_bday": ("誕生日を聞く", "🎂", "（誕生日を聞いた）"),
     "tell_bday": ("誕生日を伝える", "🎁", "（自分の誕生日を伝えた）"),
     "tell_free": ("空いている時間を伝える", "🗓", "（空いている時間を伝えた）"),
-    "tell_plan": ("ほかの人と会うと伝える", "🗣", "（ほかの人と会うと伝えた）"),      # 誰と・何をしにを選ぶ (core/rivalview.py. A75)     # どの枠かを選ぶ (core/regard.py の tell_free. A60)
+    "tell_plan": ("ほかの人と会うと伝える", "🗣", "（ほかの人と会うと伝えた）"),
+    "confess_met": ("ほかの人と会ったと打ち明ける", "🫢", "（ほかの人と会っていたと打ち明けた）"),      # 誰と・何をしていたかを選ぶ (core/rivalview.py の confess. A116)      # 誰と・何をしにを選ぶ (core/rivalview.py. A75)     # どの枠かを選ぶ (core/regard.py の tell_free. A60)
     "bind_stay": ("引き止める", "🥺", "（行かないでほしいと送った）"),     # 交友の予定を前もって言われたときだけ (core/bind.py. A77)
     "bind_fun": ("快く送り出す", "👋", "（楽しんできてと送り出した）"),          # 同上
     "vm_ask": ("来客をさりげなく聞く", "🚪", "（誰か来ていたのか、さりげなく聞いた）"),     # 相手の家の来客に気づいた / 聞かされた / 鉢合わせたときだけ (core/visitmark.py. A85)
@@ -66,7 +67,7 @@ VM_KINDS = ("vm_ask", "vm_joke", "vm_press")      # 相手の家の来客のこ�
 GROUPS = [
     ("chat", "💬", "話す", ["greet_morning", "greet_night", "otsukare", "ask_how", "what_doing", "who_with", "ask_single", "you_ok", "take_care", "smalltalk", "topic", "tease", "flirt", "vm_ask", "vm_joke", "vm_press"]),
     ("feel", "🙏", "気持ち", ["thanks", "apology", "consult", "congrats"]),
-    ("invite", "📅", "誘う・約束", ["invite", "late", "where_appoint", "tell_free", "tell_plan", "bind_stay", "bind_fun", "ask_bday", "tell_bday", "ask_home"]),
+    ("invite", "📅", "誘う・約束", ["invite", "late", "where_appoint", "tell_free", "tell_plan", "confess_met", "bind_stay", "bind_fun", "ask_bday", "tell_bday", "ask_home"]),
     ("photo", "📷", "写真", ["photo", "ask_selfie"]),
     ("call", "☎", "電話", ["may_call"]),
 ]
@@ -616,7 +617,7 @@ class Chat:
             if sent - float(app.regard.habit(char, st).get("free_asked") or 0) < regard_mod.FREE_ASK_REPLY:
                 return "free_told_asked", {"mood": 2, "trust": 1}, extra
             return "free_told", {"mood": 0.5}, extra
-        if kind == "tell_plan":                 # X と〇〇してくるね (受け止めは読んだときに決まっている. engine._deliver_due. A75)
+        if kind in ("tell_plan", "confess_met"):     # X と〇〇してくるね / してた (受け止めは読んだときに決まっている. engine._deliver_due. A75・A116)
             r = meta.get("rv") or {}
             return "rv_" + r.get("key", "ok"), {}, {"who": r.get("who", ""), "what": r.get("what", "")}
         if kind in VM_KINDS:                     # 相手の家の来客のこと (結果は読んだときに決まっている. engine._deliver_due. A85)
@@ -826,7 +827,8 @@ class Chat:
                          "stamp": [{"id": k, "icon": i, "label": w} for k, i, w in msgpick.STAMPS],
                          "late": [{"id": m, "label": "%d分くらい" % m} for m in appoint_mod.LATE_MINS],
                          "tell_free": "free",          # 平日 / 休日 × 朝・昼・夕方・夜 の格子で選ぶ (画面. A60)
-                         "tell_plan": app.rivalview.options(cid)},     # 誰と・何をしに (約束があればその中身を既定に. A75)
+                         "tell_plan": app.rivalview.options(cid),
+                         "confess_met": app.rivalview.options(cid, past=True)},     # 誰と・何をしていた (まだ言っていない会った日の中身を既定に. A116)     # 誰と・何をしに (約束があればその中身を既定に. A75)
                 "actions": self.phone_actions(cid)}
 
     SELFIE_MARK = "（📷 自撮りが添えられていた）"

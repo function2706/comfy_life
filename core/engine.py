@@ -2316,6 +2316,10 @@ class App:
                 other, what = self.rivalview.parse(cid, pick)
                 k, ex = self.rivalview.tell(char, st, other, what, now)
                 extra["rv"] = self.rivalview.line(char, "rv." + k, ex)
+            elif ma0 == "confess_met":   # 会って「X と〇〇してた」とあとから打ち明ける: 受け止めはメッセージと同じ (A116)
+                other, what = self.rivalview.parse(cid, pick)
+                k, ex = self.rivalview.confess(char, st, other, what, now)
+                extra["cf"] = self.rivalview.line(char, "rv." + k, ex)
             elif ma0 in ("bind_stay", "bind_fun"):     # 会って「行かないでほしい」/「楽しんできて」: 判定はメッセージと同じ (core/bind.py. A77)
                 x = self.bind.open(char, st, now)
                 if not x:
@@ -3780,6 +3784,9 @@ class App:
                 if q.get("kind") == "tell_plan" and m.get("who") in self.chars and "rv" not in m:     # お伺い (A75)
                     k, ex = self.rivalview.tell(char, st, m["who"], m.get("what", "errand"), now, sent=q.get("kind_t") or q.get("t") or pend["t"])
                     m["rv"] = dict(ex, key=k)
+                if q.get("kind") == "confess_met" and m.get("who") in self.chars and "rv" not in m:     # あとから打ち明けた (A116)
+                    k, ex = self.rivalview.confess(char, st, m["who"], m.get("what", "errand"), now, sent=q.get("kind_t") or q.get("t") or pend["t"])
+                    m["rv"] = dict(ex, key=k)
                 if q.get("kind") in ("vm_ask", "vm_joke", "vm_press") and "vm" not in m:     # 相手の家の来客のこと (A85)
                     m = q["meta"] = q.get("meta") or {}
                     k, ex = self.visitmark.answer(char, st, q["kind"][3:], now)
@@ -4598,6 +4605,7 @@ class App:
                           "movie_genre": [{"id": "", "label": "おまかせ"}] + [{"id": g[0], "label": g[1]} for g in topics_mod.MOVIE_GENRES],
                           "intim_tease": [{"id": k["id"], "label": k["label"]} for k in self.intimacy.tease_kinds().values()] if self.intimacy.on() else [],
                           "tell_plan": self.rivalview.options(tid, now) if tid else {"people": [], "whats": []},
+                          "confess_met": self.rivalview.options(tid, now, past=True) if tid else {"people": [], "whats": []},
                           "peer": self.peers.options(tid) if tid else []},     # 〇〇のこと、どう思う？ (A76)     # 誰と・何をしに (A75)
                 "memos_today": [m["text"] for m in self.anniv.memos_on(datetime.fromtimestamp(now).date())],
                 "chores": self.chores.view(), "chores_slack": self.chores.pending(), "quarrel": self.quarrel.pending(), "money_talk": self.moneytalk.pending(), "ac_talk": self.aircon.pending(), "amb_talk": self.ambience.pending(), "tv": self.tv.view(now),

@@ -182,5 +182,9 @@ def check_extra(app, kind, extra, cid=None):
         from .rivalview import LABEL
         other, what = app.rivalview.parse(cid, extra)
         extra = {"who": other, "what": what, "said": "（%sと会う（%s）と伝えた）" % (app.chars[other].get("name", other), LABEL[what])}
+    elif kind == "confess_met":         # あとから打ち明ける (A116): 選び方はお伺いと同じ
+        from .rivalview import LABEL
+        other, what = app.rivalview.parse(cid, extra)
+        extra = {"who": other, "what": what, "said": "（%sと会っていた（%s）と打ち明けた）" % (app.chars[other].get("name", other), LABEL[what])}
     extra.setdefault("said", KINDS[kind][2] if kind in KINDS else "")
     return extra
