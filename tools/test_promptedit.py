@@ -6,6 +6,8 @@
    書き戻したあと古い記録を開き直すと, 定義の場所が分かる層はいまの文で出て続けて直せる (反応は文でしか引けないので試しだけ).
    組み込みの行動 (返信の自撮り・写メとそのポーズ・表情 …) は組み込みの絵のプロンプト / ポーズの一覧へ.
    生成し直しで層も記録に残る・離れている相手の記録から新しい記録を作れる・以前の act_prompts を一度だけ移す・直書きが無い.
+   段 c (部屋・足元・出会い・顔アイコン・残りの場面・ゲーム・味・服装) も移す前と 1 字も変わらず、core/ 全体に
+   タグらしい英語の直書きが無いことを走査する (絵でない書式・語彙だけ許可リスト).
 3. まとめて削除: ファイル・索引・記録から消え, 記録の表示中の画像は残った画像へ. 消せないパスが混じれば何も消さない.
 4. (--comfy-port N のときだけ) 試し描き: 描けて, 画像ファイル・索引・記録は増えない. メモリの画像は取り出せる.
 
@@ -414,6 +416,178 @@ def main():
             for v in OLD_SCENE.values():
                 assert v not in src, (f, v)
         print("場面の文 (A88 段 b): %d キーが移す前と 1 字も変わらない / 型×勤め先の総当たり / 定義を直すと効く: OK" % len(OLD_SCENE))
+
+        # 2c. 部屋・足元・出会い・顔アイコン・残りの場面・ゲーム・味・服装 (A88 段 c): 移す前の直書きと 1 字も変わらない
+        OLD_C = {   # 移す前に core/*.py に直書きされていた文 (pos, neg)
+            "room.music": ("music, speaker, relaxed", ""), "room.incense": ("incense, thin smoke", ""),
+            "room.aroma": ("aroma diffuser, mist", ""), "room.tv": ("light from tv screen", ""),
+            "feet.bare": ("barefoot", ""), "feet.no_shoes": ("", "shoes, sneakers, boots, high heels, loafers"),
+            "icon.face": ("portrait,looking at viewer,simple background,1girl,solo,masterpiece,best quality,amazing quality",
+                          "full body,wide shot,multiple views,worst quality,bad quality,(monochrome),3d,(shiny skin:1.2),worst detail,text,logo,cropped,deformed,blurry,sketch,censor"),
+            "newface.base": ("1girl, solo", ""), "blush.light": ("light blush", ""), "blush.strong": ("blush", ""),
+            "scene.wait_home": ("indoors, at home", ""), "scene.help_arrive": ("indoors, visiting, casual clothes", ""),
+            "scene.helping": ("helping each other, indoors", ""),
+            "scene.circle_home": ("sitting in living room at home, chatting, holding cup", ""),
+            "scene.circle_visit": ("sitting in living room, chatting, holding cup", ""),
+            "scene.circle_table": ("sitting at table, restaurant, holding smartphone, casual outing", ""),
+            "scene.circle_town": ("sitting at outdoors, town, holding smartphone, casual outing", ""),
+            "scene.kitchen": ("cooking, kitchen, apron, stove, frying pan", ""),
+            "scene.meal_wait": ("sitting, waiting, looking towards the kitchen", ""),
+            "scene.guest_home": ("indoors, apartment, living room", ""),
+            "scene.join_out": ("outdoors, walking together, smile", ""),
+            "dine.seat": ("waiting in line, standing, shop entrance", ""),
+            "dine.order": ("sitting at table, holding menu, reading menu", ""),
+            "dine.food": ("sitting at table, chatting, glass of water", ""), "dine.eat": ("eating, food on table", ""),
+            "trip.walk": ("walking together side by side, street, outdoors", ""),
+            "trip.wait": ("waiting together at a train station platform", ""),
+            "trip.ride": ("sitting side by side on a train, train interior, window", ""),
+            "trip.stand": ("standing close together in a crowded train, holding straps, train interior", ""),
+            "trip.bike": ("riding bicycles together, street, outdoors", ""),
+            "trip.car": ("sitting in a car, passenger seat, car interior", ""),
+            "trip.taxi": ("sitting in the back seat of a taxi, car interior", ""),
+            "favor.move": ("moving day, cardboard boxes, carrying a box together, apartment", ""),
+            "favor.clean": ("cleaning the room together, holding a cloth, tidying up, apron, indoors", ""),
+            "favor.furniture": ("assembling furniture together, screwdriver, flat-pack parts on the floor, indoors", ""),
+            "favor.pc": ("setting up a computer together, desk, looking at monitor, indoors", ""),
+            "favor.carry": ("carrying luggage together, bags, indoors", ""),
+            "game.speed": ("playing cards, table", ""), "game.poker_show": ("holding cards, showing cards", ""),
+            "game.blackjack_dealer": ("holding cards, dealer", ""), "game.hanafuda": ("hanafuda, holding cards", ""),
+            "game.doubt": ("playing cards", ""), "game.oldmaid": ("holding cards, joker card", ""),
+            "game.face_surprised": ("surprised", ""), "game.face_smile": ("smile", ""),
+            "taste.joy": ("eating, happy, smile", ""), "taste.flat": ("eating, calm expression", ""),
+            "taste.ok": ("eating, relaxed", ""), "taste.touched": ("eating, awkward smile, gentle eyes", ""),
+            "taste.polite": ("eating, forced smile", ""), "taste.honest": ("eating, wry smile", ""),
+            "taste.scorn": ("eating, displeased, frown", ""),
+            "outfit.apron": ("apron, casual clothes", ""), "outfit.pajamas": ("pajamas", ""),
+            "outfit.default": ("casual clothes, knit sweater, long skirt", ""),
+            "outfit.sample": ("{outfit}, black hair, straight hair, medium hair, black eyes, looking at viewer, expressionless, full body, contrapposto, simple background, 1girl, solo, masterpiece, best quality, amazing quality", ""),
+            "outfit.sample_fill_top": ("plain grey t-shirt", ""), "outfit.sample_fill_bottom": ("plain black long pants", ""),
+        }
+        assert len(OLD_C) == 58
+        for k, (pv, nv) in OLD_C.items():
+            assert (defs[k]["pos"], defs[k]["neg"]) == (pv, nv), (k, defs.get(k))
+            assert ('"%s"' % k) in src_all or k.split(".")[0] + "." in src_all, ("コードから使われていない定義", k)
+        # 再発を防ぐ: core/ にタグらしい英語の文字列が無い (docstring 除外)。許可は絵でないものだけ
+        import ast as _ast
+        _allow = {   # (ファイル, 文): 理由
+            ("comfy.py", "node %s (%s): %s %s"): "ComfyUI のエラー書式",
+            ("comfy.py", "%s (node %s %s)"): "ComfyUI のエラー書式",
+            ("debugdump.py", "ref: "): "診断出力の見出し", ("debugdump.py", "version: %s"): "診断出力の見出し",
+            ("debugdump.py", "world: %s (%s)"): "診断出力の見出し", ("debugdump.py", "now: %s (%d)"): "診断出力の見出し",
+            ("debugdump.py", "target: %s"): "診断出力の見出し", ("debugdump.py", "job "): "診断出力の見出し",
+            ("debugdump.py", " void"): "診断出力の印",
+            ("engine.py", "light blush"): "絵の中の頬の赤さを探す語彙 (出す文は blush.* の定義)",
+            ("engine.py", "full-face blush"): "絵の中の頬の赤さを探す語彙 (出す文は blush.* の定義)",
+            ("wardrobe.py", "navy blue"): "色の語彙表 (色語の検出と対。COLORS)",
+            ("wardrobe.py", "light blue"): "色の語彙表 (色語の検出と対。COLORS)",
+        }
+        _bad = []
+        for _f in sorted(os.listdir(core_dir)):
+            if not _f.endswith(".py"):
+                continue
+            _tree = _ast.parse(open(os.path.join(core_dir, _f), encoding="utf-8").read())
+            _docs = set()
+            for _n in _ast.walk(_tree):
+                if isinstance(_n, (_ast.Module, _ast.FunctionDef, _ast.AsyncFunctionDef, _ast.ClassDef)):
+                    if _n.body and isinstance(_n.body[0], _ast.Expr) and isinstance(_n.body[0].value, _ast.Constant):
+                        _docs.add(id(_n.body[0].value))
+            for _n in _ast.walk(_tree):
+                if isinstance(_n, _ast.Constant) and isinstance(_n.value, str) and id(_n) not in _docs:
+                    _v = _n.value
+                    if " " in _v and re.fullmatch(r"[a-z0-9 ,\-_(){}%:.]+", _v) and re.search(r"[a-z]{3}", _v) \
+                            and (_f, _v) not in _allow:
+                        _bad.append((_f, _n.lineno, _v))
+                # 1 語でも pos / neg / act_pos / outfit への直書きは絵の文 (席の位置 bottom / top は絵でない)
+                _pairs = []
+                if isinstance(_n, _ast.Dict):
+                    _pairs = [(k.value, v) for k, v in zip(_n.keys, _n.values)
+                              if isinstance(k, _ast.Constant) and k.value in ("pos", "neg", "outfit")]
+                elif isinstance(_n, _ast.keyword) and _n.arg in ("pos", "neg", "act_pos", "outfit"):
+                    _pairs = [(_n.arg, _n.value)]
+                elif isinstance(_n, _ast.Assign):
+                    _pairs = [(t.slice.value, _n.value) for t in _n.targets
+                              if isinstance(t, _ast.Subscript) and isinstance(t.slice, _ast.Constant)
+                              and t.slice.value in ("pos", "neg", "outfit")]
+                for _a, _v in _pairs:
+                    if isinstance(_v, _ast.Constant) and isinstance(_v.value, str) and _v.value \
+                            and re.fullmatch(r"[a-z0-9 ,\-_(){}%:.]+", _v.value) \
+                            and (_f, _v.value) not in {("games.py", "bottom"), ("games.py", "top")}:
+                        _bad.append((_f, _v.lineno, _a + "=" + _v.value))
+        assert not _bad, ("core/ に絵の文の直書きが残っている (定義へ移すこと)", _bad)
+        # 部屋: 種類ごとに層が分かれ、キーと移す前の文。合わせた文は今までどおり音楽・香り・テレビの順
+        app.bonds.set_stage(cid, "live")
+        _amb = app.ambience
+        _orig = (_amb.playing, _amb.scent, _amb.watching, _amb.prompt_on)
+        _amb.playing = lambda t: True
+        _amb.scent = lambda t: {"how": "aroma"}
+        _amb.watching = lambda t: True
+        _amb.prompt_on = lambda: True
+        try:
+            _rp = _amb.prompt_parts(char, {}, dt)
+            assert [(p["src"], p["key"], p["pos"]) for p in _rp] == [
+                ("部屋: 音楽", "room.music", OLD_C["room.music"][0]),
+                ("部屋: アロマ", "room.aroma", OLD_C["room.aroma"][0]),
+                ("部屋: テレビ", "room.tv", OLD_C["room.tv"][0])], _rp
+            assert _amb.prompt_part(char, {}, dt)["pos"] == ", ".join(
+                OLD_C[k][0] for k in ("room.music", "room.aroma", "room.tv"))
+            for _p in _rp:
+                assert (promptedit.resolve(app, _p, cid, None)[0] or {}).get("id") == _p["key"], _p
+            _amb.prompt_on = lambda: False        # 設定で外せば出ない (効いてはいけない所)
+            assert _amb.prompt_parts(char, {}, dt) == []
+        finally:
+            _amb.playing, _amb.scent, _amb.watching, _amb.prompt_on = _orig
+        # 足元: 裸足と「靴を描かない」が別の層。スリッパでは出ず、脚に何かあれば靴の neg だけ、外では出ない
+        _fp = app._feet_parts({"outing": False}, "full body, standing, white blouse")
+        assert [(p["key"], p["pos"], p["neg"]) for p in _fp] == [
+            ("feet.bare", "barefoot", ""), ("feet.no_shoes", "", OLD_C["feet.no_shoes"][1])], _fp
+        assert [p["key"] for p in app._feet_parts({"outing": False}, "full body, white socks")] == ["feet.no_shoes"]
+        assert app._feet_parts({"outing": False}, "full body, room slippers") == [{"src": "足元（家の中）", "pos": "", "neg": ""}]
+        assert app._feet_parts({"outing": True}, "full body, standing") == []
+        assert app._feet_parts({"outing": False}, "upper body, smile") == []
+        for _p in _fp:
+            assert (promptedit.resolve(app, _p, cid, None)[0] or {}).get("id") == _p["key"], _p
+        # 顔アイコン: 設定が空なら定義、設定があればそちらが勝つ。定義を直すと次のアイコンに効く
+        _icon_char = dict(char, pos="black hair", neg="lowres")
+        app.save_settings({"images": {}})
+        assert app.icon_prompt(_icon_char) == (engine.join_tags(["black hair", OLD_C["icon.face"][0]]),
+                                               engine.join_tags(["lowres", OLD_C["icon.face"][1]]))
+        app.save_settings({"images": {"icon_pos": "my icon", "icon_neg": "my neg"}})
+        assert app.icon_prompt(_icon_char) == ("black hair, my icon", "lowres, my neg")
+        app.save_settings({"images": {"icon_pos": "", "icon_neg": ""}})   # 空に戻せば定義が効く
+        app.prompts.set("icon.face", "edited icon", "edited neg")
+        assert app.icon_prompt(_icon_char) == ("black hair, edited icon", "lowres, edited neg")
+        app.prompts.set("icon.face", OLD_C["icon.face"][0], OLD_C["icon.face"][1])
+        # 服装のキー (okey): 生活の型の行は文を持たず、解決で定義の文になる。手で書いた服装が勝つ
+        _rows = [r for tid, wp in (("freelance", None), ("office", None), ("service", "supermarket"), ("night", "convenience"))
+                 for r in lifetype.build({"id": "t", "name": "t", "age": 22, "outfit_outing": "OUT",
+                                          "life": {"type": tid, "off": [], "slot": 0, "workplace": wp, "chrono": 0, "seed": "t"}})]
+        assert _rows and all(not r["outfit"] or r["outfit"] == "OUT" for r in _rows), _rows
+        assert {r.get("okey") for r in _rows} == {None, "outfit.apron", "outfit.pajamas"}
+        assert app._norm_scene({"activity": "cooking", "okey": "outfit.apron"}, char, "schedule")["outfit"] == OLD_C["outfit.apron"][0]
+        assert app._norm_scene({"activity": "cooking", "okey": "outfit.apron", "outfit": "my clothes"}, char, "schedule")["outfit"] == "my clothes"
+        assert app._norm_scene({"activity": "sleep", "outfit": "pajamas"}, char, "schedule")["outfit"] == "pajamas"   # 以前の行はそのまま
+        # 反応のキー (味の受け止め): 層にキーが付き、定義を直すと効く。キーの無い反応は今までどおり
+        _react = {"text": "x", "pos": "", "neg": "", "pkey": "taste.joy"}
+        _pos4, _, _parts4 = app.build_prompt(char, st, dt, {"id": "_t", "name": "t", "pos": "", "neg": ""}, _react)
+        _rp4 = [p for p in _parts4 if p["src"] == "反応"][0]
+        assert _rp4["key"] == "taste.joy" and _rp4["pos"] == OLD_C["taste.joy"][0] and OLD_C["taste.joy"][0] in _pos4, _rp4
+        assert (promptedit.resolve(app, _rp4, cid, None)[0] or {}).get("id") == "taste.joy"
+        app.prompts.set("taste.joy", "edited taste", "")
+        assert "edited taste" in app.build_prompt(char, st, dt, {"id": "_t", "name": "t", "pos": "", "neg": ""}, _react)[0]
+        app.prompts.set("taste.joy", OLD_C["taste.joy"][0], "")
+        # ゲームの層: キーを持ち、組み立てた文は移す前と同じ並び
+        _gact = {"id": "_game", "name": "ゲーム", "pos": "game base", "neg": "",
+                 "more": [{"src": "ゲーム: スピード", "key": "game.speed"}]}
+        _pos5, _, _parts5 = app.build_prompt(char, st, dt, _gact, {"text": "x"})
+        assert engine.join_tags(["game base", OLD_C["game.speed"][0]]) in _pos5 or \
+            all(t in _pos5 for t in ("game base", "playing cards", "table")), _pos5
+        assert [p for p in _parts5 if p["src"].startswith("ゲーム")][0]["key"] == "game.speed"
+        # 移動・手伝いのキー表が全部定義にあり、文が移す前と同じ
+        for _kind, _key in list(app.TRIP_KEYS.items()) + list(app.FAVOR_KEYS.items()):
+            assert (defs[_key]["pos"], defs[_key]["neg"]) == OLD_C[_key], (_kind, _key)
+        assert app.favor_key("unknown") == "scene.helping"
+        print("部屋・足元・顔アイコン・服装・反応・ゲーム (A88 段 c): %d キーが移す前と 1 字も変わらない / "
+              "core/ に直書きが無い / 定義を直すと効く・設定と手書きが勝つ: OK" % len(OLD_C))
 
         # 3. まとめて削除
         idir = store.dpath("images", cid)

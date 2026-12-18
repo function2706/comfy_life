@@ -99,7 +99,7 @@ HEX = {"white": "#f4f4f2", "black": "#222222", "grey": "#9a9a9a", "navy": "#1f2a
        "red": "#d23a3a", "pink": "#f29bc0", "yellow": "#f2d33c", "green": "#3f9b4f", "khaki": "#a69a6a", "beige": "#e2d3b0",
        "brown": "#7a4f2e", "purple": "#8a55b8"}
 # サンプル画像で, 部品 1 つのときに足す無地の既定 (S35. 区分 -> その区分が無いときに足すもの)
-SAMPLE_FILL = (("top", "plain grey t-shirt"), ("bottom", "plain black long pants"))
+SAMPLE_FILL_KEYS = (("top", "outfit.sample_fill_top"), ("bottom", "outfit.sample_fill_bottom"))   # 文は組み込みの絵のプロンプト (A88 段 c)
 # 文の中の色の語 (これがあれば色を足さない)
 COLOR_WORDS = re.compile(r"\b(white|black|gr[ae]y|navy|blue|red|pink|yellow|green|khaki|beige|brown|purple|ivory|cream|"
                          r"orange|gold|golden|silver|denim|pastel|lavender|burgundy|camel|olive|mint|multicolored|rainbow)\b", re.I)
@@ -129,7 +129,7 @@ OUT_KINDS = ("casual", "formal")      # 出かけるときに本人が選ぶ服
 # 選ぶと部品が枠に入る (あとは部品ごとに差し替えられる). 本人が選ぶ服では, 以前の一式と同じく種類 kind で候補になる
 PRESETS_FILE = "coord_presets.json"
 STARTER = ("casual", "lounge", "pajamas")     # 新しい人が最初から持っている組み合わせ (その部品を持つ)
-DEFAULT_OUTFIT = "casual clothes, knit sweater, long skirt"     # いつもの服が空のときの服装 (以前は一式 casual の pos)
+DEFAULT_OUTFIT_KEY = "outfit.default"     # いつもの服が空のときの服装のキー (文は組み込みの絵のプロンプト. A88 段 c)
 _PRESETS = []
 
 
@@ -152,9 +152,9 @@ def starter_entries():
                 seen.add(x)
                 out.append({"id": x, "from": "default"})
     return out
-# サンプル画像のプロンプト. {outfit} がその服の服装のプロンプトに置き換わる (設定 images.sample_prompt で変えられる)
-SAMPLE_PROMPT = ("{outfit}, black hair, straight hair, medium hair, black eyes, looking at viewer, expressionless, full body, "
-                 "contrapposto, simple background, 1girl, solo, masterpiece, best quality, amazing quality")
+# サンプル画像のプロンプトのキー. {outfit} がその服の服装のプロンプトに置き換わる
+# (文は組み込みの絵のプロンプト outfit.sample. 設定 images.sample_prompt があればそちらが勝つ. A88 段 c)
+SAMPLE_PROMPT_KEY = "outfit.sample"
 FIELDS = ("id", "name", "icon", "kind", "group", "slot", "bold", "outing_ok", "seasons", "price", "places", "when", "pos", "neg", "colors",
           "match", "tags", "sample")
 
@@ -566,11 +566,11 @@ class Wardrobe:
         """サンプル画像のプロンプト: 共通 + サンプルのキャラ (服装のトークンは black hair の前) + 服装の Negative."""
         s = self.app.settings
         pr = s.get("prompt") or {}
-        tmpl = ((s.get("images") or {}).get("sample_prompt") or SAMPLE_PROMPT)
+        tmpl = ((s.get("images") or {}).get("sample_prompt") or self.app.prompts.get(SAMPLE_PROMPT_KEY)["pos"])
         pos = dressed(o, True).get("pos", "").replace("{color}", "white")   # 色違いの部品は白で描く. サンプルは外の形 (一式は靴も)
         sl = o.get("slot")
         if sl not in ("set", "outer", "lingerie", "onepiece"):   # 部品 1 つ: ほかは無地の既定で (上か下が無いと裸に描かれる)
-            pos = ", ".join([pos] + [f for k, f in SAMPLE_FILL if k != sl])
+            pos = ", ".join([pos] + [self.app.prompts.get(f)["pos"] for k, f in SAMPLE_FILL_KEYS if k != sl])
         body = tmpl.replace("{outfit}", pos) if "{outfit}" in tmpl else "%s, %s" % (pos, tmpl)
         from .engine import join_tags
         return join_tags([pr.get("prefix_pos", ""), body]), join_tags([pr.get("prefix_neg", ""), o.get("neg", "")])
@@ -1321,5 +1321,5 @@ class Wardrobe:
     # ------------------------------------------------------------------ 画面
     def catalog_view(self):
         return {"items": self.all(), "kinds": KINDS, "seasons": SEASONS, "bold": BOLD_LABEL,
-                "sample_prompt": SAMPLE_PROMPT, "slots": SLOTS, "groups": GROUPS, "presets": presets(), "styles": STYLES, "types": TYPES, "traits": TRAITS, "fuss": FUSS_LABEL, "colors": {k: {"name": v[0], "tag": v[1], "hex": HEX[k]} for k, v in COLORS.items()}}
+                "sample_prompt": self.app.prompts.get(SAMPLE_PROMPT_KEY)["pos"], "slots": SLOTS, "groups": GROUPS, "presets": presets(), "styles": STYLES, "types": TYPES, "traits": TRAITS, "fuss": FUSS_LABEL, "colors": {k: {"name": v[0], "tag": v[1], "hex": HEX[k]} for k, v in COLORS.items()}}
 

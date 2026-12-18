@@ -34,7 +34,13 @@ def main():
         app.create_world("足元")
         cid = app.settings["active_character"]
         app.bonds.set_stage(cid, "live")
-        fp = app._feet_part
+        def fp(sc, pos):
+            # 足元は裸足と「靴を描かない」の層に分かれた (A88 段 c)。ここでは合わせた文で見る
+            parts = app._feet_parts(sc, pos)
+            if not parts:
+                return None
+            assert all(p.get("key") in ("feet.bare", "feet.no_shoes") or (not p["pos"] and not p["neg"]) for p in parts), parts
+            return {"pos": engine.join_tags(p["pos"] for p in parts), "neg": engine.join_tags(p["neg"] for p in parts)}
         home, out = {"outing": False}, {"outing": True}
         # ---- 状態 × 絵の総当たり
         cases = [

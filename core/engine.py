@@ -159,7 +159,7 @@ def in_range(mins, frm, to):
 
 # 予定に睡眠が一つも無いキャラの, 既定の睡眠 (作ったばかりのキャラが一日中起きていることにならないように)
 DEFAULT_SLEEP = ("01:00", "07:00")
-DEFAULT_SLEEP_SCENE = {"activity": "sleep", "label": "就寝中", "location": "寝室", "asleep": True, "outfit": "pajamas",
+DEFAULT_SLEEP_SCENE = {"activity": "sleep", "label": "就寝中", "location": "寝室", "asleep": True, "outfit": "", "okey": "outfit.pajamas",
                        "pos": "", "neg": "", "pkey": "scene.sleep", "effects": {"energy": 12, "sleepiness": -12}}
 
 
@@ -819,8 +819,11 @@ class App:
             pos, neg = pr["pos"], pr["neg"]
         else:
             pkey = None        # 手で文を書いた予定・以前の形 (pos 直書き) はそのまま. 定義には書き戻さない
+        outfit = e.get("outfit") or ""
+        if e.get("okey") and not outfit:   # 予定の服装の文も定義のキーで持てる (A88 段 c: エプロン・パジャマ)
+            outfit = self.prompts.get(e["okey"])["pos"]
         return {"activity": e.get("activity") or "relax", "label": e.get("label") or "",
-                "location": e.get("location") or "", "outfit": e.get("outfit") or "", "outfit_neg": "",
+                "location": e.get("location") or "", "outfit": outfit, "outfit_neg": "",
                 "pos": pos, "neg": neg, "pkey": pkey, "effects": e.get("effects") or {},
                 "away": bool(e.get("away")), "asleep": asleep, "busy": bool(e.get("busy")),
                 # 服装固定 (着せ替えより優先). 未指定なら睡眠中の場面だけ固定
@@ -1123,7 +1126,7 @@ class App:
             else:
                 s = self._norm_scene(char.get("default_activity") or {}, char, "default")
         s["plain_outfit"] = not s["outfit"]       # 予定に服の指定が無い (普段着): 本人が選ぶことがある
-        s["outfit"] = s["outfit"] or char.get("outfit_default", "") or wardrobe_mod.DEFAULT_OUTFIT
+        s["outfit"] = s["outfit"] or char.get("outfit_default", "") or self.prompts.get("outfit.default")["pos"]
         return s
 
     def scene_flags(self, char, st, dt):
@@ -1159,8 +1162,8 @@ class App:
                 s["label"] = "一緒に%sへ移動中%s" % (where, "（%s）" % seg if seg and seg != "移動している" else "")
                 s["activity"] = "moving"
                 kind = (trip.get("segs") or [["walk"]])[i or 0][0]
-                s["pos"] = self.TRIP_POS.get(kind, self.TRIP_POS["walk"])       # 絵も移動の区間に (電車なら車内 など)
-                s["pkey"] = None
+                s["pkey"] = self.TRIP_KEYS.get(kind, self.TRIP_KEYS["walk"])   # 絵も移動の区間に (電車なら車内 など)
+                s["pos"], s["neg"] = self.prompts.get(s["pkey"])["pos"], self.prompts.get(s["pkey"])["neg"]
                 s["trip"] = kind                          # 条件 trip (様子を見るの文: 歩いている / 電車 / 車 など)
             elif ov.get("outing") and ov.get("arr", 0) > tt:            # お出かけの移動中 (以前の形の記録)
                 s["label"] = "%sへ向かっている" % ov.get("location", "")
@@ -1183,7 +1186,7 @@ class App:
         ms = self.body.meal_state(char["id"], t, st) if hasattr(self, "body") else None
         if ms and ms["kind"] == "wait" and ms["src"] == "solo" and ((self.bonds.with_rec() or {}).get("cid") == char["id"] or self.bonds.living() == char["id"]):
             return dict(s, label="料理ができるのを待っている", activity="meal_wait", busy=False, asleep=False,
-                        pos="sitting, waiting, looking towards the kitchen", pkey=None)
+                        pos=self.prompts.get("scene.meal_wait")["pos"], neg="", pkey="scene.meal_wait")
         return s
 
     def phase_at(self, dt):
@@ -1491,9 +1494,7 @@ class App:
             if ova and (ova.get("pos") or "") == (scene["pos"] or "") and (ova.get("neg") or "") == (scene["neg"] or ""):
                 sp["ov"] = ov["from_action"]        # 行動の一時シーンの定義のまま: 🧩 でその定義に書き戻せる (promptedit の act_ov)
             parts.append(sp)
-            amb = self.ambience.prompt_part(char, st, dt)       # 部屋の雰囲気 (音楽・お香 / アロマ. S61)
-            if amb:
-                parts.append(amb)
+            parts += self.ambience.prompt_parts(char, st, dt)   # 部屋の雰囲気 (音楽・香り・テレビ. 種類ごとに層. S61 / A88 段 c)
         parts.append({"src": "時間帯: " + phase.get("label", ""), "pos": phase.get("pos", ""), "neg": phase.get("neg", "")})
         for tg in self.active_tags(ctx):
             parts.append({"src": "状態: " + tg["label"], "pos": tg["pos"], "neg": tg["neg"]})
@@ -1516,11 +1517,14 @@ class App:
                 if refused:
                     x["pos"] = ""
                 parts.append(x)
-        if reaction and (reaction.get("pos") or reaction.get("neg")):
-            parts.append({"src": "反応", "pos": reaction.get("pos", ""), "neg": reaction.get("neg", "")})
-        feet = self._feet_part(scene, join_tags(p["pos"] for p in parts))
-        if feet:
-            parts.append(feet)
+        if reaction and (reaction.get("pos") or reaction.get("neg") or reaction.get("pkey")):
+            rp = {"src": "反応", "pos": reaction.get("pos", ""), "neg": reaction.get("neg", "")}
+            if reaction.get("pkey"):     # 定義 1 つから来る反応 (味の受け止めなど): 🧩 でその定義に書き戻せる
+                pr = self.prompts.get(reaction["pkey"])
+                rp.update(pos=pr["pos"], neg=pr["neg"], key=reaction["pkey"])
+            parts.append(rp)
+        feet = self._feet_parts(scene, join_tags(p["pos"] for p in parts))
+        parts += feet
         parts = [p for p in parts if p["pos"] or p["neg"]]
         pos = join_tags(p["pos"] for p in parts)
         if feet:                                  # 家の中で全身:服の文に混ざった靴の語は描かない (スリッパは残す)
@@ -1536,22 +1540,31 @@ class App:
     FEET_RE = re.compile(r"\b(full body|feet|foot focus|soles)\b", re.I)
     LEGWEAR_RE = re.compile(r"\b(socks?|kneehighs|thighhighs|thigh-highs|thigh highs|pantyhose|stockings?|tights|leggings|legwear|barefoot)\b", re.I)
     SLIPPER_RE = re.compile(r"\bslippers?\b", re.I)
-    FEET_NEG = "shoes, sneakers, boots, high heels, loafers"
 
-    def _feet_part(self, scene, pos):
-        """家の中 (外出でない・本人の予定で出かけていない・屋外の場面でない) で全身が写るなら, 足元の部品: 靴は描かず (neg), 脚に何も無ければ裸足.
-        外にいるときは今までどおり (靴の部品・一式の靴を描く). 当たらなければ None."""
+    def _feet_parts(self, scene, pos):
+        """家の中 (外出でない・本人の予定で出かけていない・屋外の場面でない) で全身が写るなら, 足元の層: 靴は描かず (neg), 脚に何も無ければ裸足.
+        文は組み込みの絵のプロンプト feet.bare / feet.no_shoes で、層ごとにキーを持つ (A88 段 c).
+        外にいるときは今までどおり (靴の部品・一式の靴を描く). 当たらなければ空."""
         tags = split_tags(pos)
         if scene.get("shoes_in"):                 # 家の中でも靴を履いてもらっている (S68): 靴をそのまま描く
-            return None
+            return []
         # 本人の予定で出かけている場面 (away: 大学・職場など. 12/07 教室の写メに裸足が付いた) も家の中ではない
         if scene.get("outing") or scene.get("away") or not any(self.FEET_RE.search(t) for t in tags)                 or any(t.lower() in ("outdoors", "street") for t in tags):
-            return None
+            return []
         slip = any(self.SLIPPER_RE.search(t) for t in tags)
         bare = not slip and not any(self.LEGWEAR_RE.search(t) for t in tags)
-        return {"src": "足元（家の中）", "pos": "barefoot" if bare else "", "neg": "" if slip else self.FEET_NEG}
+        if slip:
+            return [{"src": "足元（家の中）", "pos": "", "neg": ""}]   # スリッパはそのまま (層の形は今までどおり)
+        out = []
+        if bare:
+            pr = self.prompts.get("feet.bare")
+            out.append({"src": "足元（家の中）", "key": "feet.bare", "pos": pr["pos"], "neg": pr["neg"]})
+        if not slip:
+            pr = self.prompts.get("feet.no_shoes")
+            out.append({"src": "足元（家の中）", "key": "feet.no_shoes", "pos": pr["pos"], "neg": pr["neg"]})
+        return out
 
-    BLUSH_TAGS = ("blush", "light blush", "full-face blush")
+    BLUSH_TAGS = ("blush", "light blush", "full-face blush")   # 絵の中の頬の赤さの語 (探すための語彙。出す文は blush.* の定義)
     BLUSH_MIN, BLUSH_MID, BLUSH_FULL = 30.0, 55.0, 80.0
 
     def _blush_by_shyness(self, pos, st, parts=None):
@@ -1561,7 +1574,7 @@ class App:
         tags = split_tags(pos)
         if sh >= self.BLUSH_FULL or not any(t.lower() in self.BLUSH_TAGS for t in tags):
             return pos
-        want = None if sh < self.BLUSH_MIN else "light blush" if sh < self.BLUSH_MID else "blush"
+        want = None if sh < self.BLUSH_MIN else self.prompts.get("blush.light")["pos"] if sh < self.BLUSH_MID else self.prompts.get("blush.strong")["pos"]
         out, seen = [], False
         for t in tags:
             if t.lower() in self.BLUSH_TAGS:
@@ -3896,14 +3909,12 @@ class App:
 
     # 顔だけのアイコン: トーク・関係性・そばにいる人の欄に出す顔. 一度だけ作って定義に固定する (char["icon"]).
     # キャラの外見 (定義の pos/neg) + 顔だけのタグ. 共通プロンプト・場面・服・表情は入れない (足すタグに画質のタグも含める).
-    # 足すタグは設定の images.icon_pos / icon_neg で変えられる
-    ICON_POS = "portrait,looking at viewer,simple background,1girl,solo,masterpiece,best quality,amazing quality"
-    ICON_NEG = "full body,wide shot,multiple views,worst quality,bad quality,(monochrome),3d,(shiny skin:1.2),worst detail,text,logo,cropped,deformed,blurry,sketch,censor"
-
+    # 足すタグは組み込みの絵のプロンプト icon.face (A88 段 c)。設定の images.icon_pos / icon_neg があればそちらが勝つ
     def icon_prompt(self, char):
         ic = self.settings.get("images") or {}
-        pos = join_tags([char.get("pos", ""), ic.get("icon_pos") or self.ICON_POS])
-        neg = join_tags([char.get("neg", ""), ic.get("icon_neg") or self.ICON_NEG])
+        pr = self.prompts.get("icon.face")
+        pos = join_tags([char.get("pos", ""), ic.get("icon_pos") or pr["pos"]])
+        neg = join_tags([char.get("neg", ""), ic.get("icon_neg") or pr["neg"]])
         return pos, neg
 
     def icon_job(self, cid):
@@ -4555,7 +4566,7 @@ class App:
         return {"activity": "guest", "label": "あなたの家に遊びに来ている", "location": "あなたの家",
                 "until": (self.bonds.with_rec() or {}).get("until", now + 3 * 3600), "from_action": aid,
                 "outfit": "@outing",          # 出かけてきた服のまま (着替えは持ってきていない)
-                "pos": "indoors, apartment, living room", "neg": ""}
+                "pos": "", "neg": "", "pkey": "scene.guest_home"}
 
     def _outing_travel(self, cid, ov, pl, now, how=None):
         """お出かけの移動: いまいる場所から行き先まで (同居相手となら, 帰りの移動も一緒). お出かけの時間はその分のびる.
@@ -4617,11 +4628,9 @@ class App:
         tr["segs"] = self.geo.segs(lg, frm, to)
         return tr
 
-    TRIP_POS = {"walk": "walking together side by side, street, outdoors", "run": "walking together side by side, street, outdoors",
-                "wait": "waiting together at a train station platform", "ride": "sitting side by side on a train, train interior, window",
-                "stand": "standing close together in a crowded train, holding straps, train interior",
-                "bike": "riding bicycles together, street, outdoors", "car": "sitting in a car, passenger seat, car interior",
-                "taxi": "sitting in the back seat of a taxi, car interior"}
+    # 移動の区間の絵の文は組み込みの絵のプロンプト trip.<区間> (A88 段 c)。歩く・走るは同じ文
+    TRIP_KEYS = {"walk": "trip.walk", "run": "trip.walk", "wait": "trip.wait", "ride": "trip.ride",
+                 "stand": "trip.stand", "bike": "trip.bike", "car": "trip.car", "taxi": "trip.taxi"}
 
     # ------------------------------------------------------------------ 一緒に次の場所へ
     MOVE_ORDER = ("eat_out", "cafe", "aquarium", "amusement", "jansou", "beach", "hiking", "shopping", "walk", "date", "picnic", "stargazing")
@@ -5233,11 +5242,12 @@ class App:
             r["back"] = self.act("_back", near)
         return r
 
-    FAVOR_POS = {"move": "moving day, cardboard boxes, carrying a box together, apartment",
-                 "clean": "cleaning the room together, holding a cloth, tidying up, apron, indoors",
-                 "furniture": "assembling furniture together, screwdriver, flat-pack parts on the floor, indoors",
-                 "pc": "setting up a computer together, desk, looking at monitor, indoors",
-                 "carry": "carrying luggage together, bags, indoors"}
+    # 手伝いの場面の絵の文は組み込みの絵のプロンプト favor.<種類> (A88 段 c)。種類が無ければ scene.helping
+    FAVOR_KEYS = {"move": "favor.move", "clean": "favor.clean", "furniture": "favor.furniture",
+                  "pc": "favor.pc", "carry": "favor.carry"}
+
+    def favor_key(self, kind):
+        return self.FAVOR_KEYS.get(kind, "scene.helping")
 
     @staticmethod
     def favor_label(label):
@@ -5252,10 +5262,9 @@ class App:
         if cid not in self.chars or f.get("kind") == "plants":       # 水やりは相手の留守中 (会わない)
             return None
         char, st = self.chars[cid], self.state(cid)
-        pos = self.FAVOR_POS.get(f.get("kind"), "helping each other, indoors")
         if start:
             st["override"] = {"activity": "favor", "label": self.favor_label(f.get("label", "")), "location": places_mod.home_label(self, char),
-                              "until": now + float(f.get("h", 1)) * 3600, "pos": pos, "neg": ""}
+                              "until": now + float(f.get("h", 1)) * 3600, "pos": "", "neg": "", "pkey": self.favor_key(f.get("kind"))}
         elif (st.get("override") or {}).get("activity") == "favor":
             st["override"] = None
         dt = datetime.fromtimestamp(now)
@@ -5825,7 +5834,7 @@ class App:
             p = self.personas.get(persona_id or "") or {}
             c = {"id": cid, "name": name or "新しいキャラ", "player_call": "", "first_person": "",
                  "persona_id": p.get("id", ""), "persona": p.get("persona", ""),
-                 "pos": (pos or "").strip() or "1girl, solo", "neg": "", "outfit_default": src.get("outfit_default", ""),
+                 "pos": (pos or "").strip() or self.prompts.get("newface.base")["pos"], "neg": "", "outfit_default": src.get("outfit_default", ""),
                  # 予定: 写す元を選んだときだけ写す. 選ばなければ, 生活の型をくじで決めて作る (save_character → lifetype.ensure)
                  "schedule": copy.deepcopy(src.get("schedule", [])) if copy_from else [],
                  "default_activity": copy.deepcopy(src.get("default_activity", {})),

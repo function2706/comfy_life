@@ -57,7 +57,7 @@ SCENE_LABEL = {"cookby.yes": "ご飯を作ってもらう / 頼まれて引き�
                "cookby.done_bad": "ご飯を作ってもらう / できたが、失敗した（{dish} = 献立）",
                "cookby.mine": "ご飯を作ってもらう / 夕飯はあなたの担当なのに、夜になっても作ってもらえていない",
                "cookby.stock_ate": "作り置き / あなたの留守に、家の作り置きを一つ食べたことを、あとで言う（{dish} = 献立）"}
-POS = "cooking, kitchen, apron, stove, frying pan"
+POS_KEY = "scene.kitchen"   # 絵の文は組み込みの絵のプロンプト (A88 段 c)
 
 
 def base_skill(char, tr):
@@ -103,7 +103,7 @@ class CookBy:
         """料理中なら, 相手の場面を「料理中」に (手が離せない. 場所・服はそのまま)."""
         cb = st.get("cook_by")
         if cb and float(cb["t"]) <= t < float(cb["until"]):
-            return dict(s, label="台所で料理中", location="台所", activity="cooking", busy=True, pos=POS, pkey=None)
+            return dict(s, label="台所で料理中", location="台所", activity="cooking", busy=True, pos=self.app.prompts.get(POS_KEY)["pos"], neg="", pkey=POS_KEY)
         return s
 
     def can_offer(self, char, st, now):
