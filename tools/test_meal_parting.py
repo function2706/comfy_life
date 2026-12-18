@@ -4,6 +4,8 @@
 - 食事中・料理待ちの間は、切り上げ・「そろそろ帰る？」を食べ終わるまで延ばす。時間切れも延ばす
 - よっぽど帰りたいとき (体調が悪い等) は食事中でも言い出す
 - 食べ終われば、延ばした分が言い出せる (見込みは消えない)
+- 帰りたがる強さ meal_urgent は値に比例して増え、しきいで段に跳ばない (F41)。ふつうの状態では 0 (必ず延ばす)
+- 効いてはいけない所: 食べ終えた食事・ほかの人との店・ほかの人へ作っている料理・終わった「作ってもらう」は食事の途中にしない (F41)
 (一時データ)
 
     python tools/test_meal_parting.py
@@ -152,6 +154,46 @@ def main():
         finally:
             B.living = living
         print("ほかの人との食事: OK")
+
+        # ---- F41: 帰りたがる強さは値に比例 (段に跳ばない). ふつうの状態では 0
+        meet()
+        now = time.time()
+        assert app.parting.meal_urgent(char, st, now) == 0.0, app.parting.meal_urgent(char, st, now)
+        for key, rng in (("health", range(70, 9, -1)), ("sleepiness", range(60, 101)),
+                         ("mood", range(50, -1, -1)), ("stress", range(50, 101))):
+            prev = None
+            for v in rng:
+                st["params"][key] = v
+                u = app.parting.meal_urgent(char, st, now)
+                if prev is not None:
+                    assert u >= prev - 1e-9 and u - prev < 0.05, (key, v, prev, u)
+                prev = u
+            assert prev > 0.3, (key, prev)
+            app.set_params({"affection": 75, "mood": 75, "energy": 80, "health": 90,
+                            "sleepiness": 10, "stress": 10, "trust": 60}, cid)
+        print("帰りたがる強さの連続: OK")
+
+        # ---- F41: 効いてはいけない所
+        ov = meet()
+        now = time.time()
+        set_meal(now - 10)
+        assert app.body.meal_state(cid, now, st) is None and app.parting.meal_hold(char, st, now) is None
+        ov["until"] = now - 10
+        assert not app.parting.meal_defer(char, st, ov, "meet", now), "食べ終えた食事では延ばさない"
+        rec = app.presence.rec()
+        rec.pop("meal", None)
+        rec["dine"] = {"place": "cafe", "with": "someone_else", "stage": "eat", "t": now, "next": now + 900}
+        rec["mode"] = "busy"
+        rec["solo"] = {"kind": "cook", "for": "someone_else", "t": now, "need": 20, "label": "ご飯"}
+        app.presence.save()
+        st["cook_by"] = {"t": now - 3600, "until": now - 60}
+        assert app.body.meal_state(cid, now, st) is None, app.body.meal_state(cid, now, st)
+        st.pop("cook_by", None)
+        for k in ("dine", "solo"):
+            rec.pop(k, None)
+        rec.pop("mode", None)
+        app.presence.save()
+        print("効いてはいけない所: OK")
 
         print("ALL OK")
     finally:

@@ -204,27 +204,27 @@ class Parting:
         return random.choices(list(w), list(w.values()))[0]
 
     def meal_urgent(self, char, st, now):
-        """食事の途中でも帰りたがる強さ (0〜1, S100 F28): 切り上げの見込みと, 体調・眠気・機嫌・言い争いから連続値で."""
+        """食事の途中でも帰りたがる強さ (0〜1, S100 F28): 切り上げの見込みと, 体調・眠気・機嫌・言い争いから連続値で.
+        どれも値に比例して増える (しきいで段に跳ばない. F41). 体調 20 以下はそれだけで 1 (食べている場合ではない)."""
         p = st["params"]
         u = max(0.0, self.cut_chance(char, st, now) - 0.08) * 3.0
-        if p.get("health", 90) < 35:
-            u += 0.5
-        if p.get("sleepiness", 0) >= 90:
-            u += 0.3
-        if p.get("mood", 50) < 20 or p.get("stress", 0) > 85:
-            u += 0.3
-        if st.get("fight") or st.get("chores_fight"):
+        u += max(0.0, (55 - p.get("health", 90)) / 35.0)                 # 55 から下がるほど. 35 で 0.57・20 で 1
+        u += max(0.0, (p.get("sleepiness", 0) - 75) / 25.0) * 0.6        # 75 から. 90 で 0.36・100 で 0.6
+        u += max(max(0.0, (30 - p.get("mood", 50)) / 30.0),               # 機嫌 30 から下がるほど / ストレス 70 から上がるほど
+                 max(0.0, (p.get("stress", 0) - 70) / 30.0)) * 0.6
+        if st.get("fight") or st.get("chores_fight"):                      # 言い争いの最中 (状態なので段のまま)
             u += 0.5
         return min(1.0, u)
 
     def meal_hold(self, char, st, now):
-        """食事の途中なので別れを言い出さず延ばすなら, その食事の記録. よっぽど帰りたいときは None (言い出す)."""
+        """食事の途中なので別れを言い出さず延ばすなら, その食事の記録. よっぽど帰りたいときは None (言い出す).
+        言い出す見込みは強さ u そのまま (u = 1 で必ず). くじの目は食事ごとに一つに決まっていて (何度も呼ばれて,
+        いつか当たる形にしない), 食事の途中で u が上がってその目を越えれば言い出す."""
         ms = self.app.body.meal_state(char["id"], now, st)
         if not ms:
             return None
         u = self.meal_urgent(char, st, now)
-        # くじは食事ごとに一度だけ (何度も呼ばれて, いつか当たる形にしない)
-        if u >= 0.5 or (u > 0 and random.Random("%s:%s:%s" % (char["id"], ms["src"], round(ms["until"]))).random() < u):
+        if u > 0 and random.Random("%s:%s:%s" % (char["id"], ms["src"], round(ms["until"]))).random() < u:
             return None
         return ms
 

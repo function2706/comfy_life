@@ -122,7 +122,13 @@ def main():
             w = come(mode, energy=15)
             w["until"] = time.time() + 300
             app.parting.end_live(char, st, time.time())
-            app.answer_approach("later", cid)
+            assert app.parting.want(char, st, app.parting.cut_action(cid), time.time()) == 0.0
+            rnd = random.random                 # いたい見込みは 0. 応じる見込みの下限 3% を乱数で引かない (0.5 に固定)
+            random.random = lambda: 0.5
+            try:
+                app.answer_approach("later", cid)
+            finally:
+                random.random = rnd
             assert B.mode(cid) is None, B.mode(cid)
             print("%s それでも帰る: OK | 「%s」" % (mode, last_entry()["text"]))
             app.presence.back(time.time())

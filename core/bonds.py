@@ -374,12 +374,13 @@ class Bonds:
         if w["mode"] in ("guest", "visit") and w.get("left_t"):    # 家に残して / 泊めてもらっている家から出かけている (留守番. core/home.py)
             return bool(self.app.home.wait_check(cid, st, now)) and not self.with_rec()
         if w["mode"] in ("visit", "guest") and now >= w.get("until", 0):
-            if self.app.parting._at_home(self.app.chars[cid], st, now) and self.app.parting.meal_defer(self.app.chars[cid], st, w, w["mode"], now):
-                return False                    # 食事の途中 (S100 F28): 食べ終わるまでいられる時間を延ばす
-            if self.app.parting._at_home(self.app.chars[cid], st, now) and self.app.aim.door(self.app.chars[cid], st, w, w["mode"], now):
-                return False                    # 時間が来た: 玄関で「じゃあ, 帰るね」を出して少し待つ (A71)
-            if self.app.parting._at_home(self.app.chars[cid], st, now):
-                self.app.parting.timeup(self.app.chars[cid], st, ov or {}, now)     # 別れの一言を残す (以前は黙って消えた. 12/01)
+            char = self.app.chars[cid]
+            if self.app.parting._at_home(char, st, now):
+                if self.app.parting.meal_defer(char, st, w, w["mode"], now):
+                    return False                # 食事の途中 (S100 F28): 食べ終わるまでいられる時間を延ばす
+                if self.app.aim.door(char, st, w, w["mode"], now):
+                    return False                # 時間が来た: 玄関で「じゃあ, 帰るね」を出して少し待つ (A71)
+                self.app.parting.timeup(char, st, ov or {}, now)     # 別れの一言を残す (以前は黙って消えた. 12/01)
             self.end()
             return True
         return False

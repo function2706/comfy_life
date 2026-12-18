@@ -83,7 +83,6 @@
 | S116 日数・回数で区切るメタ判定をなくす | F34 | 中〜重 | 要（段 1 の洗い出し 105 件は済み 12/18。分類案の確定と置き換え方を項目に書く） | 前提なし。`core/regard.py`・`core/appoint.py` を触るので、S26・S60 と同時に進めない | `core/love.py`・`core/regard.py`・`core/appoint.py`・`core/moving.py`・`core/manners.py`・`core/parting.py`・`core/peers.py`・`core/shoesin.py`・`core/rivalview.py`・`core/stance.py`・`core/asktalk.py`・`core/cookby.py`・`defaults/actions.json` / `approaches.json`（`cooldown`） |
 | S120 振る舞いの出やすさを性格で決め打ちしない（既存の行動の見直し） | F35 | 重（段に分ける） | 要（段 1 の洗い出しは済み 12/18。数で比べる道具 `check_persona_spread` はまだ。`caution` の符号の向きは 12/18 に決めた: + が大胆に揃える・お金まわりは別の軸） | 前提なし。S116 と同じファイルを触るので同時に進めない。個人の値の作りは A90 と共通にする（S101 で済: `core/intimacy.py` の `vals` を共通の関数へ移す） | 段 1 は読むだけ（`core/` の traits を読む所・`core/traitvar.py`・`core/taste.py`）と `tools/check_persona_spread.py`（新規）。段 2 以降は種類ごとに決まる |
 | S140 性格「狂気を孕む無邪気」のセリフの作り直し | F40 | 中〜重 | 不要（項目に書いた） | 前提なし。こちらでやる（muse に頼まない） | `defaults/personas/mujaki.json` |
-| S141 muse の S100 取り込み分の点検とリファクタリング | F41 | 軽〜中 | 不要 | 前提なし | `core/parting.py`・`core/engine.py`・`core/bonds.py`・`tools/test_meal_parting.py` |
 | S142 どの自撮りにも感想を返せる | A113 | 軽〜中 | 不要（項目に書いた） | 前提なし。新しいセリフは全性格ぶん（別コミット） | `core/showoff.py`・`core/posing.py`（`pose_offer` の感想）・`core/engine.py`（返事に添える自撮り）・`core/chat.py`（`selfie_yes`）・`static/app.js`（トークの「↩ 返す」）・性格プリセット |
 | S147 スマホだけで伝えられることを、会って・会話の中でも | F44 | 軽〜中 | 要（段 1 の洗い出しを項目に書く） | 前提なし。（S146 = F43 は 12/18 に済） | `core/facetalk.py`・`defaults/actions.json`・`core/engine.py`・`core/regard.py`・`static/app.js`・性格プリセット |
 | S148 言わずに会ったことを、あとから打ち明ける | A116 | 軽〜中 | 不要（項目に書いた） | S144 のあとが望ましい（重さの式に掛け目を掛けるだけで乗る）。前提ではない。`core/rivalview.py` を触るので S143・S144 と同時に進めない | `core/rivalview.py`（`_told`・`judge`・`tell`）・`core/chat.py`・`core/facetalk.py`・`defaults/actions.json`・性格プリセット |
@@ -1859,14 +1858,6 @@ traits ではないが、同じ「性格で決め打ち」の形。traitvar の�
 - 遡及: セリフだけなので、いまのキャラにもそのまま効く（セーブは触らない）。
 - テスト: `check_persona`・`check_tone`・`test_personas`。
 - セリフ: この項目そのもの。
-
-### F41 muse の S100（料理待ち・食事中の別れ）を取り込んだ分の点検とリファクタリング — 軽〜中
-
-- 状態: 未着手・追加 12/16（ユーザー「すでにマージしたものについてはリファクタリングが必要」）。まとまり S141（群 5）。12/14 取り込み（`2613ccb`・直し `2dee81a`・セリフ `4996f7e`）。
-- やること: 取り込みのときは不具合（条件の括弧）と抜け（食事の途中のセリフ）を埋めただけで、作りそのものは見直していない。`core/parting.py` の足した 53 行・`core/engine.py`・`core/bonds.py` の分を読み、食事の判定がほかの所（`core/body.py` の食事中・同居の食事）と別の道になっていないか（統一して例外を足す）、値のしきいの段の足し算になっていないか（値に比例する形）、`tools/test_meal_parting.py` に「効いてはいけない所」があるかを確かめ、要るものを直す。
-- 遡及: 直す中身しだい（セーブの形を変えなければしない）。
-- テスト: `test_meal_parting` と、`parting`・`engine` を触るなら決まりの 4 本。
-- セリフ: 無し（場面を変えたら全性格ぶん）。
 
 ### F44 スマホで伝えられることが、会って・会話の中では伝えられない — 軽〜中
 

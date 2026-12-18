@@ -1439,12 +1439,13 @@ class App:
             self._outing_arrived(char, st, ov, now)       # 一緒に移動して行き先に着いた: そこでの反応と絵
             changed = True
         if ov and ov.get("until", 0) <= now and st.get("override") is ov:      # 着いて置き換わった (来客) なら, そちらは残す
-            if self.parting._meeting_out(char, st, now) is ov and self.parting.meal_defer(char, st, ov, "meet", now):
+            out = self.parting._meeting_out(char, st, now) is ov
+            if out and self.parting.meal_defer(char, st, ov, "meet", now):
                 pass                                      # 食事の途中 (S100 F28): 食べ終わるまで時間を延ばす
-            elif self.parting._meeting_out(char, st, now) is ov and self.aim.door(char, st, ov, "meet", now):
+            elif out and self.aim.door(char, st, ov, "meet", now):
                 pass                                      # 時間が来た: 「じゃあ, 帰るね」を出して少し待つ (A71)
             else:
-                if self.parting._meeting_out(char, st, now) is ov:
+                if out:
                     self.parting.timeup(char, st, ov, now)     # 外で会っていたお出かけの時間が来た: 別れの一言 (このあと sync で解散)
                 st["override"] = None
             changed = True
