@@ -346,6 +346,8 @@ class Outdoor:
                 if trv:
                     home_at = trv["arr"]
                     p.pop("travel", None)
+            elif not (tr and tr.get("dir") != "go"):
+                app.geo.ride_home(p.get("pos"), t_out)      # 閉じている間に帰り着いた: 乗っていった自転車・車も一緒に
             base_label = app.geo.base_label()
             res = app.come_back(at=t_out, quiet=True)
             msgs.append((res.get("text") or "") + ("。%sに着いたのは%s" % (base_label, datetime.fromtimestamp(home_at).strftime("%H:%M"))

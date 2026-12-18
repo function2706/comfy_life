@@ -1182,6 +1182,18 @@ class Geo:
         return {"traveling": True, "text": "（%sへ向かった。%sで%d分ほど）" % (self.base_label(base), HOW_LABEL[tr["how"]], max(1, round((tr["arr"] - now) / 60))),
                 "travel": self.view(now)}
 
+    def ride_home(self, frm, t):
+        """画面を閉じていた間に, 出先 frm から戻る先へ帰り着いた (移動の記録は作らない. core/outdoor.py): 乗れる乗り物で帰った分,
+        自転車・車も戻る先に (home_eta と同じ行き方). 以前は出先に残り, 着く前に引き返した店に自転車だけ置いてあった (12/18)."""
+        base = self.base()
+        if not frm or frm == base or INSTANT:
+            return
+        try:
+            lg = self.leg(frm, base, None, t, rand=False)
+        except ValueError:
+            return
+        self.used(lg, base)
+
     def home_eta(self, t):
         """t に出先を出たら, 戻る先 (ふだんは家) に着く時刻 (画面を閉じたとき. 揺らぎなし)."""
         p = self.rec_p()

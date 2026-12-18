@@ -305,8 +305,12 @@ def main():
             try:
                 lg = geo.leg(home, "aquarium", "transit", night)
                 said.append("%d:%02d %s %d分" % (hh, mm, lg["how"], lg["min"]))
-                if lg["how"] == "transit" and hh < 5 and (hh, mm) >= (0, 30):     # 走っていない時間 (0:30〜5:00): 始発を待って行く
-                    assert lg["min"] >= (5 * 60 - (hh * 60 + mm)), (hh, mm, lg["min"])
+                night_bus = any(str(x.get("line") or "").startswith("night") for x in lg.get("legs") or [])
+                # 走っていない時間 (0:30〜5:00): 始発を待って行く. 深夜バスは走っている (前の段で停留所に停めた自転車と組む経路もある.
+                # 以前はこれを除いておらず, ときどき落ちていた. 12/18)
+                if lg["how"] == "transit" and hh < 5 and (hh, mm) >= (0, 30) and not night_bus:
+                    assert lg["min"] >= (5 * 60 - (hh * 60 + mm)), (hh, mm, lg["min"], lg.get("note"), [(x["kind"], x.get("line"), x["from"], x["to"],
+                        datetime.fromtimestamp(x["t0"]).strftime("%H:%M"), datetime.fromtimestamp(x["t1"]).strftime("%H:%M")) for x in lg.get("legs") or []])
             except ValueError as e:
                 assert "走っていない" in str(e), (hh, mm, e)
                 said.append("%d:%02d 走っていない" % (hh, mm))

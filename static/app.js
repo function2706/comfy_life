@@ -189,6 +189,7 @@ const withT = (body) => Object.assign({}, body || {}, tid() ? { character: tid()
 /* ---------------------------------------------------------------- boot */
 async function loadBoot() {
   S.boot = await api('/api/boot');
+  syncUiShared();
   const ws = $('#world-select');
   ws.replaceChildren(...S.boot.worlds.worlds.map((w) => h('option', { value: w.id }, '🌐 ' + w.name)));
   ws.value = S.boot.worlds.current;
@@ -2107,6 +2108,29 @@ const UI_DEFAULT = { pos: 'bottom', alpha: 0.82, font: 17, compact: false, autoH
 S.ui = (() => {
   try { return Object.assign({}, UI_DEFAULT, JSON.parse(localStorage.getItem(UI_KEY) || '{}')); } catch (e) { return Object.assign({}, UI_DEFAULT); }
 })();
+// 見えないはずのものの見え方 (相手の値・タグ・値の増減・離れている相手の様子) は, 端末ごとでなくセーブに (settings.view).
+// 以前はブラウザごとで, PC で隠していてもスマホは既定の「正確な数値」のまま「べた惚れ」や値の増減が出ていた (12/18)
+const UI_SHARED = { stats: ['exact', 'look', 'hidden'], deltas: [true, false], showApart: [true, false] };     // 右ほど隠す
+function syncUiShared() {
+  const sv = (S.boot.settings || {}).view || {};
+  if (sv.set) { for (const k of Object.keys(UI_SHARED)) if (k in sv) S.ui[k] = sv[k]; return; }
+  // まだ設定の画面で選んでいない: この端末に残っている値とセーブの値のうち, 隠す側を取る (どの端末から先に開いても見えすぎない)
+  let mine = {};
+  try { mine = JSON.parse(localStorage.getItem(UI_KEY) || '{}'); } catch (e) { /* 読めなければセーブの値だけ */ }
+  const out = {};
+  for (const [k, r] of Object.entries(UI_SHARED)) {
+    const c = [sv[k], mine[k]].filter((x) => r.includes(x));
+    if (!c.length) continue;
+    out[k] = S.ui[k] = c.reduce((a, b) => (r.indexOf(b) > r.indexOf(a) ? b : a));
+  }
+  if (Object.keys(out).some((k) => sv[k] !== out[k])) shareUi(out);
+}
+function shareUi(view) {
+  if (!S.uiLive) { S.uiPending = view; return; }      // 画面を取る前の書き込みは断られる (409): 取ったあとで (init)
+  S.uiPending = null;
+  api('/api/settings', { settings: { view } }).then((r) => { S.boot.settings = r.settings; }).catch((e) => toast(e.message, 'err'));
+}
+function uiLive() { S.uiLive = true; if (S.uiPending) shareUi(S.uiPending); }
 function saveUi() {
   try { localStorage.setItem(UI_KEY, JSON.stringify(S.ui)); } catch (e) { /* 保存できなくても表示はできる */ }
   applyUi();
@@ -7288,7 +7312,10 @@ function soundTable() {
 /* ---- 表示 (このブラウザだけの設定) */
 SEC.display = () => {
   const u = S.ui;
-  const set = (k, v) => { u[k] = v; saveUi(); };
+  const set = (k, v) => {
+    u[k] = v; saveUi();
+    if (k in UI_SHARED) shareUi(Object.assign(Object.fromEntries(Object.keys(UI_SHARED).map((x) => [x, u[x]])), { set: true }));    // どの端末にも
+  };
   const radio = (k, v, label) => h('label', { class: 'check' },
     h('input', { type: 'radio', name: 'ui-' + k, checked: u[k] === v, onchange: () => set(k, v) }), label);
   const range = (k, min, max, step, fmt) => {
@@ -7298,8 +7325,9 @@ SEC.display = () => {
   };
   return [
     h('div', { class: 'sbar' }, h('h3', {}, '表示'), h('div', { class: 'spacer' }),
-      h('button', { class: 'btn', onclick: () => { S.ui = Object.assign({}, UI_DEFAULT); saveUi(); showSection('display'); } }, '元に戻す')),
-    h('p', { class: 'lead' }, '会話欄（セリフの窓）の見せ方です。このブラウザにだけ保存され、変更はすぐ反映されます。会話欄は 💬 ボタン・H キー・画像のクリックでいつでも隠せます。'),
+      h('button', { class: 'btn', title: 'この端末の見せ方だけを戻します（ステータスの見え方はそのまま）', onclick: () => {
+        S.ui = Object.assign({}, UI_DEFAULT, Object.fromEntries(Object.keys(UI_SHARED).map((x) => [x, S.ui[x]]))); saveUi(); showSection('display'); } }, '元に戻す')),
+    h('p', { class: 'lead' }, '会話欄（セリフの窓）の見せ方です。変更はすぐ反映されます。「キャラクターのステータス」から「離れている相手の様子」まではどの端末（スマホも）でも同じで、ほかはこのブラウザにだけ保存されます。会話欄は 💬 ボタン・H キー・画像のクリックでいつでも隠せます。'),
     h('div', { class: 'sect' }, '会話欄の位置'),
     h('div', { class: 'row' }, radio('pos', 'bottom', '画像に重ねる（下）'), radio('pos', 'top', '画像に重ねる（上）'),
       radio('pos', 'below', '画像の下に分ける（重ならない）')),
@@ -8222,12 +8250,14 @@ async function init() {
     document.body.classList.add('phone-only');
     if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('/sw.js').catch(() => { /* 通知なしで使う */ });
     document.title = 'Comfy LIFE スマホ';
+    uiLive();                         // 排他の外なので, 見え方の設定もそのまま書ける
     await refresh();
     openChat();
     setInterval(refresh, 30000);
     return;
   }
   try { await api('/api/claim', {}); if (CLIENT_BC) CLIENT_BC.postMessage({ claim: CLIENT_ID }); } catch (e) { /* 古いサーバ */ }
+  uiLive();
   if (S.boot.lab) labInit();          // 🧪 NSFW の確かめ用 (tools/nsfw_lab.py で起動したときだけ)
   await refresh();
   if (T()) showTab('with');

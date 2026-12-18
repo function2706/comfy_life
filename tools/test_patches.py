@@ -151,9 +151,9 @@ def main():
             assert [e["id"] for e in store.load(lp("wl"))] == ["x1", "x2"]
             assert patches.run(now=at) == [], "二度は当てない"
             print("11/29 19:44 のパッチ: OK | 遊びに来ている形に戻す（残り 2 時間 11 分）・解散の記録を外す・出かけている間は待つ・一度だけ")
-        if os.path.exists(real) and "20261214_back_to_work" in open(real, encoding="utf-8").read():
-            # 12/14 10:09: 閉じていた間の仕事の途中で開いて家に飛ばされた (帰りの運賃も払った) のを職場に戻す.
-            # 閉じる前 (0:39) に始めた洗い物は, 閉じた 1:18 で済ませる. あのあと動いていたら触らない
+        if os.path.exists(real) and "20261218_bike_back_to_her_home" in open(real, encoding="utf-8").read():
+            # 12/18 21:27: 着く前に引き返したコンビニに自転車が残った (移動の記録を捨てていた). 乗って行ったレミリアの家へ戻す.
+            # あのあと出かけていたら (いまの地点が変わっている) 触らない
             for f in os.listdir(PDIR):
                 os.remove(os.path.join(PDIR, f))
             if os.path.exists(store.dpath("patches.json")):
@@ -161,39 +161,21 @@ def main():
             shutil.copy(real, os.path.join(PDIR, "patch.py"))
             for w in (os.listdir(store.dpath("worlds")) if os.path.isdir(store.dpath("worlds")) else []):
                 shutil.rmtree(store.dpath("worlds", w))
-            T1 = 1797210556.345584
+            at = patches._load(real).UNTIL - 3600
             pp = lambda w: store.dpath("worlds", w, "player.json")  # noqa: E731
-            hp = lambda w: store.dpath("worlds", w, "home.json")  # noqa: E731
-
-            def player(pos="home:me", to=T1):
-                return {"money": 1000, "items": {"detergent": 185}, "skills": {"house": 38.8}, "aptitude": {"house": 0.89}, "skill_peak": {"house": 38.8},
-                        "skill_day": {"d": "2026-12-14", "f": {"house": 0.8}, "got": {"house": 0.068}},
-                        "ledger": {"raw": [{"t": T1 - 6000, "a": -530, "c": "transport", "n": "交通費（職場）"},
-                                           {"t": T1, "a": 1670, "c": "income", "n": "給料"},
-                                           {"t": T1, "a": -380, "c": "transport", "n": "交通費（職場）"}]},
-                        "presence": {"mode": "busy", "since": 1797178775.3887258, "pos": pos, "beat": T1 + 900, "with": None,
-                                     "solo": {"kind": "chores", "skill": "dishes", "t": 1797178775.3887258}},
-                        "offline_report": {"to": to, "pay": 760, "timeline": [
-                            {"t": T1 - 4000, "end": T1, "do": "work", "text": "仕事（1,670円）"},
-                            {"t": T1, "end": T1 + 1870, "do": "move", "text": "職場から家へ（電車・バス・31分・380円）"}]}}
-            cases = {"wk1": player(), "wk2": player(pos="office"), "wk3": player(to=T1 - 86400)}
-            for w, d in cases.items():
+            gp = lambda w: store.dpath("worlds", w, "geo.json")  # noqa: E731
+            cases = {"wv1": ("convenience:6", "none", "convenience:6"), "wv2": ("convenience:6", "out", "park"),
+                     "wv3": ("convenience:6", "none", "home:me"), "wv4": ("home:me", "none", "convenience:6")}
+            for w, (veh, mode, pos) in cases.items():
                 os.makedirs(os.path.dirname(pp(w)), exist_ok=True)
-                store.save(pp(w), d)
-                store.save(hp(w), {"dishes": 65.4})
-            r = patches.run()
-            assert r and r[0][0] == "20261214_back_to_work" and "洗い物（38分）" in r[0][1], r
-            d = store.load(pp("wk1"))
-            p1, rep = d["presence"], d["offline_report"]
-            assert p1["mode"] == "work" and p1["pos"] == "office" and p1["arrived"] == T1 and not p1.get("solo") and p1["beat"] == T1 + 900, p1
-            assert d["money"] == 1380 and [x["a"] for x in d["ledger"]["raw"]] == [-530, 1670], d["ledger"]
-            assert [x["do"] for x in rep["timeline"]] == ["work"] and "開いたときも仕事中" in rep["timeline"][0]["text"] and rep["still"]["place"] == "office"
-            assert d["items"]["detergent"] == 182, d["items"]
-            assert store.load(hp("wk1"))["dishes"] < 10 and 38.8 < d["skills"]["house"] < 39.0, (store.load(hp("wk1")), d["skills"])
-            for w in ("wk2", "wk3"):
-                assert store.load(pp(w)) == cases[w] and store.load(hp(w))["dishes"] == 65.4, "ほかの形は触らない: " + w
-            assert patches.run() == [], "二度は当てない"
-            print("12/14 10:09 のパッチ: OK | 職場（仕事中）に戻す・帰りの運賃を返す・閉じる前の洗い物を済ませる・あのあと動いていたら触らない・一度だけ")
+                store.save(pp(w), {"presence": {"mode": mode, "pos": pos}})
+                store.save(gp(w), {"pts": {}, "veh": {"bicycle": veh, "car": "convenience:6"}})
+            assert patches.run(now=at) == [("20261218_bike_back_to_her_home", "自転車をレミリアの家へ戻した（1 件）")]
+            assert store.load(gp("wv1"))["veh"] == {"bicycle": "home:c036592b9", "car": "convenience:6"}
+            for w in ("wv2", "wv3", "wv4"):
+                assert store.load(gp(w))["veh"]["bicycle"] == cases[w][0], "ほかの形は触らない: " + w
+            assert patches.run(now=at) == [], "二度は当てない"
+            print("12/18 21:27 のパッチ: OK | コンビニに残った自転車をレミリアの家へ・あのあと出かけていたら触らない・一度だけ")
 
         # ---------------------------------------------------------------- 更新での扱い (本物の git で)
         # 以前は git の出力全体を strip していて, status の 1 行目 " D patches/…" の行頭の空白が消え,

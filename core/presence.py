@@ -134,6 +134,7 @@ class Presence:
         if mode in ("out", "work") and hasattr(self.app, "home"):
             self.app.home.leave_guest(now)       # 招いている相手を家に残して出た: 留守番 (別れるときは, このあと with ごと消える)
         p["input"] = now
+        self._stop_travel(now)       # 移動の途中で別のことを始めた: 乗り物・運賃はいまの地点で (出る先は呼ぶ側が先に where で決めている)
         p.pop("solo", None)          # 一人の時間の中身は, solo.start がこのあと入れる
         p.pop("place", None)         # 外出の行き先も (solo.start で)
         p.pop("work_contacts", None)
@@ -146,6 +147,23 @@ class Presence:
         p["street_log"], p["enc_check"] = [], now
         self.save()
 
+    def _stop_travel(self, now, home=False):
+        """移動の途中でやめる (戻る・別のことを始める): 乗り物の置き場所と払った運賃を, いまの地点で片付ける (core/geo.py cut).
+        以前は記録を捨てるだけで, 出たときに行き先へ書いた自転車・車がそこに残り, 運賃も返らなかった
+        (12/18: 家を出て 4 秒で戻ると自転車だけ相手の家に. 画面を閉じて出先へ着く前に戻った扱いでも, 自転車が店に).
+        home: 戻る先 (ふだんは家) へ戻った扱い. 道の途中に乗り物を置いていかず, 一緒に戻る."""
+        geo = getattr(self.app, "geo", None)
+        tr = self.rec().get("travel")
+        if not geo or not tr or now >= tr.get("arr", 0):
+            return
+        here = geo.cut(now)
+        if home and str(here).startswith("pt:"):
+            v = geo.rec().setdefault("veh", {})
+            for k in [k for k, at in v.items() if at == here]:
+                v[k] = geo.base()
+            geo.save()
+            self.rec()["pos"] = geo.base()
+
     def back(self, now=None):
         """告げて離れていたところから戻る. (離れていた様子) を返す. 離れていなければ None."""
         now = now or time.time()
@@ -156,7 +174,9 @@ class Presence:
               "h": round((now - p.get("since", now)) / 3600, 2), "solo": p.pop("solo", None), "place": p.get("place"),
               "job": p.pop("job", None), "task": p.pop("task", None)}
         # 移動があった (core/geo.py): その場所にいたのは, 着いてから出るまで (行き帰りの移動の時間は入れない)
-        tr = p.pop("travel", None)
+        tr = p.get("travel")
+        self._stop_travel(now, home=True)
+        p.pop("travel", None)
         arr = p.pop("arrived", None)
         left = p.pop("left", None)
         if tr and tr.get("dir") == "go" and now < tr["arr"]:
