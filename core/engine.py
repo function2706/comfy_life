@@ -6015,7 +6015,9 @@ class App:
             lifetype_mod.migrate_defs()        # 以前の版のセーブ: 一緒に入ってきた定義に生活の型を付ける (ワールドの側は開いたときに)
             if r.get("replaced") and r.get("id"):
                 store.WORLD = r["id"]          # 置き換えた先の開いていたワールドを開く
-            self.reload()                      # 一覧・性格・設定を読み直す (足した服・ポーズ・性格をすぐ使えるように)
+                self._open_world_fresh()       # 置き換える前のワールドの記憶 (状態・ログ) を捨てる. 残すと前の値で書き戻してしまう
+            else:
+                self.reload()                  # 一覧・性格・設定を読み直す (足した服・ポーズ・性格をすぐ使えるように)
             self.wardrobe.migrate_presets()    # 以前の版のセーブ: 上下の部品で表せる一式を, 組み合わせのプリセットの部品に (S62 段 2)
             self._load_index()                 # 足した画像を, 同じプロンプトの再利用に入れる
             r["worlds"] = self.worlds_view()
@@ -6041,14 +6043,18 @@ class App:
             store.init_world(wid)
             meta["current"] = wid
             store.save_worlds(meta)
-            # ワールドごとの記憶を捨てて読み直す (生成中のジョブは元のワールドのログへ書き戻す)
-            self.states, self.logs, self.tasks = {}, {}, {}
-            self._tasks_w = None
-            self.life.player = None
-            self.reload()
-            lifetype_mod.world_step(self)
-            self._shops_ready()
+            self._open_world_fresh()
             return self.worlds_view()
+
+    def _open_world_fresh(self):
+        """ワールドごとの記憶を捨てて読み直す (生成中のジョブは元のワールドのログへ書き戻す).
+        ワールドを切り替えたとき・丸ごとのセーブで data を置き換えたとき."""
+        self.states, self.logs, self.tasks = {}, {}, {}
+        self._tasks_w = None
+        self.life.player = None
+        self.reload()
+        lifetype_mod.world_step(self)
+        self._shops_ready()
 
     def rename_world(self, wid, name):
         with self.lock:

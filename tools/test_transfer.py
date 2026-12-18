@@ -245,8 +245,17 @@ def main():
         # 空の data へ: アプリを開いた直後 (一覧などが既定で作られただけ) でも丸ごと戻る
         app3 = fresh(c_dir)
         assert transfer._is_empty_data(), "開いただけの data は空として扱う"
+        cur_before = store.WORLD
+        for cid in list(app3.chars):
+            app3.state(cid)            # 置き換える前のワールドの状態を覚えさせておく
         r_all = app3.import_world(data_all)
         assert r_all["replaced"], r_all
+        # 開き直さずに使い続けても, 置き換える前のワールドの記憶で書き戻さない (ログ・状態・顔ぶれは置き換えた先のもの)
+        assert store.WORLD == r_all["id"] and not (set(app3.states) - set(app3.chars)), (store.WORLD, cur_before)
+        assert mio["id"] in app3.chars, "置き換えた先の顔ぶれを読み直す"
+        app3.state(mio["id"])
+        app3.save_state(mio["id"])
+        assert any(e.get("text") for e in app3.log(mio["id"])), "置き換えた先のログが読める"
         app3 = fresh(c_dir)
         assert {w["id"] for w in store.load_worlds()["worlds"]} == {w["id"] for w in info_all["worlds"]}
         assert mio["id"] in store.all_characters()
