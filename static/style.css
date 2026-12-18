@@ -832,8 +832,8 @@ a.btn { color: inherit; }
 @keyframes callpulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(120, 180, 255, 0); } 50% { box-shadow: 0 0 0 4px rgba(120, 180, 255, .45); } }
 .tag.busy { background: #263a33; color: #bff0dc; border: 0; cursor: pointer; font: inherit; font-size: 11px; }
 .delta.skill { color: var(--sky); }
-.away-overlay { position: fixed; inset: 58px 0 0 0; z-index: 20; display: grid; place-items: center; background: rgba(12,10,16,.82); backdrop-filter: blur(6px); overflow-y: auto; }   /* 欄が多くて背より高いときはスクロール */
-.away-card { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 26px 30px; text-align: center; max-width: min(420px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 6px; align-items: center; }
+.away-overlay { position: absolute; inset: 0; z-index: 20; padding: 16px; display: grid; place-items: center; background: rgba(12,10,16,.82); backdrop-filter: blur(6px); overflow-y: auto; }   /* 欄が多くて背より高いときはスクロール */
+.away-card { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 26px 30px; text-align: center; max-width: min(420px, 100%); display: flex; flex-direction: column; gap: 6px; align-items: center; }
 .away-ic { font-size: 46px; }
 .away-title { font-size: 20px; font-weight: 700; }
 .away-pay { color: var(--accent2); font-weight: 500; }
@@ -1000,7 +1000,6 @@ a.btn { color: inherit; }
 .pz-pad .btn.done { opacity: .35; }
 .task-result { text-align: center; display: flex; flex-direction: column; gap: 8px; align-items: center; }
 .task-result .big { font-size: 34px; font-weight: 700; color: var(--accent2); }
-@media (max-width: 980px) { .away-overlay { inset: 0; } }
 
 /* ---------- ギャラリー: シチュエーション別 ---------- */
 #gallery-dlg .modal-head { flex-wrap: wrap; row-gap: 6px; }
@@ -1101,7 +1100,8 @@ a.btn { color: inherit; }
   .person-grid { grid-template-columns: 6.5em 1fr; }
   .subtabs button { font-size: 12px; }
 }
-@media (max-width: 980px) { .stage.alone { height: 0; min-height: 0; } }   /* スマホ幅で一人のときは, 空のステージで場所を取らない */
+@media (max-width: 980px) { .stage.alone { height: 0; min-height: 0; }   /* スマホ幅で一人のときは, 空のステージで場所を取らない */
+  .stage.alone:has(> #away-overlay:not([hidden])) { height: 68vh; } }   /* ただし覆いが出ている間は, 覆いの置き場として絵の側の高さを戻す (S138) */
 @media (max-width: 560px) {      /* 上のバーが横にはみ出さないように (そばにいる人の札を足したぶん) */
   .topbar { gap: 6px; }
   .topbar .chip.phase, .topbar .clock-date, .topbar .clock-s { display: none; }
@@ -1231,7 +1231,7 @@ a.btn { color: inherit; }
 .tt summary { cursor: pointer; }
 .tt-body { padding: 2px 0 4px 8px; font-variant-numeric: tabular-nums; }
 /* スマホ用の入り口 (/phone): 📱 スマホだけを全画面で (家の画面は出さない. 閉じるボタンも出さない) */
-body.phone-only > header, body.phone-only > main, body.phone-only > .away-overlay, body.phone-only > .drawer { display: none !important; }
+body.phone-only > header, body.phone-only > main, body.phone-only > .drawer { display: none !important; }
 body.phone-only .chat-dlg { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; border: 0; border-radius: 0; }
 body.phone-only .chat-close { display: none; }
 
@@ -1299,6 +1299,7 @@ body.phone-only .chat-close { display: none; }
 .free-card .tbl-opts { margin: 6px 0; }
 .free-card details { margin: 2px 0 6px; }
 .away-card { margin: 12px 0; }
+#away-overlay .away-card { margin: auto; }   /* 覆いの中では中央に (背より高ければ覆いのスクロールで全部読める) */
 .free-stats { margin-top: 8px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; text-align: left; }
 .free-stats-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; margin-top: 6px; }
 .free-stats .fs-cell { padding: 4px 6px; background: var(--bg); border-radius: 6px; }

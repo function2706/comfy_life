@@ -23,6 +23,7 @@
 - 誰かと → お願いのコーデの「家でも靴を履いてもらう」のチェックが描き直しで外れない (S68)
 - 🧪 NSFW の確かめ用の欄 (サーバを確かめ用で起動): 数秒ごとの更新と描き直しでフォーカスが外れない・スクロール位置が戻らない
 - 留守中の報告 (S132): 返事待ちが一番上・まとめのカード・日ごとに畳む (直近2日だけ開く)・開いたまま描き直しても閉じない・スクロール位置・境界 (日数・42字)・空/古い形・スマホ幅・Esc で既読
+- 外出中・仕事中・就寝中・そばを離れている間の覆い (S138): 絵の側だけにかかり右の欄が押せる・通話と食事の欄が二重に出ない・家事などが押せて見えない・スマホ幅でも欄が下に出る・覆いのスクロールとフォーカスが描き直しで戻らない
 - 欄を離れたら, 待っていた描き直しをする
 
     python tools/test_focus_keep.py
@@ -168,6 +169,55 @@ f.onload = () => setTimeout(async () => {
       await sleep(800);
       out.push('offline-esc' + (!d.contains(dlg) ? ':OK' : ':NG'));
       S.offlineShown = null;
+    // 1c. 外出中などの覆い (S138 = F38): 絵の側 (.stage) だけにかかり, 右の欄は見えて押せる.
+    //     状態は画面側で作る (presence / on_call / meal_now を差し替えて renderAway + renderSoloTab)
+    {
+      const ov = d.getElementById('away-overlay'), stage = d.getElementById('stage'), side = d.querySelector('.side');
+      const tabBtn = (tb) => d.querySelector('#tabs button[data-tab="' + tb + '"]');
+      const hit = (el) => { const r = el.getBoundingClientRect();
+        const t = d.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return !!t && (t === el || el.contains(t)); };
+      const within = (a, b) => a.left >= b.left - 1 && a.right <= b.right + 1 && a.top >= b.top - 1 && a.bottom <= b.bottom + 1;
+      for (const mode of ['out', 'work', 'sleep', 'left']) {
+        S.view.presence = { mode, label: mode, since: Date.now() / 1000 - 600 };
+        S.view.on_call = { name: '相手', mins: 1, beat: null, returns: [] };
+        S.view.meal_now = { label: '定食', remain: 10 };
+        closeModal(); w.showTab('solo'); w.renderAway(); w.renderSoloTab();
+        const okStage = !ov.hidden && within(ov.getBoundingClientRect(), stage.getBoundingClientRect());
+        const okTabs = ['solo', 'money', 'items', 'people', 'log', 'info'].every((tb) => hit(tabBtn(tb)));
+        tabBtn('money').click();
+        const okClick = !d.getElementById('tab-money').hidden;
+        tabBtn('solo').click();
+        w.renderCommands(); w.renderMoney();   // 誰かとタブの食事中の欄・お金タブの内職も二重/押せる形になっていないか
+        const calls = d.querySelectorAll('.call-panel').length;
+        const meals = [...d.querySelectorAll('.solo-now')].filter((el) => el.textContent.includes('食事中（定食')).length;
+        const soloCmds = [...d.querySelectorAll('#tab-solo .cat .cmd')];
+        const phone = soloCmds.filter((el) => el.textContent.includes('スマホを見る'));
+        const moneyTask = [...d.querySelectorAll('#tab-money .cmd')].filter((el) => el.textContent.includes('内職する'));
+        const okCmds = soloCmds.length > 0 && soloCmds.every((el) => el.disabled || phone.includes(el))
+          && moneyTask.every((el) => el.disabled);
+        out.push('away-' + mode + (okStage && okTabs && okClick && calls === 1 && meals === 1 && okCmds ? ':OK'
+          : ':NG(stage=' + okStage + ' tabs=' + okTabs + ' click=' + okClick + ' call=' + calls + ' meal=' + meals + ' cmds=' + okCmds + ')'));
+      }
+      // 覆いのスクロール位置と右の欄のフォーカスが, 描き直し (renderAway) で戻らない
+      ov.scrollTop = 40;
+      const wantTop = ov.scrollTop;
+      tabBtn('money').focus();
+      w.renderAway(); w.renderSoloTab();
+      out.push('away-scroll-focus' + (Math.abs(ov.scrollTop - wantTop) <= 1 && d.activeElement === tabBtn('money') ? ':OK'
+        : ':NG(' + ov.scrollTop + '/' + wantTop + ' focus=' + (d.activeElement && d.activeElement.dataset.tab) + ')'));
+      // スマホ幅: 絵と欄が縦に並び, 覆いは絵の側だけ (欄は下に出て押せる)
+      f.style.width = '375px'; await sleep(300);
+      const sr = stage.getBoundingClientRect(), dr = side.getBoundingClientRect();
+      tabBtn('solo').scrollIntoView();
+      const card = ov.querySelector('.away-card');
+      const okPhone = within(ov.getBoundingClientRect(), sr) && sr.height > 100 && card && card.getBoundingClientRect().height > 0
+        && dr.top >= sr.bottom - 1 && hit(tabBtn('solo'));   // 一人でも覆いの置き場の高さが 0 にならない
+      out.push('away-phone' + (okPhone ? ':OK' : ':NG(ov=' + JSON.stringify(ov.getBoundingClientRect()) + ' stage=' + JSON.stringify(sr) + ' sideTop=' + dr.top + ')'));
+      f.style.width = '1280px'; await sleep(300);
+      S.view.on_call = null; S.view.meal_now = null;
+      await w.refresh(); closeModal();
+      out.push('away-back' + (ov.hidden ? ':OK' : ':NG(戻っても覆いが出ている)'));
     }
     // 2. 予定の画面 (一人でタブの「予定を組む」で開く): 予定を入れる (すること・いる時間の始まりと終わり)・未指定時コマンド・自動の応答のタブごとに, 出ている欄すべて
     for (const md of ['add', 'fallback', 'auto']) {
@@ -706,7 +756,7 @@ def main():
     print("focus keep:", res)
     items = res.split()
     bad = [x for x in items if not (x.endswith(":OK") or x.endswith(":NONE"))]
-    assert items and not bad and {"map-select:OK", "map-time:OK", "map-top:OK", "resume:OK", "gal-who:OK", "offline-report:OK", "offline-edge:OK", "offline-mobile:OK", "offline-esc:OK"} <= set(items) and all(any(x.startswith("plan-" + m) and x.endswith(":OK") for x in items) for m in ("add", "fallback", "auto"))         and any(x.startswith("chat") and x.endswith(":OK") for x in items)         and sum(1 for x in items if x.startswith("scroll-") and x.endswith(":OK")) >= 5 and {"scroll-plan0:OK", "scroll-plan1:OK"} <= set(items)         and {"quiz-apology:OK", "quiz-thanks:OK"} <= set(items) and "sound0:OK" in items         and {"owned:OK", "shop-tabs:OK", "sell-colors:OK", "outfit-shoes:OK", "outfit-deco:OK", "outfit-group:OK", "coord-swatch:OK", "scroll-save:OK", "scroll-pd-chat:OK", "scroll-pd-stage:OK", "scroll-shoplist:OK", "shoes-in:OK", "guest-coord:OK", "narrow-shop:OK", "narrow-dress:OK"} <= set(items)         and sum(1 for x in items if x.startswith("forfeit") and x.endswith(":OK")) >= 5         and sum(1 for x in items if x.startswith("table") and x.endswith(":OK")) >= 2         and "scroll-lab:OK" in items and sum(1 for x in items if x.startswith("lab") and x.endswith(":OK")) >= 10, res
+    assert items and not bad and {"map-select:OK", "map-time:OK", "map-top:OK", "resume:OK", "gal-who:OK", "offline-report:OK", "offline-edge:OK", "offline-mobile:OK", "offline-esc:OK"} <= set(items) and all(any(x.startswith("plan-" + m) and x.endswith(":OK") for x in items) for m in ("add", "fallback", "auto"))         and any(x.startswith("chat") and x.endswith(":OK") for x in items)         and sum(1 for x in items if x.startswith("scroll-") and x.endswith(":OK")) >= 5 and {"scroll-plan0:OK", "scroll-plan1:OK"} <= set(items)         and {"quiz-apology:OK", "quiz-thanks:OK"} <= set(items) and "sound0:OK" in items         and {"owned:OK", "shop-tabs:OK", "sell-colors:OK", "outfit-shoes:OK", "outfit-deco:OK", "outfit-group:OK", "coord-swatch:OK", "scroll-save:OK", "scroll-pd-chat:OK", "scroll-pd-stage:OK", "scroll-shoplist:OK", "shoes-in:OK", "guest-coord:OK", "narrow-shop:OK", "narrow-dress:OK"} <= set(items)         and sum(1 for x in items if x.startswith("forfeit") and x.endswith(":OK")) >= 5         and sum(1 for x in items if x.startswith("table") and x.endswith(":OK")) >= 2         and "scroll-lab:OK" in items and sum(1 for x in items if x.startswith("lab") and x.endswith(":OK")) >= 10 and {"away-out:OK", "away-work:OK", "away-sleep:OK", "away-left:OK", "away-scroll-focus:OK", "away-phone:OK", "away-back:OK"} <= set(items), res
     print("ALL OK")
 
 
