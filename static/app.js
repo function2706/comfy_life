@@ -3932,7 +3932,8 @@ function renderOffline() {
   const t = (x, f) => new Date(x * 1000).toLocaleString('ja-JP', f || { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
   const hm = (x) => t(x, { hour: '2-digit', minute: '2-digit' });
   const dlg = h('dialog', { class: 'modal off-dlg', style: 'width:min(640px,94vw);height:auto;max-height:86vh;overflow:auto' });
-  const close = async () => { dlg.close(); dlg.remove(); try { await api('/api/offline/ack', {}); } catch (e) { /* noop */ } await refresh(); };
+  const close = async () => { if (dlg.open) dlg.close(); dlg.remove(); try { await api('/api/offline/ack', {}); } catch (e) { /* noop */ } await refresh(); };
+  dlg.addEventListener('cancel', (e) => { e.preventDefault(); close(); });   // Esc でも「閉じる」と同じく既読にする
   const msgs = rep.messages || [], calls = rep.calls || [], meets = rep.meets || [];
   const waiting = msgs.filter((m) => (S.view.approaches || []).some((x) => x.cid === m.cid && x.choices));
   const rest = msgs.filter((m) => !waiting.includes(m));
@@ -3948,19 +3949,19 @@ function renderOffline() {
       m.mood < 0 ? h('div', { class: 'muted small' }, '（返事がなくて、少し気にしているかも）') : ''),
     wait ? h('button', { class: 'btn small primary', onclick: async () => { await close(); openChat(m.cid); } }, '📱 トークで返す') : '');
   // 過ごし方を日ごとに (古い日は畳む). 1 行は 時刻・アイコン・行動・結果の要約 の列で, 長い結果と予定の注は押して開く
-  const days = [];
+  const days = [], byDay = new Map();
   for (const x of rep.timeline || []) {
     const d = new Date(x.t * 1000), key = `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`;
-    if (!days.length || days[days.length - 1].key !== key) days.push({ key, label: t(x.t, { month: 'numeric', day: 'numeric', weekday: 'short' }), items: [] });
-    days[days.length - 1].items.push(x);
+    if (!byDay.has(key)) { const day = { key, label: t(x.t, { month: 'numeric', day: 'numeric', weekday: 'short' }), items: [] }; byDay.set(key, day); days.push(day); }
+    byDay.get(key).items.push(x);
   }
   const row = (x) => {
     const text = x.text || '';
     const sum = text.length > 42 ? text.slice(0, 42) + '…' : text;
     const head = h('span', { class: 'off-row-head' },
-      h('span', { class: 'off-time' }, `${hm(x.t)}〜${hm(x.end)}`),
+      h('span', { class: 'off-time' }, `${hm(x.t)}〜${hm(x.end != null ? x.end : x.t)}`),
       h('span', { class: 'off-icon' }, OFF_ICON[x.do] || '・'),
-      h('span', { class: 'off-label' }, (x.skipped ? '⚠ ' : '') + x.label),
+      h('span', { class: 'off-label' }, (x.skipped ? '⚠ ' : '') + (x.label || x.do || '')),
       h('span', { class: 'off-sum' }, sum));
     const note = planNote(x);
     if (text.length <= 42 && !note && !(x.meets || []).length)
@@ -3972,15 +3973,15 @@ function renderOffline() {
   dlg.append(h('div', { style: 'padding:16px' },
     h('h3', {}, '🌙 画面を閉じていたあいだ', helpBtn('offline')),
     h('p', { class: 'muted small' }, `${t(rep.from)} 〜 ${t(rep.to)}`),
+    waiting.length ? h('div', { class: 'pgroup off-wait' }, h('h4', {}, '返事を待たれているメッセージ'),
+      waiting.map((m) => msgRow(m, true))) : '',
     h('div', { class: 'off-cards' },
       card('💰', 'お金', `${pay >= 0 ? '+' : ''}${yen(pay)}`,
-        wage ? `給料 +${yen(wage)}${spent > 0 ? `・使った分 -${yen(spent)}` : spent < 0 ? `・ほかに +${yen(-spent)}` : ''}` : ''),
-      card('💪', '体力', rep.stamina ? `${Math.round(rep.stamina[0])} → ${Math.round(rep.stamina[1])}` : '—'),
+        [wage ? `給料 +${yen(wage)}` : '', spent > 0 ? `使った分 -${yen(spent)}` : spent < 0 ? `ほかに +${yen(-spent)}` : ''].filter(Boolean).join('・')),
+      card('💪', '体力', (rep.stamina && rep.stamina[1] != null) ? `${Math.round(rep.stamina[0])} → ${Math.round(rep.stamina[1])}` : '—'),
       card('🤝', '会った人', meets.length ? `${meets.length}件` : 'なし'),
       card('📱', 'メッセージ', msgs.length ? `${msgs.length}件` : 'なし', waiting.length ? `返事待ち ${waiting.length}件` : ''),
       card('📞', '電話', calls.length ? `${calls.length}件` : 'なし')),
-    waiting.length ? h('div', { class: 'pgroup off-wait' }, h('h4', {}, '返事を待たれているメッセージ'),
-      waiting.map((m) => msgRow(m, true))) : '',
     h('div', { class: 'pgroup' }, h('h4', {}, 'どう過ごしたか'),
       days.length ? days.map((d, i) => h('details', { class: 'off-day', open: i >= days.length - 2 },
         h('summary', { class: 'small' }, `${d.label}（${d.items.length}件）`),

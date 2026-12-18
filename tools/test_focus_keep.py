@@ -21,6 +21,7 @@
 - 誰かと → お願いのポーズ: 部位ごとに選んだものが描き直しで戻らない (S44)
 - 誰かと → お願いのコーデの「家でも靴を履いてもらう」のチェックが描き直しで外れない (S68)
 - 🧪 NSFW の確かめ用の欄 (サーバを確かめ用で起動): 数秒ごとの更新と描き直しでフォーカスが外れない・スクロール位置が戻らない
+- 留守中の報告 (S132): 返事待ちが一番上・まとめのカード・日ごとに畳む (直近2日だけ開く)・開いたまま描き直しても閉じない・スクロール位置・境界 (日数・42字)・空/古い形・スマホ幅・Esc で既読
 - 欄を離れたら, 待っていた描き直しをする
 
     python tools/test_focus_keep.py
@@ -88,28 +89,84 @@ f.onload = () => setTimeout(async () => {
     await w.openGallery();
     await keep(d.querySelector('#gal-who'), 'gal-who');
     d.getElementById('gallery-dlg').close();
-    // 1c. 留守中の報告 (S132): 数日ぶんを日ごとに畳み, 古い日と長い行を開いたまま描き直しても閉じず, スクロールが戻らない
+    // 1c. 留守中の報告 (S132): 返事待ちが一番上・まとめのカード・日ごとに畳む (直近2日だけ開く)。
+    //     古い日と長い行を開いたまま描き直しても閉じず, スクロールが戻らない。境界 (1日/2日/3日・42字/43字・給料なしで使った分)・
+    //     空の報告・古い形 (欄が欠けた報告)・スマホ幅・Esc で既読になることも確かめる
     {
-      const day = 86400, now = Math.floor(Date.now() / 1000);
-      const item = (t, label, text, skipped) => ({ t, end: t + 3600, do: 'work', label, text, skipped: !!skipped, plan: null });
-      S.view.offline_report = { from: now - 4 * day, to: now, pay: 12000, wage: 20000, stamina: [40, 85], works: [], meets: [], calls: [],
-        messages: [{ cid: 'x', name: '誰か', t: now - 3600, text: '返事ちょうだい', mood: 0 }],
+      const day = 86400, noon = new Date(); noon.setHours(12, 0, 0, 0);
+      const now = Math.floor(noon.getTime() / 1000);
+      const item = (t, label, text, skipped, plan) => ({ t, end: t + 3600, do: 'work', label, text, skipped: !!skipped, plan: plan || null });
+      const show = (rep, approaches) => {
+        S.view.offline_report = rep; S.view.approaches = approaches || [];
+        S.offlineShown = null; closeModal();
+        d.querySelectorAll('dialog.off-dlg').forEach((x) => x.remove());
+        w.renderOffline();
+        return d.querySelector('dialog.off-dlg');
+      };
+      const base = { works: [], meets: [], calls: [], messages: [], timeline: [] };
+      // 数日ぶん + 返事待ち: 順序は 返事待ち → まとめのカード → どう過ごしたか。返事待ちは下に重ねて出さない
+      let dlg = show({ ...base, from: now - 4 * day, to: now, pay: 12000, wage: 20000, stamina: [40, 85],
+        meets: ['公園で誰かと会った'], calls: [{ name: '誰か', t: now - 7200, label: '不在着信' }],
+        messages: [{ cid: 'x', name: '誰か', t: now - 3600, text: '返事ちょうだい', mood: 0 },
+                   { cid: 'y', name: '別の人', t: now - 3500, text: 'またね', mood: 0 }],
         timeline: [item(now - 4 * day, '仕事', '長い結果の文。'.repeat(12)), item(now - 3 * day, '外出', '買い物', true),
-          item(now - 2 * day, '仕事', '仕事（20,000円）'), item(now - day, '食事', '家で食べた'), item(now - 3600, '休む', '家で休んでいた')] };
-      S.view.approaches = [{ cid: 'x', choices: [{}] }];
-      S.offlineShown = null; closeModal(); w.renderOffline();
-      const dlg = d.querySelector('dialog.off-dlg');
-      const days = dlg ? [...dlg.querySelectorAll('.off-day')] : [];
-      const folded = days.length === 5 && !days[0].open && !days[2].open && days[3].open && days[4].open;
-      const waitFirst = !!dlg && dlg.textContent.indexOf('返事を待たれている') < dlg.textContent.indexOf('どう過ごしたか')
-        && !!dlg.querySelector('.off-wait button');
+          item(now - 2 * day, '仕事', '仕事（20,000円）'), item(now - day, '食事', '家で食べた'), item(now - 3600, '休む', '家で休んでいた')] },
+        [{ cid: 'x', choices: [{}] }]);
+      let days = dlg ? [...dlg.querySelectorAll('.off-day')] : [];
+      const folded = days.length === 5 && !days[0].open && !days[1].open && !days[2].open && days[3].open && days[4].open;
+      const tx = dlg ? dlg.textContent : '';
+      const waitFirst = tx.indexOf('返事を待たれている') >= 0
+        && tx.indexOf('返事を待たれている') < tx.indexOf('お金')
+        && tx.indexOf('お金') < tx.indexOf('どう過ごしたか')
+        && !!dlg.querySelector('.off-wait button')
+        && tx.split('返事ちょうだい').length === 2 && tx.includes('またね');
+      const cards = dlg ? [...dlg.querySelectorAll('.off-card')].map((x) => x.textContent).join('|') : '';
+      const cardOk = cards.includes('+12,000円') && cards.includes('給料 +20,000円') && cards.includes('使った分 -8,000円')
+        && cards.includes('40 → 85') && cards.includes('返事待ち 1件');
+      const skippedOk = tx.includes('⚠ 外出');
       days[0].open = true;
       const longRow = dlg.querySelector('details.off-row'); if (longRow) longRow.open = true;
       dlg.scrollTop = 60; const want = dlg.scrollTop;
       await w.refresh(); await w.refresh();
-      out.push('offline-report' + (dlg.open && folded && waitFirst && days[0].open && (!longRow || longRow.open)
+      out.push('offline-report' + (dlg.open && folded && waitFirst && cardOk && skippedOk && days[0].open && (!longRow || longRow.open)
         && Math.abs(dlg.scrollTop - want) <= 2 ? ':OK' : ':NG'));
-      dlg.close(); dlg.remove(); S.offlineShown = null;
+      // 境界: 2日は両方開く / 3日は古い日だけ畳む / 1日は開く。42字は畳まない・43字は畳む。予定の注があれば短くても畳む
+      const plan = { src: 'fallback', at: '9:00', orig: '外出', why: '雨だった', label: '家で休む' };
+      dlg = show({ ...base, from: now - day, to: now + 1, pay: -3000, wage: 0, stamina: [80, 60],
+        timeline: [item(now - day, '食事', 'あ'.repeat(42)), item(now - 3600, '食事', 'い'.repeat(43)),
+          item(now - 1800, '休む', '短い', false, plan)] });
+      days = [...dlg.querySelectorAll('.off-day')];
+      const twoDays = days.length === 2 && days.every((x) => x.open);
+      const rows = [...dlg.querySelectorAll('.off-row')];
+      const lenOk = rows.length === 3 && rows[0].tagName !== 'DETAILS' && rows[1].tagName === 'DETAILS' && rows[2].tagName === 'DETAILS'
+        && rows[2].textContent.includes('未指定時コマンド');
+      const spentOk = dlg.textContent.includes('使った分 -3,000円') && !dlg.querySelector('.off-wait')
+        && [...dlg.querySelectorAll('.off-card')].filter((x) => x.textContent.includes('なし')).length === 3;
+      dlg = show({ ...base, from: now - 2 * day, to: now + 2, pay: 0, wage: 0, stamina: [50, 50],
+        timeline: [item(now - 2 * day, '仕事', 'a'), item(now - day, '仕事', 'b'), item(now - 3600, '仕事', 'c')] });
+      days = [...dlg.querySelectorAll('.off-day')];
+      const threeDays = days.length === 3 && !days[0].open && days[1].open && days[2].open;
+      // 空・古い形: timeline なし / stamina・meets・calls・messages・end・label・text が欠けても落ちない
+      dlg = show({ from: now - 3600, to: now + 3, pay: 500, timeline: [{ t: now - 1800, do: 'sleep' }] });
+      const oldOk = !!dlg && dlg.textContent.includes('—') && dlg.textContent.includes('sleep') && !dlg.textContent.includes('Invalid');
+      dlg = show({ ...base, from: now - 3600, to: now + 4, pay: 0, wage: 0, stamina: [50, 50] });
+      const emptyOk = !!dlg && dlg.textContent.includes('家で静かに過ごした') && !dlg.querySelector('.off-day');
+      out.push('offline-edge' + (twoDays && lenOk && spentOk && threeDays && oldOk && emptyOk ? ':OK' : ':NG'));
+      // スマホ幅: 横にはみ出さない
+      f.style.width = '375px'; await sleep(100);
+      dlg = show({ ...base, from: now - day, to: now + 5, pay: 12000, wage: 20000, stamina: [40, 85],
+        messages: [{ cid: 'x', name: '誰か', t: now - 3600, text: '返事ちょうだい', mood: 0 }],
+        timeline: [item(now - day, '仕事', '長い結果の文。'.repeat(12)), item(now - 3600, '休む', '家で休んでいた')] },
+        [{ cid: 'x', choices: [{}] }]);
+      await sleep(100);
+      const narrowOk = !!dlg && dlg.scrollWidth - dlg.clientWidth <= 1 && dlg.clientWidth <= 375;
+      out.push('offline-mobile' + (narrowOk ? ':OK' : ':NG(' + (dlg ? (dlg.scrollWidth - dlg.clientWidth) + '/' + dlg.clientWidth : 'gone') + ')'));
+      f.style.width = '1280px'; await sleep(100);
+      // Esc (cancel) でも閉じて既読になる (ダイアログが残らない)
+      dlg.dispatchEvent(new w.Event('cancel', { cancelable: true }));
+      await sleep(800);
+      out.push('offline-esc' + (!d.contains(dlg) ? ':OK' : ':NG'));
+      S.offlineShown = null;
     }
     // 2. 予定の画面 (一人でタブの「予定を組む」で開く): 予定を入れる (すること・いる時間の始まりと終わり)・未指定時コマンド・自動の応答のタブごとに, 出ている欄すべて
     for (const md of ['add', 'fallback', 'auto']) {
@@ -633,7 +690,7 @@ def main():
     print("focus keep:", res)
     items = res.split()
     bad = [x for x in items if not (x.endswith(":OK") or x.endswith(":NONE"))]
-    assert items and not bad and {"map-select:OK", "map-time:OK", "map-top:OK", "resume:OK", "gal-who:OK"} <= set(items) and all(any(x.startswith("plan-" + m) and x.endswith(":OK") for x in items) for m in ("add", "fallback", "auto"))         and any(x.startswith("chat") and x.endswith(":OK") for x in items)         and sum(1 for x in items if x.startswith("scroll-") and x.endswith(":OK")) >= 5 and {"scroll-plan0:OK", "scroll-plan1:OK"} <= set(items)         and {"quiz-apology:OK", "quiz-thanks:OK"} <= set(items) and "sound0:OK" in items         and {"owned:OK", "shop-tabs:OK", "sell-colors:OK", "outfit-shoes:OK", "outfit-deco:OK", "outfit-group:OK", "coord-swatch:OK", "scroll-save:OK", "scroll-pd-chat:OK", "scroll-pd-stage:OK", "scroll-shoplist:OK", "shoes-in:OK", "guest-coord:OK", "narrow-shop:OK", "narrow-dress:OK"} <= set(items)         and sum(1 for x in items if x.startswith("forfeit") and x.endswith(":OK")) >= 5         and sum(1 for x in items if x.startswith("table") and x.endswith(":OK")) >= 2         and "scroll-lab:OK" in items and sum(1 for x in items if x.startswith("lab") and x.endswith(":OK")) >= 10, res
+    assert items and not bad and {"map-select:OK", "map-time:OK", "map-top:OK", "resume:OK", "gal-who:OK", "offline-report:OK", "offline-edge:OK", "offline-mobile:OK", "offline-esc:OK"} <= set(items) and all(any(x.startswith("plan-" + m) and x.endswith(":OK") for x in items) for m in ("add", "fallback", "auto"))         and any(x.startswith("chat") and x.endswith(":OK") for x in items)         and sum(1 for x in items if x.startswith("scroll-") and x.endswith(":OK")) >= 5 and {"scroll-plan0:OK", "scroll-plan1:OK"} <= set(items)         and {"quiz-apology:OK", "quiz-thanks:OK"} <= set(items) and "sound0:OK" in items         and {"owned:OK", "shop-tabs:OK", "sell-colors:OK", "outfit-shoes:OK", "outfit-deco:OK", "outfit-group:OK", "coord-swatch:OK", "scroll-save:OK", "scroll-pd-chat:OK", "scroll-pd-stage:OK", "scroll-shoplist:OK", "shoes-in:OK", "guest-coord:OK", "narrow-shop:OK", "narrow-dress:OK"} <= set(items)         and sum(1 for x in items if x.startswith("forfeit") and x.endswith(":OK")) >= 5         and sum(1 for x in items if x.startswith("table") and x.endswith(":OK")) >= 2         and "scroll-lab:OK" in items and sum(1 for x in items if x.startswith("lab") and x.endswith(":OK")) >= 10, res
     print("ALL OK")
 
 
