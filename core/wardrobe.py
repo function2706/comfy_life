@@ -143,6 +143,17 @@ def preset(pid):
     return next((p for p in presets() if p["id"] == pid), None)
 
 
+def fill_starter(char):
+    """最初の服 (STARTER の部品) のうち持っていないものだけを足す (F47). 持っている服・記録 (贈った・時刻・色) は動かさない. 足した数を返す.
+    服の持ち方の作り直し (migrate) で個別の服を持っていなかった人は clothes = [] になり, 最初の服を持たないまま,
+    埋め草の服装 (outfit.default: ニット・ロングスカート) で描かれていた (お願いの一覧に出ない)."""
+    have = {x.get("id") for x in char.get("clothes") or []}
+    add = [x for x in starter_entries() if x["id"] not in have]
+    if add:
+        char.setdefault("clothes", []).extend(add)
+    return len(add)
+
+
 def starter_entries():
     """新しい人の持っている服: 最初の組み合わせ (STARTER) の部品 (色は付けない = その人の毎回同じ色)."""
     out, seen = [], set()

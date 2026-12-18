@@ -386,6 +386,10 @@ class App:
                 d = store.load(os.path.join(store.DEFAULTS, "characters", c["id"] + ".json")) or {}
                 c["clothes"] = d.get("clothes") or wardrobe_mod.starter_entries()
                 store.save_character(c)
+            if not c.get("starter_fill"):         # 最初の服の部品を持っていない人に足す (F47. 一度だけ. 空の並び・贈り物だけ・自分で買った服だけの人)
+                wardrobe_mod.fill_starter(c)
+                c["starter_fill"] = 1
+                store.save_character(c)
             self.wardrobe.seed_usual(c)           # いつもの服・お出かけ着の文の部品を, その色で持たせる (文ごとに一度だけ. S30)
         self._retro_wearable()                    # 持っている服がそろってから
         self._wearable_carry_comp()

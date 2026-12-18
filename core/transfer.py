@@ -320,13 +320,13 @@ def _rename_id_value(o, outfit_ren, ctx):
     return o
 
 
-IGNORE_KEYS = ("prompt_history", "met", "icon", "icon_seed", "imported", "origin", "usual_seen", "fashion")
+IGNORE_KEYS = ("prompt_history", "met", "icon", "icon_seed", "imported", "origin", "usual_seen", "fashion", "starter_fill")
 
 
 def _clothes(v):
-    """持っている服から, いつもの服の文から起動時に持たせた部品 (S30. 色つき・最初から・時刻なし) を除いたもの.
-    その部品は文 (outfit_default) から決まるので, 版の違いで片方にだけあっても別の人にしない."""
-    return [x for x in v or [] if not (x.get("color") and x.get("from") == "default" and not x.get("t"))]
+    """持っている服から, 起動時に持たせた部品 (最初から・時刻なし) を除いたもの: いつもの服の文から (S30. 色つき) と,
+    足りない最初の服 (F47. wardrobe.fill_starter. 色なし). どちらも決まった形で足すので, 版の違いで片方にだけあっても別の人にしない."""
+    return [x for x in v or [] if not (x.get("from") == "default" and not x.get("t"))]
 
 
 def same_person(here, c):
