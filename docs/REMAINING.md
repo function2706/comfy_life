@@ -189,7 +189,7 @@
 
 ### F35 振る舞いの出やすさを性格で決め打ちせず、個体差・状態・関係で散らす（既存の行動の見直し）— 重（段に分ける）
 
-- 状態: 未着手・追加 12/08（ユーザー「性格決め打ちだと面白くないので、特に個体差、状態、関係依存で」「他の既存の行動も性格決め打ちは面白くないので同様の傾向が望ましい」→ 残件に足す「はい」）。まとまり S120（群 5）。設計が要る（段 1 が洗い出し）。
+- 状態: 段1（洗い出し）済み（12/18 muse。下の一覧）。段2以降は未着手・追加 12/08（ユーザー「性格決め打ちだと面白くないので、特に個体差、状態、関係依存で」「他の既存の行動も性格決め打ちは面白くないので同様の傾向が望ましい」→ 残件に足す「はい」）。まとまり S120（群 5）。設計が要る（段 1 が洗い出し）。
 - 決まり（WORKFLOW 3 章に書いた）: 振る舞いの出やすさは、性格で平均を少し寄せるだけにし、個体差・状態・関係で大きく散らす。同じ性格でも正反対の人が出てよい。A90（NSFW）の個人の値（id から決まる個人のくじが主・traits は平均を寄せるだけ）が新しい判定の手本。
 - いま（12/08 に分かっていること。着手前にコードで確かめる）: 個体差は `core/traitvar.py` の小さな揺れだけで、幅は「性格どうしの幅の 1/3 未満」（DESIGN 4 章「性格の traits」）。好物・苦手（`core/taste.py`）は id からのくじで、すでに個人寄り。生活の波（`waves`）・新鮮さ・見立て（`regard`）・献身 / 依存（`attach`）は状態・関係の値。traits の値はプリセットごとに大きく違い（例: `caution` 8、`modesty` −3、`approach` 1.5）、それがそのまま確率に効く所が多い見込み。
 - 段 1（洗い出し。コードは書かない）: 振る舞いごとに、出やすさがどこから来ているかを一覧にしてこの項目に書く（振る舞い・関数と行・効いている traits と重み・個体差 / 状態 / 関係の効き・性格の違いが個人の違いより大きいか）。数で確かめる道具を作る（`tools/check_persona_spread.py`: 同じ性格のキャラを多数作り、振る舞いの頻度・受けやすさを、性格の違い（性格のあいだのばらつき）と個人の違い（同じ性格の中のばらつき）に分けて出す。くじは式で。セーブを書くループで回さない）。手がかり: 話しかけ・連絡の多さ（`approach`）、誘い・告白・同居を言い出す（`love`）、段階の提案（`caution`・`readiness`）、贈り物・お金（`gift` / `money`）、嫉妬、謝罪の許し方（`grudge`）、大胆な服・ふれあい（`modesty`）、家事・きれい好き（`neat`・`carer`）、返信の速さ（`reply`）、時間を守る（`punctual`）。
@@ -199,15 +199,803 @@
 - セリフ: 無し（振る舞いの出やすさだけ。性格の口調は変えない）。
 - つながり: S116（F34 日数・回数で区切るメタ判定をなくす）と同じファイル（`love`・`regard`・`appoint`・`manners` ほか）を触るので、同時に進めない。A90 の個人の値の作り（S101 で済: `core/intimacy.py` の `vals`。キャラ id と性格の md5 のくじが主・traits は平均を寄せるだけ・キャラの定義の `intim` で上書き）を、ここでもそのまま使う（共通の関数に移し、`intimacy.vals` もそれを呼ぶ形にする）。
 
+
+#### 段1の洗い出し一覧（12/18 muse・読むだけ。判断は開発側）
+
+#### F35（S120）段1 洗い出し: 振る舞いの出やすさを性格で決め打ちしない
+
+対象: `backgammon-core/`（main `d874f82` 相当。`core/backgammon.py` は未マージPR #22 の追加なので除外）。読むだけの洗い出しで、コードは触っていない・実行していない。`tools/check_persona_spread.py` は今回は作らず、代わりに数で比べる方法と静的に読める範囲の比較を書く（§7）。
+
+##### 0. 網羅性について（冒頭の断り）
+
+- **網羅性は保証できない。「見つからなかった」は「無い」ではない。** 特に、trait 由来の値を補助関数が返して別の場所で使う形（例: `attach.factor` は呼び出しが74か所ある）、値を受け取った先でさらに式に入る形、定義ファイル（`defaults/*.json`）の条件式や重みを通る形は、機械的抽出だけでは追い切れない。
+- 走査方法: (1) `core/` の121ファイル（backgammon 除く）をテキスト検索（`traits`/`traitvar` を含む行256行・64ファイル）。(2) AST解析で `app.traits(...)` / `tr = app.traits(...)` の後の `tr.get("キー")` / `tr["キー"]` / `(tr.get("rate") or {}).get("loneliness")` のような親子読み、変数に移した traits dict の読みを拾った。(3) 補助経路を手で足した: `bonds.trait(char, "gift")` 型（4件）、`season.sense` のループ読み（`heat`/`cold`/`outdoorsy`）、プリセットに無い上書きキー（`romance_speed`・`cheer`・`candor`・`mame`・`regard_bias`・`regard_sure`・`habit_learn`・`reply_match`・`regard_test` の9件）、プリセット直接読み（`street.py` 2件）。(4) 性格ID直書きの表（`persona_id` で引く表）を別枠で拾った（§5）。(5) `defaults/personas/` 28性格の traits の値の分布を数えた（§2）。
+- 結果の件数: **traits を読む式 255件・182関数・60ファイル**（親 dict と子の両方を読む式は2件と数えている。例: `(tr.get("hurt") or {}).get("mood")`。表示だけの `engine.cheat_view` 1件を含む）。全件は付録Aに、関数ごとに式の形つきで載せた。
+- 行番号は対象コピーのもの。
+
+##### 1. 結論の要約
+
+決まり（REMAINING F35）: 振る舞いの出やすさは性格で平均を少し寄せるだけにし、個体差・状態・関係で大きく散らす。同じ性格でも正反対の人が出てよい。手本は A90 の個人の値（`intimacy.vals`: idのくじが主・traitsは平均を寄せるだけ）。
+
+いまの作りは、その逆に近い所が多い:
+
+1. **個体差 `traitvar` は設計からして性格より小さい。** 揺れの片側幅は符号のある値で性格間幅の7%、倍率の値で値の±8%（かつ性格間幅の1/4以下）。揺れは0寄り（標準偏差は片側幅の約半分）なので、**個人の標準偏差は性格間の標準偏差のおよそ0.06〜0.30倍**しかない（§2の表。`carer` 0.07、`approach` 0.11、`caution` 0.13、`modesty` 0.13、`savings` 0.06）。つまり trait が式に入る所では、ほぼ例外なく「性格の違い ＞ 個人の違い」であり、同じ性格の二人が正反対になることは trait 経由では起きない。隣り合う性格の順序が入れ替わる程度が上限で、それは `traitvar.py` の冒頭コメント自体が狙いとして書いている（「大きな個性は性格で、揺れは少し違う程度」「隣り合う性格の並びはほとんど入れ替わらない」）。
+2. **状態・関係・その場のくじは多くの式に入っている**（好感度・信頼・機嫌・間柄・依存度/献身度 `attach.factor`・見立て `regard`・生活の波 `waves`・新鮮さ・一様乱数など）。なので「性格だけで決まる」振る舞いは少なく、性格は確率や点数を大きく寄せる要因として効いている。問題は決め打ちの有無というより、**寄せ幅が状態・関係の寄せ幅と同等かそれ以上ある所**と、**個人のくじが無い所**である。
+3. 特に性格の寄せが強いのは次の形:
+   - **倍率そのまま**: `approach`（0.5〜1.8、3.6倍）が連絡・誘い・電話・声かけの発生率に直接掛かる所が49式ある。
+   - **点数への素の足し算**: `caution`（−12〜+8、幅20点）が段階の提案・告白の点にそのまま足される。`modesty`（−8〜+10）が大胆な服・誘いの点からそのまま引かれる。`money`（−20〜+5、幅25点）がお金の贈り物の点にそのまま足される。いずれも、その場のくじ（±15〜±20）や好感度10点分の効き（5点前後）と同等以上。
+   - **閾値で切る**: `wardrobe.comfort`（自分から着る服の大胆さの上限が `modesty <= 2` で1、`<= -4` かつ機嫌60以上で2。それ以外0）。`facetalk._nap` / `phonetalk._doze_after`（`modesty > 3` なら喜びが照れに変わる）。`clean.say_smell`（`approach >= 0.6` で率直）。`chat.consult_reply`（`jealousy >= 1.2`）。`waves.weights`（`chrono > 0.3` で重み1.3倍）。`circle._make_people`（`approach >= 1.2` / `< 0.8` で友達の人数）。traitvar の揺れで跨げるのは閾値のすぐ近くの性格だけ。
+   - **性格ID直書きの表**（§5）: traits を経由しないので traitvar の揺れすら掛からない。`anniv.CARE`、`items.PERSONA_LIKES`、`moneytalk.MANAGE`/`PAY_PREF`、`msgreply.TASTE`、`phonetalk.CHEER`、`regard.READING`/`TEST`/`MATCH`、`stance.CANDOR`、`wardrobe.PERSONA_STYLE`、`ambience.SMOKE_PERSONA`。一部は traits に上書きキーがあればそちらを読む形になっているが、プリセットには書かれていない。
+   - **プリセット直接読み**: `street._meet`（声をかけてくる確率に `approach`）と `street._resolve_person`（仲の進みやすさに `caution`）は `app.traits` を通さずプリセットを直接読むので、個体差が一切ない。DESIGN 4章の「プリセットの値を直接読まない（`lifetype` の `chrono` だけは別）」にも反する形。
+4. 既に個人寄りになっているものもある（§6）: `intimacy.vals`/`tagset`/`zones`/`toys`、`taste.prefs`/`appetite`、話題・テレビ・音楽の好み、服の好み（`wardrobe` の fashion のくじ）、`attach`/`regard`/`waves` の初期値のくじ、`cookby.base_skill` の大きな個体差、`life.her_start_money` の対数正規の揺れ、`lifetype.decide` の chrono のずれ。これらは手本の形に近い。ただし `attach` の初期値は性格の寄せ（approach 25点・absence 20点・carer 30点の幅）に対して個人のくじが ±6 しかなく、性格寄りである。
+5. `caution` の符号の向きが式によって逆に見える所がある（§4）。値の並び（genki +8、rakuten +6、tenshin +5 に対して hikutsu −12、uchiki −10、kedakai −8）からは「+ が心を開きやすい」だが、誘いへの返事・罰の乗り気・お金を貸す・写メ・麻雀AIの攻め・引っ越しのしやすさでは −caution の向きに効いており、コメントも「慎重さ（caution）が高いほど」と書いている所がある。意図して面を分けているのか、符号の取り違えなのかはこの洗い出しでは決められない。段2で触る前に確認が要る。
+
+##### 2. traits の一覧と値の分布
+
+性格プリセットは28件。`traits` の中身は、数値でない `desc` を除くと、スカラー25種と、辞書の親5種（`rate`・`gain`・`hurt`・`drift`・`drift_speed`）の下に子23種、合わせて**葉の値48種**。ほかに、プリセットには書かれていないがコードが traits から読む上書きキー9種（§0）がある。
+
+分布と traitvar の揺れ幅の比較は次の表。性格間SDは28性格の値の標準偏差（書かれていない性格は既定値で数えた。`pride` は0、`reply_spread` は0.9、子の値は `drift` が0、ほかは1）。traitvar片側幅は平均の値で計算したもの（倍率の値は値に比例するので、値が小さい性格ほど揺れも小さい。例: `carer` 0.05 の性格では片側 ±0.004、`approach` 0.5 では ±0.04、1.8 では ±0.144）。個人SDは片側幅×0.5の近似（`traitvar.unit` は標準偏差0.5の正規分布を ±1 で切ったもの）。
+
+| trait | 書いてある性格 | 範囲（既定込み） | 平均 | 性格間SD | traitvar片側幅（平均値で） | 個人SD÷性格間SD | 直接読む式の数 |
+|---|---:|---|---:|---:|---:|---:|---:|
+| `absence` | 28/28 | 0.6〜1.8 | 1.06 | 0.264 | 0.0851 | 0.16 | 18 |
+| `approach` | 28/28 | 0.5〜1.8 | 1.02 | 0.364 | 0.0817 | 0.11 | 49 |
+| `carer` | 28/28 | 0.05〜0.9 | 0.352 | 0.213 | 0.0281 | 0.07 | 24 |
+| `caution` | 28/28 | -12〜8 | -2.11 | 5.24 | 1.4 | 0.13 | 30 |
+| `chrono` | 28/28 | -0.6〜0.6 | 0.0357 | 0.375 | 0 | 0.00 | 3 |
+| `cold` | 28/28 | 0.7〜1.4 | 1.03 | 0.147 | 0.0826 | 0.28 | 1 |
+| `drift.health` | 1/28 | -15〜0 | -0.536 | 2.78 | 1.05 | 0.19 | 0 |
+| `drift.mood` | 10/28 | -6〜5 | 0.893 | 2.14 | 0.77 | 0.18 | 0 |
+| `drift.stress` | 2/28 | -8〜0 | -0.464 | 1.72 | 0.56 | 0.16 | 0 |
+| `drift_speed.health` | 1/28 | 0.6〜1 | 0.986 | 0.0742 | 0.0789 | 0.53 | 1 |
+| `drift_speed.mood` | 4/28 | 0.8〜1.6 | 1.03 | 0.134 | 0.0826 | 0.31 | 0 |
+| `gain.affection` | 9/28 | 0.75〜1.2 | 0.98 | 0.088 | 0.0784 | 0.45 | 0 |
+| `gain.energy` | 1/28 | 1〜1.2 | 1.01 | 0.0371 | 0.05 | 0.67 | 0 |
+| `gain.loneliness` | 1/28 | 1〜1.3 | 1.01 | 0.0557 | 0.075 | 0.67 | 0 |
+| `gain.mood` | 11/28 | 0.8〜1.2 | 1 | 0.0812 | 0.0803 | 0.49 | 0 |
+| `gain.shyness` | 12/28 | 0.5〜1.5 | 1.03 | 0.194 | 0.0826 | 0.21 | 0 |
+| `gain.trust` | 12/28 | 0.8〜1.3 | 1.05 | 0.121 | 0.0837 | 0.35 | 0 |
+| `gift` | 28/28 | 0.6〜1.3 | 0.943 | 0.152 | 0.0754 | 0.25 | 1 |
+| `greed` | 28/28 | 0.05〜0.6 | 0.25 | 0.141 | 0.02 | 0.07 | 6 |
+| `grudge` | 28/28 | 0.8〜1.25 | 0.973 | 0.133 | 0.0779 | 0.29 | 8 |
+| `heat` | 28/28 | 0.8〜1.4 | 1.03 | 0.136 | 0.0826 | 0.30 | 1 |
+| `hurt.affection` | 1/28 | 1〜1.2 | 1.01 | 0.0371 | 0.05 | 0.67 | 0 |
+| `hurt.energy` | 1/28 | 1〜1.3 | 1.01 | 0.0557 | 0.075 | 0.67 | 0 |
+| `hurt.health` | 1/28 | 1〜1.5 | 1.02 | 0.0928 | 0.0814 | 0.44 | 1 |
+| `hurt.mood` | 23/28 | 0.7〜1.4 | 0.938 | 0.19 | 0.075 | 0.20 | 3 |
+| `hurt.stress` | 10/28 | 0.7〜1.3 | 0.955 | 0.133 | 0.0764 | 0.29 | 1 |
+| `hurt.trust` | 2/28 | 1〜1.3 | 1.02 | 0.0658 | 0.075 | 0.57 | 0 |
+| `jealousy` | 28/28 | 0.6〜1.7 | 0.989 | 0.285 | 0.0791 | 0.14 | 5 |
+| `manners` | 28/28 | -9〜9 | 1 | 4.89 | 1.26 | 0.13 | 3 |
+| `modesty` | 28/28 | -8〜10 | 1.18 | 4.74 | 1.26 | 0.13 | 19 |
+| `money` | 28/28 | -20〜5 | -7.14 | 6.19 | 1.75 | 0.14 | 4 |
+| `neat` | 28/28 | -7〜8 | 0.357 | 4.42 | 1.05 | 0.12 | 12 |
+| `outdoorsy` | 28/28 | 0.6〜1.4 | 0.986 | 0.204 | 0.0789 | 0.19 | 1 |
+| `play` | 28/28 | -1〜1 | 0.0393 | 0.594 | 0.14 | 0.12 | 7 |
+| `poker` | 28/28 | 0.6〜1.4 | 0.957 | 0.243 | 0.0766 | 0.16 | 3 |
+| `pride` | 5/28 | 0〜0.8 | 0.0821 | 0.193 | 0.00657 | 0.02 | 5 |
+| `punctual` | 28/28 | 0.5〜0.95 | 0.762 | 0.128 | 0.061 | 0.24 | 11 |
+| `rate.boredom` | 14/28 | 0.7〜1.5 | 1.09 | 0.187 | 0.0869 | 0.23 | 0 |
+| `rate.energy` | 1/28 | 1〜1.4 | 1.01 | 0.0742 | 0.0811 | 0.55 | 0 |
+| `rate.hydration` | 1/28 | 1〜1.1 | 1 | 0.0186 | 0.025 | 0.67 | 0 |
+| `rate.loneliness` | 12/28 | 0.7〜1.6 | 1.01 | 0.167 | 0.0807 | 0.24 | 2 |
+| `rate.sleepiness` | 3/28 | 1〜1.2 | 1.02 | 0.0483 | 0.05 | 0.52 | 0 |
+| `rate.stress` | 1/28 | 0.8〜1 | 0.993 | 0.0371 | 0.05 | 0.67 | 1 |
+| `reason` | 28/28 | 0.8〜1.3 | 1.02 | 0.133 | 0.0813 | 0.31 | 1 |
+| `repay` | 28/28 | 0.4〜1.5 | 0.943 | 0.346 | 0.0754 | 0.11 | 4 |
+| `reply` | 28/28 | 0.5〜1.5 | 1 | 0.262 | 0.08 | 0.15 | 1 |
+| `reply_spread` | 10/28 | 0.6〜1.3 | 0.961 | 0.157 | 0.0769 | 0.25 | 1 |
+| `savings` | 28/28 | 0.5〜4 | 1.16 | 0.72 | 0.0929 | 0.06 | 4 |
+
+読み方と注意:
+
+- 「直接読む式の数」が0の子の値（`drift.*`、`gain.*` の大半、`rate.boredom` など）は使われていないのではなく、`engine._step`（core/engine.py:1304）の汎用ループ（パラメータごとに `rate`/`drift`/`drift_speed` を引く）と `engine.trait_effects`（同1687、`gain`/`hurt` を効き目の向きで引く）でまとめて読まれている。つまり全ての葉の値はどこかで使われている。使われていない traits は見つからなかった（ただし §0 のとおり保証はできない）。
+- `pride` は5性格にだけ書かれ、ほかは0。倍率型の揺れは値に比例するので、書かれていない性格では個体差が0のまま（0×8%）であり、書かれた性格でも小さい。事実上「高慢な性格かどうか」の二値に近い。
+- `savings` は ojousama の4.0が外れ値で、ほかは0.5〜1.6程度。性格間SDが大きく見えるのはこのため。
+- `chrono` は traitvar では揺らさない（`SKIP`）。代わりに `lifetype.decide` が `chrono×60分 ±30分` の個人のずれを付ける（core/lifetype.py:220）。性格の寄せは ±36分、個人のずれは ±30分（標準偏差約17分）で、これは性格と個人が同程度の珍しい例。
+- 上書きキー9種（`romance_speed` 等）はプリセットに無いので、いまは性格IDの表か、ほかの traits からの計算に落ちている。キャラ定義に書けば効く形ではあるが、個人のくじではない。
+
+##### 3. 振る舞いごとの一覧
+
+付録Aの182関数を、振る舞いの種類で束ねたもの。各行で、効いている traits と式の形、個体差／状態／関係の効き、性格の違いが個人の違いより大きいかを書く。個人の違いは、特記がなければ traitvar の揺れだけを指し、その場合は §1 のとおり常に性格の方が大きい（個人SD÷性格間SDが0.06〜0.30）。なので「性格＞個人か」の列は、個人のくじが別にある所だけを特記し、ほかは状態・関係・その場のくじと比べて性格の寄せがどれくらい強いか（強／中／弱）で書く。
+
+| # | 振る舞い | 主な場所（関数） | traits と重み（式の形） | 個体差／状態／関係 | 性格の寄せ |
+|---|---|---|---|---|---|
+| 1 | 相手から連絡・話しかけ・誘いが来る多さ | `presence.live`、`appoint._maybe_invite`/`_maybe_now`、`offline._messages`、`ring.want_call`/`offer`/`offline`、`ambience.tick`、`street._meet`/`_join_chance`、`pairs.week`、`circle.rate`/`in_share`、`engine.picked_up_phone`/`_still_on_phone`、`hima.judge`/`settle`、`nori.base`、`topics.reveal`、`regard.free_ask_due`、`manners.reply`/`settle` ほか approach の49式の大半 | `approach` 0.5〜1.8 が発生率・重みに直接掛かる形が多い（3.6倍の開き）。点数形では `14×(approach−1)`（hima）、`20×(approach−1)`（nori）。`street._meet` はプリセット直接読みで個体差なし | 状態・関係も掛かる: 好感度・寂しさ・機嫌・見立て `regard.invite_factor`・交友 `circle.invite_f`・生活の波 `waves.invite_factor`・懐具合。個人のくじは無し | **強**。倍率がそのまま頻度比になる。状態側の倍率と同等以上 |
+| 2 | 連絡の許容（うんざりするまでの回数）・返事の遅れの受け止め | `bonds.tolerance`、`presence._expire`、`react.ignore_tick`、`ring._missed`/`promise_check`、`phonetalk._silent`/`_req_answer`/`_near_react`、`facetalk._silent`、`home._wait_mood`/`out_odds`/`untold_lonely`、`offline._messages`、`regard.learn`（癖の覚えやすさ） | `tolerance` は `2+2×approach`（3.0〜5.6回分）。受け止めの重さは `absence` 0.6〜1.8 が直接掛かる（3倍） | 間柄・好感度・信頼・機嫌・寂しさ・依存度・その日の揺らぎ（tolerance は日ごとの ±0.75） | **強**（absence の倍率）〜中（tolerance は関係の足し算も大きい） |
+| 3 | 段階の提案・連絡先の交換・家に上がる・泊まる・引っ越し先を教える等の「心を開く」判定 | `bonds.readiness`/`exchange_chance`、`engine.drop_in`、`appoint._now_reply`/`reply`/`counter_chance`、`stay.chance`、`moving.daily`/`asked`/`start`/`chance`、`street._resolve_person`/`join`、`askhelp.accept_chance`、`bind.comply`、`asktalk.daily`（借金の返済） | `caution` −12〜+8。readiness と love.score には素で足される（幅20点）。確率形では `caution/40`（幅0.5）、`caution/50`、`1.5×caution/100`（交換、幅0.30）。符号の向きは §4 | 好感度・信頼・機嫌・間柄・交流頻度・ご無沙汰・見立て・交友・家に上がる慣れ・その場のくじ（readiness は ±20） | **強**。素の足し算はくじの幅と同等。確率形でも幅0.3〜0.5は大きい |
+| 4 | 告白・同居を言い出す／受ける、恋心の動き | `love.score`/`ask_w`/`live_tau`/`speed` | score に `+caution`（幅20点、受ける線62・保留45に対して大きい）。ask_w は `approach×(1+caution/40)`（0.35〜2.2倍程度）。live_tau は `exp(−caution/15)`（τが約2.7倍開く）。speed は `0.75+0.25×approach−caution/80` | 恋心そのもの・好感度・信頼・見立て・依存度・断られた記録・付き合いの長さ | **強**（score と live_tau）。恋心の育ち方は関係で決まるが、最後の線の寄せは性格が大きい |
+| 5 | 大胆な服・ポーズ・見せて・写メ・ふれあいの受け | `wardrobe.accept`/`comfort`/`modesty`、`showoff.base`/`photo_live`、`posing.play`/`price`、`facetalk._nap`、`phonetalk._doze_after`/`answer_mode`、`manners.single_odds`、`stay.bath_chance`、`cookby.nibble`、`care.call_chance`、`parting.voice`、`circle.confront` | `modesty` −8〜+10。accept の点から `modesty×(1+0.3×bold)` を引く（bold 2で幅約29点）。comfort は閾値（§1）。eager の見込み `0.6−modesty/25`。`play` −1〜+1 はおどけの要る点 `×(1−play)` で0〜2倍 | 好感度・信頼・機嫌・間柄・断った回数・付き合っているか・その場のくじ ±15・「今日はそういう気分じゃない」4%×bold | **強**。特に comfort の閾値と accept の素の引き算 |
+| 6 | NSFW の誘いの受け・自分から誘う（手本の側） | `intimacy.vals`/`score`/`feel`/`ask_pref`/`press`/`push_no`/`you_declined`/`spread`/`tagset` | vals は idのくじが主で traits は平均の寄せだけ（例: open は `gauss(4.6,1.4)−0.08×modesty+0.3×play`、invite は `gauss(0.45,0.28)+0.08×(approach−1)−0.01×modesty`）。ただし score には `−modesty×1.0` が素で入る（幅18点） | 欲求・高まり・慣れ fam・好感度・信頼・機嫌・間柄・断った記録・個人の値 vals | 中。vals 自体は個人寄り（手本）。score の modesty の素の引き算だけ性格寄り |
+| 7 | 贈り物・お金の受け止め、貸す・返す、払い方、賭け事への口出し | `bonds.realize`（gift）/`gift_feel`、`life.lend_chance`/`money_concern`/`her_start_money`、`askhelp.greed`/`offer_chance`/`outcome_chances`、`purse.open_score`/`spender`、`moneytalk.gamble_aversion`/`manage`（表）/`after_pay`（表）、`posing.price`、`shopwant.pick`/`chance`/`give_me`、`earn.favor_done`、`visit.insist_chance`、`forfeit._renege_chance` | `gift` 0.6〜1.3 が効き目に掛かる。`money` −20〜+5 が gift_feel に素で足される（お金のときだけ、幅25点）。`greed` 0.05〜0.6、`repay` 0.4〜1.5、`savings` 0.5〜4.0。gamble_aversion は5つの traits のロジスティックで0.11〜0.94。her_start_money は中央値 ×savings（8倍） | 間柄・好感度・信頼・機嫌・懐具合・最近の贈り物・借金の記録。her_start_money は対数正規（σ0.6）の個人の揺れが大きい | **強**（money の素の足し算、gamble_aversion、savings）。her_start_money は個人の揺れも大きいので中 |
+| 8 | 家事・片付け・きれい好き、世話焼き（料理・看病・手伝い） | `home._attitude`/`on_guest`/`live_check`/`notice_chores`、`chores._fd`（分担・家事の反応）、`clean.fussy`、`places.home_glimpse`、`visitmark._neat01`、`cookby.offer_weight`/`p_accept`/`_p_duty`/`base_skill`、`care.call_chance`、`askhelp.accept_chance`/`reply`/`start`、`visit.start`、`solo._cook_line`、`stay._bath_offer`、`prefs.receptive`、`chat.consult_reply`、`react.mame` | `neat` −7〜+8、`carer` 0.05〜0.9。fussy は `(neat+8)/16` の決定的な写し（0.06〜1.0）。_attitude の重みは `1+max(0,neat)/3` 対 `1+max(0,−neat)/3` 対 `3×carer`。offer_weight は `0.3+1.2×carer`（0.36〜1.38）。分担の受けは `neat/40+0.2×carer`（幅0.55） | 献身度・好感度・機嫌・疲れ・分担の決め・家の散らかり具合。base_skill は `18+28×carer+1.2×neat+年齢+gauss(0,14)` で個人のくじが性格の寄せと同程度 | **強**（fussy の写し、_attitude、offer_weight）。base_skill は中（個人のくじが大きい） |
+| 9 | 嫉妬・気づく・問い詰める | `bonds.jealousy`/`seen_msg`、`phonetalk._nosy`、`visitmark.eye`、`chat.consult_reply` | `jealousy` 0.6〜1.7 が強さに直接掛かる（`×(1+0.5×依存度)`）。気づく見込みは `0.8+0.8×(jealousy−1)` を0.3〜1.5で切る | 依存度・間柄・自覚（付き合っている自覚）・その場のくじ。相手ごとのくじ（`bonds` の rival の組ごとの ±1）もある | **強**（倍率そのまま）。ただし依存度が関係で育つ分、長期では関係も効く |
+| 10 | 謝罪の許し方・根に持つ・言い争い | `manners.grudge`（apology の中で使う）、`ambience.fight`、`quarrel.start`、`chores.respond`、`forfeit.tick`、`intimacy.push_no`/`you_declined`、`taste.reception` | `grudge` 0.8〜1.25。謝罪では `−(grudge−1)×0.8`（幅0.36の確率）。言い争いの発生は `base×grudge` | 好感度・信頼・機嫌・謝り方・心当たりの重さ・繰り返し | 中。幅自体は小さいが個人のくじは無い |
+| 11 | 返信の速さ・間・電話の長さ | `replyspeed.plan`、`regard.match_coef`/`test_coef`（表＋上書き）、`phonetalk.think_secs`/`wait_secs`/`span_min`/`pitch_end`、`engine.picked_up_phone` | `reply` 0.5〜1.5 が速さに、`reply_spread` 0.6〜1.3（無い性格は0.9）が対数正規の散らばりに。approach は間を `1−0.3×(approach−1)` で縮める | 場所・依存度・好感度・機嫌・ノリ・近い仲の「後回し」・その場のくじ（対数正規の散らばり自体は大きい） | 中。その場のくじの散らばりが大きいので、1回ごとは性格で決まらないが、平均の速さは性格で決まる |
+| 12 | 時間を守る・遅れる・帰る時刻を言う | `appoint._plan`/`_her_late_tell`/`_her_notes`/`change_score`/`late_reply`、`aim.ask`/`drift`、`rhythm.irregular`、`phonetalk._finish`、`engine.outing_move`、`react.mame` | `punctual` 0.5〜0.95。遅れの連絡は punctual がそのまま確率の主項。ずれ幅は punctual から1.7〜0.35倍。aim.drift は `random < punctual` | 体調・仲・献身度・約束の重さ・その場のくじ | **強**〜中。確率の主項が性格の値そのもの |
+| 13 | 寝起きの型（朝型・夜型）・生活の波の時期 | `lifetype.decide`、`appoint._plan`（chrono）、`waves.weights` | `chrono` −0.6〜+0.6。decide は `chrono×60分±30分`。waves は `chrono>0.3` で hooked の重み1.3倍、`approach<1` でも重みが変わる | 個人のずれ ±30分（decide）。波の時期そのものは id のくじと時間で移る | 中。decide は個人と同程度。waves の閾値は性格寄り |
+| 14 | 罰ゲームの受け・中身・渋り | `forfeit.readiness`/`weight`/`pick`/`_renege_chance`/`tick` | `caution/50`（符号は §4）、`modesty/40` が重さに、`greed`・`neat`・`carer` が中身の傾きに、`repay`・`greed` が渋りに | 好感度・信頼・機嫌・間柄・その日に持ちかけられた回数・お金の額 | 中 |
+| 15 | ゲームの打ち方・推理・顔に出るか | `games.ai`（麻雀の attack/call）、`games.nm_strength`（reason）、`games.poker_face`、`peers.dodge_p`、`taste.reception`（poker） | attack は `0.5−caution/20`（0.1〜1.0に切れる、幅0.9）。reason 0.8〜1.3 が推理の冴えに0.75倍で。poker 0.6〜1.4 がそのまま | 体力・眠気・機嫌（nm_strength）。麻雀AIは状態がほぼ入らない | **強**（麻雀AI。状態・関係が入らず性格だけで打ち方が決まる）。ほかは中 |
+| 16 | 暑がり・寒がり・外好き | `season.sense` を通して `season` 各所、`engine.out_stress`/`_step` 周辺、`care`、`manners`、`rhythm`、`topics.judge`（天気の話） | `heat`/`cold`/`outdoorsy` 各0.6〜1.4前後が体感・外出の負担・ストレスの効きに掛かる | 気温・天気・室温・行き先の人の多さ・服装 | 中。倍率の幅は2倍程度で、環境側の幅の方が大きいことが多い |
+| 17 | パラメータの動き方（寂しさ・機嫌・ストレス等の増減と落ち着く先） | `engine._step`/`lonely_base`/`stress_k`/`trait_effects`、`attach.baseline`/`speed`、`season.winter_blue`、`stance.soft`、`dine._seated`、`care.frail` | `rate.*`・`drift.*`・`drift_speed.*`・`gain.*`・`hurt.*` が汎用ループで掛かる。lonely_base は `(rate.loneliness−1)×25`（−7.5〜+15）。attach の初期値は approach/absence/carer で最大25〜30点の幅、個人のくじは ±6 | 場面・在席・関係（lonely_bond）・生活の波・体調。attach はその後、履歴で動く（factor の呼び出し74か所） | **強**（初期値と落ち着く先）。ただし attach/regard は履歴で育つので、長期では関係の履歴が上書きしていく |
+| 18 | 依存度・献身度の初期値と動きやすさ | `attach.baseline`/`speed` | baseline: 依存 `40+25×(approach−1)+20×(absence−1)+12×(rate.loneliness−1)`、献身 `45+30×(carer−0.3)`。speed は approach/absence の平均、carer から | 好感度・信頼・間柄・個人のくじ ±6。その後の動きは履歴 | **強**（初期値）。個人のくじ ±6 に対して性格の幅は数十点 |
+| 19 | 見立ての読み違え・確かさ・試す（返事をわざと遅らせる）・速さ合わせ | `regard.reading`/`baseline`/`match_coef`/`test_coef`/`habit_learn`（learn） | READING/TEST/MATCH の性格ID表（§5）。traits 上書きキーはあるがプリセットに無い。baseline は `8×bias`＋個人のくじ ±5 | 交流頻度・ご無沙汰・間柄・印の履歴・依存度 | **強**（表そのもの。個体差なし） |
+| 20 | 記念日・誕生日を気にする度合い | `anniv`（CARE 表・MONTHLY 表） | CARE 0.5〜1.3 がそのまま掛かる。MONTHLY は3性格だけ月ごとの記念日も気にする（ほかは依存度0.4以上で） | 間柄・好感度・依存度・したこと（お祝い・会った・贈り物） | **強**（表）。MONTHLY の線は性格で切れている |
+| 21 | 好きな物・話題・服の系統 | `items.likes`（PERSONA_LIKES 表）、`topics.tastes`、`wardrobe` の PERSONA_STYLE と fashion のくじ、`ambience`/`tv` の好み | 表の好き・苦手がそのまま。topics は表由来 ±0.6 に個人のくじ（好き2系統 +0.4〜0.8、苦手1〜2系統 −0.4〜0.8）を足す | 個人のくじ（topics/tv/ambience/wardrobe fashion） | 中〜弱。個人のくじが表と同程度に効く所が多い。items.likes 自体は表そのまま |
+| 22 | 率直さ・励ましと共感の好み・返事の型の好み | `stance.candor`（CANDOR 表）、`phonetalk.cheer_pref`（CHEER 表）/`low_fit`、`msgreply.TASTE`（表） | CANDOR −0.7〜+0.8、CHEER −0.6〜+0.6、TASTE は型ごとに −16〜+10 の点 | 機嫌・話の重さ・ノリ・関係 | **強**（表。個体差なし） |
+| 23 | その他、単発の性格寄せ | `ambience` の SMOKE_PERSONA（byoujaku だけ −0.6）、`chat.consult_reply` の相談の頼りがい（carer/neat/savings）、`circle._make_people`/`_extra_people`（交友の人数・言い寄る人の有無に approach）、`shoesin.dislike`/`fun`（manners/play/neat）、`home._attitude` ほか | 各所の式は付録A | 交友の人数は id のくじが主で approach は人数の増減だけ。shoesin は好感度・信頼・機嫌・靴の種類も入る | 中。shoesin.dislike は `2.5×manners`（幅45点）＋ neat 由来で強め |
+
+##### 4. `caution` の符号の向き
+
+値の並びは、genki +8、rakuten +6、amaenbo/osananajimi/tenshin +5 に対して、hikutsu −12、hitonatsukko/uchiki −10、kedakai/mujaki −8。名前は caution だが、並びからは「+ が心を開きやすい・大胆」で、コメントにもそう書いてある所がある（`stay.chance` core/stay.py:114、`street.join` core/street.py:488、`engine.drop_in` の README の説明）。一方で逆向きに効いている所がある:
+
+- + で開きやすい向き: `bonds.readiness`（+caution）、`bonds.exchange_chance`（+1.5×caution）、`love.score`（+caution）、`love.ask_w`（1+caution/40）、`love.live_tau`（exp(−caution/15) で大胆ほど早く）、`stay.chance`（+caution/40）、`engine.drop_in`（+caution/40）、`appoint._now_reply`（+caution/40）、`askhelp.accept_chance`（+caution/50）、`bind.comply`（+0.01×caution）、`moving.daily`/`asked`（+caution/300、/100）、`street._resolve_person`/`join`（+caution/40）、`circle._lean_out`（1+caution/30）、`moneytalk.gamble_aversion`（−caution/10 が嫌う向きで、コメントも「慎重（caution が負）」と一致）。
+- − で開きやすい／+ で慎重な向き: `appoint.reply`（誘いへの返事、−caution/50）、`appoint.counter_chance`（−caution/60）、`forfeit.readiness`（−caution/50）、`life.lend_chance`（−caution/50）、`life.money_concern`（+caution/30 で心配する側）、`showoff.photo_live`（1−caution/15、コメント「慎重（traits の caution）が高いほど控える」core/showoff.py:9）、`games.ai`（attack 0.5−caution/20、call 0.55−caution/25。genki は攻め0.1、hikutsu は1.0に切れる）、`moving.chance`（1−caution/25 で引っ越しにくい）、`moving.start`（+caution/3 日で先延ばし）、`love.speed`（−caution/80 で恋心が動きにくい）、`asktalk.daily`（+caution/40 で借金を返す。律儀さとして読める）。
+
+面によって向きが違うこと自体はありうる（例: 心を開きやすい人がお金は貸しにくい、など）が、コメントの書き方（「慎重さ（caution）」とだけ書く所が多い）からは、符号の取り違えが混ざっている可能性を排除できない。段2で caution を個人の値に移す前に、どちらの向きが正かを確認するのが先だと思う。これは F35 の範囲の判断ではなく、洗い出しで見つけた食い違いとして挙げる。
+
+##### 5. 性格ID直書きの表（traits を経由しない性格決め打ち）
+
+traits ではないが、同じ「性格で決め打ち」の形。traitvar の揺れも掛からない。一部は traits に上書きキーがあればそちらを読む（プリセットには書かれていない）。
+
+| 表 | 場所 | 中身 | 上書きキー | 効き先 |
+|---|---|---|---|---|
+| `CARE` / `MONTHLY` | core/anniv.py:27-31 | 記念日を気にする度合い0.5〜1.3（28性格）。月ごとの記念日も気にするのは amaenbo/hitonatsukko/ojousama の3性格 | 無し | 記念日の重み E。intimacy.score の記念日の夜にも入る |
+| `PERSONA_LIKES` | core/items.py:153-164 | 好き・苦手の品の系統（28性格） | 無し | 贈り物の反応、topics.tastes の土台 |
+| `MANAGE` / `PAY_PREF` | core/moneytalk.py:20-26 | 管理傾向0.1〜0.9（28性格）、払い方の好み treat/split（13性格、ほかは無し） | 無し | お金の使い方への口出し、払い方のずれ |
+| `TASTE` | core/msgreply.py:131-142 | 返事の型（cheerful/worry/tease/curt/expand）への好み −16〜+10（28性格） | 無し | メッセージ・電話・対面の返事の型選び（phonetalk.py:666、react.py:374 でも使う） |
+| `CHEER` | core/phonetalk.py:72-75 | 励ましと共感の好み −0.6〜+0.6（28性格） | `cheer` | 沈んだ話への励まし・共感の合い方 |
+| `READING` | core/regard.py:149-154 | 見立ての読み違えの向きと確かさの上がりやすさ（28性格） | `regard_bias` / `regard_sure` | 見立ての初期値・印の効き・確かさの上限 |
+| `TEST` / `MATCH` | core/regard.py:106-114 | わざと返事を遅らせる係数（11性格、ほかは既定）、返信の速さを寄せる係数（4性格、ほかは既定） | `regard_test` / `reply_match` | 返事の遅れの作り方 |
+| `CANDOR` | core/stance.py:24-27 | 率直さ −0.7〜+0.8（28性格） | `candor` | 否定・言い分の出し方 |
+| `PERSONA_STYLE` | core/wardrobe.py:177-185 | 服の系統の好み2つ（28性格） | 無し（ただし fashion の個人のくじが別にある） | 本人の服選び |
+| `SMOKE_PERSONA` | core/ambience.py:39 | byoujaku だけ −0.6 | 無し | 煙への反応 |
+
+ほかに、セリフ（`lines`）と口調の文（engine の性格ごとの文）は性格で決まるが、これは振る舞いの出やすさではないので対象外。`PERSONA_ORDER` は並び順だけ。
+
+##### 6. 既に個人寄りになっているもの
+
+手本の形（idのくじが主・性格は平均を寄せるだけ）に近いもの、または個人のくじが性格の寄せと同程度以上あるもの:
+
+- `intimacy.vals`（core/intimacy.py:285）: libido/open/cap/refract/invite/raw/casual/lead/dom/width/carry/stress_k/bother。id＋性格IDの md5 のくじが主で、traits の寄せは小さい（§3-6）。キャラ定義の `intim` で上書きもできる。`tagset`（好き/NG。個人の散らばり kink が主）、`zones`（感じやすい所）、`toys`、`lean` も同じ形。
+- `taste.prefs`（core/taste.py:82）: 系統の好き嫌い・好物2つ・苦手0〜2つ・濃さ・辛さ。idのくじが主で、年齢の寄せが少しあるだけ。性格は入らない。`taste.appetite`（お腹の減りやすさ0.75〜1.3倍）も id のくじだけ。
+- 話題・テレビ・音楽の好み: `topics.tastes`（core/topics.py:267。表由来 ±0.6 に個人のくじ ±0.4〜0.8）、`tv` の好み（core/tv.py:116）、`ambience` の好み（core/ambience.py:617）。
+- 服の好み: `wardrobe` の fashion のくじ（core/wardrobe.py:205。id＋性格ID）。PERSONA_STYLE の系統に個人の散らばりが乗る。
+- `cookby.base_skill`（core/cookby.py:67）: `18+28×carer+1.2×neat+年齢+gauss(0,14)`。個人の標準偏差14に対して carer の幅は約24、neat の幅は約18で、同程度。
+- `life.her_start_money`（core/life.py:324）: 中央値が savings 倍（0.5〜4.0）だが、対数正規 σ0.6 の個人の揺れが大きく、同じ性格でも数倍開く。
+- `lifetype.decide` の chrono（core/lifetype.py:220）: 性格の寄せ ±36分に対して個人のずれ ±30分。
+- `attach` / `regard` / `waves` の初期値のくじ（core/attach.py:45、core/regard.py:185、core/waves.py:108）: 形は個人のくじだが、attach は性格の寄せ（数十点）に対して ±6、regard は bias の8点に対して ±5 で、まだ性格寄り。ただしその後は履歴で動くので、長期では関係の履歴が支配的になる。
+- 交友関係の人（`circle._make_people` core/circle.py:271）: 人数・種類・親しさは id のくじが主で、approach は友達の人数の増減と、言い寄る人の有無（`SUITOR_P×approach`）だけ。
+- 組ごとのくじ: `pairs` の相性（core/pairs.py:94、±TILT）、`bonds` の rival の組ごとの ±1（core/bonds.py:871）。相手との組み合わせで決まる個人差。
+- その場のくじが大きいもの: 返信の速さ（対数正規）、段階の提案・告白・大胆な服の点の ±15〜±20 の一様乱数。これらは「同じ性格でも毎回違う」には効くが、「同じ性格でも正反対の人」にはならない（人の性質として残らない）。
+
+##### 7. 数で比べる方法（`check_persona_spread.py` の代わりとして）
+
+今回は道具を作らない。段2で作るなら、静的に読める範囲では次の形が考えられる。式でくじを引く（セーブを書くループで回さない）という REMAINING の指定に沿う。
+
+1. **trait の水準で比べる（いちばん安い）**: 28性格の値の分布（性格間SD）と、traitvar の揺れ（個人SD＝片側幅×0.5）を trait ごとに比べる。本書 §2 の表がそれで、比は0.06〜0.30。個人の値に移す場合は、この比が1前後〜それ以上になるように、個人のくじの標準偏差を性格間SDと同程度に置き、traits の寄せ係数を下げる、という設計の目安になる。
+2. **振る舞いの水準で比べる**: 振る舞いごとに、状態・関係を固定した条件（例: 好感度60・信頼55・機嫌60・間柄 visit・依存度0）で、(a) 28性格×各1人、(b) 同じ性格×多数の id、の2通りで確率や点数を式から直接計算し、性格間のばらつきと個人間のばらつきに分ける（分散の分解）。対象の関数は付録Aのうち、確率や点数を返すもの（`bonds.readiness`、`love.score`/`ask_w`、`wardrobe.accept`、`appoint._maybe_invite` の rate、`presence.live` の rate、`moneytalk.gamble_aversion`、`clean.fussy`、`cookby.offer_weight` など）が候補。状態を固定する条件の選び方で結果が変わるので、条件は道具の出力に明記する。
+3. **全体の平均を変えない確認**: 個人のくじを足すときは、28性格×多数 id の平均が、移す前の平均とほぼ同じであることを同じ道具で確かめる（REMAINING 段2の「偏りを作らない」）。
+4. 静的に読めないもの: 履歴で育つ値（attach/regard/waves/恋心）が長期でどれだけ性格の初期値を上書きするか、発生率の違いが実際の頻度にどう出るか（相手の予定・在席などの条件が重なるため）は、式だけでは分からない。そこは数える道具（`check_waves` のような時間平均）か、実機の記録で見るしかない。
+
+##### 付録A. traits を読む箇所の全件（関数ごと）
+
+255式・182関数・60ファイル。式の形は、その行を含む文の抜粋（長いものは切り詰めた）。関数の説明は docstring の1行目。親 dict と子の両方を読む式は traits の欄に両方書いた。
+
+| ファイル:行 | 関数 | traits | 式の形（その行を含む文の抜粋） |
+|---|---|---|---|
+| core/aim.py:281 | `ask`（「何時までいられる？」: 時刻で言う / ぼかす / 決めてない (性格の punctual しだい).） | punctual | `pun = float(app.traits(char).get("punctual", 0.75))` |
+| core/aim.py:250 | `drift`（会っている間 (tick): 30 分ごとに, 楽しければ少し延び, 疲れ・眠い・機嫌が悪ければ早まる. 言い直したら記録を返す.） | punctual | `if told and abs(new - float(told)) >= 30 * 60 and random.random() < float(app.traits(char).get("punctual", 0.75)): key = self.key(r, kind, "aim.later" if new > float(told) else "aim.earlier") a["told"] = new e = app.note_entry(char, st, now, "_aim_change", "帰る時刻", "🕰", self.line(char, key, clock(round_to(new, 900))))` |
+| core/ambience.py:221 | `fight`（言い返されて言い争いになるか (なれば言い争いを始める).） | grudge | `if random.random() < min(0.8, base * float(self.app.traits(char).get("grudge", 1))): self.app.quarrel.start(char, st, now, self.TOPIC, her_fault=False) return True` |
+| core/ambience.py:170 | `tick` | approach | `ws = {"say": 1.0 * float(app.traits(char).get("approach", 1)) if d.get("say") else 0.0, "self": 0.0 if guest or not d.get("self") else 1.2 * app.moneytalk.manage(char, st), "endure": 0.8 if d.get("endure") else 0.0}` |
+| core/appoint.py:1614 | `_her_late_tell`（相手が遅れる (10 分以上) とき, 連絡してくるか (一度だけ決める). 時間にきっちりな性格ほど・献身的なほど・仲がいいほど連絡してくる.） | punctual | `punct = float(self.app.traits(char).get("punctual", 0.75))` |
+| core/appoint.py:1637 | `_her_notes`（相手の側の短い知らせ (A41): 早く着いて「着いちゃった」/ 遅れていて, 着く直前に「もうすぐ着く」. どちらも一度だけ, ときどき.） | punctual | `punct = float(app.traits(char).get("punctual", 0.75))` |
+| core/appoint.py:901 | `_maybe_invite`（離れている連絡先の相手が, ときどき誘ってくる (仲・寂しさ・性格しだい. 仲が浅いうちは誘わない).） | approach | `rate = 0.02 * max(0.1, (p.get("affection", 50) - 35) / 30.0 + (p.get("loneliness", 30) - 40) / 80.0) \ * float(app.traits(char).get("approach", 1)) * self.mood_factor(p) \ * app.regard.invite_factor(char, st) * app.circle.invite_f(char, st) * (TIGHT_INVITE if app.purse.tight(char, st) else 1.0) \ * app.waves.invite_fac` |
+| core/appoint.py:1057 | `_maybe_now`（いまから会わない？ (急な誘い): 相手がいま手すきで, 退屈・寂しい・機嫌がいいと. 待ち合わせは少し先 (NOW_LEAD 分).） | approach | `rate = NOW_RATE * want * float(app.traits(char).get("approach", 1)) * self.mood_factor(p) * app.regard.invite_factor(char, st) * app.circle.invite_f(char, st) * (TIGHT_INVITE if app.purse.tight(char, st) else 1.0) * app.waves.invite_factor(char, st)` |
+| core/appoint.py:404 | `_now_reply`（「今から家に行っていい？」への返事. 読んだときの相手の都合 (留守・寝ていた・手が離せない・体調)・時間帯・機嫌・仲・） | caution | `pa = 0.45 + (p.get("affection", 50) - 50) / 100.0 + (p.get("trust", 50) - 50) / 150.0 \ + (p.get("mood", 50) - 50) / 120.0 + float(app.traits(char).get("caution", 0)) / 40.0 \ + app.athome.drop_bonus(cid, st, now) - (0.25 if ph == "night" else 0.0) - (0.2 if scene["busy"] else 0.0) \ - 0.15 * len(asks)` |
+| core/appoint.py:985 | `_pick_home`（相手の家に呼ぶか, あなたの家に行きたいか: 慣れているほど自分の家に呼びやすい. あとは性格 (人懐っこい人ほど行きたがる).） | approach | `go = float(self.app.traits(self.app.chars[cid]).get("approach", 1))` |
+| core/appoint.py:567, 574 | `_plan`（相手の側の, 当日のこと (約束したときに決まる. 画面には出さない). 体調不良のキャンセルは当日の健康で決める.） | chrono, punctual | `punctual = float(self.app.traits(char).get("punctual", 0.75)) - 0.15 * low ／ night = float(self.app.traits(char).get("chrono", 0))` |
+| core/appoint.py:620 | `_tell`（相手からの連絡 (遅れる・取りやめ・変えたい・着いた): 電話にすることもある (出なければメッセージで届く. core/ring.py).） | approach | `p = TELL_PHONE * float(app.traits(char).get("approach", 1.0)) * (1.3 if app.phonetalk.close_rel(char, st) else 1.0)` |
+| core/appoint.py:1283 | `change_score`（変更・取りやめの受け取りにくさ (0 前後ならすんなり. 大きいほど悪く取られる) と, いちばん効いた理由 (late / again / "").） | punctual | `punct = (float(app.traits(char).get("punctual", 0.75)) - 0.75) * 0.8` |
+| core/appoint.py:543, 544 | `counter_chance`（断るときに, 別の日時 (・行き先) を返してくれるか. 予定が合わないだけなら返しやすく, 気が乗らないだけなら返しにくい.） | approach, caution | `f = (0.3 if busy else 0.12) + (p.get("affection", 50) - 50) / (100.0 if busy else 150.0) \ + 0.1 * self.app.attach.factor(char, self.app.state(char["id"]), "devotion") \ + (p.get("mood", 50) - 50) / (200.0 if busy else 250.0) + 0.15 * (float(tr.get("approach", 1)) - 1) \ - float(tr.get("caution", 0)) / 60.0` |
+| core/appoint.py:1551 | `late_reply`（遅れると伝えたことへの返事 (メッセージは読んだとき・電話はその場). (セリフの場面, 効果, 置き換え) を返す.） | punctual | `punct = (float(app.traits(char).get("punctual", 0.75)) - 0.75) * 0.8` |
+| core/appoint.py:499 | `reply`（誘いへの返事 (時間差で届いたとき). (セリフの場面, 効果, 置き換え) を返す.） | caution | `pa = 0.35 + (p.get("affection", 50) - 50) / 80.0 + (p.get("mood", 50) - 50) / 150.0 \ - float(app.traits(char).get("caution", 0)) / 50.0 + (0.1 if app.bonds.stage(char["id"]) == "visit" else 0.0) \ + (0.3 if promised else 0.0) - (0.3 if ctx.get("too_often") else 0.0) \ + 0.2 * app.attach.factor(char, st, "devotion") + ` |
+| core/askhelp.py:70, 71 | `accept_chance`（頼まれて受ける見込み.） | carer, caution | `c = 0.15 + (p.get("affection", 50) - 50) / 100.0 + (p.get("trust", 50) - 50) / 160.0 + 0.3 * float(tr.get("carer", 0.3)) \ + 0.15 * max(0.0, app.attach.factor(char, st, "devotion")) + float(tr.get("caution", 0)) / 50.0 \ + (0.1 if app.bonds.stage(char["id"]) == "visit" else 0.0) - 0.25 * self.greed(char, st) * (1 - clo` |
+| core/askhelp.py:57 | `greed`（その場の強欲度 (0〜1): 性格 + 懐具合 − 近さ − 献身度.） | greed | `g = float(app.traits(char).get("greed", 0.2))` |
+| core/askhelp.py:351 | `offer_chance`（あなたからお礼のお金を渡したとき, 受け取る見込み.） | money | `c = 0.25 + 0.8 * self.greed(char, st) - 0.6 * close + float(self.app.traits(char).get("money", 0)) / 40.0` |
+| core/askhelp.py:81 | `outcome_chances`（終わったあとの出方の見込み: (お金を求める, 今度おごって). 残りは何も求めない.） | greed | `g0 = float(self.app.traits(char).get("greed", 0.2))` |
+| core/askhelp.py:127 | `reply`（頼みへの返事 (時間差). (セリフの場面, 効果, 置き換え).） | carer | `if alt and random.random() < 0.5 + 0.3 * float(app.traits(char).get("carer", 0.3)): x.update(t=alt, status="offered", made=now, by="her", rounds=int(x.get("rounds", 0)) + 1) app.appoint.save() return "help_counter", {}, dict(extra, when=fmt_when(alt, now))` |
+| core/askhelp.py:202 | `start` | carer | `if hp["h"] >= 1.5 and random.random() < visit_mod.ASK_P[0] + visit_mod.ASK_P[1] * float(app.traits(char).get("carer", 0.3)): hp["run"]["ask_at"] = now + random.uniform(50, 100) * 60 # 相手から休憩しようと言う時刻` |
+| core/asktalk.py:177 | `daily`（日締め: 苦しくなくなった相手は, 律儀さしだいで自分から返す (貸して 3 日あとから. 全部 / 半分).） | caution | `f = 0.25 + float(app.traits(char).get("caution", 0)) / 40.0 + (p.get("trust", 50) - 50) / 200.0` |
+| core/attach.py:47, 47, 48, 48, 50 | `baseline`（初めの値: 性格の傾向と今の関係から. 揺らぎはキャラごとに決まった分だけ (起動し直しても同じ).） | absence, approach, carer, rate, rate.loneliness | `dep = 40 + 25 * (float(tr.get("approach", 1)) - 1) + 20 * (float(tr.get("absence", 1)) - 1) \ + 12 * (float((tr.get("rate") or {}).get("loneliness", 1)) - 1) + 0.2 * (aff - 50) \ + {"visit": 3, "live": 8}.get(stage, 0) + rnd.uniform(-6, 6) ／ dev = 45 + 30 * (float(tr.get("carer", 0.3)) - 0.3) + 0.25 * (trust - 50) + 0.15 * (aff - 50) + rnd.uniform(-6, 6)` |
+| core/attach.py:57, 57, 58 | `speed`（動きやすさ (性格しだい): 依存度は寂しがり・話しかけてくる人ほど, 献身度は世話焼きほど動きやすい.） | absence, approach, carer | `return max(0.6, min(1.6, (float(tr.get("approach", 1)) + float(tr.get("absence", 1))) / 2.0)) ／ return max(0.7, min(1.4, 0.8 + float(tr.get("carer", 0.3))))` |
+| core/bind.py:172 | `comply`（「行かないでほしい」に応じる見込み (0.02〜0.9).） | caution | `c = 0.35 + 0.2 * dev + 0.12 * dep + 0.01 * float(app.traits(char).get("caution", 0)) + 0.004 * (aff - 50)` |
+| core/bind.py:134 | `step`（circle.step から: 言うかどうかを決める時が来た予定に, 一度だけくじ.） | approach | `pr = (SAY_P + 0.2 * a.factor(char, st, "dependence") + 0.12 * a.factor(char, st, "devotion") + 0.1 * (float(app.traits(char).get("approach", 1)) - 1)) * SAY_KIND.get(p["kind"], 1.0)` |
+| core/bonds.py:714 | `exchange_chance`（知り合いと偶然会って話したとき, 連絡先を交換する確率 (0.05〜0.85).） | caution | `score = 0.6 * (p.get("mood", 50) - 50) + 0.3 * (p.get("affection", 40) - 40) \ + 0.4 * (self.app.life.skill("talk") - 30) + 1.5 * self.trait(char, "caution")` |
+| core/bonds.py:724 | `gift_feel`（贈り物・お金を素直に喜べるか (目安 0〜100). 仲の浅さ・最近の贈り物の多さ・機嫌・性格しだい.） | money | `f += self.trait(char, "money") - (15 if self.stage(char["id"]) in ("known", "contact") else 0)` |
+| core/bonds.py:487 | `jealousy`（嫉妬の強さ: 性格 × 依存度 (依存しているほど強い).） | jealousy | `return float(self.app.traits(char).get("jealousy", 1)) * (1 + 0.5 * self.app.attach.factor(char, st, "dependence"))` |
+| core/bonds.py:705 | `readiness`（段階の提案を受ける気持ち (目安 0〜100). 数値だけでなく, 最近の交流・ご無沙汰・性格・その日の気分で揺れる.） | caution | `return round(50 + (p.get("affection", 40) - 60) + 0.8 * (p.get("trust", 40) - 50) + 4 * (self.freq(st, now) - 4) - 5 * max(0.0, self.gap_days(st, now) - 3) + self.trait(char, "caution") + self.app.regard.ready_shift(char, st) + self.app.circle.ready_shift(char, st) + random.uniform(-20, 20), 1) # 思われていると感じるほど (core/reg` |
+| core/bonds.py:615 | `realize`（交流で動く好感度・信頼を, 現実的にする. (直した効果, 添えるナレーション or None) を返す.） | gift | `gift_f = self.trait(char, "gift", 1.0) if gift else 1.0` |
+| core/bonds.py:922 | `seen_msg`（あなたが other にメッセージを送った・電話をかけた: そばにいる人 (自覚あり) に見られるくじ. 見られたら気づく.） | jealousy | `nosy = max(0.3, min(1.5, 0.8 + 0.8 * (float(self.app.traits(ch).get("jealousy", 1.0)) - 1.0)))` |
+| core/bonds.py:683 | `tolerance`（我慢できる連絡の多さ: 性格 (甘えたがりほど平気)・間柄・好感度と信頼 (好かれていれば多くても平気. 嫌われていると敏感)） | approach | `base = 2 + 2 * float(self.app.traits(char).get("approach", 1)) \ + {"known": 0, "contact": 0, "visit": 2, "live": 4}.get(self.stage(cid), 0) \ + (self.app.love.add(cid, love_mod.TOL_BONUS) if getattr(self.app, "love", None) else 0.0) # 付き合っている (A82)` |
+| core/care.py:106, 106 | `call_chance` | approach, modesty | `who = min(2.0, float(tr.get("approach", 1)) ** (2.5 if lv == 1 else 1.0)) * max(0.3, 1 - 0.05 * max(0, float(tr.get("modesty", 0))))` |
+| core/care.py:93, 93, 93, 93 | `frail`（体の弱さ: 崩しやすさ (性格の hurt.health) と治りの速さ (drift_speed.health).） | drift_speed, drift_speed.health, hurt, hurt.health | `return float((tr.get("hurt") or {}).get("health", 1)), float((tr.get("drift_speed") or {}).get("health", 1))` |
+| core/chat.py:711, 711, 712, 714 | `consult_reply`（相談の中身しだいの返事: 性格に合う中身ほど頼りになる返事 (世話焼きなら体調・暮らし, 貯める人ならお金 など).） | carer, jealousy, neat, savings | `carer, neat = float(tr.get("carer", 0.3)), (float(tr.get("neat", 0)) + 10) / 20.0 ／ fit = {"health": carer, "house": max(carer, neat), "money": min(1.0, float(tr.get("savings", 1.0)) / 1.6), "people": 0.5, "future": 0.45 + (p.get("trust", 50) - 50) / 200.0}.get(tp, 0.45) ／ if tp == "people" and float(tr.get("jealousy", 1.0)) >= 1.2 and p.get("affection", 0) >= 50 and random.random() < 0.5: return "consult_jealous", {…` |
+| core/chores.py:71, 71 | `_fd` | carer, neat | `return self.app.attach.factor(char, st, "devotion"), float(tr.get("neat", 0)), float(tr.get("carer", 0.3))` |
+| core/chores.py:256 | `respond` | grudge | `back = random.random() < max(0.05, min(0.85, 0.35 - 0.35 * fv + (50 - p.get("mood", 50)) / 100.0 + 0.2 * float(app.traits(char).get("grudge", 1)) - 0.2))` |
+| core/circle.py:846 | `_daily3`（日締め: 会わない人の親しさ・和解・疎遠で抜ける・新しい人・言い寄る人が諦める / 現れる・今日の出来事の時刻.） | approach | `approach = max(0.5, min(1.5, float(self.app.traits(char).get("approach", 1))))` |
+| core/circle.py:1101 | `_daily4`（日締め (段 4): 好意の芽生え・付き合っている人との仲 (別れる / 打ち明ける)・冷え切った同居.） | approach | `approach = max(0.5, min(1.5, float(self.app.traits(char).get("approach", 1))))` |
+| core/circle.py:242 | `_extra_people`（元恋人・言い寄る人 (いたりいなかったり. 決まった形のくじ circle3:<cid>).） | approach | `approach = float(self.app.traits(char).get("approach", 1))` |
+| core/circle.py:1027 | `_lean_out`（ほかの人に気持ちが向きうる度合い (0〜1.4). あなたが好きなほど下がり, 自覚ありなら条件がそろわないとほぼ 0.） | caution | `caution = float(self.app.traits(char).get("caution", 0))` |
+| core/circle.py:273 | `_make_people` | approach | `approach = float(self.app.traits(char).get("approach", 1))` |
+| core/circle.py:1238 | `confront`（会って問い詰めた: sorry (謝って, その人と別れる) / defiant (開き直る. 隠さなくなる) / leave (あなたと終わりにする).） | modesty | `defiant = max(0.05, min(0.4, 0.15 + 0.2 * q - 0.1 * s - float(self.app.traits(char).get("modesty", 0)) / 40.0))` |
+| core/circle.py:590 | `in_share`（予定にいる見込みの, 起きている時間に対する割合 (連絡の正規化に使う).） | approach | `per_day = WEEK_RATE / 7.0 * max(0.5, min(1.6, float(self.app.traits(char).get("approach", 1))))` |
+| core/circle.py:414 | `rate`（その日に予定ができる見込み. 週の見込み (WEEK_RATE × 性格 × 時期) を, その週の休み / 仕事の日の重みで割り振る） | approach | `approach = max(0.5, min(1.6, float(tr.get("approach", 1))))` |
+| core/clean.py:46 | `fussy`（不潔耐性の裏返し (0〜1. 高いほど汚れが気になる).） | neat | `return max(0.0, min(1.0, (float(app.traits(char).get("neat", 0)) + 8.0) / 16.0))` |
+| core/clean.py:160 | `say_smell` | approach | `blunt = close or float(app.traits(char).get("approach", 0.5)) >= 0.6` |
+| core/cookby.py:252 | `_cooked`（作った: 出来ばえ (相手の腕で) と, 相手が食べたときの値の動き. (q, fail, level, 相手の効き目).） | pride | `mood = {"good": 3.0, "ok": 1.0, "bad": -2.0 - 3.0 * float(app.traits(char).get("pride", 0.0))}[level]` |
+| core/cookby.py:350 | `_p_duty` | carer | `return max(0.05, min(0.95, 0.5 + 0.3 * fv + 0.15 * float(app.traits(char).get("carer", 0.4)) + (float(pm.get("mood", 60)) - 50) / 150.0 - (0.25 if float(pm.get("energy", 60)) < 25 else 0.0) - 0.6 * float(st.get("slack", 0))))` |
+| core/cookby.py:67, 67 | `base_skill`（相手の料理の腕の初期値 (0〜100. 毎回同じ): 世話焼き・きれい好き・年齢 + 大きな個体差.） | carer, neat | `x = 18 + 28 * float(tr.get("carer", 0.4)) + 1.2 * float(tr.get("neat", 0)) + max(-4.0, min(18.0, (age - 20) * 0.7)) \ + r.gauss(0.0, 14.0)` |
+| core/cookby.py:284 | `nibble`（同居相手が, あなたの留守の食事どき (家での朝・昼・夕ごはん) に, 家の作り置きを食べることがある (S77).） | modesty | `modest = max(0.3, 1.0 - 0.05 * max(0.0, float(app.traits(char).get("modesty", 0))))` |
+| core/cookby.py:119 | `offer_weight`（申し出の重み: 世話焼き・献身的なほど. 分担で相手が夕飯の担当なら, よく気にかける.） | carer | `return max(0.1, 0.3 + 1.2 * float(self.app.traits(char).get("carer", 0.4)) + 0.6 * max(0.0, fv) + (0.8 if self.share(st) == "her" else 0.0))` |
+| core/cookby.py:159 | `p_accept` | carer | `carer = float(app.traits(char).get("carer", 0.4))` |
+| core/dine.py:260, 260 | `_seated`（席に着いた: 待たされた相手の機嫌・相手の注文. 注文の段へ.） | hurt, hurt.mood | `hurt = float((app.traits(char).get("hurt") or {}).get("mood", 1.0))` |
+| core/earn.py:482 | `favor_done`（手伝いを終えた (stay: 相手の家にまだいる. 戻ったのではない): 終わっていれば, お礼 (お金をもらえることも, もらえないことも. 仲しだい). (お礼の額, 文).） | repay | `repay = float(app.traits(char).get("repay", 1.0))` |
+| core/engine.py:1304, 1304, 1304 | `_step` | drift, drift_speed, rate | `t_rate, t_drift, t_speed = tr.get("rate") or {}, tr.get("drift") or {}, tr.get("drift_speed") or {}` |
+| core/engine.py:3353 | `_still_on_phone`（相手がまだスマホを見ている間に送ったら, すぐ返ってくることがある. 必ずではない (機嫌・好感度・続いた回数・） | approach | `pq *= (0.5 if ctx.get("too_often") else 1) * min(1.3, max(0.5, float(self.traits(char).get("approach", 1))))` |
+| core/engine.py:5015 | `cheat_view`（設定の「詳しい状態を見る (チート)」: ふだん画面に出さない値も, いまの判定に使う形のまま返す.） | drift | `target = float(dr.get("target", v)) + float((tr.get("drift") or {}).get( p["id"], self.lonely_base(tr) if p["id"] == "loneliness" else 0)) + sum( float(m.get("add", 0)) for m in dr.get("mods") or [] if cond.check(m.get("when", ""), ctx)) + (self.waves.mood_shift(char, st) if p["id"] == "mood" else 0)` |
+| core/engine.py:4033 | `drop_in`（外出の行き先として, 約束なしに相手 (家に行ける仲) の家を訪ねる. 在宅か (本人の予定)・出てくるか・迎えてくれるか） | caution | `pw = 0.35 + (p.get("affection", 50) - 50) / 100.0 + (p.get("trust", 50) - 50) / 150.0 \ + (p.get("mood", 50) - 50) / 150.0 + float(self.traits(char).get("caution", 0)) / 40.0 \ - (0.3 if ph in ("night", "midnight", "dawn") else 0.0) - (0.2 if scene["busy"] else 0.0) \ + self.athome.drop_bonus(cid, st, now) # 家に上がる慣れ (一` |
+| core/engine.py:1277, 1277 | `lonely_base`（性格による, 一人でいて落ち着く寂しさの上下 (寂しがり +・一人が平気 −). 性格の寂しくなりやすさ (rate.loneliness) から.） | rate, rate.loneliness | `return (float((tr.get("rate") or {}).get("loneliness", 1)) - 1) * cls.LONELY_BASE_K` |
+| core/engine.py:4696 | `noticed_tired`（疲れているときにあなたから帰ろうと言った: 気づいてもらえたと受け取るか (性格と仲しだい. 確実ではない).） | approach | `pr = 0.25 + (p.get("affection", 50) - 50) / 100.0 + 0.2 * self.attach.factor(char, st, "devotion") \ + 0.1 * (float(self.traits(char).get("approach", 1.0)) - 1.0)` |
+| core/engine.py:4787, 4801 | `outing_move`（一緒にお出かけしている先から, そのまま一緒に次の場所へ (帯同したまま場所を変える). 相手が応じるかは, 疲れ・時間・） | approach, punctual | `fussy = 0.5 + float(self.traits(char).get("punctual", 0.7)) ／ pr = 0.5 + close + (p.get("mood", 50) - 50) / 100.0 + (p.get("affection", 50) - 50) / 150.0 \ + 0.1 * self.attach.factor(char, st, "dependence") + 0.08 * self.attach.factor(char, st, "devotion") \ + 0.15 * (float(self.traits(char).get("approach", 1.0)) - 1.0) - (0.2 if p.get("energy", 60) < 35 else 0)` |
+| core/engine.py:3337 | `picked_up_phone`（相手があなたにメッセージを送った・返した直後は, しばらくスマホを見ている (すぐの返信の手がかり).） | approach | `st["phone_until"] = now + random.uniform(2, 10) * 60 * min(1.5, max(0.5, float(self.traits(char).get("approach", 1)))) \ * (1.0 if lv is None else 0.5 + lv)` |
+| core/engine.py:1701, 1701, 1701, 1701 | `stress_k`（ストレスのたまりやすさ (1 がふつう. 大きいほど速くたまり, 遅く抜ける. A61).） | hurt, hurt.stress, rate, rate.stress | `k = float((tr.get("hurt") or {}).get("stress", 1)) * float((tr.get("rate") or {}).get("stress", 1))` |
+| core/engine.py:1687, 1687 | `trait_effects`（性格による効き目の違い: うれしい方向は gain, つらい方向は hurt の倍率をかける.） | gain, hurt | `gain, hurt = tr.get("gain") or {}, tr.get("hurt") or {}` |
+| core/facetalk.py:430 | `_nap`（うたた寝: 少しあとに起きて一言 (うれしい・照れる・気まずい. 性格と仲で. 掛けてあげたら, うれしい寄り).） | modesty | `if float(self.app.traits(char).get("modesty", 0)) > 3 and mood == "glad": mood = "shy"` |
+| core/facetalk.py:409 | `_silent`（上の空: 機嫌が下がり, 謝れる心当たりになる. 相手が自分の話をしている最中ほど重い (目の前なので, 電話より少し重め).） | absence | `w *= max(0.5, float(app.traits(char).get("absence", 1.0))) * (1 + 0.3 * max(0.0, app.attach.factor(char, st, "dependence")))` |
+| core/forfeit.py:489, 491 | `_renege_chance` | greed, repay | `c = 0.04 + 0.3 * (1 - float(tr.get("repay", 0.6))) - (st["params"].get("trust", 50) - 50) / 400.0 ／ c += 0.15 * float(tr.get("greed", 0.2))` |
+| core/forfeit.py:339, 340, 369, 369 | `pick`（おまかせ: 相手が罰と中身を決めて b に入れる. 決めたときのセリフを返す (罰なしにしたときも).） | carer, greed, modesty, neat | `greed = float(tr.get("greed", 0.2)) ／ modesty = float(tr.get("modesty", 0)) ／ tilt += max(0.0, float(tr.get("neat", 0))) / 5.0 + float(tr.get("carer", 0))` |
+| core/forfeit.py:308 | `readiness`（乗り気の度合い (0〜1.2): 好感度・信頼・機嫌・間柄・慎重さ・その日に何度持ちかけられたか.） | caution | `r = 0.5 + (p.get("affection", 50) - 50) / 100.0 + (p.get("trust", 50) - 50) / 200.0 + (p.get("mood", 50) - 50) / 200.0 \ + {"visit": 0.1, "live": 0.2}.get(app.bonds.stage(char["id"]), 0.0) - float(app.traits(char).get("caution", 0)) / 50.0` |
+| core/forfeit.py:824 | `tick`（約束になった罰の行方 (果たした・催促・期限) と, 相手の券. 何か変わったら True.） | grudge | `gr = float(app.traits(char).get("grudge", 1.0))` |
+| core/forfeit.py:292 | `weight`（組み合わせの重さ (0〜1.6). 罰の重さの合計 (重いもの 1 つ + 残りの半分)・お金の額・一発勝負.） | modesty | `w += float(self.app.traits(char).get("modesty", 0)) / 40.0 # 恥ずかしがるほど重い` |
+| core/games.py:896, 1113, 1296 | `ai` | caution | `caution = float(self.app.traits(char).get("caution", 0))` |
+| core/games.py:1658 | `nm_strength`（推理の冴え (0〜1): 性格の traits.reason (控えめ) × 体力・眠気・機嫌.） | reason | `s = 0.75 * float(self.app.traits(char).get("reason", 1.0)) - max(0.0, p.get("sleepiness", 0) - 40) / 150.0 \ - max(0.0, 40 - p.get("energy", 70)) / 150.0 - (0.1 if p.get("mood", 50) < 30 else 0.0)` |
+| core/games.py:2451 | `poker_face`（顔に出る (<1) ↔ ポーカーフェイス (>1). 性格の traits.poker (控えめ. 無ければ 1).） | poker | `return float(self.app.traits(char).get("poker", 1.0))` |
+| core/hima.py:48 | `judge`（(結果, 判定の値). その日の回数を数える (結果を出したら 1 回).） | approach | `score = 0.25 * (p.get("mood", 50) - 50) + 14 * (float(tr.get("approach", 1.0)) - 1.0) \ + (15 * (lv - 0.5) if lv is not None else 0) + 0.15 * (sk - 30) \ + 0.1 * max(0.0, p.get("boredom", 0) - 40) + 0.08 * max(0.0, p.get("loneliness", 0) - 40) \ - (10 if p.get("energy", 60) < 25 else 0) - (8 if p.get("sleepiness", 0) >` |
+| core/hima.py:91 | `settle`（結果のあとの始末: ノリ・好みが口に出るか. 口にした一言 (文. {fp} は置き換え済み) を返す. 言わなければ None.） | approach | `pr = 0.25 + (p.get("trust", 50) - 50) / 200.0 + (p.get("mood", 50) - 50) / 250.0 \ + 0.15 * (float(app.traits(char).get("approach", 1.0)) - 1.0)` |
+| core/home.py:277, 277 | `_attitude`（散らかっているのを見たときの受け止め方: mind (気にする) / ok (気にしない) / help (片付けを手伝い出す).） | carer, neat | `neat, carer = float(tr.get("neat", 0)), float(tr.get("carer", 0.2))` |
+| core/home.py:457 | `_wait_mood`（待たせた分の機嫌. 黙って出ていた (untold) なら, 待たせた時間が最初から響く.） | absence | `k = float(self.app.traits(char).get("absence", 1.0))` |
+| core/home.py:535 | `live_check`（同居相手が, 日々の家の様子に反応する (一日に一度ほど, 気づいたときだけ). (セリフ or None, 効果) を返す.） | neat | `neat = float(app.traits(char).get("neat", 0))` |
+| core/home.py:561 | `notice_chores`（一人で家事をした: 同居相手が気づけば機嫌が上がる (気づくかどうかは偶然). 添える説明 or "".） | neat | `neat = float(app.traits(char).get("neat", 0))` |
+| core/home.py:289 | `on_guest`（家に招いた相手が, 家の様子に反応する. (セリフ or None, 効果) を返す.） | neat | `neat = float(app.traits(char).get("neat", 0))` |
+| core/home.py:338 | `out_odds`（ひと言に対する答えの見込み {ok, no, leave} (足して 1). w: 招いている相手の with (同居相手なら None).） | absence | `k = float(self.app.traits(char).get("absence", 1.0))` |
+| core/home.py:440 | `untold_lonely`（声をかけずに一人のことを始めた相手の, いま (t) の寂しさの増え (1 時間あたり). 無ければ 0.） | absence | `k = float(app.traits(char).get("absence", 1.0))` |
+| core/intimacy.py:435 | `ask_pref`（「どういうのが好き？」: 答えるか (気分・性格・状態・関係. 場面の中のほうが答えやすい) と, 答えたなら知ったタグ 1 つ.） | modesty | `m = float(self.app.traits(char).get("modesty", 0) or 0)` |
+| core/intimacy.py:699 | `feel` | modesty | `m = float(self.app.traits(char).get("modesty", 0) or 0)` |
+| core/intimacy.py:1036 | `press`（断られた直後の「それでも頼む」: 相手がもう一度決める. gave_in (渋々受ける) / no.） | carer | `pr = float(P.get("base", 0.15)) + float(P.get("per_point", 0.02)) * near \ + float(P.get("carer", 0.15)) * float(self.app.traits(char).get("carer", 0.3) or 0) \ + float(P.get("want", 0.1)) * (r["want"] - 50) / 50.0 + (float(P.get("lover", 0.1)) if self.app.love.lover(char["id"]) else 0.0) \ - float(P.get("pushed", 0.1)` |
+| core/intimacy.py:1054 | `push_no`（迫って折れなかった: 行為は進まない. 相手の値が大きく動く (重さは連続値, どうなるかは確率).） | grudge | `s = 1.0 + (N.get("angry", 0.8) if rf.get("kind") == "angry" else 0) + (N.get("wall", 1.0) if rf.get("wall") else 0) \ + N.get("per_pushed", 0.6) * len(pushed) + N.get("grudge", 1.0) * (float(tr.get("grudge", 1) or 1) - 1) \ + (N.get("not_close", 0.5) if app.bonds.stage(cid) in ("known", "contact") else 0) \ + (N.get("l` |
+| core/intimacy.py:619 | `score`（誘いを受ける気持ちの点と要る点・壁. wardrobe.accept と同じ形の点に, 欲求・高まり・戻り・体・雰囲気・付き合う前 などを足し引き.） | modesty | `m = float(app.traits(char).get("modesty", 0) or 0)` |
+| core/intimacy.py:1099 | `spread`（迫った噂 (段 4): 相手が, 知っている人 (登録しているキャラ) に話すことがある. 話すかは仲のよさ・人付き合い (approach)・） | approach | `talk = max(0.3, float(app.traits(char).get("approach", 1) or 1))` |
+| core/intimacy.py:332, 333, 334 | `tagset`（その人の倒錯のタグの好き / NG (毎回同じ. セーブに持たない). {tag: "like" \| "ng" \| "none"}.） | carer, modesty, play | `m = float(tr.get("modesty", 0) or 0) ／ play = float(tr.get("play", 0) or 0) ／ carer = float(tr.get("carer", 0.3) or 0)` |
+| core/intimacy.py:287, 288, 289, 290, 291, 292 | `vals` | approach, carer, caution, modesty, play, pride | `m = float(tr.get("modesty", 0) or 0) ／ cau = float(tr.get("caution", 0) or 0) ／ play = float(tr.get("play", 0) or 0) ／ pride = float(tr.get("pride", 0) or 0) ／ carer = float(tr.get("carer", 0.3) or 0) ／ appr = float(tr.get("approach", 1) or 1)` |
+| core/intimacy.py:1235, 1235 | `you_declined`（相手の誘いをあなたが断った: 相手の値が動き, 頼み込むことがある. (記録, None) を返す (presence.answer の形).） | grudge, pride | `angry = final and (float(tr.get("pride", 0) or 0) + float(tr.get("grudge", 1) or 1) - 1) * bother > 0.5` |
+| core/life.py:324 | `her_start_money`（相手の最初の所持金: 10 万円 × 性格の貯金の傾向 (traits.savings. お嬢様は多め, 楽天家・甘えん坊は少なめ) を） | savings | `mult = float(self.app.traits(char).get("savings", 1.0))` |
+| core/life.py:537 | `lend_chance`（お金を貸してくれる確率 (0〜0.9). 間柄・好感度・信頼・性格 (慎重さ)・最近も貸したか・相手の懐具合しだい.） | caution | `f = 0.2 + (p.get("affection", 40) - 50) / 100.0 + (p.get("trust", 40) - 50) / 120.0 \ + {"contact": 0.0, "visit": 0.15, "live": 0.25}.get(self.app.bonds.stage(char["id"]), -1) - 0.15 * recent \ - float(self.app.traits(char).get("caution", 0)) / 50.0 - (0.2 if hm < amount * 2 else 0.0) - (0.2 if owed else 0.0)` |
+| core/life.py:626 | `money_concern`（日付が変わったとき: 事情を知っている相手は, 返済が遅いと気にする (猶予 loan_grace_days を過ぎてから, ときどき).） | caution | `pd = 0.3 + float(app.traits(char).get("caution", 0)) / 30.0 - (p.get("affection", 50) - 50) / 100.0 \ - (p.get("trust", 50) - 50) / 120.0 + over / 60.0` |
+| core/lifetype.py:220 | `decide`（その人の life を決める (同じ seed・同じ人なら同じ結果). traits: 性格の傾向 (chrono を見る).） | chrono | `chrono = _r5(float((traits or {}).get("chrono", 0)) * 60 + rnd.uniform(-30, 30))` |
+| core/love.py:368, 369 | `ask_w`（言い出しやすさ (働きかけの重みの倍率. 0.15〜2.5): 性格の approach・caution・依存度・見立ての確かさ.） | approach, caution | `f = float(tr.get("approach", 1.0)) * (1 + 0.5 * self.app.attach.factor(char, st, "dependence")) \ * (0.6 + 0.8 * sure) * (1 + float(tr.get("caution", 0)) / 40.0)` |
+| core/love.py:351 | `live_tau`（付き合いの短さが薄れていく速さ (日). 大胆な性格 (caution +)・依存度が高いほど短い (おおよそ 50〜330 日).） | caution | `cau = float(self.app.traits(char).get("caution", 0))` |
+| core/love.py:283 | `score` | caution | `s = 50 + 1.1 * (self.r(char, st) - 48) + 0.35 * (p.get("affection", 40) - 65) + 0.4 * (p.get("trust", 40) - 50) \ + self.app.regard.ready_shift(char, st) + self.app.circle.ready_shift(char, st) \ + float(self.app.traits(char).get("caution", 0)) + STAGE_SHIFT.get(self.app.bonds.stage(cid), 0.0) \ - NO_STEP * len(self._r` |
+| core/love.py:161, 163, 163 | `speed`（恋心の動きやすさ (性格): traits の romance_speed. 無ければ approach (話しかけてくる人ほど) と caution (慎重さ) から.） | approach, caution, romance_speed | `if "romance_speed" in tr: return max(0.4, min(1.8, float(tr["romance_speed"]))) ／ return max(0.5, min(1.5, 0.75 + 0.25 * float(tr.get("approach", 1.0)) - float(tr.get("caution", 0)) / 80.0))` |
+| core/manners.py:59 | `grudge`（根に持つ (>1) ↔ さっぱり (<1). 控えめに効かせる.） | grudge | `return float(self.app.traits(char).get("grudge", 1.0))` |
+| core/manners.py:398 | `reply`（chat.reply から: この種類の返信 (場面, 効き目, 置き換え). 扱わない種類なら None.） | approach | `want = float(app.traits(char).get("approach", 1)) # 話したがりほど「スタンプだけ？」と思う` |
+| core/manners.py:575, 575 | `settle`（「態度で」の理由が, 連絡を控えたことで消える. あいさつの習慣が途切れたのを気にする.） | absence, approach | `chance = 0.2 + 0.25 * (float(tr.get("approach", 1)) - 1) + 0.3 * (float(tr.get("absence", 1)) - 1) \ + (p.get("affection", 50) - 50) / 150.0` |
+| core/manners.py:481 | `single_odds`（「付き合ってる人いるの？」の答え方の割合 (bad 気分を害する, vague はぐらかす. 残りが正直).） | modesty | `vague = 0.25 + 0.05 * max(0.0, float(app.traits(char).get("modesty", 0)) - 2) \ - (0.12 if app.phonetalk.close_rel(char, st) else 0.0)` |
+| core/moneytalk.py:100, 100, 100, 100, 100 | `gamble_aversion`（賭け事を嫌う傾き (0〜1): 慎重 (caution が負)・貯める (savings)・きちんと (manners) ほど強く, 強欲 (greed)・遊び好き (play) ほど弱い.） | caution, greed, manners, play, savings | `z = -float(t.get("caution", 0)) / 10.0 + (float(t.get("savings", 1.0)) - 1.0) * 0.4 + float(t.get("manners", 0)) / 12.0 - (float(t.get("greed", 0.25)) - 0.25) * 3.0 - float(t.get("play", 0)) * 0.4` |
+| core/moving.py:329 | `asked`（新しい家どこ？ (メッセージ・会話). (鍵, 効き目, 置き換え).） | caution | `p = 0.3 + (pr.get("trust", 50) - 50) / 150.0 + (pr.get("affection", 50) - 50) / 200.0 \ + float(app.traits(char).get("caution", 0)) / 100.0 + 0.2` |
+| core/moving.py:148 | `chance`（自分の都合で引っ越す, 1 日あたりの見込み.） | caution | `k *= max(0.6, min(1.5, 1.0 - float(self.app.traits(char).get("caution", 0)) / 25.0))` |
+| core/moving.py:224 | `daily`（相手の日締め (life.step): 当日を迎えた予定を進める・準備中の揺らぎ・まれに引っ越しを決める・ときどき教えてくれる.） | caution | `pp = 0.04 + (pr.get("trust", 50) - 50) / 600.0 + (pr.get("affection", 50) - 50) / 600.0 \ + float(app.traits(char).get("caution", 0)) / 300.0` |
+| core/moving.py:166 | `start`（引っ越しの予定を作る. 作った予定を返す.） | caution | `days = max(lo, min(hi, days + int(float(app.traits(char).get("caution", 0)) / 3)))` |
+| core/nori.py:51 | `base`（会話の始まりのノリ.） | approach | `v = 40 + 0.35 * (p.get("boredom", 30) - 30) + 0.3 * (p.get("loneliness", 30) - 30) + 0.3 * (p.get("mood", 50) - 50) \ + 0.35 * (p.get("affection", 50) - 50) + 20 * (float(app.traits(char).get("approach", 1)) - 1) \ + 8 * app.attach.factor(char, st, "dependence") - (25 if app.quarrel.active(st, now) else 0) - (12 if h >` |
+| core/offline.py:776, 801 | `_messages`（離れているキャラから届いたメッセージ. 返事が遅れた受け止め方は, 性格 (absence) と信頼しだい.） | absence, approach | `rate = float(app.presence.cfg().get("approach_apart_rate_per_hour", 0.25)) * app.presence.eagerness_apart(ctx) \ * float(app.traits(char).get("approach", 1)) * avail ／ k = float(app.traits(char).get("absence", 1)) * max(0.2, 1.3 - st["params"].get("trust", 40) / 100.0)` |
+| core/pairs.py:107, 108 | `week`（組で会う見込み (週あたり. 作る側の割り振りの前).） | approach | `ap = math.sqrt(max(0.5, min(1.6, float(app.traits(ca).get("approach", 1)))) * max(0.5, min(1.6, float(app.traits(cb).get("approach", 1)))))` |
+| core/parting.py:138, 138 | `voice`（いたくても口に出す見込み (0〜1). 献身的なほど飲み込む.） | approach, modesty | `v = 0.35 + 0.3 * (float(tr.get("approach", 1.0)) - 1.0) - 0.02 * float(tr.get("modesty", 0)) + close \ + 0.15 * app.attach.factor(char, st, "dependence") - 0.2 * app.attach.factor(char, st, "devotion") \ + (st["params"].get("affection", 50) - 60) / 200.0` |
+| core/peers.py:131 | `dodge_p` | poker | `poker = float(self.app.traits(char).get("poker", 1.0))` |
+| core/phonetalk.py:1380 | `_doze_after`（寝落ちのあと: つないだままなら, 翌朝に反応 (うれしい・照れる・気まずい. 性格と仲で).） | modesty | `if float(self.app.traits(char).get("modesty", 0)) > 3 and mood == "glad": mood = "shy"` |
+| core/phonetalk.py:1248 | `_finish`（通話を終える: トークの要約・相手の最後のひとこと・機嫌・見立て・お礼の心当たり・寝落ちの翌朝・またかけるね.） | punctual | `pun = float(app.traits(char).get("punctual", 0.6))` |
+| core/phonetalk.py:1476, 1485 | `_near_react`（通話が終わったとき, そばにいた人のひとこと (その場の記録に). ごまかされた・恋敵・長かった・言ってくれた・ふつう.） | absence | `k = random.uniform(0.7, 1.3) * (1.4 if app.bonds.deep(oid) else 1.0) * max(0.5, float(app.traits(och).get("absence", 1.0))) ／ d = round(min(5.0, 0.25 * (mins - NEAR_LONG + 4)) * random.uniform(0.7, 1.3) * float(app.traits(och).get("absence", 1.0)), 1)` |
+| core/phonetalk.py:519 | `_nosy`（生活音を気にする性格か (0.3〜1.5).） | jealousy | `return max(0.3, min(1.5, 0.8 + 0.4 * (float(self.app.traits(char).get("jealousy", 1.0)) - 1.0) * 2))` |
+| core/phonetalk.py:456 | `_req_answer`（電話での頼みごとに, その場で答える. 約束の記録はいまのもの (appoint.answer). 断る・保留は, 直接言うぶん少し響く.） | absence | `w = (1.5 if kind == "no" else 0.6) * random.uniform(0.7, 1.3) * (1.3 if rq.get("kind") == "care" else 1.0) \ * max(0.5, float(app.traits(char).get("absence", 1.0)))` |
+| core/phonetalk.py:1351 | `_silent`（話の途中で黙った: 機嫌が下がり, 謝れる心当たりになる. 自分の話の最中・あなたからかけたときほど重い.） | absence | `w *= max(0.5, float(app.traits(char).get("absence", 1.0))) * (1 + 0.3 * max(0.0, app.attach.factor(char, st, "dependence")))` |
+| core/phonetalk.py:1593 | `answer_mode`（「誰といるの / 誰といたの」に正直に言うか (honest / vague). 同じ場面について一度決めたら変えない.） | modesty | `p = 0.7 + (0.15 if self.close_rel(char, st) else 0) - 0.08 * max(0.0, float(app.traits(char).get("modesty", 0)) - 2)` |
+| core/phonetalk.py:798 | `cheer_pref` | cheer | `if "cheer" in tr: return max(-1.0, min(1.0, float(tr["cheer"])))` |
+| core/phonetalk.py:1044 | `pitch_end`（振ったあと: 判定と効き目は外のコマンドのもの (r). 会話の中ならではの合う・外す (かぶり方・流れ・ノリ・繰り返し) を） | approach | `ap = float(app.traits(char).get("approach", 1.0))` |
+| core/phonetalk.py:345 | `span_min`（相手が話していたい分 (これを過ぎると切り上げに入りやすい). 決め打ちにしない.） | approach | `m = (8 + 25 * lv + 12 * (float(tr.get("approach", 1.0)) - 1.0) + 8 * self.app.attach.factor(char, st, "dependence")) \ * (1.3 if self.close_rel(char, st) else 1.0) * random.uniform(0.6, 1.5)` |
+| core/phonetalk.py:788 | `think_secs`（相手が答えるまでの間 (秒): 話したがりほど早く, ノリが高いほど早く, 機嫌が悪いと間があく. 中身で変わる (THINK_K).） | approach | `w *= max(0.6, 1.0 - 0.3 * (float(tr.get("approach", 1.0)) - 1.0))` |
+| core/phonetalk.py:335 | `wait_secs`（返事を待つ秒: 読む時間 (8 字/秒) + 数秒. 待たない性格・相手が話に熱を入れているほど縮む.） | approach | `w *= 1.0 - 0.25 * (float(tr.get("approach", 1.0)) - 1.0) # 話したがりほど, 間を待てない` |
+| core/places.py:558 | `home_glimpse`（相手の家の暮らしぶり (きれい好きか・好きなもの・懐具合が, 部屋ににじむ). ナレーションを返す. 毎回少し違う.） | neat | `neat = float(app.traits(char).get("neat", 0))` |
+| core/posing.py:256 | `play`（おどけへの平気さ (−1 嫌がる〜+1 平気. 性格の traits の play. 無ければ 0).） | play | `return max(-1.0, min(1.0, float(self.app.traits(char).get("play", 0) or 0)))` |
+| core/posing.py:318 | `price`（持ちかけるときの対価 (無いことが多い). お金に困っているほど・仲が浅いほど・お金をあまり気にしない性格ほど求めやすい.） | money | `tr = float(self.app.traits(char).get("money", 0))` |
+| core/prefs.py:72 | `receptive`（覚えた好みをどれだけ汲むか (0 = 汲まない〜1.1). 世話焼きほど汲み, 機嫌が悪いと汲まない.） | carer | `return 0.6 + 0.5 * max(0.0, min(1.0, float(app.traits(char).get("carer", 0.3) or 0)))` |
+| core/presence.py:570 | `_expire`（返事がないまま時間切れ. 作業中・不在なら軽く, 寂しいときほど重く受け止める.） | absence | `mult = 0.6 * float(self.app.traits(char).get("absence", 1)) * (1.4 if read else 0.7) * float(a.get("urgency", 1.0)) \ * (1 + 0.5 * self.app.attach.factor(char, st, "dependence")) * ease` |
+| core/presence.py:289 | `live`（画面を開いている間 (state_view のたび) に呼ぶ. 期限切れの処理と, 新しい働きかけ. 作った記録を返す.） | approach | `rate *= float(self.app.traits(char).get("approach", 1))` |
+| core/purse.py:128 | `open_score`（苦しいことを打ち明ける気 (目安 0〜1): 誇り (traits.money. 低いほど隠す)・好感度・信頼・同居 (隠しにくい).） | money | `s = 0.15 + float(self.app.traits(char).get("money", 0)) / 50.0 \ + (p.get("affection", 40) - 50) / 200.0 + (p.get("trust", 40) - 50) / 200.0` |
+| core/purse.py:93 | `spender`（使い方の荒さ (性格の traits.savings 0.5〜4.0 → 1.27〜0.62).） | savings | `s = max(0.3, float(self.app.traits(char).get("savings", 1.0)))` |
+| core/quarrel.py:195 | `start` | grudge | `grudge = float(app.traits(char).get("grudge", 1))` |
+| core/react.py:510, 535 | `ignore_tick`（画面を開いている間 (働きかけの抽せんのたび) に呼ぶ. 返さないまま既読で放っておくほど, 少しずつ重くなる. 変えたら True.） | absence | `k = float(tr.get("absence", 1)) * float(rec.get("urgency", 1)) * (1 + 0.5 * app.attach.factor(char, st, "dependence")) \ * float(rec.get("ease", 1.0)) # あなたの癖: ふだんどおりなら軽く (時間切れのときに決めた倍率. presence._expire) ／ k = float(tr.get("absence", 1)) * float(aw.get("ease", 1.0)) # あなたの癖: 気にしはじめたときに決めた倍率` |
+| core/react.py:201, 203, 204, 205 | `mame`（メッセージのマメさ (0〜1): 片付け好き・世話好き・時間に正確 から (性格の数値 mame があればそれ).） | carer, mame, neat, punctual | `if "mame" in tr: return max(0.0, min(1.0, float(tr["mame"]))) ／ neat = max(0.0, min(1.0, (float(tr.get("neat", 0)) + 8) / 16.0)) ／ punct = max(0.0, min(1.0, (float(tr.get("punctual", 0.75)) - 0.5) / 0.45)) ／ return max(0.0, min(1.0, 0.35 * neat + 0.35 * min(1.0, float(tr.get("carer", 0.3)) / 0.9) + 0.3 * punct))` |
+| core/regard.py:490 | `free_ask_due`（いま「いつなら空いてる？」と聞くか: 誘いが合わないことが続いていて, しばらく聞いておらず, 伝えてもらってもいないとき.） | approach | `return random.random() < 0.5 * max(0.3, min(1.5, float(self.app.traits(char).get("approach", 1))))` |
+| core/regard.py:268 | `habit_learn`（癖の覚えやすさ (小さいほど早く覚える. 0.6〜1.5): マメな人は早く, 返事の遅れを気にしない人 (traits.absence が低い) は遅い.） | habit_learn | `if "habit_learn" in tr: return max(0.4, min(2.0, float(tr["habit_learn"])))` |
+| core/regard.py:271 | `learn`（癖の覚えやすさ (小さいほど早く覚える. 0.6〜1.5): マメな人は早く, 返事の遅れを気にしない人 (traits.absence が低い) は遅い.） | absence | `a = _clamp((1.0 - float(tr.get("absence", 1))) / 0.4, 0.0, 1.0)` |
+| core/regard.py:332 | `match_coef`（返信の速さを寄せる係数 (0〜1). 性格の traits に reply_match があればそちら. 依存度が高いほど 0 に近づく.） | reply_match | `c = float(tr.get("reply_match", MATCH.get(char.get("persona_id") or "", MATCH_BASE)))` |
+| core/regard.py:172, 172 | `reading`（(読み違えの向き, 確かさの上がりやすさ). 性格の traits に書いてあればそちら.） | regard_bias, regard_sure | `return max(-1.0, min(1.0, float(tr.get("regard_bias", b)))), max(0.3, min(1.3, float(tr.get("regard_sure", s))))` |
+| core/regard.py:598 | `test_coef`（わざと返事を遅らせる (試す) なりやすさの性格の係数. 依存度が高いと待っていられない. traits の regard_test があればそちら.） | regard_test | `c = float(self.app.traits(char).get("regard_test", TEST.get(char.get("persona_id") or "", TEST_BASE)))` |
+| core/replyspeed.py:73, 77 | `plan`（返信までの秒数と, すぐ返したか (手にしていた) を決める.） | reply, reply_spread | `speed = float(traits.get("reply", 1.0)) ／ sd = float(traits.get("reply_spread", 0.9))` |
+| core/rhythm.py:31 | `irregular`（ずれ幅の倍率 (性格の時間の正確さ punctual 0.5〜0.95 → 1.7〜0.35).） | punctual | `p = float(app.traits(char).get("punctual", 0.8))` |
+| core/ring.py:210 | `_missed`（出なかった: 不在着信 (トークに残る). 重さは出なかった形と, あなたの出る時間帯の癖で揺れる. 頼みごとはメッセージで届く.） | absence | `w = MISS_W[how] * ease * max(0.4, float(app.traits(char).get("absence", 1.0))) \ * (1 + 0.4 * max(0.0, app.attach.factor(char, st, "dependence"))) * random.uniform(0.7, 1.3)` |
+| core/ring.py:368 | `offer`（頼みごと (約束の誘い・看病・頼まれごと) を電話で切り出すか. 鳴らしたら True (メッセージは出さない).） | approach | `p = REQ_P.get(kind, 0.2) * (1.3 if app.phonetalk.close_rel(char, st) else 1.0) * float(app.traits(char).get("approach", 1.0))` |
+| core/ring.py:411 | `offline`（閉じていた間 (offline.simulate): かけ直しと, まれな急な着信. あなたのしていたこと (timeline) で, 出ない / 短く出る.） | approach | `rate = OFFLINE_RATE * app.presence.eagerness_apart(ctx) * float(app.traits(char).get("approach", 1.0)) \ * (1.5 if app.phonetalk.close_rel(char, st) else 0.6)` |
+| core/ring.py:260 | `promise_check`（「あとでかけ直す」と伝えたのに, かけないまま猶予を過ぎた: 軽く機嫌を下げ, 心当たりに.） | absence | `w = random.uniform(0.7, 1.3) * max(0.5, float(app.traits(char).get("absence", 1.0))) \ * (1 + 0.3 * max(0.0, app.attach.factor(char, st, "dependence")))` |
+| core/ring.py:90 | `want_call`（「話そう」をメッセージでなく電話にするか (急に / 電話していい？ / しない).） | approach | `p = WANT_BASE * WHY_W.get(why, 1.0) * (1.6 if close else 0.8) * float(app.traits(char).get("approach", 1.0)) \ * app.waves.mult(char, st, "call") # 忙しい時期は, 電話より短いメッセージ (core/waves.py)` |
+| core/season.py:263, 263, 263 | `sense`（{heat 暑がり, cold 寒がり, outdoorsy 外好き}. 性格の値 (1 がふつう). キャラごとの揺れは app.traits が掛けたもの） | cold, heat, outdoorsy | `return {k: round(float(tr.get(k, 1.0)), 3) for k in ("heat", "cold", "outdoorsy")}` |
+| core/season.py:379, 379 | `winter_blue`（冬の日の短さで, 気分の沈みやすい性格の機嫌の落ち着く先が下がる分 (0 以下. 沈みやすくない人は 0).） | hurt, hurt.mood | `hm = float(((app.traits(char) if app is not None else {}).get("hurt") or {}).get("mood", 1.0))` |
+| core/shoesin.py:39 | `dislike`（家の中で靴を履くのを嫌がる強さ (点. 負なら平気).） | manners | `m = float(app.traits(char).get("manners", 0) or 0)` |
+| core/shoesin.py:47, 48 | `fun`（面白がる強さ (点. 0 以上): 遊び好きで, マナーにこだわらない人ほど. 自分だけの床でないほうが大きい.） | manners, play | `play = max(0.0, float(tr.get("play", 0) or 0)) ／ loose = max(0.0, min(1.0, (4 - float(tr.get("manners", 0) or 0)) / 8.0))` |
+| core/shopwant.py:163, 164 | `chance` | carer, repay | `pr = 0.6 * (0.03 + max(0.0, p.get("affection", 40) - 50) / 250.0 + max(0.0, p.get("trust", 40) - 50) / 400.0 + 0.08 * float(tr.get("carer", 0.3)) + (p.get("mood", 50) - 50) / 500.0) \ + 0.05 * min(2, recent) * float(tr.get("repay", 1.0))` |
+| core/shopwant.py:195 | `give_me` | carer | `cap = min(purse["a"] * 0.05, (1500 + 60 * max(0.0, p.get("affection", 40) - 50)) * (1 + float(tr.get("carer", 0.3))))` |
+| core/shopwant.py:85, 85 | `pick`（(key, 品 or None). key: item / none / nofit / mood.） | greed, modesty | `greed, modesty = float(tr.get("greed", 0.3)), float(tr.get("modesty", 0))` |
+| core/showoff.py:127, 127 | `base`（好みが無くても, 人懐っこい・おどけが平気な人は, 仲が深ければ自分から見せることがある (その気 eagerness の下限).） | approach, play | `return k * (0.05 * float(tr.get("approach", 1) or 1) + 0.08 * max(0.0, float(tr.get("play", 0) or 0)))` |
+| core/showoff.py:164 | `photo_live`（離れている相手が, 見せたい気持ちになって写メを送ってくる. 返事待ちが切れたら, 返事がなかったことに.） | caution | `caution = float(app.traits(char).get("caution", 0) or 0)` |
+| core/solo.py:338 | `_cook_line`（作ってあげている間の相手のひと言 (wait: 始めたとき. 献身度・好意が高ければ手伝いを申し出る / peek: のぞきに来る).） | carer | `if what == "wait" and random.random() < min(0.6, max(0.0, 0.15 + 0.15 * app.attach.factor(char, st, "devotion") + 0.2 * (float(app.traits(char).get("carer", 0.5)) - 0.5) + (float(pm.get("affection", 50)) - 50) / 150.0)): what = "help" # 献身度・世話焼き (carer)・好意が高いほど, 手伝いを申し出る (申し出るだけ)` |
+| core/stance.py:43 | `candor` | candor | `if "candor" in tr: return max(-1.0, min(1.0, float(tr["candor"])))` |
+| core/stance.py:50, 50 | `soft`（否定に弱いか (0 = ふつう〜). つらい方向の効き目 (traits.hurt の mood) から.） | hurt, hurt.mood | `h = (app.traits(char).get("hurt") or {}).get("mood", 1.0)` |
+| core/stay.py:301 | `_bath_offer`（泊まると決まって少ししてから, 相手から一度だけ「お風呂, 先にどうぞ」(tick).） | carer | `carer = max(0.0, float(app.traits(char).get("carer", 0)))` |
+| core/stay.py:255 | `bath_chance`（お風呂を貸してくれる見込み (泊めるほどの仲なので, たいていは貸す).） | modesty | `c = 0.78 + 0.15 * app.athome.fam(char["id"], st, now)[0] + (p.get("trust", 50) - 60) / 400.0 \ - max(0.0, float(tr.get("modesty", 0))) / 80.0` |
+| core/stay.py:114, 114 | `chance`（受ける見込み (0〜0.9).） | caution, modesty | `c = 0.1 + (p.get("affection", 50) - 60) / 40.0 + (p.get("trust", 50) - 55) / 60.0 + (p.get("mood", 50) - 50) / 120.0 \ + float(tr.get("caution", 0)) / 40.0 - max(0.0, float(tr.get("modesty", 0))) / 60.0 # (caution: + ほど心を開きやすい)` |
+| core/street.py:444 | `_join_chance`（立ち話をした連絡先の相手とは, そのまま一緒に過ごす話になることがある. 相手から誘われる (仲・寂しさ・性格しだい)） | approach | `po = (0.15 + (pr.get("affection", 50) - 50) / 100.0 + (pr.get("loneliness", 50) - 50) / 200.0) \ * float(app.traits(char).get("approach", 1))` |
+| core/street.py:197 | `_meet` | approach | `p_call *= float((self.app.personas.get(c.get("persona_id") or "") or {}).get("traits", {}).get("approach", 1))` |
+| core/street.py:337 | `_resolve_person` | caution | `caution = float(((app.personas.get(c.get("persona_id") or "") or {}).get("traits") or {}).get("caution", 0))` |
+| core/street.py:488 | `join`（一緒に過ごすか決める. 相手から誘われていれば yes で合流 (no なら別れる).） | caution | `pj = 0.3 + (pr.get("affection", 50) - 50) / 80.0 + (pr.get("mood", 50) - 50) / 120.0 \ + (0.15 if app.bonds.stage(cid) == "visit" else 0.0) + float(app.traits(char).get("caution", 0)) / 40.0 # (caution: + ほど心を開きやすい)` |
+| core/taste.py:371 | `borrow`（相手の家で台所を貸してもらえるか (慣れ・好意・機嫌・世話焼きで. 必ずではない). (貸す, ひと言の記録).） | pride | `p = 0.25 + 0.55 * fam + (float(pm.get("affection", 50)) - 50) / 120.0 + (0.1 if float(pm.get("mood", 60)) >= 50 else -0.15) \ - 0.25 * float(app.traits(char).get("pride", 0.0))` |
+| core/taste.py:213, 214, 215, 216 | `reception`（手ごたえ (good / ok / bad) の受け止め. 性格・関係・状態・個体差でぶれる.） | carer, grudge, poker, pride | `carer = float(tr.get("carer", 0.4)) ／ pride = float(tr.get("pride", 0.0)) ／ grudge = float(tr.get("grudge", 1.0)) ／ poker = float(tr.get("poker", 1.0))` |
+| core/topics.py:335 | `reveal`（読んだ本・観た映画の話から, そのジャンルが好き・苦手かを相手が口にすることがある (仲・機嫌・性格しだい).） | approach | `open_ = float(self.app.traits(char).get("approach", 1.0)) # 話したがりほど, 自分のことを言う` |
+| core/visit.py:294 | `insist_chance`（お礼のお金を断られて, もう一度渡そうとする見込み (1 回目): 律儀な人・仲が浅いほど, 尽くしたい人も.） | repay | `repay = float(app.traits(char).get("repay", 1.0))` |
+| core/visit.py:182 | `start`（「○○を始める」: 手伝いに取りかかる.） | carer | `if h >= 1.5 and random.random() < ASK_P[0] + ASK_P[1] * float(app.traits(char).get("carer", 0.3)): w["helping"]["ask_at"] = now + random.uniform(50, 100) * 60 # 相手から休憩に誘う時刻` |
+| core/visitmark.py:171 | `_neat01` | neat | `return max(0.0, min(1.0, (float(self.app.traits(char).get("neat", 0)) + 8.0) / 16.0))` |
+| core/visitmark.py:245 | `eye` | jealousy | `j = float(self.app.traits(char).get("jealousy", 1.0))` |
+| core/wardrobe.py:1058 | `accept`（大胆な服 (やポーズ・見せて) を頼まれたときの気持ち: ok (ふつう) / eager (ノリノリ) / shy (照れながら) / reluctant (渋々) /） | play | `play = max(-1.0, min(1.0, float(self.app.traits(char).get("play", 0) or 0)))` |
+| core/wardrobe.py:1048 | `modesty` | modesty | `return float(self.app.traits(char).get("modesty", 0))` |
+| core/waves.py:186, 192 | `weights`（次の時期のくじの重み.） | approach, chrono | `approach = float(tr.get("approach", 1)) ／ if float(tr.get("chrono", 0)) > 0.3: w["hooked"] *= 1.3` |
+
 ### F32 同じ種類の処理が場面ごとに別の道になっている所を洗い出して統一する — 重
 
-- 状態: 未着手・追加 12/06（ユーザー「いかなる処理も複数作るのは駄目な設計。普通は統一したうえで例外を作るべき」。食事の道が 6 本に分かれ、食べ終えるまでの時間が家の分にしか無かった件（12/06 に統一済み）を受けて）。まとまり S113（群 5）。
+- 状態: 段1（洗い出し）済み（12/18 muse。下の一覧）。段2以降は未着手・追加 12/06（ユーザー「いかなる処理も複数作るのは駄目な設計。普通は統一したうえで例外を作るべき」。食事の道が 6 本に分かれ、食べ終えるまでの時間が家の分にしか無かった件（12/06 に統一済み）を受けて）。まとまり S113（群 5）。
 - 考え方: 同じ種類の処理（例: 移動する・離れる / 戻る・払う・相手が反応する・時間を進める・閉じていた間をまとめる・場所や相手を判定する）は 1 本の道にし、場面ごとの違いはその中の例外（引数・分岐）として足す。食事の統一（`body._eat` → `body.meal_begin`。例外は店の外食だけ）が手本。
 - 段 1（洗い出し。コードは書かない）: `core/` と `static/app.js` を読み、同じことを別々に書いている所を種類ごとに一覧にして、この項目に書く（種類・道ごとの関数と行・道ごとの違い・違いがわざとか作りの偶然か・統一したときの例外・影響する画面とテスト・重さ）。手がかり: 似た名前の関数（`*_at` / `*_live` / `*_quiet`）、同じ値（在席の `mode`・`bonds.with_rec` の `mode`・居場所）をあちこちで読み比べている所、画面で「ここではできません」と出るのにほかの場面ではできるもの、閉じていた間（`offline` / `outdoor.check_gap`）と開いている間で同じことを別に書いている所。
 - 段 2 以降: 種類ごとに 1 セッションで統一する（統一してから例外を足す。既存の決まりは例外として残し、テストで確かめる）。どの種類から進めるかは、段 1 の一覧を見てユーザーと決める。
 - 遡及: 種類ごとに判断する（セーブの形が変わるなら一度だけ移す）。
 - テスト: 種類ごとに「場面 × 道」の総当たり（どの場面でも同じ結果になる・例外の場面だけ違う）と、「画面で押せる = 本当にできる」の突き合わせ。
 - セリフ: 統一で新しい場面が生まれたときだけ、全性格ぶん（別コミット）。
+
+
+#### 段1の洗い出し一覧（12/18 muse・読むだけ。判断は開発側）
+
+#### F32（S113）段1 洗い出し: 同じ種類の処理が場面ごとに別の道になっている所
+
+対象: `backgammon-core/`（main `d874f82` 相当）。`core/backgammon.py`（未マージ PR #22）は対象外。読むだけ（コード実行・git なし。テキスト検索と AST 解析のみ）。
+
+##### 前提・網羅性
+
+- **網羅性は保証できない。「見つからなかった」は「無い」ではない。** 特に、名前が似ていない別道（言い換え・定数表の中の分岐・`defaults/*.json` の条件式・server.py 側の分岐）は機械走査で拾い切れない。本書は「見つかったもの」の一覧であり、段2で種類ごとに着手する際はその種類を改めて全走査すること。
+- 走査方法:
+  - AST で `core/` 121ファイル（backgammon 除く）・63,413行・関数/メソッド 3,758個を列挙し、同名定義（328種が複数ファイルに存在。`view` 54、`rec` 38、`line` 29、`tick` 22、`daily` 16、`answer` 13、`save` 13、`live` 10、`judge` 10、`pending`/`respond`/`_entry` 各10前後）と接尾辞（`*_at` 21、`*_live`、`*_quiet` は0件、`*_now` 18、`*_view` 78、`*_chance` 22、`*_why` 20）を数えた。
+  - 状態キーの読み書き: `.get("mode")` 113箇所/28ファイル、`with_rec()` 67箇所/25ファイル、`presence.at/rec` 165箇所/31ファイル、`geo.where/moving/away/base` 26箇所/8ファイル、`["money"] ±=` 50箇所/14ファイル、`["mood"]` 直接代入 21箇所/11ファイル、`random.random() <` 312箇所/63ファイル、その他 random 365箇所/66ファイル、md5 くじ 36箇所/12ファイル、clamp 系 99箇所/19ファイル、時刻取得 879箇所/92ファイル、時刻整形 122箇所/35ファイル、`.save()` 系呼出 585箇所/64ファイル。
+  - `static/app.js`（8,310行）: `disabled:` 197箇所、`.ok` 45、`blocked` 17、`.why` 29、`mode === 'none'` 8、`presWhy` 7、`can_*` 10。
+  - 上記の当たりを種類ごとに目視で読み、道（実際に別々に書かれている処理単位）へ束ねた。道の総数は下記20種類・139道（数え方は「統一の単位になりうる入口」の数であり、厳密な不変量ではない）。
+- 「わざとか偶然か」は、コメント・例外の明示・テストの存在を根拠に判定し、根拠が無いものは「断定できない」と書いた。
+- 重さの目安: 軽=1ファイル内の寄せ集め／中=数ファイル・画面1つ／重=状態の持ち方や時間の進め方に触る・全画面に効く。
+
+##### 一覧（種類と道の数）
+
+| # | 種類 | 道 | 重さ |
+|---|---|---|---|
+| 1 | 場所・相手・在席の判定 | 8 | 重 |
+| 2 | 移動（出かける・着く・帰る） | 8 | 重 |
+| 3 | 離れる／戻る・一緒にいる状態の開始と終了 | 8 | 重 |
+| 4 | 払う／お金（あなたの財布） | 9 | 重 |
+| 5 | 相手の反応・受け入れのくじ | 9 | 重 |
+| 6 | 時間経過（tick / step / daily） | 7 | 重 |
+| 7 | 閉じていた間のまとめ vs 開いている間 | 6 | 重 |
+| 8 | 食事・料理（統一済みの残り） | 6 | 中 |
+| 9 | 睡眠・起床・眠気 | 6 | 中 |
+| 10 | メッセージ返信・通話・対面の返し | 8 | 重 |
+| 11 | 贈り物・渡す | 6 | 中 |
+| 12 | 好感度等の値の増減 | 7 | 重 |
+| 13 | セリフ選択・文の組み立て | 6 | 中 |
+| 14 | 画像プロンプト組み立て・生成の入口 | 6 | 中 |
+| 15 | 保存／読み込み・記録（rec/save） | 7 | 重 |
+| 16 | 画面の可否判定とサーバー判定の二重化 | 7 | 重 |
+| 17 | 相手からの働きかけの pending/respond 型 | 7 | 中 |
+| 18 | 買い物・店での売買 | 6 | 中 |
+| 19 | 仕事・稼ぎ | 6 | 中 |
+| 20 | ゲーム／パズルの手・終局・報酬 | 6 | 中 |
+| — | 統一済みで1本（再調査不要） | 9種 | — |
+
+---
+
+##### 1. 場所・相手・在席の判定（8道・重）
+
+同じ「いま誰がどこにいて、そばにいるか」を、少なくとも4つの状態（在席 `presence` の mode、一緒にいる記録 `bonds.with_rec` の mode、移動 `geo`、場面 `scene_at/activity`）から各所で読み比べている。`.get("mode")` 113箇所/28ファイル、`with_rec()` 67箇所/25ファイルが根拠。
+
+| 道 | 関数 | 何をしているか・違い |
+|---|---|---|
+| 在席の正 | `presence.at:107` / `declare:128` / `back:149` / `view:183`（core/presence.py） | あなたの状態（none/busy/out/work/sleep/left/gone 等）。`at(t)` は時刻から、rec の mode は現在値。両方を読む所が混在 |
+| 一緒にいる記録の正 | `bonds.with_rec:138` / `mode:144` / `together:178` / `company:181` / `alone_with:190` / `home_together:161`（core/bonds.py） | 相手との mode（meet/visit/guest）。`mode(cid,now)` があるのに生の `with_rec().get("mode")` 比較が25ファイルに散る |
+| 移動・居場所 | `geo.where:1062` / `moving:826` / `away:1095` / `base:1086`（core/geo.py） | 場所 id と移動中か。`presence mode==out` と `geo.where` と `geo.moving` の3点セット判定が solo/engine/appoint/dine に各々書かれる（例 dine.py:245、solo.py:498、solo.py:598） |
+| 行動・場面からの判定 | `activity.outdoor:57` / `outing:89` / `player:99` / `at_home:127` / `out_with:136` / `char:188`（core/activity.py）、`engine.scene_at:1131` / `scene_flags:1122` / `phase_at:1181` | 予定・場面から「家にいるか／出かけているか」を再導出。presence/bonds と食い違いうる第二の真実 |
+| 家にいる相手の判定 | `engine.guest_here:877`、`home.ask:372` 付近の here 判定（home.py:437）、`body.at_home:959` / `at_theirs:964` / `here:970`、`ambience.at_theirs:754`、`activity.at_home:127` | 「相手があなたの家／相手の家にいるか」が最低5か所で別式。stay の `host_stay:90`/`stepped_out:95` の扱いが所により入る/入らない |
+| 泊まり・滞在の判定 | `stay.staying:86` / `host_stay:90` / `stepped_out:95` / `can_step_out:99`（core/stay.py）、`visit.allows:126`、`aim.py:130,142` | visit+stay の組を各所で再判定 |
+| 画面側の在席判定 | app.js `AWAY:4161` / `renderAway:4179` / `presWhy:47`、`mode==='none'` 8箇所（655, 1212, 4115, 4651, 4878, 4916, 4965 等） | サーバーの blocked/available と別に、画面が mode 文字列を直接見て可否を決める（→16） |
+| 相手の居場所・予定の判定 | `knowsched.at_work:56` / `at_workplace:122`、`appoint.here:1720`、`geo.where` の相手版に当たる scene 系 | 「相手が仕事中／家にいるか」が knowsched・scene・activity に分散 |
+
+- わざとか偶然か: 状態が4つあること自体は設計（在席≠一緒にいる≠移動≠場面）でわざと。ただし「そばにいるか」「家にいるか」という**派生判定を各所で再導出しているのは偶然**の色が濃い。根拠: `bonds.together/company/alone_with` や `activity.at_home/out_with` という正の関数があるのに生比較が残り、stay の例外の入り方が所により違う。
+- 統一したときの例外: 判定を1本（例 `whereabouts(cid,now)` が場所・そば・移動中・泊まりを返す）にし、場面側（scene/activity）は表示用の例外として分ける。時刻引数（過去時刻の判定）と現在値の区別は引数で。
+- 影響する画面・テスト: 全画面（覆い・タブ・コマンド）。test_presence.py、test_bonds.py、test_activity.py、test_state_matrix.py、test_out_with_solo.py、test_stay_out.py、test_home_outing.py。
+- 重さ: 重。ただし「生比較を正の関数へ寄せる」だけなら中から始められる。
+
+##### 2. 移動（8道・重）
+
+経路計算 `geo.leg:325` は1本だが、「出る→移動中→着く→帰る」の状態遷移と運賃・体力の処理が場面ごとに別。
+
+| 道 | 関数 | 違い |
+|---|---|---|
+| 一人で出かける | `solo.move:813` / `_move:818` / `start:195`（core/solo.py） | presence out + solo 記録。帰りは `engine.come_back:5120` |
+| 一緒に出かける | `engine.outing_move:4748` / `_move_action:4734` / `_outing_arrived:4842` / `outing_trip:4936` | override 方式。着いたときの反応・絵まで含む |
+| 約束へ向かう | `appoint.go:1730` / `arrive_home_of:1756` / `leave_by:2127` | 出先から直接向かう分岐（appoint.py:1745）を持つ |
+| 閉じていた間の移動 | `offline._move:632` / `_pay_leg:621` / `go_home`（offline.py:262）/ `_dest:601` | 運賃・体力をその場で精算し timeline に書く。開いている間の移動中状態を作らない |
+| 仕事・バイトへ／から | `engine.go_parttime:5282` / `_back_parttime:5191` / `_go_task:5264`、solo.py:844 の work 帰り | presence work への遷移が engine と solo の両方 |
+| タクシー | `engine.taxi_quote:4699` / `_taxi_pay:4715`、offline の leg 失敗時 taxi 代替（offline.py:253付近） | 払う道が別（→4） |
+| 相手が帰る／あなたが帰る | `bonds.go_out:302` / `_head_home:330` / `end:272`、`home.leave_guest:444` / `wait_back:478` / `wait_gone:506` | 留守番・待つ相手の処理が home 側にも |
+| 移動の可否・経路表示 | `geo.depart:1100` / `travel:823` / `tick:1200`、`planner.depart:200`、`transit` 系、`roads` 系 | planner の depart は「着く時刻から出る時刻を逆算」で geo.depart と同名・別物 |
+
+- わざとか偶然か: 一緒／一人／約束で反応が違うのはわざと。運賃・体力・到着処理の**精算の書き方が4通りあるのは偶然**寄り（offline は即時精算、solo/outing は状態遷移、taxi は別払い）。断定はできないが、食事統一前と同型の症状（片方にだけある処理）が出やすい形。
+- 統一したときの例外: 「移動する」を1本（出発・到着・精算）にし、例外は同行者あり／約束の時刻固定／閉じていた間（即時精算）／タクシー。
+- 影響: 地図・覆い・外出タブ。test_geo.py、test_outing_move.py、test_outing_moving.py、test_home_trip.py、test_transit.py、test_offline.py、test_appoint.py。
+- 重さ: 重。
+
+##### 3. 離れる／戻る・一緒にいる状態の開始と終了（8道・重）
+
+| 道 | 関数 | 違い |
+|---|---|---|
+| 一緒にいる開始/終了の正 | `bonds.start:237` / `end:272` / `sync:357` | meet/visit/guest の切替、前の相手の後始末 |
+| 別れぎわ | `parting.cut_live:248` / `end_live:387` / `timeup:412` / `decide:143` / `settle:161` | 時間切れ・引き止め・食事中の引き延ばし。engine.tick 内にも override 終了処理（engine.py:1426付近）があり二重 |
+| 訪問（相手が来る） | `visit.start:167` / `stop:218` / `_finish:228` / `on_leave:255` / `live:341` | help/stay と絡む |
+| 泊まり | `stay.ask:143` / `live:176` / `answer:197` / `_begin:129` | 夜の提案→開始。visit の上に乗る |
+| 手伝い | `askhelp.start:191` / `stop:241` / `_finish:275` / `on_leave:267` / `live:251` | guest+help。終了時の払い（→4） |
+| あなたが離れる宣言 | `presence.declare:128` / `back:149`、solo PLAIN（solo.py:96付近、start_plain:863） | 寝る・仕事・席を外す。相手がいる場合の告げ方が solo 側 |
+| 留守番・待つ | `home.wait_check:460` / `wait_back:478` / `wait_gone:506` / `live_check:526`、`ambience.on_leave:599` | 残された相手の機嫌・帰宅時の反応 |
+| 閉じていた間の開始/終了 | `outdoor.check_gap:209` / `_with_leave:193` / `live:134` | 閉じている間に別れた／泊まった扱いの精算 |
+
+- わざとか偶然か: 場面ごとのセリフ・条件はわざと。ただし「終了処理」が bonds.end・parting・visit._finish・askhelp._finish・engine.tick の override 処理・outdoor.check_gap に分散し、後始末（override を消す、left_t を立てる、絵を出す）の漏れが起きやすい形なのは偶然寄り。`on_leave` が ambience/askhelp/visit の3か所にあるのはフックの分散。
+- 統一したときの例外: 開始/終了を bonds の1本に寄せ、場面は「終了理由」と「終了時フック（払う・泊まり・留守番）」を例外として登録する形。
+- 影響: 「誰かと」タブ・覆い・別れぎわカード。test_parting.py、test_visit.py、test_stay.py、test_askhelp.py、test_home_timeup.py、test_outing_timeup.py、test_offline_with.py。
+- 重さ: 重。
+
+##### 4. 払う／お金（あなたの財布）（9道・重）
+
+あなたの財布への直接代入 `["money"] ±=` が50箇所/14ファイル。`life.move:364`（家計簿つき）と `life.pay:493`（借金・分割つき）という正があるのに、多くが素通りしている。
+
+| 道 | 関数 | 違い |
+|---|---|---|
+| 正の払い | `life.pay:493` / `pay_home:475` / `plan_payment:381` / `move:364` / `ledger:357`（core/life.py） | 払えないとき借金、家計簿、相手が苦しいときの割り勘提案 |
+| 食事の払い | `body.eat_at:987`（body.py:1000）、`dine.order:171` / `_done:308` | おごり／割り勘の分担が dine と life.plan_payment の両方 |
+| 買い物の払い | `items.shop:804`（items.py:836,851,871）、`engine.buy_for:3042`（3069、返金3077,3083） | 代替品・返金の扱いが別々 |
+| 移動の払い | `engine._taxi_pay:4715`、`offline._pay_leg:621`、geo の fare 精算 | 運賃が3か所 |
+| 稼ぎの入金 | `earn` 系（earn.py:117,153,356,431,588,646）、`life.tick_world:186`（229 日次収入）、`offline`（413,713） | 入金は家計簿を通らないものが多い |
+| 相手との貸し借り | `asktalk.add_lent:133`（155,283）、`life.borrow:540` / `lend_you:567` / `repay:646`、`askhelp.pay:319` / `_give_money:382`（384） | 貸す・借りる・お礼が3系統 |
+| 罰・約束の払い | `forfeit.pay:496` / `_pay_money:560`（587）ほか `_pay_*` 8種 | お金以外（家事・デート・写真等）への換算を持つ |
+| 投資・資格・その他 | `market.trade:268`（249,264）、`quals.apply:76`（92）、`solo` の fee/spend（1044,1053）、`body.clinic:580`（588）、`games` の卓代（589） | 各所で直接減算、残高不足の扱いが所により違う可能性（未確認） |
+| 相手の財布 | `purse.close:204` / `skip:269` / `tight:121`、`life.her_money:313` / `init_her_money:328` | 相手側は日締め方式で統一寄り。あなたの側と対称でない |
+
+- わざとか偶然か: 借金・割り勘・おごりの判断が life にあるのはわざと。直接代入50箇所は、家計簿・借金・残高不足の例外を通らない点で**偶然（漏れ）**の疑いが強い。ただし入金側は「家計簿は支出中心」という設計かもしれないため断定できない。
+- 統一したときの例外: 増減を `life.move` 1本にし、例外は「払えない→借金」「相手と分担」「家計簿に書かない（内部精算）」を引数で。
+- 影響: お金タブ・家計簿・全購入画面。test_kakeibo.py、test_purse.py、test_money_reserve.py、test_debt.py、test_pay_line.py、test_earn*.py、test_market.py。
+- 重さ: 重（箇所数は多いが機械的に寄せられる部分も多い）。
+
+##### 5. 相手の反応・受け入れのくじ（9道・重）
+
+`random.random() <` 312箇所/63ファイル。受け入れ確率の組み立て（性格・仲・機嫌・疲れ・波）が場面ごとに別式。
+
+| 道 | 関数 | 違い |
+|---|---|---|
+| 行動への反応選択 | `engine.pick_reaction:1732` + `cond.check` | 条件式と priority で選ぶ。確率ではなく重み付き選択 |
+| 返しの受け取り | `react.judge:368` / `land:434` / `reply_chance:408` | 点数式（fit+性格+機嫌+ノリ+乱数） |
+| 誘い・約束の受け入れ | `appoint.reply:438` / `counter_chance:537` / `drop_chance:627` / `mood_factor:1097` | 反対提案・ドタキャンまで含む |
+| 手伝い・罰の受け入れ | `askhelp.accept_chance:64` / `outcome_chances:76`、`forfeit.accept_chance:312` / `judge:318` / `readiness:302` | 同名 accept_chance が2つ、式は別 |
+| 泊まり・風呂・滞在 | `stay.chance:108` / `bath_chance:249`、`visit.insist_chance:290` | 場面ごとの確率 |
+| 告白・同居・別れ | `love.score:276` / `want:326` / `ask_w:364`、`moving.chance:144` / `can_ask:313`、`parting.cut_chance:178` | 連続値の寄せ方（tau 等）が love 独自 |
+| 働きかけ（相手から） | `presence.eagerness:310` / `fire:337` / `like_weight:456`、`waves.invite_factor:149` / `accept_shift:152` | 出やすさと受けやすさが presence/waves に分散 |
+| 贈り物・お金の受け取り | `bonds.gift_feel:717` / `exchange_chance:709`、`wardrobe.gift_feel:1084`（→11） | 同名 gift_feel が2つ |
+| その他の judge | `msgreply.judge:205`、`phonetalk.judge:663`、`posing.judge:454`、`rivalview.judge:228`、`hima.judge:41`、`games.judge:76` | judge が10ファイル。入力（tone/kind/場面）と出力（good/bad、点、確率）が不揃い |
+
+- わざとか偶然か: 場面ごとに効く要素が違うのはわざと。ただし「性格・仲・機嫌・疲れ・波」の**共通項の重みが場面ごとに別々に書かれている**のは偶然寄りで、F35（性格決め打ちを散らす）とも干渉する。共通項を1本にして場面の例外を足す形が考え方に合う。
+- 統一したときの例外: 共通の「受けやすさ」1本＋場面ごとの追加項（疲れ、場所、金額、恥ずかしさ等）。反応の選択（pick_reaction）と受け入れ確率（accept_chance 系）は別種類として分けるか要判断。
+- 影響: 全コマンド。test_react.py、test_approach_accept.py、test_appoint_sway.py、test_love.py、test_forfeit.py、test_askhelp.py。
+- 重さ: 重。F35・F34 と同じファイルを触るため単独で進める前提（REMAINING の注意どおり）。
+
+##### 6. 時間経過（tick / step / daily）（7道・重）
+
+| 道 | 関数 | 違い |
+|---|---|---|
+| 全体の時計 | `engine.tick:1369`（STEP 刻みで `_step:1284` + life/bonds/love/intimacy/wardrobe.step を回し、その後 tick 群を条件付きで呼ぶ） | 呼ぶ条件（同居か、guest か、fight があるか）が engine.tick 内に列挙され、各 tick 側でも再判定する所がある |
+| キャラの生活 | `engine._step:1284`、`life.step:421`、`body.step:319` | 体力・空腹・機嫌の時間変化が3か所に分割。body.step と life.step で睡眠判定の書き方が違う（body.py:326 は gone+7時前、life.py:210 は mode==sleep） |
+| 日替わり | `daily` が16ファイル（body:527、love:437、earn:667、wardrobe 系、chores:154、cookby:335、attach:120、bind:236、circle:378、intimacy:1272、moving:203、pairs:270、quals:128、regard:238、waves:226、anniv:159、asktalk:165） | 誰がいつ呼ぶか（日付が変わった検知）が life.step / purse.close / 各 daily 内に分散 |
+| 場面の tick | `tick` が22ファイル（ambience 2つ、anniv、askhelp、care、chores、clean、cookby、dine、facetalk、forfeit、geo、home、intimacy、intimscene、moneytalk、phonetalk、quarrel、ring、shopwant、visitmark） | 引数形が不揃い（now のみ／char,st,now／経過時間つき）。戻り値（changed か）も不揃い |
+| 遅延実行 | `chat.later:455` / `due:467`、`engine.deliver_due:3603` / `_reply_queue:3197`、`push` 系 | 「時刻が来たら届ける」が chat と engine の両方 |
+| 期限・約束の到来 | `appoint._tick:1770` / `live:1941`、`planner.live:442`、`ring.tick:129`、`presence.live:233` | live が10ファイル。「時間が来たので起こす」判定が各所 |
+| 追いつき上限 | `engine.tick` の MAX_CATCHUP_SEC + `purse.skip:269`、`outdoor.check_gap:209` | 長く開かなかった分の切り捨て方が2系統 |
+
+- わざとか偶然か: 刻み（STEP）と即時 tick の二段は性能上のわざとと読める。引数形・戻り値・日替わり検知の不揃いは偶然寄り。
+- 統一したときの例外: tick の登録表（条件・引数・changed の返し方を1形式）にし、例外は刻みが要るもの／日替わり／期限到来の3種。
+- 影響: 全画面（時間で変わる表示）。test_presence.py、test_offline*.py、test_routine.py、test_state_keep.py、test_deliver_once.py。
+- 重さ: 重。
+
+##### 7. 閉じていた間のまとめ vs 開いている間（6道・重）
+
+| 道 | 関数 | 違い |
+|---|---|---|
+| 閉じていた間の精算 | `offline.simulate:216`（839行。移動・食事・仕事・買い物・体力・お金を自前で再計算） | 開いている間の solo/body/life の処理を呼ばず、並行実装になっている部分が多い |
+| 閉じた瞬間の後始末 | `outdoor.check_gap:209` / `live:134` / `_with_leave:193` | busy 中に閉じた・一緒にいた・泊まった等の分岐がここに集中 |
+| 開いている間の同じこと | `solo.start/finish:195,899`、`body.routine_meal:1260`、`life.step:421` | offline 側と結果が一致するかはテスト頼み |
+| 予定からの生成 | `offline.blocks:177` / `_plan_blocks:502` / `_gap_blocks:542`、`planner` 系、`activity.planned:146` | 「その時刻に何をしているはずか」が activity/planner/offline の3か所 |
+| まとめの文 | `offline._summary:815` / `report:830` / `parse_summary:124`、app.js の留守中報告表示 | 文の組み立てと表示の二重（→13） |
+| メッセージの追いつき | `offline._messages:750`、`engine._reply_queue:3197` / `deliver_due:3603`、`presence.live:233` | 閉じていた間に来た連絡の生成が複数 |
+
+- わざとか偶然か: 閉じていた間は「結果だけまとめる」必要があり、即時精算自体はわざと。ただし食事・移動・体力・お金の**計算式が開いている間と別に書かれている**のは、食事統一前と同型で偶然寄り。offline.simulate が body.meal_begin や life.move を経由しているかは部分的にしか確認できていない（断定できない）。
+- 統一したときの例外: 計算は開いている間の道を「まとめて・絵なしで」呼ぶ形にし、例外は timeline の文と、途中で止められないこと。
+- 影響: 起動時の留守中報告。test_offline.py、test_offline_reopen.py、test_offline_with.py、test_offline_fallback.py、test_closed_away.py、test_reply_catchup.py。
+- 重さ: 重（最大級。ただし種類として独立に切り出せる）。
+
+##### 8. 食事・料理（統一済みの残り）（6道・中）
+
+食事そのものは `body.meal_begin:642` / `meal_tick:705` / `meal_end:724` に統一済み（手本）。残りは入口と料理側。
+
+| 道 | 関数 | 違い |
+|---|---|---|
+| 食べる入口 | `body.eat:1041` / `eat_at:987` / `eat_item:1026` / `eat_item_at:1363` / `eat_stock:1169` / `_eat_stock_at:1138` / `eat_made:1353` | 場所（家／相手の家／出先）×対象（作る／品物／作り置き）の組合せが入口の数になっている。`_at` 系がここに集中 |
+| 外食 | `dine.start:117` / `order:171` / `tick:201` / `_done:308` / `leave:312` / `finish_now:323` | 席・注文・提供の段階を持つ。meal_begin の例外（店）として明示済みか要確認 |
+| 自炊（あなた） | `solo.cook_start:257` / `cook_tick:364` / `_cook_for_done:424`、`body.cook:935` / `cook_at:1313` | 料理の進行が solo（時間）と body（出来上がり）に分割 |
+| 相手が作る | `cookby.ask:166` / `_start:220` / `tick:293` / `_done:310` / `routine:391`、`engine._cook_for:4070` | 分担・作り置きを食べる（nibble:267）まで含む |
+| 相手が食べる分 | `engine.her_fill:1748` / `_eat_in:1759`、`body.fill_add:252` / `digest:634` | あなたの食事と同じ形に寄せた旨のコメントあり（統一寄り） |
+| 閉じていた間の食事 | `offline._meal_name:647` と simulate 内の meal 分岐、`body.routine_meal:1260` | →7 |
+
+- わざとか偶然か: 外食の段階はわざと（例外）。入口7つの組合せ爆発は、統一の途中で残った偶然寄り。
+- 統一したときの例外: 入口を「場所×対象」の引数1本に。例外は店（dine）と相手が作る場合。
+- 影響: 食べる画面・料理画面。test_mealstock.py、test_meal_talk.py、test_dine.py、test_cookby.py、test_cook_time.py、test_cook_guest.py、test_food.py、test_hunger.py。
+- 重さ: 中。
+
+##### 9. 睡眠・起床・眠気（6道・中）
+
+| 道 | 関数 | 違い |
+|---|---|---|
+| あなたが寝る | solo PLAIN sleep（solo.py:96）→ presence sleep、`engine.come_back:5120` で起きる | 泊まっているときだけ一緒の途中でも可（OUT_WITH_OK）という例外が solo 側 |
+| 相手の睡眠予定 | `rhythm.sleep_times:40` / `decide:100` / `plan:137` / `adjust:163`、`engine.DEFAULT_SLEEP_SCENE:162` / `scene_at:1131` | 予定に睡眠が無い場合の既定が engine 側 |
+| 眠気・体力の回復 | `life.step`（life.py:210,214,217）、`body.step`（body.py:326）、`offline` の recover（offline.py:245付近） | 睡眠判定の式が3通り（→6） |
+| うたた寝・寝落ち | `facetalk._nap:425` / `wake:434` / `asleep_returns:288`、`phonetalk._doze_after:1373` / `_sleepy:583` | 対面と電話で別実装（→10） |
+| 夜更かし・早寝の反応 | `rhythm._awake:239`、`stay.live:176`（泊まり提案）、`presence.hour_factor:48` | 夜の振る舞いが3か所 |
+| 閉じていた間の睡眠 | `offline._night:199` / blocks の sleep、`outdoor.check_gap` の泊まり分岐 | →7 |
+
+- わざとか偶然か: 相手の生活リズム（rhythm）とあなたの宣言（presence）が別なのはわざと。回復計算と寝落ちの重複は偶然寄り。
+- 統一したときの例外: 「寝ているか」の判定1本＋回復率の表。例外はうたた寝（短い）と夜勤型。
+- 影響: 覆い（就寝中）・朝の表示。test_rhythm.py、test_rest_out.py、test_stay.py、test_presence.py。
+- 重さ: 中。
+
+##### 10. メッセージ返信・通話・対面の返し（8道・重）
+
+| 道 | 関数 | 違い |
+|---|---|---|
+| メッセージ送信・返信生成 | `chat.send:517` / `reply:566` / `consult_reply:706`、`engine._chat_reply:3399` / `reply_delay:3361` / `_reply_chance:3303` | 返信の遅延・確率が chat と engine の両方 |
+| 返信の速さ | `replyspeed.plan:71` / `where:24` / `hand_chance:40`、`regard.note_reply:351` / `ease:297` | 速さの決定と「遅れの響き」が別モジュール |
+| 返しの受け取り | `react.land:434` / `land_silent:464`、`manners.reply:354` / `on_send:306` | 挨拶・催促の判定が manners 側にも |
+| 電話 | `phonetalk.begin:350` / `tick:589` / `reply:687` / `judge:663` / `_finish:1228`（1,749行） | beat 方式の会話進行 |
+| 対面 | `facetalk.begin:150` / `tick:234` / `reply:256` / `_finish:327` | phonetalk と同名メソッドが多数（doing_now、_spent、_late_guess、_doze_ok、_company、_hush_bg、_can_ask_bg、_silent、gen_busy、pitch_ids、_pitch_pic、air_text、returns_for）。中身がほぼ同型の疑いが強い |
+| 着信・呼び出し | `ring.tick:129` / `answer:154` / `live:332`、`engine.phone_call:2745` / `call_reply:2849` / `face_reply:2874` | 入口が ring と engine の両方 |
+| 相手から来る連絡 | `presence.fire:337` / `answer:608` / `_reply:667` / `reply_land:748`、`topics` 系、`msgpick.check_extra:145` | 働きかけ→返信→着地が presence 内に一式、chat とは別 |
+| 既読・未読 | `chat.mark_read_by_her:498` / `mark_seen:506` / `unread:512`、`bonds.seen_msg:911`、`regard` 系 | 既読の記録が chat と bonds の両方 |
+
+- わざとか偶然か: 電話と対面で絵の有無・背景の扱いが違うのはわざと。ただし同名メソッド13組は**写して直した偶然**の色が濃い（根拠: 名前と役割の一致。ただし中身の差分は未精査のため断定はしない）。
+- 統一したときの例外: 会話進行（beat・返し・寝落ち・切り上げ）を1本にし、例外は媒体（文字／電話／対面）で絵・既読・遅延を切り替える。
+- 影響: スマホ・通話欄・対面画面。test_chat.py、test_phone_talk.py、test_face_talk.py、test_facetalk.py、test_msgreply.py、test_reply_speed.py、test_react.py、test_ring.py。
+- 重さ: 重。
+
+##### 11. 贈り物・渡す（6道・中）
+
+| 道 | 関数 | 違い |
+|---|---|---|
+| 持ち物を渡す | `engine.give_item:3101` | 受け取り判定は bonds.gift_feel + wardrobe.gift_feel の合成（engine.py:3118,3126） |
+| 店で買って渡す | `engine.buy_for:3042` / `shop_gift_view:3009`、app.js:1386 の店での贈り物ボタン | 買う前に断られる。give_item と入口が別 |
+| 相手が欲しがる／買ってくれる | `shopwant.ask:114` / `pick:78` / `give_me:186` / `tick:167` | 逆向き（相手→あなた）も同じ gift_feel を使う |
+| 服を渡す | `wardrobe.give_to:645` / `gift_feel:1084` | 服専用の困り判定（meh/fussy/bold_no） |
+| お金・記念日 | `bonds.gift_feel:717`（money=True）、`anniv.care:148` / `reply:268`、`season.gift_season:424` | 季節・記念日の加点が別所 |
+| お礼の心当たり | `manners.favor:183` / `thanks:238`、`shopwant.give_me` 内の favor 記録 | 贈った後のお礼判定が manners 側 |
+
+- わざとか偶然か: 服の困り判定が別なのはわざと（例外として妥当）。入口が give_item / buy_for / shopwant の3つで、受け取り判定の合成式が engine 側にだけあるのは偶然寄り。
+- 統一したときの例外: 「渡す」を1本（対象・払う人・場所を引数）にし、例外は服と店（買う前に断る）。
+- 影響: 持ち物・店・「誰かと」タブ。test_gift_wear.py、test_shopwant.py、test_items.py、test_anniv.py。
+- 重さ: 中。
+
+##### 12. 好感度等の値の増減（7道・重）
+
+| 道 | 関数 | 違い |
+|---|---|---|
+| 効果の適用の正 | `engine.apply_effects:1765`（飽和・慣れ・clamp・食事の遅延投入） | 多くの道がここを通る（統一寄り） |
+| 性格による増減 | `engine.trait_effects:1684`、`bonds.realize:593`（気づくかどうか） | realize を通すかは呼び出し側任せ（ambience._apply、chores._apply 等に同型の包みが複数） |
+| 関係の値 | `bonds.apply:387` / `step:887` / `cool_down:729` | apply の呼出は11箇所/5ファイルのみ |
+| 直接代入 | `["mood"]` 21箇所/11ファイル、`["affection"]` 4、`["trust"]` 2、`["stress"]` 3 | apply_effects の飽和・慣れを通らない |
+| 恋心・依存・波 | `love.add:510` / `step:197`、`attach.move:83` / `give:109`、`waves` 系、`regard.learn:263` | 値ごとに寄せ方（tau・減衰）が別実装 |
+| 理由の記録 | `life.add_reason:766` / `reasons:779` / `resolve:799`、`manners` の grudge 系 | 機嫌の理由が life と manners の両方 |
+| clamp の重複 | `_clamp` 5ファイル、`_clip` 5ファイル、clamp 系99箇所/19ファイル | 上限・下限の扱いが値ごとに分散 |
+
+- わざとか偶然か: apply_effects への集約はわざと（統一の途中）。直接代入と realize の通し忘れ可能性は偶然寄り。値ごとの減衰式の違いは、意図した性格差かは断定できない。
+- 統一したときの例外: 増減は apply_effects 1本＋「気づくか（realize）」「理由を残すか」を引数に。恋心・依存のような遅い値は例外として残す。
+- 影響: 全画面の反応・関係性タブ。test_mood_saturate.py、test_bonds.py、test_attach.py、test_love_value.py、test_manners.py。
+- 重さ: 重。
+
+##### 13. セリフ選択・文の組み立て（6道・中）
+
+| 道 | 関数 | 違い |
+|---|---|---|
+| 性格別セリフ表 | 各モジュールの `line`（29ファイル）、`_say` 6、`say` 3 | 表の持ち方（辞書・キー命名）がモジュールごとに別。keys.py の line_keys:20 が索引 |
+| 反応文 | `engine.pick_reaction:1732`（reactions 表）、`react.face_line:226` / `said:234` | 条件式で選ぶ道と性格表で選ぶ道が並存 |
+| 文の差し込み | `engine.format_text:1611` / `player_text:1599` / `persona_text:1658`、`chat.line:741` | 置換記法が複数 |
+| 時刻・数の整形 | `engine.hm:143`、`_hm` 7ファイル（calview、knowsched、lifetype、offline、places、planner、transit）、strftime 系122箇所/35ファイル | 同じ「○時○分」が最低8通り |
+| ラベル | `label` 9ファイル、`view` 54ファイル | 表示用文字列の組み立てが各 view に分散（それ自体は責務分担とも読める） |
+| LLM 文 | `engine._llm_text:1628` / `build_prompt` とは別、`llm.py`、`chat.consult_reply:706` | 生成文と定型文の境界が複数 |
+
+- わざとか偶然か: セリフ表がモジュールごとにあるのは責務分担でわざと。時刻整形の重複は偶然。line の表形式の不揃いは断定できない。
+- 統一したときの例外: 整形（時刻・金額・名前の差し込み）を1本に。セリフ表そのものは統一対象にしない（性格・セリフは委任範囲外でもある）。
+- 影響: 全画面の文。test_personas.py、test_persona_text.py、test_definitions.py。
+- 重さ: 中（整形だけなら軽）。
+
+##### 14. 画像プロンプト組み立て・生成の入口（6道・中）
+
+| 道 | 関数 | 違い |
+|---|---|---|
+| 本体の組み立て | `engine.build_prompt:1457` / `active_tags:1448` | 呼び出しは20ファイル以上から（統一寄り） |
+| 雰囲気の部品 | `ambience.prompt_part:770` / `set_prompt:594` | build_prompt 内から呼ばれる例外 |
+| アイコン・サンプル | `engine.icon_prompt:3892`、`wardrobe.sample_prompt:565`、`posing` 系の combo:203 | 本体と別組み立て |
+| 生成の投入 | `engine._present_image:3864` / `enqueue:4249` / `_worker:4352`、`comfy.generate:215` | 入口は _present_image に寄っている（統一寄り） |
+| プロンプト編集 | `promptedit` 系、`prompts` 系（load/all/get/set/save_all）、`engine.prompt_blocks:5683` / `save_prompt_blocks:5692` | 編集の保存先が prompts と engine の両方 |
+| 服の文 | `wardrobe.resolve:734` / `coord_view:808`、`engine._dress_view:5080` / `_apply_dress:828` | 服装の組み立てが wardrobe と engine に分散 |
+
+- わざとか偶然か: build_prompt と _present_image への集約はわざと。アイコン／サンプル／服の別組み立ては用途が違うためわざとの可能性が高い。promptedit と prompts の二重は断定できない。
+- 統一したときの例外: 組み立ては build_prompt 1本＋用途別テンプレート（アイコン・サンプル）を例外に。
+- 影響: 絵の表示全般・設定画面。test_promptedit.py、test_icon.py、test_reuse_dress.py、test_refuse_image.py。
+- 重さ: 中。
+
+##### 15. 保存／読み込み・記録（rec/save）（7道・重）
+
+| 道 | 関数 | 違い |
+|---|---|---|
+| ファイル入出力の正 | `store.load:66` / `save:83` / `backup:124` | 原子性・バックアップはここ |
+| モジュールごとの rec/save | `rec` 38ファイル、`save` 13ファイル（ambience、appoint、bonds、chat、freetable、geo、home、items、planner、presence、promptedit、store、visitmark） | 「状態の置き場の取り方・初期値・保存の呼び方」が各モジュールで再実装。`.save()` 系呼出585箇所/64ファイル |
+| キャラ状態 | `engine.state:780` / `save_state:795` / `save_log:803` | ログと状態が別保存 |
+| 定義の保存 | `engine.save_persona:5731` / `save_character:5774` / `save_settings:5754` / `save_relations:6086` / `save_actions:6128` / `save_world:6156` ほか、`store.save_persona:573` / `save_character:578` / `save_settings:459` | engine と store の両方に同名。どちらが正かは呼び出し次第 |
+| 移行（マイグレーション） | `engine._migrate:355` ほか `_migrate_*` 6つ、`store.migrate_*`、`bonds.migrate_with:52`、`wardrobe.migrate:922`、`games._mj2_migrate:902` | 遡及の置き場が分散。一度だけ移す保証の書き方が所により違う可能性（未確認） |
+| 書き出し／読み込み | `transfer.export_world:184` / `import_world:611`、`engine.export_world:6001` / `import_world:6010` | 秘密の除外は transfer 側（統一寄り） |
+| 画面側の保存 | app.js の saveUi 等、localStorage 系 | サーバー保存と画面保存の二重（UI 状態のみか要確認） |
+
+- わざとか偶然か: store への集約と transfer の秘密除外はわざと。rec/save の38通りの再実装と engine/store の同名は偶然寄り（ただし各モジュールの初期値が違うのは必然）。
+- 統一したときの例外: 「置き場＋初期値＋保存」を1形式の登録にし、例外はログ（追記）と定義（編集画面から）。
+- 影響: 全画面・起動。test_store_locked.py、test_backup.py、test_transfer.py、test_state_keep.py、test_migrate_locked.py、test_worlds.py。
+- 重さ: 重（セーブ互換に触るため、種類の中でも慎重に）。
+
+##### 16. 画面の可否判定とサーバー判定の二重化（7道・重）
+
+| 道 | 関数 | 違い |
+|---|---|---|
+| コマンド可否の正 | `engine.available:1796` / `why_not:1884` / `cond_why:1901` | ok/why を返す。app.js cmdButton:625 はこれに従う（統一寄り） |
+| 場面の塞ぎ | `engine.blocked:674` / `blocked_view:722`（solo/cook/game/social の4種） | available とは別の粒度。app.js は blocked を17箇所で参照 |
+| 画面側の mode 直判定 | app.js `mode==='none'` 8箇所、`presWhy:47`、`AWAY:4161`/`renderAway:4179` | サーバーの why と別に画面が理由文を持つ |
+| 個別の can/ok | サーバー側 `can_*`・`ok`・`why` を返す view が多数（posing.can:281、stay.can_step_out:99、cookby.can_offer:109、games.can_play:505 等）、app.js `can_*` 10箇所、`.ok` 45箇所 | 判定の返し方（bool／why 文字列／ok+why）が不揃い |
+| 店の開閉 | app.js:726,971 の `open===false` 直判定、`outdoor.view:88` の places | 開閉の正はサーバーだが画面も分岐を持つ |
+| お金不足 | app.js:1019,1591 の `money < price` 直判定 | サーバー側の残高判定と二重 |
+| 「ここではできません」型 | available の why、blocked の文、app.js の title/why、サーバー例外（ValueError の文） | 同じ不可が4通りの出方をする |
+
+- わざとか偶然か: available/blocked をサーバーに置く方針はわざと（app.js:632 のコメントに明示）。画面側の mode・残高・開閉の直判定は、その方針から漏れた偶然寄り。F38（覆い）の「右の欄のボタンが押せる＝できる」の突き合わせと直結する。
+- 統一したときの例外: 可否はサーバーの ok/why 1本にし、画面は表示のみ。例外は通信中（S.busy）と入力途中の無効化。
+- 影響: 全ボタン。test_focus_keep.py、test_busy.py、test_api_errors.py。段2では「画面で押せる＝本当にできる」の総当たりが要る（REMAINING のテスト方針どおり）。
+- 重さ: 重（箇所は多いが、判定を寄せる作業自体は機械的）。
+
+##### 17. 相手からの働きかけの pending/respond 型（7道・中）
+
+「相手が言ってくる→選択肢→答える→効果と絵」の型が、モジュールごとに再実装されている。`pending`/`respond`/`_entry`/`answer`/`judge` の同名が各10前後。
+
+| 道 | 関数 | 違い |
+|---|---|---|
+| 環境系（音楽・香り・冷暖房） | `ambience.Reactor:49` / `Music:268` / `Scent:375`、`aircon.Aircon:56` | current/put/decide/ask_text/choices/answer/granted/react の同型クラスが4つ。ambience 内でも3つ |
+| 家事・喧嘩・お金の口出し | `chores.pending:213`/`respond:223`、`quarrel.pending:115`/`respond:138`、`moneytalk.pending:164`/`respond:174` | _entry/_apply の中身がほぼ同型（ambience.py:103 と chores.py:81 は act と印のキーだけ違う） |
+| 働きかけ本体 | `presence.pending_view:825` / `answer:608` / `_entry:533` | 選択肢の型が他と違う |
+| 街・出会い | `street.pending:93` / `answer:301`、`encounters.pending:74` / `answer:247` | 返答の型が別 |
+| 約束・着信・泊まり | `appoint.answer:814`、`ring.answer:154`、`stay.answer:197`、`visitmark.answer:642`、`bind.answer:183`、`posing.answer:466` | answer が13ファイル。引数形が不揃い |
+| 画面側の選択肢表示 | app.js:2344,2354,2362,2370,2378 の choices 描画が5つ並ぶ | 同じ描画の繰り返し |
+| 効果の適用 | 各 `_apply`（ambience:114、chores:92、intimscene:884） | realize→trait_effects→apply_effects の包みが複数（→12） |
+
+- わざとか偶然か: 場面ごとの文と条件はわざと。型（pending→選択肢→respond→_entry→_apply）の再実装は偶然寄りで、共通の土台に寄せられる典型。
+- 統一したときの例外: 土台1本＋場面ごとの「言う条件・選択肢・効果」を表で。例外は絵を出すかどうかと、答えなかった場合の扱い。
+- 影響: 相手からの札・選択肢カード。test_ambience.py、test_aircon.py、test_chores.py、test_quarrel.py、test_moneytalk.py、test_pending_vs_approach.py。
+- 重さ: 中。
+
+##### 18. 買い物・店での売買（6道・中）
+
+| 道 | 関数 | 違い |
+|---|---|---|
+| 品物の購入 | `items.shop:804` / `sold_out:882` / `_substitute:898` | 品切れ・代替品を持つ |
+| 一人で買い物 | `solo.shop_tick:708` / `_shop_now:773` / `shop_more:757` / `kakeibo:674` | 時間経過で買う。items.shop との関係は要確認 |
+| 相手と店で | `engine.buy_for:3042` / `shop_gift_view:3009`、`shopwant` 系 | →11 |
+| 服の購入 | `wardrobe.step:1296`（相手が自分で買う）、`items` の服、`engine.tryon_view:3031` | 服だけ別系統 |
+| 閉じていた間の買い物 | offline.simulate 内の買い物分岐 | →7 |
+| 売る・フリマ | `earn.flea_step:582` / `flea_list:532`、`market.trade:268` | 売る側が2系統（品物と株） |
+
+- わざとか偶然か: 品切れ・代替・試着はわざと。購入の精算（払う・持ち物に入れる・家計簿）が入口ごとに別なのは偶然寄り（→4）。
+- 統一したときの例外: 「買う」を1本（払う人・受け取る人・場所）にし、例外は品切れ代替と試着。
+- 影響: 店画面・持ち物。test_shop.py、test_items.py、test_soldout.py、test_clothes_shops.py、test_world_shops.py。
+- 重さ: 中。
+
+##### 19. 仕事・稼ぎ（6道・中）
+
+| 道 | 関数 | 違い |
+|---|---|---|
+| あなたの本業・バイト | `earn` 系（career:80、pt:169、shift_now:243、pt_pay:249）、`engine.go_parttime:5282` | シフト判定が earn と app.js:4922 の両方（→16） |
+| 内職（パズル） | `engine.task_start:5470` / `task_finish:5633`、`puzzles.pay:1120` | →20 |
+| 頼まれごと・単発 | `earn.gig_done:335` / `favor_done:452`、`askhelp.pay:319` | 報酬の決め方が別 |
+| 相手の収入 | `purse.close:204` / `income:177`、`life.work_pay:284` / `work_hours:261` | 相手側は日締め、あなた側は都度 |
+| 閉じていた間の仕事 | `offline._work:683` / `_coworkers:719` | →7 |
+| 株 | `market.step:162` / `trade:268`、`life.tick_world:186` | 市場の時計が life と market の両方 |
+
+- わざとか偶然か: 相手の日締めとあなたの都度は、見える範囲の違いとしてわざとの可能性。報酬精算の分散は偶然寄り。
+- 統一したときの例外: 入金を life.move 1本に（→4 と同時）。例外は日締め（相手）とシフト（時刻固定）。
+- 影響: お金タブ・仕事画面。test_earn.py、test_earn2.py、test_earn3.py、test_purse.py、test_market.py、test_side_job_tire.py。
+- 重さ: 中。
+
+##### 20. ゲーム／パズルの手・終局・報酬（6道・中）
+
+| 道 | 関数 | 違い |
+|---|---|---|
+| 対戦ゲームの入口 | `games.start:513` / `move:636` / `quit:763` / `can_play:505` | 種類ごとの `_move_*` が約15（yakyuken、acchimuite、mahjong、mj4、dfg、board、yacht、numeron、speed、cards、poker、blackjack、koikoi、concentration、doubt、oldmaid） |
+| 盤ゲームの芯 | `boardgames` 系、`games._board_*`（1437-1511） | チェス・将棋は芯を分離済み（#20・#21）。バックギャモンは対象外 |
+| パズルの入口 | `puzzles.move:1095` / `solved:1101` / `progress:1105` / `view:1109` / `pay:1120` | 種類ごとに new/move/solved/progress/view の5点セットが11種。入口は統一寄り |
+| フリー卓 | `freetable.move:357` / `start:196` / `_finish:308` / `check:399` | games とは別の卓管理 |
+| 終局・報酬 | `games._round_end:1772` / `_mj4_finish:1178` / `_dfg_finish:1349`、`puzzles.pay:1120` / `base_pay:1115` | 勝敗の効き（機嫌・罰・お金）が種類ごとに別 |
+| 記録・成績 | `games._record:201` / `stats:252` / `_save:284`、app.js の成績表示 | 保存先が games 内 |
+
+- わざとか偶然か: ゲームごとのルールが別なのは必然。入口・終局・報酬・記録の型が games/freetable/puzzles で3通りなのは偶然寄り。ただし盤ゲームの芯分離（#20-#22）の方向と合わせる必要がある。
+- 統一したときの例外: 「始める・手・終局・報酬・記録」の型1本＋ルールは種類ごと。例外は脱衣等の演出と卓代。
+- 影響: ゲームタブ・内職。test_minigames.py、test_puzzles.py、test_freetable.py、test_table.py、test_game_place.py。
+- 重さ: 中。
+
+---
+
+##### 統一済みで1本になっているもの（再調査不要）
+
+短く挙げる。段2で触る場合は例外の確認だけでよい。
+
+1. **食事の本体**: `body.meal_begin:642`→`meal_tick:705`→`meal_end:724`。例外は店の外食（dine）。入口の残りは第8種。
+2. **経路計算**: `geo.leg:325`。移動の状態遷移は別（第2種）。
+3. **画像プロンプトの本体と生成投入**: `engine.build_prompt:1457`、`engine._present_image:3864`。用途別テンプレートは第14種。
+4. **効果の適用**: `engine.apply_effects:1765`（飽和・慣れ・clamp）。直接代入の漏れは第12種。
+5. **条件式の判定**: `cond.check:63` / `cond.count:36`。反応選択・タグ・可否で共通。
+6. **ファイル入出力**: `store.load:66` / `save:83`。rec/save の型は第15種。
+7. **書き出しの秘密除外**: `transfer.strip_secrets:71`。#5 で往復テスト済み。
+8. **コマンド可否の正**: `engine.available:1796` の ok/why。画面側の漏れは第16種。
+9. **パズルの入口**: `puzzles.move/solved/progress/view/pay` の振り分け。種類ごとの5点セットは第20種。
+
+##### 段2の進め方への申し送り（判断はユーザー）
+
+- 大きい順: 第7種（閉じていた間）・第1種（判定）・第10種（電話/対面）・第6種（時間）・第4種（払う）・第16種（画面可否）。
+- 機械的に寄せやすく効果が見えやすい順: 第16種（画面の直判定をサーバーへ）、第4種の直接代入、第13種の時刻整形、第17種の pending/respond の土台。
+- 干渉注意: 第5種は F35・F34 と同じファイル。第20種は盤ゲーム芯（#20-#22）の取り込み後。第15種はセーブ互換。第1・3・6種は互いに干渉しやすいため同時進行しない。
+- どの種類から進めるかは、この一覧を見てユーザーと決める（REMAINING F32 の段2の定めどおり）。
 
 ### F34 キャラの行動を日数・回数の一律の線で決めているメタ判定をなくす — 中〜重
 
@@ -220,9 +1008,846 @@
   - 回数を数える窓: `core/appoint.py`（`MOVE_SPAN`・`LATE_SPAN`・`HER_SPAN`）・`core/manners.py`（`SINGLE_SPAN`）・`core/parting.py`（`CUT_SPAN`）・`core/peers.py`（`JEALOUS_SPAN`）・`core/rivalview.py`（`ASK_SPAN`）・`core/stance.py`（`RUN_SPAN`）・`core/shoesin.py`（`ASK_WIN`）
   - `core/asktalk.py`（`REPAY_ASK_SPAN`・`SELF_REPAY_AFTER`）・`core/cookby.py`（`NIBBLE_FORGET`）
   - 働きかけの `cooldown_h`（`defaults/approaches.json`）。キャラから言い出す間隔なので同じ問題になりうる。
-- 段 1: 候補を読み、メタの線か（キャラの気持ちから出ていない一律の線）を分けて一覧をここに書く。段 2: 置き換える（連続値・性格の重み）。
+- 段 1: 済み（12/18 muse。下の一覧。分類は分類案で、判断は開発側）。段 2: 置き換える（連続値・性格の重み）。
 - 遡及: 候補ごとに判断（記録の形を変えるなら一度だけ移す）。
 - テスト: 置き換えた判定ごとに、性格・値で時期がばらつく（一律の日に固まらない）ことを確かめる。
+
+
+#### 段1の洗い出し一覧（12/18 muse・読むだけ。判断は開発側）
+
+#### F34（S116 日数・回数で区切るメタ判定）洗い出し段1
+
+対象: `~/workspace/comfy_life_review/backgammon-core/`（main `d874f82` 相当と指示されたコピー）。`core/backgammon.py` は未マージPR #22の追加なので対象外。その他 `core/` と `defaults/*.json` が対象。原文は同フォルダ `docs/REMAINING.md` のF34節と表の行。
+
+##### 注意（網羅性について）
+
+- **網羅性は保証できない。「見つからなかった」は「無い」ではない。** 本書は機械的抽出と候補定数の使用箇所の読解による洗い出しであり、比較行すべてを同じ深さで意味確認したわけではない。特に、条件式の奥に埋まった数値、JSON側の条件文字列（`when` 等）の中の回数・時間条件、セリフ選択だけに効く段は取りこぼしがありうる。
+- 分類はすべて**分類案**である。気持ちの線か、作りの都合の線か、保存・表示などメタでないものかの最終判断は開発側に残す。同じ定数でも両面を持つものは、その旨を根拠に書いたうえで主たる寄りで数えた。
+- 置き換え案は案に留める。共通の型は「経過時間で薄れる記憶量（半減期は性格で変える）×恋心・好感度・信頼・機嫌・依存度・慎重さ・根に持つ度合い等の重み」を、言い出す見込み・受ける気持ちの点・やめる見込みへ連続量として入れる形であり、各項目では何の記憶量・何の重みかを具体化した。日数を長く／短くするだけの案は置き換えにならないので書いていない。
+- 件数の数え方: 見出し1つを1件とする。同じ定数の複数使用箇所は1件にまとめ、似た仕組みを束ねた見出しでは束ねた範囲を明記した。したがって件数は「仕組みの数」の目安であり、定数・比較行の総数ではない。
+- コードは変更していない。対象コード・テストは実行していない。gitコマンドも使っていない。
+
+##### 走査方法
+
+- 対象 `core/*.py` は `backgammon.py` を除いて121ファイル、合計63,413行。
+- 数値を含む大文字定数の定義をテキスト抽出した（約759件）。時間・日数・回数らしい識別子や `86400`、`3600`、`DAY`、`_SPAN`、`_GAP`、`_WAIT`、`_KEEP`、`cooldown` を含む比較行は1,015件、`len(...)` と数値の比較は252件、`now - ... < ...` 型の窓・保持期間らしい行は215件あった。日付文字列の一致による「1日に1回」型も別途検索した。
+- `defaults/*.json` は時間・間隔・回数らしいキー名を再帰的に数えた。`actions.json`: `cooldown` 116件・`minutes` 23件。`approaches.json`: `cooldown_h` 78件・`min_pref` 11件・`wait_minutes` 11件。`events.json`: `cooldown_h` 21件。`world.json`、`intimacy.json` にも時間パラメータがある。
+- F34節の候補定数は定義だけでなく全使用箇所を検索して効き先を読んだ。候補外も、定数名・比較・窓・回数条件から拾い、気持ちに直結するものを優先して使用箇所を読んだ。
+- テストは `tools/test_*.py` 281件から、定数名の直接参照とモジュール名対応で挙げた。本文を読んでいないものは「関わる見込み」として扱い、断定していない。定数名を直接参照していたのは `FW_WAIT`（`test_love_value.py`）、`COLD_DAYS`（`test_circle_romance.py`）、`TEST_GAP`（`test_regard_test.py`）、`REPAY_ASK_SPAN`（`test_asktalk.py`）、`renotice`（`test_call_company.py`）など少数だった。
+
+##### 件数と分類案の内訳
+
+全105件（見出し001〜105）。分類案の内訳は、気持ち寄り74件、作り寄り27件、保存・表示等（メタでない）4件。F34節の候補は001〜006、008〜012、018〜020、022〜024、030、036、039、041、043〜046、048、050〜052に含まれ、候補外で拾ったものが残りである。似た仕組みを束ねた見出し（特に088以降と103〜105）では、1件の中に複数の定数・条件が入っている。
+
+##### F34の考え方（原文の要約）
+
+言い出す・受ける・やめるかどうかは、そのときの値（恋心・好感度・信頼・機嫌など）と性格の連続値で決める。経った時間を考えに入れるなら、薄れていく記憶のような連続値の一項にし、性格で重みが変わる形にする。「○日たつまで言わない」のような一律のしきい値にしない。同居の持ちかけの「付き合って30日から」（`love.LIVE_AFTER`）は12/07に外し済みで、本項目はそこから広げた洗い出しである。段1は候補を読み、メタの線かを分けて一覧を書く段階。段2で連続値・性格の重みへ置き換える。テスト方針は、置き換えた判定ごとに、性格・値で時期がばらつき、一律の日に固まらないことを確かめること。
+
+---
+
+#### 一覧
+
+##### core/love.py（F34節の候補）
+
+###### 001. `YOU_NO_SPAN` — 断られてから30日は告白も同居も言い出さない
+- 場所・条件: `core/love.py:49` `YOU_NO_SPAN = 30 * DAY`。`love.py:333` 相手から告白したいかを見る `want()`、`love.py:344` 一緒に住みたいかを見る `live_want()` で、あなたに断られてから30日未満なら候補にならない。`love.py:419` 同居を保留された場合は `you_no_live = now - YOU_NO_SPAN + 7 * DAY` と置くため実質「1週間は言わない」になる。
+- 区切るもの／ほかの道との違い: 言い出すかどうかそのもの。恋心・好感度・信頼・見立て・性格の言い出しやすさは別にあるが、この期間中は値によらず完全に止まる。対照的に同居の線 `live_line()`（後述）は付き合いの短さを指数で薄れる量として恋心の線へ足しており、硬い解禁日を持たない。
+- 分類案: 気持ち寄り。根拠は、断られた直後に言い出さないのは相手の気持ちの話であり、期間中は値がどれだけ高くてもゼロになる点が「○日たつまで言わない」の典型だからである。
+- 置き換え案: 「断られた記憶量」を半減期つきで薄れさせ、言い出す見込み・恋心の線へ引く。半減期と重みは慎重さ・依存度・恋心の強さで変える。保留の1週間も同じ記憶量の小さい初期値で表す。
+- 関わるテスト: `tools/test_love.py`、`tools/test_love_value.py`（見込み）。
+
+###### 002. `HELD_SPAN` — 告白の保留は14日で期待から諦めへ切り替わる
+- 場所・条件: `core/love.py:48` `HELD_SPAN = 14 * DAY`。`love.py:285` 相手が告白しあなたが保留して14日以内なら、あなたからの告白を受ける気持ち `score()` に `HELD_BONUS = 15.0` が付く。`love.py:451` 日締めで保留から14日以上たてば「もういい」と言い `you_no` を現在時刻に置くため、その後さらに `YOU_NO_SPAN` の30日止まる。機嫌・好感度も少し下がる。
+- 区切るもの／ほかの道との違い: 保留への期待の有無と、諦める言い出し。14日目までは加点が満額、過ぎた途端に消えて諦め側へ跳ぶ。恋心自体は時間で滑らかに寄る作り（`love.py:58-65`）なのに、保留だけ段になっている。
+- 分類案: 気持ち寄り。根拠は、待つ気持ち・諦める気持ちの切り替えを暦日で一律に決めているからである。
+- 置き換え案: 保留の新しさを薄れる期待量にし、`score()` への加点をその量に比例させる。諦めの言い出しは、期待量が下がり恋心・機嫌・依存度で重み付けした見込みが上がる形にする。
+- 関わるテスト: `tools/test_love.py`、`tools/test_love_value.py`（見込み）。
+
+###### 003. `NO_SPAN` — 告白を断った回数は30日で急に忘れる
+- 場所・条件: `core/love.py:45` `NO_SPAN = 30 * DAY`。`love.py:274` `_recent_no()` が30日以内の「あなたの告白を断った時刻」だけを残し、`love.py:284` `score()` で件数×`NO_STEP = 12.0` を引く。`love.py:432`、449行付近で記録は直近5件までにも切られる。
+- 区切るもの／ほかの道との違い: 受ける気持ちへの減点。件数自体は連続的な減点に使われているが、30日を境に1件分の12点が急に消える。回数の上限5件も同様に硬い。
+- 分類案: 気持ち寄り。根拠は、断った記憶が受ける気持ちに効く部分であり、消え方が段だからである。記録の件数上限だけは保存寄り。
+- 置き換え案: 断った出来事ごとに増えて半減期で薄れる「断り記憶量」にし、減点をその量に比例させる。半減期は根に持つ度合い・慎重さで変える。
+- 関わるテスト: `tools/test_love.py`、`tools/test_love_value.py`（見込み）。
+
+###### 004. `FB_SPAN` — 友達⇔恋愛の往復は30日で忘れる／付き合って30日未満の別れは追加で信頼が削れる
+- 場所・条件: `core/love.py:76` `FB_SPAN, FB_STEP = 30 * DAY, 10.0`。`love.py:219` 30日以内の往復だけを数え、`love.py:284` `score()` で件数×10点を引く。`love.py:335` 相手から告白する恋心の線にも件数×10点を足す。`love.py:259` 付き合ってから30日未満で友達に戻ると信頼が削れ、30日を過ぎるとこの追加分はない。`love.py:234-236` 友達に戻って間もなく再び付き合う場合も30日以内の往復件数で信頼が削れる。
+- 区切るもの／ほかの道との違い: 受ける気持ち・言い出す線・信頼の削れ。往復の記憶が30日で急に消え、「付き合いの短さ」も30日で段になる。`live_line()` が付き合いの短さを連続量で扱っているのと対照的である。
+- 分類案: 気持ち寄り。根拠は、不安定さの記憶と短い付き合いへの受け取りを日数で区切っているからである。
+- 置き換え案: 往復ごとに増えて薄れる不安定さの記憶量にし、減点・線への上乗せを比例させる。短い付き合いでの別れの追加分は、付き合い期間の短さを指数で薄れる量にする（`live_line()` と同じ型）。
+- 関わるテスト: `tools/test_love.py`、`tools/test_love_value.py`（見込み）。
+
+###### 005. `FW_WAIT` — 「友達に戻りたい」は言えないまま5日でメッセージ送信へ切り替わる
+- 場所・条件: `core/love.py:78` `FW_WAIT = 5 * DAY`。`love.py:481-486` 友達に戻りたいと思っているが会って言えないまま5日たつと、メッセージで伝えて関係を終わらせる。
+- 区切るもの／ほかの道との違い: 伝える手段と時期。会えるかどうかや気持ちの強さで時期は変わらず、5日で送信へ切り替わる。
+- 分類案: 気持ち寄り。根拠は、言い出せずにいる気持ちが行動へ移る時期を一律の日数で決めているからである。会えない事情の扱いは作り側の面もある。
+- 置き換え案: 言えないまま抱えた量を日ごとに積み、恋心の低さ・慎重さ・依存度で重み付けした見込みでメッセージ送信へ移る形にする。
+- 関わるテスト: `tools/test_love_value.py`（定数名の直接参照あり）。
+
+###### 006. `COLD_DAYS` — 冷えた日が連続5日で切り出しのくじが始まる
+- 場所・条件: `core/love.py:50` `COLD_DAYS, SPLIT_P = 5, 0.06`。`love.py:458-461` 冷えた日かどうかは恋心・好感度・見立ての値で決まる。`love.py:490-492` 冷えた日が連続5日以上になると、1日あたり `0.06 × max(0.3, 1 - 0.6 × 依存度)` のくじで相手から切り出す。冷えた日でなくなると回数は消える。
+- 区切るもの／ほかの道との違い: 切り出すかどうか。値で冷たさを見る部分と、5日という一律の開始線が組み合わさっている。開始後は依存度で見込みが変わるが、開始日自体は性格・値で変わらない。
+- 分類案: 気持ち寄り。根拠は、冷え切って切り出す気持ちの開始を連続日数で区切っているからである。
+- 置き換え案: 冷たさの深さ×日数で積もる量にし、切り出し見込みをその量と依存度・恋心で連続に上げる。冷えた日でない日に量が少しずつ戻る形にすると、回数の全消去も避けられる。
+- 関わるテスト: `tools/test_circle_romance.py`（定数名の直接参照あり）、`tools/test_love.py`（見込み）。
+
+###### 007. 告白保留への返事は1〜4日後の日締め（乱数のみ）
+- 場所・条件: `core/love.py:430` あなたの告白を保留した場合、返事は1〜4日後の日締め。
+- 区切るもの／ほかの道との違い: 返事の時期。乱数で散らしてはいるが、性格・値では変わらない。F34節の候補外だが、同じ「時期を日数で決める」型である。
+- 分類案: 気持ち寄り。根拠は、考える時間の長さが気持ちの話でありながら一律の分布だからである。日締め処理に寄せる都合は作り側の面。
+- 置き換え案: 迷いの量（恋心と線の近さ）・慎重さで返事までの見込みの速さを変える。
+- 関わるテスト: `tools/test_love.py`（見込み）。
+
+##### core/regard.py（F34節の候補ほか）
+
+###### 008. `PROBE_GAP` — 思われていないと感じても探りは3日に1回まで
+- 場所・条件: `core/regard.py:39` `PROBE_GAP = 3 * 86400`。`regard.py:634-640` 思われていないと感じる度合い `hold` が0.3以上でも、前回の探りから3日未満なら探りを入れない。3日後は `0.7 × hold` のくじ。
+- 区切るもの／ほかの道との違い: 探りを入れるかどうか。不安の強さはくじに入るが、間隔そのものは一律。
+- 分類案: 気持ち寄り。根拠は、不安から探る行動の間隔を気持ちの強さによらず区切っているからである。
+- 置き換え案: 前回の探りからの経過で戻る「探りたさ」を、`hold` と依存度・慎重さで重み付けして見込みに入れる。
+- 関わるテスト: `tools/test_regard.py`（見込み）。
+
+###### 009. `ODD_KEEP` — 「いつもと違う」に気づいて3日を過ぎると聞かなくなる
+- 場所・条件: `core/regard.py:102` `ODD_KEEP = 3 * 86400`。`regard.py:544-558` 気づいてから3日を過ぎると「何かあった？」と聞かなくなる。好感度40未満でも聞かない条件がある。
+- 区切るもの／ほかの道との違い: 聞くかどうかの鮮度。気づいたことの記憶が3日で急に切れる。
+- 分類案: 気持ち寄り。根拠は、気にかけ続ける期間を一律に区切っているからである。
+- 置き換え案: 気づきの鮮度を薄れる量にし、聞く見込みへ好感度・心配しやすさの重みで入れる。
+- 関わるテスト: `tools/test_regard.py`、`tools/test_habit.py`（見込み）。
+
+###### 010. `ASK_GAP` — 「何かあった？」は3日に1回まで
+- 場所・条件: `core/regard.py:103` `ASK_GAP = 3 * 86400`。`regard.py:544-558` 前に聞いてから3日未満なら聞かない。
+- 区切るもの／ほかの道との違い: 聞く間隔。009の鮮度と合わせて、聞ける窓が二重に硬い。
+- 分類案: 気持ち寄り。根拠は、遠慮・しつこさの感覚を間隔で一律に表しているからである。
+- 置き換え案: 聞いた記憶量が薄れるにつれて聞く見込みが戻る形にし、遠慮の強さで半減期を変える。
+- 関わるテスト: `tools/test_regard.py`（見込み）。
+
+###### 011. `TEST_GAP` — わざと返事を遅らせる試しは2日に1回まで
+- 場所・条件: `core/regard.py:117` `TEST_GAP = 2 * 86400`。`regard.py:602-608` 試しは `hold` と性格係数で見込みが決まるが、前回から2日未満なら見込み0。
+- 区切るもの／ほかの道との違い: 試すかどうか。性格差は見込み側にあり、間隔は一律。
+- 分類案: 気持ち寄り。根拠は、試したい気持ちの再発間隔を区切っているからである。
+- 置き換え案: 試した記憶量の薄れで見込みが戻る形にし、性格係数を半減期側にも効かせる。
+- 関わるテスト: `tools/test_regard_test.py`（定数名の直接参照あり）。
+
+###### 012. `FREE_ASK_GAP` / `FREE_ASK_TOLD` — 「いつなら空いてる？」は21日／伝えてもらって30日は聞かない
+- 場所・条件: `core/regard.py:128` `FREE_ASK_GAP = 21 * 86400`、`regard.py:129` `FREE_ASK_TOLD = 30 * 86400`。`regard.py:483-490` 前回聞いてから21日未満、または伝えてもらってから30日未満なら聞かない。誘いが合わなかった記録の重さが1.5未満でも聞かず、最後は性格の `approach` でくじを引く。
+- 区切るもの／ほかの道との違い: 再質問の解禁日。必要性の値はあるが、解禁日は一律。
+- 分類案: 気持ち寄り。根拠は、聞き直す遠慮の期間を日数で区切っているからである。予定情報の鮮度という作り側の面もある。
+- 置き換え案: 聞いた・伝えてもらった記憶量の薄れと、誘いが合わない重さ・`approach` で見込みを決める。
+- 関わるテスト: `tools/test_free_learn.py`、`tools/test_regard.py`（見込み）。
+
+###### 013. `DAY_CAP` — 見立てが1日に動く幅の上限（暦日で枠が戻る）
+- 場所・条件: `core/regard.py:37` `DAY_CAP = {"+": 6.0, "-": 10.0}`。見立てが1日に動く幅の上限で、日付が変わると枠が戻る。
+- 区切るもの／ほかの道との違い: 気持ちの変化速度。値の動き自体は連続だが、枠の回復が暦日の境目で段になる。
+- 分類案: 作り寄り。根拠は、変化速度を抑えるための上限であり、暦日で戻るのは処理の区切りだからである。ただし「1日で考えはそこまで変わらない」という気持ちの表現とも読める。
+- 置き換え案: 枠を時間で少しずつ戻る量にし、戻る速さを性格で変える。
+- 関わるテスト: `tools/test_regard.py`（見込み）。
+
+###### 014. `HABIT_MIN` / `ODD_MIN` / `FREE_MIN` — 記録・待ち・空き時間の「使う／使わない」の線
+- 場所・条件: `core/regard.py:93` `HABIT_MIN = 4.0`（あなたの返信の癖の記録が4未満ならその時間帯では判断しない）、`regard.py:101` `ODD_MIN = 20.0`（20分未満の待ちは「いつもと違う」と言わない）、`regard.py:123` `FREE_MIN = 1.5`（空いている時間の記録が1.5未満なら寄せない）。
+- 区切るもの／ほかの道との違い: 判断材料として使うかどうか。記録自体は薄れる連続値（`HABIT_DECAY = 0.97`、`HABIT_HALF = 30 * 86400`）だが、使う・使わないの線がある。
+- 分類案: 作り寄り。根拠は、材料不足で誤判定しないための下限であり、気持ちそのものの線ではないからである。ただし20分の待ちを気にしないかどうかは気持ちにも触れる。
+- 置き換え案: 線で切らず、記録量・待ち時間に比例する重みで判断へ入れる。
+- 関わるテスト: `tools/test_habit.py`、`tools/test_free_learn.py`（見込み）。
+
+###### 015. 会わない間隔3日から `no_contact`（重さは連続、開始は段）
+- 場所・条件: `core/regard.py:245-249` 日締めで、24時間以内に会っていれば `met_day`、会わない間隔 `gap >= 3` 日なら `no_contact`。後者の重さは `min(2.0, gap / 5.0)` と連続だが開始は3日。
+- 区切るもの／ほかの道との違い: 連絡のなさへの受け取り。重さは日数に比例するのに、3日未満は0である。
+- 分類案: 気持ち寄り。根拠は、寂しさ・不安の立ち上がりを日数で区切っているからである。
+- 置き換え案: 間隔に比例する量を0日から滑らかに立ち上げ、依存度・寂しさで重みを変える。
+- 関わるテスト: `tools/test_regard.py`（見込み）。
+
+###### 016. 返信の遅さの倍率の段（1.5倍まで通常、3倍超かつ20分以上で異常）
+- 場所・条件: `core/regard.py:308-312` 返信の遅さがふだんの1.5倍までなら通常、3倍超かつ20分以上なら異常。
+- 区切るもの／ほかの道との違い: 遅さの受け取り。倍率の段で受け取りが切り替わる。ふだんの癖自体は薄れる記録で連続的に持っている。
+- 分類案: 気持ち寄り。根拠は、遅いと感じるかどうかを倍率の段で決めているからである。
+- 置き換え案: 倍率と絶対時間から連続の「いつもと違う度合い」を作り、性格の心配しやすさで重みを変える。
+- 関わるテスト: `tools/test_habit.py`、`tools/test_regard.py`（見込み）。
+
+###### 017. 誘いを引っ込める時刻は3〜10時間の乱数
+- 場所・条件: `core/regard.py:622-627` 誘いを引っ込める時刻は3〜10時間の乱数。`hold` と性格で引っ込める見込みは変わるが、時刻の分布は一律。
+- 区切るもの／ほかの道との違い: 引っ込める時期。見込み側に性格差があり、時期側にない。
+- 分類案: 気持ち寄り。根拠は、待ちきれなさの時期を一律の分布で決めているからである。
+- 置き換え案: 待つ間の不安の積もりを `hold`・依存度で速くし、見込みが時間で上がる形にする。
+- 関わるテスト: `tools/test_regard.py`（見込み）。
+
+##### core/moving.py（F34節の候補ほか）
+
+###### 018. `GAP` — 自分の都合の引っ越しは前回から365日たたないと始まらない
+- 場所・条件: `core/moving.py:20` `GAP = 365 * DAY`。`moving.py:218` 前回越してから365日以上たたないと判定が始まらない。その後の1日あたりの見込み `chance()` は暮らし方と性格の慎重さで変わる。
+- 区切るもの／ほかの道との違い: 引っ越しを考えるかどうか。理由や家賃の苦しさは解禁日に効かない。
+- 分類案: 気持ち寄り。根拠は、腰の重さ・落ち着きを一律の年数で表しているからである。生活イベントの頻度抑制という作り側の面もある。
+- 置き換え案: 越してからの経過で薄れる「越したばかり」量と、家賃の苦しさ・慎重さで見込みを決める。
+- 関わるテスト: `tools/test_moving.py`（見込み）。
+
+###### 019. `TELL_SPAN` — 新しい家を教えてくれるのは最後の接触から7日未満だけ
+- 場所・条件: `core/moving.py:23` `TELL_SPAN = 7 * DAY`。`moving.py:221-227` 家に行ける仲で新しい家を知らない場合、最後の接触から7日未満の間だけ、相手から場所を教えてくれるくじがある。確率は信頼・好感度・慎重さで変わるが、7日を過ぎるとその道自体が消える。
+- 区切るもの／ほかの道との違い: 教えてくれる機会の有無。確率側に値の差があり、窓側にない。
+- 分類案: 気持ち寄り。根拠は、言い出す機会の鮮度を日数で区切っているからである。
+- 置き換え案: 接触からの経過で薄れる鮮度量を見込みへ比例させる。
+- 関わるテスト: `tools/test_moving.py`（見込み）。
+
+###### 020. `ASK_SPAN` — 家の場所を7日以内に2回聞くと必ず苛立ち側
+- 場所・条件: `core/moving.py:24` `ASK_SPAN = 7 * DAY`。`moving.py:323-326` 7日以内に前回があれば必ず「この前も聞かれましたよね」という苛立ち側になる。前回がなければ信頼・好感度・慎重さで教えてくれる確率が決まる。
+- 区切るもの／ほかの道との違い: 聞かれたことへの受け取り。7日以内の2回目かどうかで結果が硬く切り替わる。
+- 分類案: 気持ち寄り。根拠は、しつこさへの苛立ちを窓と回数で決めているからである。
+- 置き換え案: 聞かれた記憶量の薄れと、信頼・慎重さで苛立ち見込みを連続に変える。
+- 関わるテスト: `tools/test_moving.py`（見込み）。
+
+###### 021. 引っ越しまでの日数と同居準備の延期上限（乱数・回数上限）
+- 場所・条件: `core/moving.py:21` 引っ越し決定から当日までの日数は種類ごとに14〜40日、3〜21日、2〜5日の乱数（同居の場合は慎重さで少しずれる）。`moving.py:236-239` 同居準備の延期は延期回数が2回未満のときだけ1日あたり3%で起き、3〜7日延びる。
+- 区切るもの／ほかの道との違い: 準備期間と延期の可否。日数はほぼ乱数、延期は回数上限がある。
+- 分類案: 作り寄り。根拠は、段取りの期間と無限延期の防止であり、気持ちの線ではないからである。ただし同居準備の腰の重さは気持ちにも触れる。
+- 置き換え案: 延期見込みを延期した記憶量と慎重さ・好感度で連続に下げる。準備日数は慎重さで分布をずらす。
+- 関わるテスト: `tools/test_moving.py`（見込み）。
+
+##### core/appoint.py（F34節の候補ほか）
+
+###### 022. `MOVE_SPAN` — 約束の変更・取りやめは21日で忘れる
+- 場所・条件: `core/appoint.py:65` `MOVE_SPAN = 21 * 86400`。`appoint.py:1267` あなたが約束を動かした・取りやめた時刻を21日だけ残す。`appoint.py:1280-1281` 変更・取りやめの受け取りにくさに、21日以内の回数×0.12を足す。
+- 区切るもの／ほかの道との違い: 受け取りにくさ。回数分は線形だが、21日で急に消える。
+- 分類案: 気持ち寄り。根拠は、約束を軽く扱われた記憶の消え方だからである。
+- 置き換え案: 変更・取りやめごとに増えて薄れる記憶量にし、根に持つ度合い・信頼で重みを変える。
+- 関わるテスト: `tools/test_appoint_change.py`、`tools/test_appoint.py`（見込み）。
+
+###### 023. `LATE_SPAN` — 遅れると伝えた回数は30日で忘れる
+- 場所・条件: `core/appoint.py:82` `LATE_SPAN = 30 * 86400`。`appoint.py:1531` 遅れると伝えた時刻を30日残す。`appoint.py:1552` 受け取りにくさに30日以内の過去回数×0.2を足す。同じ約束での伝え直しも別に0.25ずつ足す。
+- 区切るもの／ほかの道との違い: 遅れ連絡への受け取り。30日で1回分が急に消える。
+- 分類案: 気持ち寄り。根拠は022と同じく、繰り返しへの苛立ちの記憶だからである。
+- 置き換え案: 遅れ連絡の記憶量を薄れさせ、時間に几帳面な性格ほど重くする。
+- 関わるテスト: `tools/test_appoint_late.py`（見込み）。
+
+###### 024. `HER_SPAN` — 相手が遅れた・取りやめた等の回数を30日数えて直前取りやめを抑える
+- 場所・条件: `core/appoint.py:84` `HER_SPAN = 30 * 86400`。`appoint.py:607-614` 相手が遅れた・取りやめた・変えた・切り上げた回数を30日数える。`appoint.py:641-642` 直前の取りやめ見込みに `0.5 ** 回数` を掛ける。`parting.py` の `CUT_SPAN`（038）も同じ記録へ加わる場合がある。
+- 区切るもの／ほかの道との違い: 相手側の出来事の連続発生。回数で見込みが半分ずつ下がる形は連続的だが、30日で急に戻る。
+- 分類案: 作り寄り。根拠は、相手の気持ちというより同じ出来事が続かないようにする抑制に読めるからである。ただし「最近よく取りやめているから今回は行く」という自制とも読め、判断は残す。
+- 置き換え案: 取りやめた記憶量の薄れで抑制を連続に戻し、慎重さ・好感度で重みを変える。
+- 関わるテスト: `tools/test_appoint.py`（見込み）。
+
+###### 025. `COUNTER_MAX` — 誘いへの代替案のやりとりは合計3回まで
+- 場所・条件: `core/appoint.py:52` `COUNTER_MAX = 3`。誘いへの「別の日時なら」のやりとりは合計3回までで、4回目以降は代替案を出さない。
+- 区切るもの／ほかの道との違い: 粘るかどうか。相手の粘り・機嫌・仲では変わらない。
+- 分類案: 作り寄り。根拠は、会話の打ち切りとして読めるからである。ただし諦めの早さは気持ちにも触れる。
+- 置き換え案: やりとりの回数と機嫌・好感度・性格の粘りで、代替案を出す見込みを連続に下げる。
+- 関わるテスト: `tools/test_appoint.py`（見込み）。
+
+###### 026. `NOW_STALE` / `NOW_ASK_SPAN` — 「今から家に行っていい？」の90分と、断られた回数の6時間窓
+- 場所・条件: `core/appoint.py:74-75` `NOW_STALE = 90 * 60`、`NOW_ASK_SPAN = 6 * 3600`。「今から」を90分より遅れて読むと、もう「今から」ではないとして断る。6時間以内に断られた回数×0.15だけ受ける見込みが下がり、断る場合の機嫌低下も付く。
+- 区切るもの／ほかの道との違い: 受けるかどうかと機嫌。90分は言葉の意味の鮮度、6時間窓はしつこさの記憶で、どちらも段で消える。
+- 分類案: 気持ち寄り。根拠は、断り続けられることへの受け取りが窓で区切られているからである。90分の方は場面の意味の区切りで作り寄りの面もある。
+- 置き換え案: 断られた記憶量を薄れさせ、機嫌・好感度で重みを変える。鮮度は経過時間で受ける見込みを滑らかに下げる。
+- 関わるテスト: `tools/test_visit_now.py`（見込み）。
+
+###### 027. 約束まわりの時刻の段（通知15分前・すっぽかし45分・遅刻10分・待ち30分・訪問扱い3時間前ほか）
+- 場所・条件: `core/appoint.py:47-51` 約束前15分の通知、45分過ぎたらすっぽかし、10分超の遅刻で機嫌、相手が来ないとき30分待って諦める、3時間前から訪問扱い。`appoint.py:80-81` 遅れると伝えた見込みから20分待つ、10分以内なら伝えたとおり。
+- 区切るもの／ほかの道との違い: 場面の進行と機嫌の動き。時刻の段で扱いが切り替わる。
+- 分類案: 作り寄り。根拠は、約束という制度・場面管理の区切りが中心だからである。ただし遅刻への機嫌・待ちきれなさは気持ちに触れる。
+- 置き換え案: 遅刻・待ちの長さに比例する機嫌の動きにし、時間に几帳面な性格ほど重くする。通知・訪問扱いのような操作上の区切りは残す判断もありうる。
+- 関わるテスト: `tools/test_appoint.py`、`tools/test_appoint_late.py`（見込み）。
+
+###### 028. 変更・遅れ連絡を伝えた時期の悪さの段と「お互いさま」の30日
+- 場所・条件: `core/appoint.py:1279` 変更を伝えた時期の悪さは、72時間以上前0、24時間以上0.1、6時間以上0.3、それ未満0.55という段。`appoint.py:1549` 遅れ連絡の時期も、60分以上前0、15分以上0.1、時刻前0.25、過ぎてから0.4以上という段。`appoint.py:1285` 相手が約束を動かしてから30日以内なら「お互いさま」として一律0.25軽くなり、30日で消える。
+- 区切るもの／ほかの道との違い: 受け取りにくさの大きさ。残り時間に対して段で跳び、お互いさまも窓で消える。
+- 分類案: 気持ち寄り。根拠は、直前ほど悪いという受け取りを段で表しているからである。
+- 置き換え案: 残り時間の短さに比例する（あるいは指数で増える）悪さにし、お互いさまは相手の変更の記憶量の薄れで表す。
+- 関わるテスト: `tools/test_appoint_change.py`、`tools/test_appoint_late.py`（見込み）。
+
+###### 029. 返事待ちの誘いの期限と、頼まれごと・変更・直前取りやめの決める時刻
+- 場所・条件: `core/appoint.py:1993-2008` 返事待ちの誘いは24時間、または約束時刻を過ぎると流れ、「今から」は `NOW_STALE + 3600`。相手の気持ちが下がる場合もある。`appoint.py:2014-2033` 頼まれごとは約束3時間前に4%で日がずれる・取りやめになる。`appoint.py:2034-2049` 自分優先な相手の変更は約束20時間前ごろに来る。`appoint.py:2055-2058` 直前の取りやめ判定は約束3時間前に一度決める。`appoint.py:303`、1164、1173、1206行付近で約束時刻は30分後から14日後まで。
+- 区切るもの／ほかの道との違い: 誘いの有効期限と、相手側の出来事が起きる時刻。期限切れで気持ちが下がる部分は段である。
+- 分類案: 作り寄り。根拠は、操作可能範囲と出来事の発生時刻の管理が中心だからである。流れたことへの気持ちの低下は気持ち寄りの面。
+- 置き換え案: 返事待ちの重さを経過時間で連続に増やし（`react.py` の返事待ちと同型）、取りやめ・変更の見込みは約束までの残り時間で滑らかに変える。
+- 関わるテスト: `tools/test_appoint.py`、`tools/test_favor_appoint.py`（見込み）。
+
+##### core/manners.py（F34節の候補ほか）
+
+###### 030. `SINGLE_SPAN` — 「付き合ってる人いるの？」は14日以内2回目で必ず苛立ち側
+- 場所・条件: `core/manners.py:35` `SINGLE_SPAN = 14 * 86400`。`manners.py:340-343` 聞いた時刻を14日数える。`manners.py:490-493` 14日以内に前回があれば、2回目で必ず `ask_single_much` になり、機嫌・信頼が下がる。
+- 区切るもの／ほかの道との違い: 聞かれたことへの受け取り。仲や性格で2回目の受け取りは変わらない。
+- 分類案: 気持ち寄り。根拠は、詮索への苛立ちを窓と回数で決めているからである。
+- 置き換え案: 聞かれた記憶量の薄れと、仲・慎重さで苛立ち見込みを連続に変える。
+- 関わるテスト: `tools/test_manners.py`（見込み）。
+
+###### 031. `APOLOGY_SPAN` — 謝罪・理由当ては4時間窓の回数で必ず苛立ち側になる
+- 場所・条件: `core/manners.py:29` `APOLOGY_SPAN = 4 * 3600`。`manners.py:93`、123-124行で、4時間以内に受け入れられた謝罪が1回あれば次は `enough`、2回あれば `irritated`。`manners.py:100-103` 理由を選んで外した試行も4時間で数え、過去2回あれば次は必ず苛立たれる。`manners.py:149` 謝罪記録は24時間残るが判定窓は4時間で、保存と判定がずれている。
+- 区切るもの／ほかの道との違い: 謝罪の受け取り。回数の段で必ず側が決まり、4時間で急に戻る。
+- 分類案: 気持ち寄り。根拠は、謝りすぎへの苛立ちを回数と窓で決めているからである。
+- 置き換え案: 謝罪・外しの記憶量を薄れさせ、機嫌・根に持つ度合いで苛立ち見込みを連続に変える。
+- 関わるテスト: `tools/test_manners.py`、`tools/test_apology_scope.py`（見込み）。
+
+###### 032. `LATE_AFTER` / `FAULT_DAYS` / `REPEAT_DAYS` — 謝罪対象の古さと、同じ失敗の14日窓
+- 場所・条件: `core/manners.py:30` `LATE_AFTER = 12 * 3600`（謝る対象の出来事が12時間より前だと「今さら？」側。効き目は謝罪スコアでも分かれる）、`manners.py:31` `FAULT_DAYS = 4`（あなたのせいの理由は4日まで謝罪対象として見る）、`manners.py:32` `REPEAT_DAYS = 14`（同じ失敗の回数を14日数え、2回目以降は謝罪スコアから0.15ずつ引く。14日で消える）。`manners.py:171-174` 謝って受け入れられてから1日以内に同じことをすると「また」になる。
+- 区切るもの／ほかの道との違い: 謝罪が届くかどうかとスコア。古さ・繰り返しの記憶が窓で切れる。
+- 分類案: 気持ち寄り。根拠は、今さら感と「またやった」感の記憶だからである。対象の探索範囲は作り寄りの面。
+- 置き換え案: 出来事の古さで薄れる謝罪の届きやすさと、失敗の記憶量で表す。
+- 関わるテスト: `tools/test_apology_scope.py`、`tools/test_manners.py`（見込み）。
+
+###### 033. `FAVOR_SPAN` / `THANKS_GRACE` / `DEEDS_QUIET` — お礼の心当たり24時間と、連絡を控える8時間
+- 場所・条件: `core/manners.py:33` `FAVOR_SPAN = 24 * 3600`。お礼の心当たりは24時間以内なら新鮮（記録自体は48時間残る場合がある）。許してくれたことへのお礼も24時間で切り替わる。`THANKS_GRACE` も同じ24時間で、謝罪後の「ありがとう」1通目だけ連絡しすぎに数えない。`manners.py:34` `DEEDS_QUIET = 8 * 3600`。「態度で」許す場合、連絡しすぎなら8時間連絡を控えると理由が消える。`manners.py:187-193` 同じお礼の心当たりは6時間以内なら一つにまとめ、記録は最大12件。
+- 区切るもの／ほかの道との違い: お礼の受け取りと、許しの条件。鮮度と静けさが窓で段になる。
+- 分類案: 気持ち寄り。根拠は、お礼の新鮮さと「態度で示す」期間の感覚だからである。心当たりのまとめ・件数上限は保存寄り。
+- 置き換え案: 心当たりの鮮度を薄れる量にし、静けさは連絡の記憶量が下がる速さで表す。
+- 関わるテスト: `tools/test_told_thanks.py`、`tools/test_manners.py`（見込み）。
+
+###### 034. スタンプ1時間・「今何してる？」12時間の回数で必ず「しすぎ」側
+- 場所・条件: `core/manners.py:330-343` スタンプは1時間で数え過去2回以上なら `stamp_spam`、「今何してる？」は12時間で数え過去2回以上なら `what_doing_much`。誰といたかは電話側の数え方を使う（075）。
+- 区切るもの／ほかの道との違い: 連絡の受け取り。回数の段で必ず側が決まり、窓で急に戻る。
+- 分類案: 気持ち寄り。根拠は、しつこさへの苛立ちを回数と窓で決めているからである。
+- 置き換え案: 連絡の記憶量を薄れさせ、我慢量（`bonds.tolerance()` のような連続値）と比べて見込みを決める。
+- 関わるテスト: `tools/test_manners.py`、`tools/test_chat.py`（見込み）。
+
+###### 035. あいさつの遅れ2時間と「大丈夫？」系の1日1回
+- 場所・条件: `core/manners.py:38`、296-301行付近であいさつを読むのが2時間より遅れたら、同じ朝・夜かを見る。`manners.py:430-436` 「大丈夫？」系の `take_care_day` は1日に1回だけ効く型。
+- 区切るもの／ほかの道との違い: 返事の種類と気遣いの効き目。暦日・時間の段で切り替わる。
+- 分類案: 作り寄り。根拠は、文脈判定と効き目の重複防止が中心だからである。ただし気遣いが効くかどうかは気持ちに触れる。
+- 置き換え案: あいさつの鮮度を薄れる量にし、気遣いの効き目は気遣われた記憶量で連続に鈍らせる。
+- 関わるテスト: `tools/test_manners.py`（見込み）。
+
+##### core/parting.py（F34節の候補ほか）
+
+###### 036. `CUT_SPAN` — 相手から切り上げた回数を30日数えて切り上げを抑える
+- 場所・条件: `core/parting.py:46` `CUT_SPAN = 30 * 86400`。`parting.py:169-170` 相手から切り上げた回数を30日数える。`parting.py:187` 切り上げ見込みに `0.5 ** 回数` を掛ける。`parting.py:298` 言い出したときに記録する。
+- 区切るもの／ほかの道との違い: 切り上げるかどうか。024の `HER_SPAN` と同型で、30日で急に戻る。
+- 分類案: 作り寄り。根拠は024と同じく、出来事の連続発生を抑える抑制に読めるからである。自制とも読め、判断は残す。
+- 置き換え案: 切り上げた記憶量の薄れで抑制を連続に戻す。
+- 関わるテスト: `tools/test_parting.py`（見込み）。
+
+###### 037. `HOLD_SEC` — 引き止められたあと30分以内にもう一度帰ると言えば通る
+- 場所・条件: `core/parting.py:41` `HOLD_SEC = 1800`。`parting.py:92-93` 引き止めの記録が同じ行動・同じ滞在で30分以内なら「引き止められている間」とみなす。`parting.py:163-166` 引き止めたときに記録し、そうでなければ消す。
+- 区切るもの／ほかの道との違い: 帰る言い出しの通り方。30分を過ぎると引き止めの効力が急に切れる。
+- 分類案: 気持ち寄り。根拠は、引き止めの余韻を時間で区切っているからである。確認操作の二度手間防止という作り寄りの面もある。
+- 置き換え案: 引き止めの強さを薄れる量にし、仲・機嫌で半減期を変える。
+- 関わるテスト: `tools/test_parting.py`（見込み）。
+
+###### 038. 切り上げを考え直す時刻の格子（45分後から30分ごと4回）と会ってからの長さの段
+- 場所・条件: `core/parting.py:49-51` `CUT_FIRST = 45 * 60`、`CUT_EVERY = 30 * 60`、`CUT_ROLLS = 4`。会って45分後から30分ごとに切り上げを考え直し、1回の見込みは45〜150分の4回で全体の見込みになるよう割る。`parting.py:121` 会ってからの長さによる別れたくなさは、40分未満、90分未満、4時間超などの段。`parting.py:147-148` 相手から帰ると言い出してから1時間以内は、あなたが帰ると言っても引き止めない。`parting.py:285-289` ひと休みから1時間以内なら切り上げを30分延ばす。`parting.py:304-308` 切り上げに返事がなければ10分ほどして一度だけ言い直し、2回目以降はない。`parting.py:53-54` 終了15分前に知らせ、引き止めに応じれば45分延びる。
+- 区切るもの／ほかの道との違い: 切り上げ・引き止め・言い直しの時期と見込み。状態で見込みは変わるが、考え直す時刻の格子と段は一律。
+- 分類案: 作り寄り。根拠は、場面の時間管理と判定回数の設計が中心だからである。別れたくなさの段は気持ち寄りの面。
+- 置き換え案: 会ってからの長さと疲れ・機嫌で切り上げ見込みを連続に変え、考え直しの格子は見込みの時間変化に置き換える。
+- 関わるテスト: `tools/test_parting.py`、`tools/test_meal_parting.py`（見込み）。
+
+##### core/peers.py / rivalview.py / stance.py / shoesin.py / asktalk.py / cookby.py（F34節の候補ほか）
+
+###### 039. `JEALOUS_SPAN` — 嫉妬して気づいてから2日以内はその相手の話が出やすい
+- 場所・条件: `core/peers.py:25` `JEALOUS_SPAN = 2 * 86400`。`peers.py:111-115` 気づいてから2日以内なら、その相手の話が出る確率が3倍、その相手を選ぶ重みが4倍。2日を過ぎると急に通常へ戻る。嫉妬の強さや性格では窓が変わらない。
+- 区切るもの／ほかの道との違い: 話題の出やすさ。倍率が窓の境目で段になる。
+- 分類案: 気持ち寄り。根拠は、嫉妬の鮮度を日数で区切っているからである。
+- 置き換え案: 嫉妬の新しさを薄れる量にし（`love.py:58-65` の嫉妬の新しさと同型）、嫉妬しやすさで半減期と重みを変える。
+- 関わるテスト: `tools/test_peers.py`（見込み）。
+
+###### 040. 知っているキャラ同士の話・三人の様子の記録は1日1回まで／関係性タブの「前は〜」は30日
+- 場所・条件: `core/peers.py:101-106` 知っているキャラ同士の仲を話すのは1日に1回まで。`peers.py:162-171` 付近で三人でいたときの様子も日に1回まで記録する型。`peers.py:27` `OLD_DAYS = 30`、知ったことが30日より前なら関係性タブで「前は〜」と表示する。
+- 区切るもの／ほかの道との違い: 話題の頻度と表示。暦日・日数の段である。
+- 分類案: 作り寄り。根拠は、話題の重複防止と表示の区切りが中心だからである。
+- 置き換え案: 話した記憶量で出やすさを連続に鈍らせる。表示の「前は〜」は鮮度の量で言い方を変える。
+- 関わるテスト: `tools/test_peers.py`（見込み）。
+
+###### 041. `ASK_SPAN`（rivalview） — 「Xと〇〇してくるね」のお伺いは3日以内3回目から腹が立つ
+- 場所・条件: `core/rivalview.py:31` `ASK_SPAN = 3 * 86400`。`rivalview.py:171-172` お伺いを3日数え、記録は最大10件。`rivalview.py:196-200` `many = len(asks) - 2` とし、3日以内に3回目以降になると、伺いそのものに腹を立てる確率が回数ごとに0.2ずつ増える。恋愛と見ている相手なら追加分もある。
+- 区切るもの／ほかの道との違い: お伺いへの受け取り。回数で確率が増える形だが、3日で急に消え、最初の2回は頻度分が0。
+- 分類案: 気持ち寄り。根拠は、伺いすぎへの苛立ちを窓と回数で決めているからである。記録上限は保存寄り。
+- 置き換え案: お伺いの記憶量を薄れさせ、嫉妬しやすさ・仲で重みを変える。最初の2回が0の段も量に比例させる。
+- 関わるテスト: `tools/test_rivalview.py`、`tools/check_jealousy.py`（見込み）。
+
+###### 042. `TOLD_WIN` ほか — 「伝えてあった」になる24時間／会い始めて18時間／照らすのは直近14日
+- 場所・条件: `core/rivalview.py:30` `TOLD_WIN = 24 * 3600`。伝えてから24時間以内に会えば「伝えてあった」になる（会う1時間前に伝えたものも含む）。`rivalview.py:128` 会っている最中に正直に答えた場合は、会い始めてから18時間以内なら伝えた扱い。`rivalview.py:33` `DAYS = 14`、会った中身を照らすのは直近14日。`rivalview.py:113` 会った中身の記録は `bonds.WITH_KEEP` 件まで、`rivalview.py:170` 伝えた計画は相手ごとに直近6件まで。`rivalview.py:279-287` 出先で見かけた場合、前回気づいてから `renotice_days / 2`、既定では3.5日未満なら再び気づかない。
+- 区切るもの／ほかの道との違い: 正直さの受け取りと、気づきの再発。窓の境目で扱いが段になる。
+- 分類案: 気持ち寄り。根拠は、伝えてあったかどうかへの受け取りと、気づきの鮮度だからである。記録件数は保存寄り。
+- 置き換え案: 伝えた時刻と会う時刻の近さで「伝えてあった度合い」を連続にし、気づきは薄れる記憶量で抑える。
+- 関わるテスト: `tools/test_rivalview.py`（見込み）。
+
+###### 043. `RUN_SPAN` / `RUN_FREE` — 続けて肯定した数は3日空くと0に戻り、2回までは気にされない
+- 場所・条件: `core/stance.py:21` `RUN_SPAN = 3 * 86400`。`stance.py:54-58` 最後に返してから3日より間が空くと、続けて肯定した数を0に戻す。`stance.py:22` `RUN_FREE = 2`、肯定が2回までは気にされず、3回目以降は回数と正直さの好みで合い方が下がる。
+- 区切るもの／ほかの道との違い: 合い方への減点。減点自体は回数と性格で連続的だが、3日で全て消え、最初の2回は減点0。
+- 分類案: 気持ち寄り。根拠は、迎合への違和感の記憶を日数と回数で区切っているからである。
+- 置き換え案: 肯定の記憶量を薄れさせ、正直さの好みで重みを変える。最初の2回の段も量に比例させる。
+- 関わるテスト: `tools/test_stance.py`（見込み）。
+
+###### 044. `ASK_WIN`（shoesin） — 家の中で靴を履く頼みは7日窓・断りは2時間窓で数える
+- 場所・条件: `core/shoesin.py:25` `ASK_WIN = 7 * 86400`。`shoesin.py:74` 頼みを7日数え、記録は最大10件。`shoesin.py:79` 嫌がる強さが正なら、7日以内の頼み回数×3点だけ受ける気持ちが下がる。`shoesin.py:75` 断られた回数は別に2時間で数え、1回ごとに12点下がる。`shoesin.py:89` 2時間以内に2回以上断っていてさらに頼むと怒る側になる。
+- 区切るもの／ほかの道との違い: 受ける気持ちと怒り。7日・2時間で急に消える。`wardrobe.py` の大胆な服・ポーズの頼み（074）も同型である。
+- 分類案: 気持ち寄り。根拠は、頼みすぎ・断り続けへの苛立ちの記憶だからである。記録上限は保存寄り。
+- 置き換え案: 頼み・断りの記憶量を薄れさせ、嫌がる強さ・機嫌で重みを変える。
+- 関わるテスト: `tools/test_shoesin.py`（見込み）。
+
+###### 045. `REPAY_ASK_SPAN` — 返済を3日以内に2回言うと必ず「何度も言わなくても」
+- 場所・条件: `core/asktalk.py:35` `REPAY_ASK_SPAN = 3 * 86400`。`asktalk.py:313-317` 貸したお金の返済を言った記録を3日数え、前回があれば必ず「何度も言わなくても」になる。金額、遅れ具合、相手の懐具合、性格では2回目の受け取りが変わらない。
+- 区切るもの／ほかの道との違い: 催促への受け取り。窓内の2回目かどうかで硬く切り替わる。
+- 分類案: 気持ち寄り。根拠は、催促への苛立ちを窓と回数で決めているからである。
+- 置き換え案: 催促の記憶量の薄れと、金額・遅れ・懐具合・性格で苛立ち見込みを連続に変える。
+- 関わるテスト: `tools/test_asktalk.py`（定数名の直接参照あり）。
+
+###### 046. `SELF_REPAY_AFTER` — 自分から返すのは貸してから3日後以降だけ
+- 場所・条件: `core/asktalk.py:36` `SELF_REPAY_AFTER = 3 * 86400`。`asktalk.py:165-180` 相手が自分から返すのは貸してから3日後以降だけ。その後は懐の余裕、慎重さ、信頼で確率が決まる。余裕があっても3日未満は返さない。
+- 区切るもの／ほかの道との違い: 返す行動の解禁日。確率側に値の差があり、解禁日側にない。
+- 分類案: 気持ち寄り。根拠は、返す気になる時期を一律の日数で区切っているからである。お金の巡りの作り寄りの面もある。
+- 置き換え案: 貸してからの経過で上がる「返さなきゃ」量と、余裕・慎重さ・信頼で見込みを決める。
+- 関わるテスト: `tools/test_asktalk.py`（見込み）。
+
+###### 047. `NOSY_SPAN` ほか — 私事を聞く回数は12時間窓、借りた回数は30日窓
+- 場所・条件: `core/asktalk.py:31` `NOSY_SPAN = 12 * 3600`。暮らし向き・仕事・好きなもの・家族を聞く回数を12時間数え、記録は最大8件。過去2回以上なら次は必ず「取り調べみたい」になる。`asktalk.py:305-308` あなたが相手から借りた回数を30日数え、信頼・機嫌の低下が回数で増える。30日で消える。
+- 区切るもの／ほかの道との違い: 詮索への受け取りと、借りすぎへの信頼低下。窓と回数の段である。
+- 分類案: 気持ち寄り。根拠は、聞きすぎ・借りすぎへの苛立ちの記憶だからである。記録上限は保存寄り。
+- 置き換え案: 聞かれた・貸した記憶量を薄れさせ、仲・慎重さで重みを変える。
+- 関わるテスト: `tools/test_asktalk.py`（見込み）。
+
+###### 048. `NIBBLE_FORGET` — 作り置きを食べたことは3日以内に一緒になれば60%で言い、過ぎると忘れる
+- 場所・条件: `core/cookby.py:30` `NIBBLE_FORGET = 3 * 86400`。`cookby.py:293-301` 同居相手が留守中に作り置きを食べたことは、3日以内に一緒になれば60%で言う。3日を過ぎると記録自体を消し、もう言わない。遠慮、仲、機嫌などでは窓も言う確率も変わらない。
+- 区切るもの／ほかの道との違い: 言い出すかどうかと記憶の保持。窓の境目で記録ごと消える。
+- 分類案: 気持ち寄り。根拠は、言い出す気持ちと忘れ方を日数で区切っているからである。記録の消去は保存寄りの面。
+- 置き換え案: 食べたことの鮮度を薄れる量にし、遠慮・仲・機嫌で言う見込みを変える。
+- 関わるテスト: `tools/test_cookby.py`、`tools/test_mealstock.py`（見込み）。
+
+###### 049. `ASK_AGAIN` ほか — ご飯作りを断られて3時間以内の再頼み／夕飯分担の日単位の確認
+- 場所・条件: `core/cookby.py:35` `ASK_AGAIN = 3 * 3600`。ご飯作りを断られてから3時間以内に再び頼むと、受ける見込みが0.25下がる。3時間で急に戻る。`cookby.py:31` 分担の夕飯時刻から3時間より遅れて気づいたら、その日は何もしない。`cookby.py:360-403` 付近で同居の夕飯分担や「作ってもらえていない」確認は日単位で一度だけ。
+- 区切るもの／ほかの道との違い: 受ける見込みと分担の処理。窓・暦日の段である。
+- 分類案: 気持ち寄り。根拠は、断った直後の再頼みへの受け取りだからである。分担確認の日単位は作り寄り。
+- 置き換え案: 断りの記憶量の薄れで見込みを戻す。分担確認は鮮度の量で出やすさを変える。
+- 関わるテスト: `tools/test_cookby.py`（見込み）。
+
+##### defaults の cooldown（F34節の候補ほか）
+
+###### 050. `approaches.json` の `cooldown_h` — 働きかけは間隔を置かないと候補から完全に外れる
+- 場所・条件: `defaults/approaches.json` の78件すべてに `cooldown_h` がある。分布は0時間7件、1時間1件、2時間6件、3時間17件、4時間6件、5時間2件、6時間15件、8時間5件、10時間2件、12時間6件、20時間5件、24時間2件、48時間2件、72時間1件、168時間1件。長い例は `love_confess` 72時間、`love_live` 168時間、`love_friend_cool`・`love_friend_shy` 48時間、`intim_msg`・`intim_heard` 24時間、寒さ・暑さ・テレビ等のメッセージ20時間。`core/presence.py:349` 前回その働きかけを出してから `cooldown_h` 未満なら候補から完全に外れる。`presence.py:363-369` 候補に残った後は好み、恋心の言い出しやすさ、依存、欲求などで重みが変わるが、解禁時刻自体は性格・値で変わらない。`presence.py:452-460` 別に24時間以内に出した働きかけは重みが0.5倍になる（硬い禁止ではなく段のある重み）。`presence.py:627-630` 「あとで」と答えた場合は次回可能時刻が通常より30分前になるようずらす。`presence.py:591`、632、682、717、823行付近で、働きかけへ答えた後や流した後は `approach_quiet_minutes`（既定20分、 `defaults/world.json` の `presence.approach_quiet_minutes = 20`）相手から来なくなる。`presence.approach_wait_minutes = 15`、個別の働きかけに `wait_minutes` があればそちらを使う。
+- 区切るもの／ほかの道との違い: 相手から言い出すかどうか全般。重み側は値で連続的に変わるのに、候補入りは間隔で硬く切れる。001の `YOU_NO_SPAN` と重なる働きかけ（告白・同居）では、二重の硬い間隔が掛かる。
+- 分類案: 気持ち寄り。根拠は、同じことを言い出す間隔は相手の気持ちの話だからである。ただし候補抽選の反復抑制という作り寄りの面も大きく、判断は残す。
+- 置き換え案: 前回出してからの経過で戻る「言いたさ」を働きかけごとに持ち、重みへ比例させる。戻る速さは依存度・言い出しやすさ・欲求で変える。24時間0.5倍の段も同じ量に吸収できる。
+- 関わるテスト: `tools/test_presence.py`、`tools/test_definitions.py`、`tools/test_approach_accept.py`、`tools/test_date_approach.py`（見込み）。
+
+###### 051. `actions.json` の `cooldown` — 押せなくする禁止ではなく、窓内の繰り返し回数と残り時間表示
+- 場所・条件: `defaults/actions.json` の116件すべてに `cooldown` がある。単位は分として `core/engine.py` で60倍される。分布は0分41件、5分2件、10分7件、15分9件、20分6件、30分13件、45分1件、60分14件、90分1件、120分2件、180分3件、240分3件、360分1件、480分3件、720分5件、1440分5件。1440分の例は `gift`、`ask_live`、`confess`、`borrow`、`expensive_gift`。720分の例は `date`、`hiking`、`beach`、`amusement`、`ask_visit`。使用箇所は `engine.py:1812-1821` 残りクールダウン秒を表示用に返す（`ok` の判定には入っていない）、`engine.py:2190-2192` 実行時に履歴をクールダウン窓で絞って `ctx["repeat"]` に窓内の回数を入れる、`engine.py:2576` 実行時刻を記録する、`engine.py:3183-3185`、3292-3294行でメッセージ・電話等の経路でも記録する、`engine.py:5026-5031` 開発用表示で残り時間を出す。`actions.json` 側では5件の反応条件が `repeat>=1` / `repeat>=2` を使っている。
+- 区切るもの／ほかの道との違い: 同じ行動の繰り返しへの反応。**ボタンを押せなくする硬い禁止ではない**ことをコードで確認した。ただし窓を過ぎた繰り返しは回数から急に消えるため、反応側では段になる。
+- 分類案: 気持ち寄り。根拠は、繰り返しへの受け取りを窓内の回数で表しているからである。残り時間表示は表示寄り。
+- 置き換え案: 行動ごとの繰り返し記憶量を薄れさせ、反応条件の `repeat` の段を量の大小に置き換える。表示は量の目安として残す判断もありうる。
+- 関わるテスト: `tools/test_definitions.py`、`tools/test_presence.py`（見込み）。
+
+###### 052. `events.json` の `cooldown_h` — 生活イベントは間隔を置かないと起きない
+- 場所・条件: `defaults/events.json` の21件すべてに `cooldown_h` がある。分布は24時間2件、48時間4件、72時間8件、96時間4件、168時間3件。`core/life.py:721` 前回同じ出来事から `cooldown_h` 未満なら起きない。
+- 区切るもの／ほかの道との違い: 生活イベントの発生。キャラの気持ちではなく出来事の反復抑制である。
+- 分類案: 作り寄り。根拠は、出来事の頻度管理であり、言い出す・受ける・やめるの判定ではないからである。
+- 置き換え案: 経過時間で戻る発生しやすさにすると、間隔の境目で急に起き始める感じは避けられる。作りの都合として残す判断もありうる。
+- 関わるテスト: `tools/test_definitions.py`（見込み）。
+
+##### core/bonds.py（候補外）
+
+###### 053. 同じコマンドは暦日3回目以降うんざりされ、日が変わると回数が0に戻る
+- 場所・条件: `core/bonds.py:593-621` `realize()`。同じコマンドの回数を暦日ごとに数え、その日3回目以降は `min(0.5, 0.12 × (n - 1))` の確率でうんざりされ、好感度・信頼の伸びが逆向きになる。日が変わると回数は即座に0へ戻る。好感度・信頼の伸び自体は、その日に既に伸びた量で割る滑らかな鈍りがある（`bonds.py:47-49` の既定値 `gain_cap_affection = 6`、`gain_cap_trust = 5` など）。F42でも別途問題化されているが、F34の回数・日付の線としても該当する。
+- 区切るもの／ほかの道との違い: 繰り返しへのうんざりと、値の伸び。伸びの鈍りは連続なのに、うんざりの開始と回数の回復は暦日の段である。
+- 分類案: 気持ち寄り。根拠は、うんざりという気持ちの開始を回数と暦日で区切っているからである。
+- 置き換え案: コマンドごとの繰り返し記憶量を時間で薄れさせ、うんざり見込みを量と機嫌・好感度で連続に上げる。
+- 関わるテスト: `tools/test_bonds.py`、`tools/test_realism.py`（見込み）。
+
+###### 054. 連絡しすぎ — 我慢量は連続値だが、数える窓は24時間で急に切れる
+- 場所・条件: `core/bonds.py:637-654` 直近24時間の連絡を重み付きで数える。我慢できる量 `tolerance()` は性格、間柄、好感度、信頼、機嫌、寂しさ、依存度、その日の揺らぎで連続的に変わる。しかし24時間を過ぎた連絡は急に数えなくなる。相手から返事がないまま6時間以内に2通以上重ねると、次の連絡の重みが1.5倍になる。相手からの連絡は24時間で数え、我慢量への加算は最大4まで。`core/engine.py:3153` 連絡記録は24時間で切る。
+- 区切るもの／ほかの道との違い: 連絡しすぎへの受け取り。我慢量側が連続値化されている好例だが、窓側に段が残る。
+- 分類案: 気持ち寄り。根拠は、しつこさの記憶の消え方だからである。
+- 置き換え案: 連絡ごとに増えて薄れる量にし、我慢量との比較はそのまま使う。重ね送りの倍率も、返事待ちの長さで連続に変える。
+- 関わるテスト: `tools/test_contacts.py`、`tools/test_bonds.py`（見込み）。
+
+###### 055. 段階提案を受ける気持ち — 直近14日の交流日数と、接触から3日を超えた分
+- 場所・条件: `core/bonds.py:701-707` 段階提案を受ける気持ちは、直近14日の交流日数と、最後の接触からの日数が3日を超えた分で線形に変わる。14日の窓と3日の折れ点がある。
+- 区切るもの／ほかの道との違い: 受ける気持ち。線形な部分と、窓・折れ点の段が混ざる。
+- 分類案: 気持ち寄り。根拠は、仲の進展への気持ちを交流の新しさで区切っているからである。
+- 置き換え案: 交流ごとに増えて薄れる量と、接触からの経過で滑らかに下がる量で表す。
+- 関わるテスト: `tools/test_bonds.py`（見込み）。
+
+###### 056. 贈り物を受ける気持ち — 7日以内の贈り物1回ごとに15点下がる
+- 場所・条件: `core/bonds.py:717-727` 贈り物を受ける気持ちは、7日以内の贈り物1回ごとに15点下がる。7日で急に戻る。`core/engine.py:2421` 贈り物記録を30日残すが、ここで見るのは7日である。`core/shopwant.py` の贈り物回数も7日で数える（098）。
+- 区切るもの／ほかの道との違い: 受ける気持ち。回数分は線形だが窓で消える。
+- 分類案: 気持ち寄り。根拠は、贈られすぎへの遠慮の記憶だからである。
+- 置き換え案: 贈り物の記憶量を薄れさせ、遠慮の強さ・好感度で重みを変える。
+- 関わるテスト: `tools/test_bonds.py`（見込み）。
+
+###### 057. `cool_down()` — 交流がない期間が3日未満なら好感度・信頼は冷めない
+- 場所・条件: `core/bonds.py:729-749` 交流がない期間が3日未満なら冷めず、3日以降は依存度で速さが変わる。既定値は `bonds.py:47-49` の `cool_after_days = 3`、`cool_per_day = 0.5`、`cool_floor = 25`。REMAININGの別節でもF34候補になりうると指摘されている。
+- 区切るもの／ほかの道との違い: 値の冷め方。開始後は依存度で速さが変わるが、開始日は一律。
+- 分類案: 気持ち寄り。根拠は、離れている間の気持ちの冷め始めを日数で区切っているからである。
+- 置き換え案: 経過時間で滑らかに冷め始め、依存度で時定数を変える（`love.py` の恋心の寄り方と同型）。
+- 関わるテスト: `tools/test_bonds.py`（見込み）。
+
+###### 058. 家に行ける仲を保つ気持ちが線を下回る日が3日続くと連絡先へ戻る
+- 場所・条件: `core/bonds.py:751-775` 家に行ける仲を保つ気持ちが線を下回る日が3日続くと連絡先へ戻る。
+- 区切るもの／ほかの道との違い: 間柄の後退。値は連続だが、3日という開始線がある。006・068と同型である。
+- 分類案: 気持ち寄り。根拠は、仲が冷めて後退する時期を連続日数で区切っているからである。
+- 置き換え案: 線を下回る深さ×日数で積もる量と、依存度・好感度で後退見込みを決める。
+- 関わるテスト: `tools/test_bonds.py`（見込み）。
+
+###### 059. 嫉妬の気づきやすさ — 直近14日に会った量・連絡量で決まり、窓で落ちる
+- 場所・条件: `core/bonds.py:780-850` 嫉妬の気づきやすさは直近14日に会った量・連絡量で決まる。泊まりは120分以上で600分換算。14日の窓で急に落ちる。
+- 区切るもの／ほかの道との違い: 気づくかどうか。量自体は連続だが窓と換算の段がある。
+- 分類案: 気持ち寄り。根拠は、相手への注意の向きを最近の交流量で表しているからである。
+- 置き換え案: 会った・連絡した量を薄れる記憶量にし、嫉妬しやすさで重みを変える。
+- 関わるテスト: `tools/test_bonds.py`、`tools/check_jealousy.py`（見込み）。
+
+###### 060. ほかの人との仲への気づきは7日未満なら完全に止まる（`renotice_days`）
+- 場所・条件: `core/bonds.py:887-909` ほかの人との仲に気づく判定は、前回気づいてから7日未満なら完全に止まる。`bonds.py:911-927` そばでメッセージを見られる場合も7日未満なら再び気づかない。既定値は `bonds.py:47-49` の `renotice_days = 7`。`core/phonetalk.py:1464` 電話でほかの人との仲に気づく場合も同じで、既定7日未満は再び気づかない。`core/rivalview.py:279-287` の出先での気づきはその半分（042）。
+- 区切るもの／ほかの道との違い: 気づくかどうか。嫉妬の強さや状況によらず期間中はゼロになる。
+- 分類案: 気持ち寄り。根拠は、気づき続け・気にし続ける気持ちの再発間隔だからである。同じ話題の繰り返し防止という作り寄りの面もある。
+- 置き換え案: 気づいた記憶量の薄れで気づき見込みを戻し、嫉妬しやすさで半減期を変える。
+- 関わるテスト: `tools/test_call_company.py`（`renotice` の直接参照あり）、`tools/test_bonds.py`（見込み）。
+
+###### 061. 自撮りの抑制 — 24時間窓は残るが、戻り方は滑らか
+- 場所・条件: `core/bonds.py:966-984` 24時間以内の写真を数える。最後の写真からの時間で0から1へ戻り、2枚目以降は1枚ごとに半分になる。ただし24時間の窓自体は残る。
+- 区切るもの／ほかの道との違い: 自撮りを送るかどうか。抑制の戻り方は連続値化されている好例で、窓だけが段として残る。
+- 分類案: 気持ち寄り。根拠は、送りすぎへの遠慮の記憶だからである。
+- 置き換え案: 写真の記憶量を薄れさせる形に寄せると窓を外せる。
+- 関わるテスト: `tools/test_chat_photo.py`、`tools/test_bonds.py`（見込み）。
+
+##### core/bind.py / attach.py（候補外）
+
+###### 062. 縛りの距離置きは3〜7日の乱数期間、言う時刻は予定の20時間前〜1.5時間前
+- 場所・条件: `core/bind.py:31` 予定を縛る言葉を言うのは、予定開始の20時間前から1.5時間前まで。`bind.py:43-46`、241-266行付近で、縛りが我慢を超えると3〜7日の乱数期間、距離を置く。連絡・誘いの重みが0.6倍、段階提案が10点下がる。期間は性格・値で変わらない。縛りの記録自体は `bind.py:36-37` 半減期14日で薄れるが保持は60日。
+- 区切るもの／ほかの道との違い: 距離を置く期間と、縛る言葉の時期。記録の薄れ方は連続値化済みだが、距離置きの期間は乱数の段である。
+- 分類案: 気持ち寄り。根拠は、窮屈さから距離を置く期間を一律の分布で決めているからである。保持60日は保存寄り。
+- 置き換え案: 縛りの記憶量が我慢を下回るまで距離置きの強さを連続に下げ、我慢量は性格・好感度で変える。
+- 関わるテスト: `tools/test_bind.py`（見込み）。
+
+###### 063. 献身度・依存度が1日に動く幅は各4まで（暦日で枠が戻る）
+- 場所・条件: `core/attach.py:27` 献身度・依存度が1日に動く幅は各4まで。暦日で枠が戻る。尽くした帳簿は `attach.py:28` 1日ごとに0.85倍へ薄れる。
+- 区切るもの／ほかの道との違い: 値の変化速度。013の `DAY_CAP` と同型で、帳簿の薄れ方は連続値化済み。
+- 分類案: 作り寄り。根拠は013と同じく、変化速度の上限と暦日の区切りだからである。
+- 置き換え案: 枠を時間で少しずつ戻る量にする。
+- 関わるテスト: `tools/test_attach.py`、`tools/test_attach2.py`（見込み）。
+
+##### core/anniv.py / circle.py（候補外）
+
+###### 064. `LATE_DAYS` ほか — 記念日を祝うのが3日遅れまで／準備の重みの段／24時間で扱いが変わる
+- 場所・条件: `core/anniv.py:33` `LATE_DAYS = 3`。誕生日・記念日を祝うのが3日遅れまでなら遅れて祝った扱いになる。`anniv.py:95` 記念日までの日数で準備の重みが段になる（当日以前1.5、1日1.1、3日以内0.8、6日以内0.5、それ以外0.3）。`anniv.py:205` 記念日メッセージは24時間過ぎると扱いが変わる。
+- 区切るもの／ほかの道との違い: 祝う気持ちの受け取りと準備の出やすさ。日数の段である。
+- 分類案: 気持ち寄り。根拠は、遅れて祝うことへの受け取りと、準備に気持ちが向く時期だからである。記念日という制度の区切りは作り寄りの面。
+- 置き換え案: 遅れの長さで受け取りを滑らかに変え、準備の重みは記念日までの近さに比例させる。
+- 関わるテスト: `tools/test_anniv.py`（見込み）。
+
+###### 065. 知り合いと会った話は30時間以内、苦手な人との愚痴は4時間以内、打ち明け話は24時間
+- 場所・条件: `core/circle.py:127-130`、674-702行で知り合いと会ってから30時間以内なら話に出ることがある。`circle.py:704-721` 苦手な人との愚痴は4時間以内だけ。`circle.py:158`、946-970行で打ち明け話は24時間で古くなる。`circle.py:93` 終わった予定は3日残し、気配や「誰といたの？」の材料になる。
+- 区切るもの／ほかの道との違い: 話題に出すかどうか。鮮度が窓で段になる。予定の保持は単なる保存ではなく判定材料である。
+- 分類案: 気持ち寄り。根拠は、話したい気持ちの鮮度だからである。予定の保持期間は保存寄りの面。
+- 置き換え案: 出来事の鮮度を薄れる量にし、話したがり・仲で重みを変える。
+- 関わるテスト: `tools/test_circle.py`、`tools/test_circle_known.py`（見込み）。
+
+###### 066. 友達・学校の友達は親しさ25未満かつ60日より長く会っていないと抜ける／言い寄る人は30日会っていないと冷め始める
+- 場所・条件: `core/circle.py:145`、820-842行で、友達・学校の友達は親しさ25未満かつ60日より長く会っていないと抜ける。会わない期間が一定を超えると親しさが日ごとに下がる。言い寄る人は30日より長く会っていないと好意が1日0.4ずつ冷め、25を切ると諦める。こじれた関係の和解は日締めのくじで起きる。
+- 区切るもの／ほかの道との違い: 人間関係の存続と諦め。冷め方は連続だが、開始日と抜ける条件に段がある。
+- 分類案: 気持ち寄り。根拠は、疎遠さと諦めの気持ちだからである。登場人物の管理という作り寄りの面もある。
+- 置き換え案: 会っていない期間で滑らかに冷め始め、親しさ・執着の強さで時定数を変える。
+- 関わるテスト: `tools/test_circle.py`（見込み）。
+
+###### 067. 最近60日以内に体の関係があれば恋愛寄りに見られる判定へ入る
+- 場所・条件: `core/circle.py:995-1007` `INTIM_DAYS = 60`。最近60日以内に体の関係があれば、付き合っていなくても恋愛寄りに見られる判定へ入る。割り切っている人（個人の値 `casual` が0.6以上）は入らない。`circle.py:1009-1015` ほかに気持ちが向きうる条件の数には、会っていない間隔14日以上という段も入る。`circle.py:1093` 付き合っていた期間が7日より長い場合だけ別れたことの効き目が付く。`circle.py:1120-1123` 付き合っている人と10日より長く会っていないと傾きが日ごとに下がる。
+- 区切るもの／ほかの道との違い: 関係の自覚・気持ちの向き・別れの重さ。日数の段で扱いが切り替わる。
+- 分類案: 気持ち寄り。根拠は、関係の受け取りと気持ちの向きだからである。
+- 置き換え案: 最後からの経過で薄れる量にし、`casual` や恋心で重みを変える。別れの重さは付き合い期間の長さに比例させる。
+- 関わるテスト: `tools/test_circle_romance.py`（見込み）。
+
+###### 068. 同居で好感度20未満の日が30日続くと出ていくくじが始まる
+- 場所・条件: `core/circle.py:171`、1130-1148行で、同居で好感度20未満の日が30日続くと、1日あたり1/30の確率で出ていく。好感度が戻ると回数は消える。
+- 区切るもの／ほかの道との違い: 同居をやめるかどうか。006の `COLD_DAYS` と同型だが期間が長い。
+- 分類案: 気持ち寄り。根拠は、冷え切って出ていく気持ちの開始を連続日数で区切っているからである。
+- 置き換え案: 冷たさの深さ×日数で積もる量と、依存度・好感度で見込みを決める。
+- 関わるテスト: `tools/test_circle_romance.py`（見込み）。
+
+##### core/chat.py / presence.py / quarrel.py / react.py / ring.py（候補外）
+
+###### 069. 自撮りを頼む回数は3時間窓で、過去2回以上なら必ず嫌がられる
+- 場所・条件: `core/chat.py:632-642` 自撮りを頼む回数を3時間数え、過去2回以上なら必ず嫌がられる。記録は最大6件。`chat.py:689-699` 「会おう」に応じた約束は12時間残り、その間は再度聞かれても続き扱い。`chat.py:724-739` 連絡が続いたとき距離を置く反応は1日に1回までで、依存度と連絡量の条件はあるが暦日で戻る。
+- 区切るもの／ほかの道との違い: 頼みへの受け取りと、距離置きの頻度。窓・回数・暦日の段である。
+- 分類案: 気持ち寄り。根拠は、頼みすぎへの苛立ちと距離を置く気持ちだからである。記録上限・続き扱いは保存・作り寄りの面。
+- 置き換え案: 頼みの記憶量を薄れさせ、機嫌・好感度で重みを変える。距離置きは連絡量の記憶で出やすさを連続に変える。
+- 関わるテスト: `tools/test_chat.py`、`tools/test_chat_photo.py`（見込み）。
+
+###### 070. 既読のまま返さなかった後は1〜3時間、気軽な働きかけが来ない
+- 場所・条件: `core/engine.py:3714` 既読のまま返さなかった後は、1〜3時間の乱数期間、気軽な働きかけが来ない。寂しさ75以上なら例外。
+- 区切るもの／ほかの道との違い: 言い出すかどうか。期間は乱数で、寂しさの線で例外になる段がある。050の `cooldown_h` とは別の抑制である。
+- 分類案: 気持ち寄り。根拠は、返事がないことへの遠慮・拗ねの期間だからである。
+- 置き換え案: 返事待ちの重さ（077）と寂しさで、言い出す見込みを連続に下げる。
+- 関わるテスト: `tools/test_presence.py`、`tools/test_pending_vs_approach.py`（見込み）。
+
+###### 071. 言い争いの持続・謝る時刻・謝罪に答えられる期限
+- 場所・条件: `core/quarrel.py:47-49`、128-135行で、すっぽかしの謝罪に答えられるのは24時間、遅刻の謝罪は会っている間の3時間。`quarrel.py:91` 行き先への意見の食い違いは3時間に1回まで。`quarrel.py:196-201` 言い争いの持続は6〜30時間×根に持つ度合いの乱数、自分から謝る時刻は1〜6時間の乱数。`quarrel.py:247` 許さないと答えると言い争いが6時間延びる。
+- 区切るもの／ほかの道との違い: 怒りの持続と謝罪の受け付け。持続に根に持つ度合いが効くのは連続値化の例だが、期限と延長は段である。
+- 分類案: 気持ち寄り。根拠は、怒りが収まる時期と謝罪を受け付ける気持ちだからである。食い違いの頻度制限は作り寄りの面。
+- 置き換え案: 怒りの量を時間で薄れさせ、謝罪の届きやすさを鮮度と機嫌で連続に変える。
+- 関わるテスト: `tools/test_manners.py`（見込み。専用テスト名は未確認）。
+
+###### 072. 返事待ちの重さは2時間後から比例して増え、48時間で数えなくなる
+- 場所・条件: `core/react.py:192-194`、505-536行付近で、返事待ちは2時間までは何も起きず、2〜48時間で重くなり、48時間を過ぎると数えない。途中は起きている時間に比例する連続型。`react.py:45`、287行付近で24時間より前のメッセージには「返す」を出さない。
+- 区切るもの／ほかの道との違い: 返事待ちへの受け取り。途中が連続な好例だが、開始と打ち切りに段がある。「返す」を出さない方は表示・操作寄り。
+- 分類案: 気持ち寄り。根拠は、待たされることへの重さだからである。
+- 置き換え案: 開始の2時間を滑らかな立ち上がりにし、48時間の打ち切りは薄れで表す。
+- 関わるテスト: `tools/test_react.py`（見込み）。
+
+###### 073. 電話の間隔・回数上限・かけ直しの期限
+- 場所・条件: `core/ring.py:29-33`、77-80行で、相手からの着信は2時間あけ、24時間で最大2回。かけ直しは12時間過ぎるとしない。電話していいかの返事待ちは20分。`ring.py:46`、241行付近で「あとでかけ直す」から3時間以内にかけなければ心当たりになる。
+- 区切るもの／ほかの道との違い: 電話をかけるかどうかと、心当たりの判定。間隔・回数・期限の段である。
+- 分類案: 作り寄り。根拠は、着信の頻度管理が中心だからである。ただし、かけ直さないことへの受け取りは気持ちに触れる。
+- 置き換え案: かけた記憶量で出やすさを連続に鈍らせ、寂しさ・依存度で戻る速さを変える。
+- 関わるテスト: `tools/test_ring.py`（見込み）。
+
+##### core/forfeit.py / moneytalk.py（候補外）
+
+###### 074. 罰ゲームを持ちかけられた回数は24時間窓／履行期限は7日・14日で3日前から催促
+- 場所・条件: `core/forfeit.py:302-310` 罰ゲームを持ちかけられた回数を24時間数え、乗り気が1回ごとに0.15下がる。24時間で消える。`forfeit.py:94-95`、525-532、834-838行付近で、罰の履行期限は種類ごとに7日または14日、期限3日前から催促する。
+- 区切るもの／ほかの道との違い: 乗り気と催促の時期。窓と期限の段である。
+- 分類案: 気持ち寄り。根拠は、持ちかけられすぎへの乗り気の低下と、催促する気持ちだからである。期限自体は約束の制度寄り。
+- 置き換え案: 持ちかけの記憶量を薄れさせ、催促見込みは期限までの近さに比例させる。
+- 関わるテスト: `tools/test_moneytalk.py`（見込み。専用テスト名は未確認）。
+
+###### 075. お金の話は1日1回まで／新しい支出・賭けは3日以内／割り勘の話は直近4回全部あなたなら25%
+- 場所・条件: `core/moneytalk.py:93-95` 支出記録を14日、最大40件残す。`moneytalk.py:106-156` ギャンブル記録は7日、相手が見てから3日以内の新しい支出・賭けが話題になる。お金の話は1日に1回まで。`moneytalk.py:219` 支払い履歴の直近4回が全部あなたなら、25%で割り勘の話になる。
+- 区切るもの／ほかの道との違い: 話題に出すかどうか。暦日・窓・回数の段である。記録の保持は保存寄りだが、話題の鮮度に直結する。
+- 分類案: 気持ち寄り。根拠は、お金の話を持ち出す遠慮と、割り勘を言い出す気持ちだからである。
+- 置き換え案: 話した記憶量で出やすさを鈍らせ、支出の鮮度を薄れる量にし、支払いの偏りを連続量にする。
+- 関わるテスト: `tools/test_moneytalk.py`、`tools/test_money_reserve.py`（見込み）。
+
+##### core/engine.py（候補外）
+
+###### 076. ひと休みは2時間以内にもう一度すると「さっきも休んだのに」側／移動の繰り返しは4時間窓
+- 場所・条件: `core/engine.py:2263`、4671、4688行付近で、ひと休みは2時間以内にもう一度すると「さっきも休んだのに」側になる。`engine.py:4783-4810` 行き先を変える・次々に連れ回す繰り返しを4時間窓で数え、回数と性格の `punctual` でうんざりが増え、変更回数2回以上または移動3回以上で「もう何度目か」の側になる。
+- 区切るもの／ほかの道との違い: 繰り返しへのうんざり。移動の方は性格が効くが、窓と回数の段が残る。
+- 分類案: 気持ち寄り。根拠は、繰り返しへの苛立ちの記憶だからである。
+- 置き換え案: 休み・移動の記憶量を薄れさせ、`punctual` や機嫌で重みを変える。
+- 関わるテスト: `tools/test_outing_moving.py`（見込み）。
+
+###### 077. 返信期限まわりの乱数と、返事待ち24時間で「もう来ない」扱い
+- 場所・条件: `core/engine.py:3610-3641` 返信期限を120秒より過ぎて見に来たら時刻をさかのぼる。返事待ちが24時間を超えるともう来ない扱いになる。`engine.py:3669-3676` 一部の返信期限は3〜8時間、3〜12時間の乱数。`engine.py:4165` 離れていた時間が `absent_greet_hours = 3` 未満かどうかで挨拶が変わる。
+- 区切るもの／ほかの道との違い: 返事の時期と挨拶の種類。乱数の分布と時間の段である。
+- 分類案: 作り寄り。根拠は、返信の発生時刻の管理が中心だからである。ただし返事の速さは気持ちの表れでもある。
+- 置き換え案: 返事までの見込みの速さを機嫌・好感度・忙しさで変え、挨拶は離れていた長さで滑らかに変える。
+- 関わるテスト: `tools/test_chat.py`、`tools/test_pending_vs_approach.py`（見込み）。
+
+###### 078. 追いつき計算は最大14日、それより前は平均でまとめる
+- 場所・条件: `core/engine.py:118` 追いつき計算は最大14日。それより前は平均でまとめる。
+- 区切るもの／ほかの道との違い: 閉じていた間の処理。気持ちの判定ではなく計算の都合である。
+- 分類案: 作り寄り。根拠は、処理量と近似の都合だからである。
+- 置き換え案: 置き換え対象ではない。近似の境目で値が跳ばないかだけ確認する。
+- 関わるテスト: 未確認（専用テスト名は拾えなかった）。
+
+##### core/intimacy.py と defaults/intimacy.json（候補外）
+
+###### 079. 迫って断られた回数は90日、渋々受けた回数は30日数えて受ける気持ちから引く
+- 場所・条件: `defaults/intimacy.json` の `push_no.pushed_days = 90`、`push_no.gave_in_days = 30`。`core/intimacy.py:654-655` 迫って断られた回数を90日、渋々受けた回数を30日数え、受ける気持ちから引く。窓で急に消える。`intimacy.py:1038`、1051行付近で欲求側でも90日の回数を使う。`intimacy.py:1183-1186` あなたに断られた回数を14日数え、言い出しやすさに0.7の累乗で掛ける（`declined.you_no_days = 14`）。
+- 区切るもの／ほかの道との違い: 受ける気持ちと言い出しやすさ。001・003と同型の窓と回数である。
+- 分類案: 気持ち寄り。根拠は、迫られた記憶と断られた記憶の消え方だからである。
+- 置き換え案: 出来事ごとに増えて薄れる記憶量にし、慎重さ・好感度で重みと半減期を変える。
+- 関わるテスト: `tools/test_intimacy.py`、`tools/test_intim_stage4.py`（見込み）。
+
+###### 080. 人づてに聞いた回数は90日で数え最大2回まで効く／好みを聞く間隔は20時間
+- 場所・条件: `defaults/intimacy.json` の `rumor.days = 90`、`pref.ask_cool_h = 20`。`core/intimacy.py:1121-1142` 人づてに聞いた回数は90日で数え、最大2回まで効く。`intimacy.py:463-464` 好みを聞く間隔は20時間。`intimacy.py:583` 迫られた直後として扱う窓は10分（`press.window_min = 10`）。`intimacy.py:614`、719-720行で誘いの記録を2時間数え、最大10件残す。`intimacy.py:1146` 翌朝の様子は16時間より前の記録を古い扱いにして消す。
+- 区切るもの／ほかの道との違い: 言い出しやすさ・聞く間隔・直後の扱い。窓と回数上限の段である。
+- 分類案: 気持ち寄り。根拠は、噂の記憶と聞き直す遠慮だからである。記録上限と翌朝の鮮度は保存・作り寄りの面。
+- 置き換え案: 聞いた記憶量を薄れさせ、上限の段を量の飽和で表す。聞く間隔は聞いた記憶量の薄れで戻す。
+- 関わるテスト: `tools/test_intim_pref.py`、`tools/test_intim_stage4.py`（見込み）。
+
+###### 081. 会っていない日数で欲求の落ち着く先が上がるが上限15／慣れは10日より空くと下がり始める
+- 場所・条件: `defaults/intimacy.json` の `drift.want_tau_h = 48`、`drift.want_days_k = 2.0`、`drift.want_days_cap = 15`、`drift.fam_idle_days = 10`。`core/intimacy.py:1257-1265` 会っていない日数で欲求の落ち着く先が上がるが上限15。日数自体は連続量である。`intimacy.py:1277-1280` 最後から10日より空くと慣れが少しずつ下がり始める。開始線はあるが、その後は日ごとに薄れる。
+- 区切るもの／ほかの道との違い: 欲求と慣れの動き。連続量が中心で、開始線と上限だけが段である。
+- 分類案: 気持ち寄り。根拠は、欲求と慣れの変化だからである。ただし連続値化が進んでいる例でもある。
+- 置き換え案: 開始線を滑らかな立ち上がりにし、上限は飽和する形にする。
+- 関わるテスト: `tools/test_intimacy.py`（見込み）。
+
+##### core/topics.py / visitmark.py / wardrobe.py / facetalk.py / phonetalk.py / showoff.py / taste.py（候補外）
+
+###### 082. 話題の鮮度は14日で落ちきり21日で消える／同じ系統の話題は3日窓で回数ごとに9点下がる
+- 場所・条件: `core/topics.py:71-72` 話題は21日残り、鮮度は14日で落ちきる。鮮度は年齢に比例して下がる連続型だが、21日で消える。`topics.py:232-236` 読んでいる本などを忘れるのは3日後（引数で変えられる）。`topics.py:289-312` 同じ系統の話題を3日数え、1回ごとに9点下がる。話題タグ履歴は7日、最大30件。
+- 区切るもの／ほかの道との違い: 話題の出やすさ。鮮度の落ち方は連続な好例だが、消去と回数窓に段が残る。
+- 分類案: 作り寄り。根拠は、話題の鮮度管理が中心だからである。ただし同じ話への飽きは気持ちに触れる。
+- 置き換え案: 話題ごとの記憶量を薄れさせ、飽きは量に比例させる。消去は量が十分小さいときの掃除に寄せる。
+- 関わるテスト: `tools/test_topics.py`（見込み）。
+
+###### 083. 来客の痕跡の窓（気づいたことを言える5日・受け取り30日・質問3日・同じ来訪の続き12時間）
+- 場所・条件: `core/visitmark.py:55-83` 来客の痕跡は半減期1.5日で薄れる連続型。ただし保持は7日、濃さ0.04未満で消える。12時間以内に戻れば同じ来訪の続き。気づいたことを言える窓は5日、受け取りの窓は30日、質問の窓は3日。
+- 区切るもの／ほかの道との違い: 言い出すかどうかと受け取り。痕跡の薄れ方は連続値化済みだが、言える・聞ける窓は段である。
+- 分類案: 気持ち寄り。根拠は、気づいたことを言い出す時期の区切りだからである。保持と消去は保存寄り。
+- 置き換え案: 痕跡の濃さと嫉妬しやすさ・仲で、言う・聞く見込みを連続に変える。
+- 関わるテスト: `tools/test_visitmark.py`（見込み）。
+
+###### 084. 大胆な服・ポーズを頼んだ記録は2時間窓、断り2回以上でさらに頼むと怒る
+- 場所・条件: `core/wardrobe.py:1063-1081` 大胆な服・ポーズを頼んだ記録を2時間数える。断られた回数×12点下がり、2回以上断った状態でさらに頼むと怒る。044の `shoesin.py` と同型である。
+- 区切るもの／ほかの道との違い: 受ける気持ちと怒り。窓と回数の段である。
+- 分類案: 気持ち寄り。根拠は044と同じく、頼みすぎへの苛立ちの記憶だからである。
+- 置き換え案: 頼み・断りの記憶量を薄れさせ、機嫌・好感度で重みを変える。
+- 関わるテスト: `tools/test_wardrobe.py`（見込み）。
+
+###### 085. 話が弾んだ回数は14日窓で話しかける重みが上がる／「誰といるの？」は12時間窓で過去2回以上なら苛立ち
+- 場所・条件: `core/facetalk.py:385` 良い会話の記録を14日、最大5件残す。`facetalk.py:472-476` この2週間で話が弾んだ回数が多いほど話しかける働きかけの重みが1.0〜1.6倍になる。14日の窓で急に落ちる。`core/phonetalk.py:117-118` 一緒にいた記録は3日残し、「誰といるの／誰といたの」の聞きすぎは12時間で数える。`phonetalk.py:1601-1644` 12時間以内に過去2回以上聞いていれば、次は必ず苛立ち側になり機嫌・信頼・好感度が下がる。`phonetalk.py:1249-1252` 電話で謝った記録を7日、最大5件残し、毎回謝ると決まり文句になる判定に使う。`phonetalk.py:1513`、1568行付近で背景ログは3日保持し、会話では24時間以内のものを拾う。
+- 区切るもの／ほかの道との違い: 話しかける出やすさと、聞きすぎへの苛立ち。窓と回数の段である。記録の保持は保存寄りだが判定に直結する。
+- 分類案: 気持ち寄り。根拠は、話したい気持ちと詮索への苛立ちだからである。
+- 置き換え案: 良い会話・聞かれた記憶量を薄れさせ、話したがり・嫉妬しやすさで重みを変える。
+- 関わるテスト: `tools/test_facetalk.py`、`tools/test_call_company.py`（見込み）。
+
+###### 086. 見せたい気持ちの戻りは連続だが、反応が悪かった3日・無視された2日は戻りが遅く、新しい服は7日以内だけ倍率が上がる
+- 場所・条件: `core/showoff.py:21-36` 見せたい気持ちは半減期12時間で戻る連続型。反応が悪かった場合は3日、無視された場合は2日、戻り速度が0.4倍になる。期間の終わりで急に戻る。褒められてから4時間以内は倍率が上がる。新しい服は手に入れて7日以内だけ「まだ見せていない服」として倍率2.5倍。写メへの返事待ちは3時間。会う約束の3時間前から見せやすくなる。
+- 区切るもの／ほかの道との違い: 見せたい気持ちの出やすさ。戻り方自体は連続値化済みだが、速度の切り替えと新しさの窓に段が残る。
+- 分類案: 気持ち寄り。根拠は、見せたい気持ちと、反応の悪さへの拗ねだからである。
+- 置き換え案: 反応の悪さ・無視の記憶量で戻り速度を連続に変え、服の新しさは薄れる量にする。
+- 関わるテスト: 未確認（専用テスト名は拾えなかった）。
+
+###### 087. 同じ献立を出した回数は4日窓で飽きに使う／「何が好き？」を聞く間隔は20時間
+- 場所・条件: `core/taste.py:24-25`、200、306、322行付近で、同じ献立を出した回数を4日数えて飽きに使う。記録自体は14日、最大20件。「何が好き？」を聞く間隔は20時間。
+- 区切るもの／ほかの道との違い: 献立の出やすさと、聞く間隔。窓と間隔の段である。
+- 分類案: 気持ち寄り。根拠は、飽きと聞き直す遠慮だからである。記録の保持は保存寄り。
+- 置き換え案: 献立の記憶量を薄れさせ、飽きやすさで重みを変える。聞く間隔は聞いた記憶量の薄れで戻す。
+- 関わるテスト: `tools/test_taste.py`（見込み）。
+
+##### その他のモジュール（候補外、似たものを束ねた）
+
+###### 088. 帰る時刻を聞き直す間隔20分・玄関で返事を待つ6分／言ってきたまま6時間でうやむや・反応は30分に1回まで
+- 場所・条件: `core/aim.py:30-32`、284、364-379行で、帰る時刻を聞き直す間隔20分、玄関で返事を待つ6分。`core/ambience.py:43-46`、151、242行で、言ってきたまま6時間答えなければうやむやになる。あなたが変えたときの反応は30分に1回まで。効きの上限は2時間分。
+- 区切るもの／ほかの道との違い: 聞き直し・待ち・反応の頻度。間隔と期限の段である。
+- 分類案: 作り寄り。根拠は、場面の進行と反応の重複防止が中心だからである。待ちきれなさは気持ちに触れる。
+- 置き換え案: 聞いた・反応した記憶量で出やすさを連続に鈍らせる。
+- 関わるテスト: 未確認（専用テスト名は拾えなかった）。
+
+###### 089. 手伝いの約束時刻は30分後から14日後まで／近い約束は3時間以内で重なる扱い
+- 場所・条件: `core/askhelp.py:104-107` 手伝いの約束時刻は30分後から14日後まで。近い約束は3時間以内で重なる扱い。
+- 区切るもの／ほかの道との違い: 操作可能範囲と重なりの判定。029の約束時刻の範囲と同型である。
+- 分類案: 作り寄り。根拠は、操作と予定管理の区切りだからである。
+- 置き換え案: 置き換え対象ではない。重なりは近さに比例する忙しさとして扱う判断もありうる。
+- 関わるテスト: `tools/test_favor_appoint.py`（見込み）。
+
+###### 090. 作り慣れるまでに作る回数は3回／風邪の期間は重さで1〜4日の乱数
+- 場所・条件: `core/body.py:168-176` 作り慣れるまでに作る回数は3回で、回数で腕前が段になる。食材の日持ち、食中毒までの時間などは身体・物の性質寄り。`core/care.py:66-67` 風邪の期間は重さで1〜2.5日、2〜4日の乱数。
+- 区切るもの／ほかの道との違い: 腕前と体調の回復。回数と乱数の段である。
+- 分類案: 作り寄り。根拠は、身体・物の性質と技能の段であり、相手への気持ちの判定ではないからである。
+- 置き換え案: 腕前は作った量で滑らかに上がる形にできる。風邪は看病・体力で回復の速さを変える。
+- 関わるテスト: 未確認（専用テスト名は拾えなかった）。
+
+###### 091. お風呂の間隔3時間・清潔確認は1時間に1回・掃除の反応は1日に1回
+- 場所・条件: `core/clean.py:26`、104-153行で、お風呂の間隔3時間、清潔確認は1時間に1回、掃除の反応は1日に1回。
+- 区切るもの／ほかの道との違い: 生活行動と反応の頻度。間隔・暦日の段である。
+- 分類案: 作り寄り。根拠は、生活リズムと反応の重複防止が中心だからである。
+- 置き換え案: した記憶量で出やすさを連続に鈍らせる。生活リズムとして残す判断もありうる。
+- 関わるテスト: 未確認（専用テスト名は拾えなかった）。
+
+###### 092. 仕事まわり — 落ちた仕事は3日再提示なし／欠勤は30日で3回で辞めさせられる／依頼の期限2日・頼まれごと3日
+- 場所・条件: `core/earn.py:199` 面接に落ちた仕事は3日再提示されない。`earn.py:272-289` 欠勤を30日数え、3回以上で辞めさせられる。`earn.py:299-319` 副業の依頼の期限は2日、依頼は3件まで。`earn.py:384-396` 頼まれごとの期限は3日、流れたら信頼が少し下がる。`earn.py:511`、548、721行付近でデートの約束は7日残る。
+- 区切るもの／ほかの道との違い: 仕事の可否と依頼の有効期限。窓と回数の段である。欠勤の数え方は制度寄りだが、流れた頼まれごとへの信頼低下は気持ちに触れる。
+- 分類案: 作り寄り。根拠は、雇用・依頼という制度と期限の管理が中心だからである。
+- 置き換え案: 欠勤の重さを薄れる量にし、頼まれごとのがっかりは鮮度と仲で連続に変える。再提示の間隔は作りとして残す判断もありうる。
+- 関わるテスト: 未確認（専用テスト名は拾えなかった）。
+
+###### 093. 家のことを聞いて断られたら30分は再び聞けない／長くいるほど帰るきっかけが増えるが2時間で段／様子を見るのは20時間に1回程度
+- 場所・条件: `core/home.py:331-352` 家のことを聞いて断られたら30分は再び聞けない。`home.py:344` 長くいるほど帰るきっかけが増えるが、2時間で段になる。`home.py:531` 同居相手の様子を見るのは20時間に1回程度のくじ。`core/stay.py:68`、245行付近で、お風呂を借りるのを渋られてから1時間は再び頼めない。`core/encounters.py:77` 出会いの保留は設定時間で消える。
+- 区切るもの／ほかの道との違い: 聞く・頼む間隔と、帰るきっかけ。間隔と段である。
+- 分類案: 気持ち寄り。根拠は、断られた直後の遠慮と、長居への落ち着かなさだからである。様子を見る頻度は作り寄りの面。
+- 置き換え案: 断りの記憶量の薄れで聞く見込みを戻し、滞在時間に比例する帰るきっかけにする。
+- 関わるテスト: 未確認（専用テスト名は拾えなかった）。
+
+###### 094. 知っている予定は60日で古い扱い／予定を伝えるのは1日に1回／生活費10日分を切ると「苦しい」
+- 場所・条件: `core/knowsched.py:17`、180-198行で、知っている予定は60日で古い扱いになり、予定を伝えるのは1日に1回。`core/purse.py:34`、123行で、生活費10日分を切ると「苦しい」になる。`core/quals.py:33-34` 資格の申込期限30日前、結果14日後。
+- 区切るもの／ほかの道との違い: 情報の鮮度、話題の頻度、懐の苦しさ。日数の段である。資格の期限は制度寄り。
+- 分類案: 作り寄り。根拠は、情報管理と制度の区切りが中心だからである。懐の苦しさは気持ちに触れるが、日数換算の値の線である。
+- 置き換え案: 予定の鮮度を薄れる量にし、苦しさは残り日数に比例する量にする。資格の期限は残す。
+- 関わるテスト: `tools/test_money_reserve.py`（見込み）。
+
+###### 095. スキルは10日使わないと鈍り始め、その後は連続的に下がる／借りた回数は30日窓／借金の猶予14日
+- 場所・条件: `core/life.py:29-33`、150-161行で、スキルは10日使わないと鈍り始め、その後は連続的に下がる。`life.py:533`、551行で借りた回数を30日数える（047と重なる）。`life.py:621`、684行付近で借金の猶予は既定14日を過ぎた分で効く。`life.py:755` 同じ出来事が14日以内にあったかで文面・効きが変わる。`life.py:779-824` 機嫌の理由は12時間以内だけ効き、頼みごとは12時間で古くなる。`life.py:754-756` お金の頼みが14日以内にもあった場合は頼み方の文面が変わる。
+- 区切るもの／ほかの道との違い: 技能の鈍り、借りの記憶、機嫌の理由の鮮度。開始線と窓の段があるが、鈍り方自体は連続である。
+- 分類案: 気持ち寄り。根拠は、機嫌の理由と借りの記憶の消え方だからである。スキルの鈍りと借金の猶予は作り・制度寄りの面。
+- 置き換え案: 理由の効き目を薄れる量にし（今は12時間で切れる）、借りの記憶量を薄れさせる。スキルの開始線は滑らかな立ち上がりにする。
+- 関わるテスト: `tools/test_moneytalk.py`（見込み）。
+
+###### 096. 記憶の問いを作るための窓（直近3日・前後1日・再利用3時間・まとめる10分）
+- 場所・条件: `core/memquiz.py:23-27`、279-373行で、記憶の問いを作るための窓。直近3日、相手の出来事は前後1日、同じ問いの再利用3時間、連続メッセージをまとめる10分。
+- 区切るもの／ほかの道との違い: 問いの材料の範囲。謝罪・お礼の判定材料にもなるため、単なる保存ではない。
+- 分類案: 作り寄り。根拠は、問い生成の材料範囲の設計だからである。
+- 置き換え案: 材料の鮮度を薄れる量で重み付けする。
+- 関わるテスト: `tools/test_apology_scope.py`（見込み）。
+
+###### 097. キャラ同士の喧嘩後2日たつと和解のくじ／30日会っていない組は仲が50へ寄る
+- 場所・条件: `core/pairs.py:46`、284-293行で、キャラ同士の喧嘩後2日たつと和解のくじが始まる。30日会っていない組は仲が50へ寄る。
+- 区切るもの／ほかの道との違い: 和解の時期と仲の戻り方。開始日の段がある。
+- 分類案: 気持ち寄り。根拠は、喧嘩の怒りが収まる時期だからである。登場人物同士の管理という作り寄りの面もある。
+- 置き換え案: 怒りの量を時間で薄れさせ、和解見込みを量と仲で連続に変える。
+- 関わるテスト: 未確認（専用テスト名は拾えなかった）。
+
+###### 098. 欲しい品を覚えているのは60分／同じ店へ3時間以内に戻ってもくじを引き直さない／贈り物回数は7日窓
+- 場所・条件: `core/shopwant.py:24-25`、75、136、161、174、208-209行で、欲しい品を覚えているのは60分、同じ店へ3時間以内に戻ってもくじを引き直さない、贈り物回数は7日で数える（056と重なる）。`core/tv.py:44`、184行付近で、観た番組を話題にするのは終了後20時間まで。
+- 区切るもの／ほかの道との違い: 欲しい気持ちと話題の鮮度。窓の段である。くじの引き直し防止は作り寄り。
+- 分類案: 気持ち寄り。根拠は、欲しい気持ちと話題にしたい鮮度だからである。
+- 置き換え案: 欲しさ・鮮度を薄れる量にする。
+- 関わるテスト: 未確認（専用テスト名は拾えなかった）。
+
+###### 099. 料理を始めて5分以内にやめれば食材が戻る／手伝いの休憩は最大2回・終わってから1時間いられる・飲む間隔30分
+- 場所・条件: `core/solo.py:64-65` 料理を始めて5分以内にやめれば食材が戻る。`core/visit.py:25-38`、100、329、362行で、家に上がる慣れは半減期30日で薄れる連続型。手伝いの休憩は最大2回、終わってから1時間いられる、飲む間隔30分。デートの約束は7日残る。
+- 区切るもの／ほかの道との違い: 操作の取り消し可否と場面の進行。慣れの薄れ方は連続値化済みだが、回数・間隔の段が残る。
+- 分類案: 作り寄り。根拠は、操作と場面管理の区切りが中心だからである。
+- 置き換え案: 置き換え対象ではない。休憩・滞在は疲れ・仲で見込みを変える判断もありうる。
+- 関わるテスト: 未確認（専用テスト名は拾えなかった）。
+
+###### 100. 立ち話の返事待ち10分・声をかけて断られた相手は3日クールダウン／ポーズ提案の返事待ち15分
+- 場所・条件: `core/street.py:48`、351、447行で、立ち話の返事待ち10分、声をかけて断られた相手は3日クールダウン。`core/posing.py:50-51` ポーズ提案の返事待ち15分、二人きりのときの提案頻度は1時間あたりの率。`core/planner.py:27-28` 約束の30分前から2時間は予定を入れられない。
+- 区切るもの／ほかの道との違い: 場面の進行と、断られた相手への再接近。提案頻度が率で表されているのは連続的な例だが、クールダウンは硬い。
+- 分類案: 作り寄り。根拠は、場面管理と再接近の抑制が中心だからである。断られた記憶は気持ちに触れる。
+- 置き換え案: 断りの記憶量の薄れで再接近の見込みを戻す。
+- 関わるテスト: 未確認（専用テスト名は拾えなかった）。
+
+###### 101. 生活の波の時期は4〜16日・4〜18日の三角分布
+- 場所・条件: `core/waves.py:47-49`、110、215-219行で、生活の波は通常4〜16日、波4〜18日の三角分布。時期の長さ自体は乱数で、性格・値ではあまり変わらない。
+- 区切るもの／ほかの道との違い: 気分の波の周期。分布は滑らかだが、性格・値で変わらない。
+- 分類案: 作り寄り。根拠は、生活の変化を作る仕組みであり、相手への判定ではないからである。
+- 置き換え案: 波の長さ・振幅を性格で変える判断もありうる。F34の主対象ではない。
+- 関わるテスト: 未確認（専用テスト名は拾えなかった）。
+
+###### 102. 食材・冷凍品の日持ち、家電の寿命と故障の兆し2〜14日
+- 場所・条件: `core/items.py` 食材・冷凍品の日持ち、家電の寿命と故障兆し2〜14日など。
+- 区切るもの／ほかの道との違い: 物の性質。気持ちの判定ではない。
+- 分類案: 保存・表示等（メタでない）。根拠は、物の劣化・寿命の表現だからである。
+- 置き換え案: 置き換え対象ではない。
+- 関わるテスト: 未確認（専用テスト名は拾えなかった）。
+
+##### 保存・表示・操作寄りのもの（主一覧と分けて短く）
+
+###### 103. 記録の保持期間・件数上限（判定材料になるものは各項目に併記済み）
+- 場所・条件: `core/chat.py:437`、805行でトーク500件・表示200件。`core/appoint.py:135` 終わった約束は30日・最大60件。`core/circle.py:879` 抜けた人は120日後に記録から消える場合がある。`core/kakeibo.py:22-23`、57-107行で生記録120日・家計簿400日。`core/rhythm.py:20`、158行付近で生活リズムの状態は4日。`core/engine.py:5506` 作業記録は1日。`core/regard.py:127` `FREE_RETRO = 90 * 86400`、以前のセーブの下地作りで90日より前の約束を使わない。`core/regard.py:130` `FREE_ASK_REPLY = 3 * 86400`、聞いてから3日以内に伝えると「聞いた甲斐があった」返事になる（こちらは判定に効く）。
+- 区切るもの／ほかの道との違い: データの保持と表示範囲。判定材料になる保持（065の予定3日、085の背景ログなど）は各項目に書いた。ここに挙げたものは主として保存・表示である。
+- 分類案: 保存・表示等（メタでない）。根拠は、セーブの肥大化防止と表示範囲だからである。ただし保持を切ることで判定材料が消える場合は気持ちの段になりうるので、段2では切り分けが要る。
+- 置き換え案: 置き換え対象ではない。判定に使う記録は、薄れる量として持つ形に寄せると保持期間と判定窓のずれ（031など）を避けられる。
+- 関わるテスト: `tools/test_manners_oldsave.py`（見込み）。
+
+###### 104. 統計・通知・バックアップ・追跡記録の上限
+- 場所・条件: `core/freetable.py:33` 試合記録500件。`core/games.py:234-250` 統計3000件。`core/remote.py:27` 通知の控え40件。`core/store.py:114` バックアップ5世代。`core/trace.py:19-21` 追跡記録14日・20000行。`core/debugdump.py` 文字数・エラー件数・行数の上限。
+- 区切るもの／ほかの道との違い: データの保持。キャラの気持ちの判定ではない。
+- 分類案: 保存・表示等（メタでない）。根拠は、記録の上限だからである。
+- 置き換え案: 置き換え対象ではない。
+- 関わるテスト: 未確認（専用テスト名は拾えなかった）。
+
+###### 105. ミニゲーム内部の回数・手数・盤面条件
+- 場所・条件: ミニゲーム内部の回数・手数・盤面条件全般。`core/backgammon.py` は対象外として読んでいない。
+- 区切るもの／ほかの道との違い: ゲームのルール。キャラの気持ちの判定ではないため、主一覧には入れていない。
+- 分類案: 保存・表示等（メタでない）。根拠は、ゲームの決まりだからである。対戦相手としての粘り・降参などを日数・回数で決めている箇所があれば別途拾う必要があるが、本書では確認していない。
+- 置き換え案: 置き換え対象ではない。
+- 関わるテスト: 未確認。
+
+---
+
+#### 既に外し済み・連続値化済みのもの
+
+段2の置き換えの型として既にあるもの。短く挙げる。
+
+- `love.LIVE_AFTER`（付き合って30日から同居を持ちかける線）は12/07に外し済み。現在は `core/love.py:349-362` の `live_line()` が、付き合いの短さを `LIVE_K × exp(-d / τ)` で恋心の線へ足す。`τ` は慎重さと依存度で連続的に変わり、おおよそ50〜330日。付き合う前に知っていた期間も0.25倍で数える。F34の考え方の実装例である。
+- `core/love.py:58-65` 恋心は落ち着く先へ時間で寄る。ドキドキのならしは時定数7日。嫉妬に気づいた新しさは10日で1/eになる形。
+- `core/regard.py:95-96` あなたの癖の記録は1件ごとに0.97倍、日数では半減期30日で薄れる。ただし014の使う／使わないの線が残る。
+- `core/bind.py:36`、98行で縛りの記録は半減期14日で薄れる。ただし062の距離置き期間は乱数の段。
+- `core/attach.py:28` 尽くした帳簿は1日ごとに0.85倍になる。ただし063の1日の幅の上限が残る。
+- `core/prefs.py:13-23` 覚えた好みは半減期30日で薄れる。機嫌40未満では働きかけに効かない線がある。
+- `core/visit.py:25`、100行で家に上がる慣れは半減期30日で薄れる。
+- `core/visitmark.py:56`、162、555-569行で来客の痕跡は半減期1.5日で薄れ、きれい好きさや隠すかどうかで半減期が変わる。ただし083の言える窓が残る。
+- `core/showoff.py:21`、50-56行で見せたい気持ちは半減期12時間で戻る。ただし086の速度切り替えが残る。
+- `core/bonds.py:973-984` 自撮りの抑制は、最後の写真からの時間で滑らかに戻る。ただし061の24時間窓が残る。
+- `core/bonds.py:637-654` 連絡しすぎの我慢量 `tolerance()` は性格・間柄・好感度・信頼・機嫌・寂しさ・依存度で連続的に変わる。ただし054の24時間窓が残る。
+- `core/react.py:192-194`、531-536行付近で返事待ちの重さは、2時間後から起きている時間に比例して増える。ただし072の開始と48時間の打ち切りが残る。
+- `core/topics.py:289-290` 話題の鮮度は14日かけて線形に落ちる。ただし082の21日消去が残る。
+- `core/life.py:29-33` スキルの鈍りは10日後から連続的に進む。開始線は残る（095）。
+- `core/quarrel.py:196-201` 言い争いの持続に根に持つ度合いが効く。ただし071の期限が残る。
+- `core/posing.py:50-51` 二人きりのときの提案頻度は1時間あたりの率で表されている（100）。
+
+#### 段2へ渡すときの注意
+
+- 同じ型が多数ある。特に「窓内の回数×点数／確率、窓で急に消える」型（003、004、022、023、030、031、034、041、043、044、047、051、056、074、079、084、085、087）と、「解禁日までゼロ」型（001、005、008、010、011、012、018、046、050、060）、「連続日数で開始」型（006、058、068）、「暦日で枠・回数が戻る」型（013、035、040、053、063、069、075、091、094）が繰り返し現れる。型ごとに置き換えの部品（薄れる記憶量＋性格の重み）を決めると、個別の調整が減る見込みである。
+- 記録の保持期間と判定窓がずれている箇所がある（031の謝罪記録24時間・判定4時間、033のお礼の記録48時間・鮮度24時間、056の贈り物記録30日・判定7日）。薄れる量として持つ形に寄せると、このずれ自体が消える。
+- 分類案で「作り寄り」としたものにも気持ちの面があるものが多い（024、036の抑制、050の働きかけ間隔、025の代替案上限など）。段2でどこまで連続値化するかは開発側の判断である。
+- 制度・物理・場面管理として硬い線が自然なもの（027の約束時刻、089の操作範囲、092の雇用、094の資格期限、102の物の日持ち、103〜105の保存・表示・ゲームの決まり）は、無理に気持ちの連続値へ置き換える対象とは限らない。
+- テストは、置き換えた判定ごとに、性格・値で時期がばらつき一律の日に固まらないことを確かめる方針（原文）。本書の「関わるテスト」は見込みを含むため、段2では実際に読んで確かめる必要がある。
 
 ### F36 画面の精査: ほかの見づらい所を洗い出して直す — 重（段に分ける）
 
