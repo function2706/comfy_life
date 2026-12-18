@@ -1505,6 +1505,7 @@ class App:
         parts.append({"src": "時間帯: " + phase.get("label", ""), "pos": phase.get("pos", ""), "neg": phase.get("neg", "")})
         for tg in self.active_tags(ctx):
             parts.append({"src": "状態: " + tg["label"], "pos": tg["pos"], "neg": tg["neg"]})
+        act_parts = set()                # 行動の層 (表情の優先で, 状態の層より上. _expr_cut)
         if act:
             # 断った (反応の override. taken = 受け取りはした, を除く): 受け取る・飲む・食べる・お金を持つ … の行動の絵は描かない. 反応の絵だけ
             refused = bool(reaction and reaction.get("override") and not reaction.get("taken"))
@@ -1517,6 +1518,7 @@ class App:
                 part["pose"] = act["pose"]
             part.update(pos="" if refused else ap, neg=an)
             parts.append(part)
+            act_parts.add(id(part))
             for x in act.get("more") or []:      # 行動に添える層 (写メのポーズなど). key があれば組み込みの絵のプロンプトから
                 x = dict(x)
                 if x.get("key"):
@@ -1524,6 +1526,7 @@ class App:
                 if refused:
                     x["pos"] = ""
                 parts.append(x)
+                act_parts.add(id(x))
         if reaction and (reaction.get("pos") or reaction.get("neg") or reaction.get("pkey")):
             rp = {"src": "反応", "pos": reaction.get("pos", ""), "neg": reaction.get("neg", "")}
             if reaction.get("pkey"):     # 定義 1 つから来る反応 (味の受け止めなど): 🧩 でその定義に書き戻せる
@@ -1533,7 +1536,8 @@ class App:
         feet = self._feet_parts(scene, join_tags(p["pos"] for p in parts))
         parts += feet
         parts = [p for p in parts if p["pos"] or p["neg"]]
-        pos = join_tags(p["pos"] for p in parts)
+        cut = self._expr_cut(parts, act_parts)
+        pos = join_tags(self._drop_tags(p["pos"], cut.get(id(p))) for p in parts)
         if feet:                                  # 家の中で全身:服の文に混ざった靴の語は描かない (スリッパは残す)
             pos = ", ".join(t for t in split_tags(pos) if not (wardrobe_mod.SHOE_RE.search(t) and not self.SLIPPER_RE.search(t)))
         pos = self._blush_by_shyness(pos, st, parts)
@@ -1541,7 +1545,46 @@ class App:
         if rm:   # ミニゲームの段階で外したもの (例: hair ribbon) を外見プロンプトからも除く
             pos = ", ".join(t for t in split_tags(pos) if t.lower() not in rm)
             parts.append({"src": "除外", "pos": "", "neg": "（除外）" + ", ".join(sorted(rm))})
-        return pos, join_tags(p["neg"] for p in parts if p["src"] not in ("除外", "照れ")), parts
+        neg = join_tags(self._drop_tags(p["neg"], cut.get(id(p))) for p in parts if p["src"] not in ("除外", "照れ"))
+        gone = sorted({t for p in parts if id(p) in cut for t in split_tags(p["pos"]) + split_tags(p["neg"])
+                       if self._tag_core(t) in cut[id(p)]})
+        if gone:
+            parts.append({"src": "除外", "pos": "", "neg": "（表情は反応・行動を優先）" + ", ".join(gone)})
+        return pos, neg, parts
+
+    @staticmethod
+    def _tag_core(t):
+        """タグの芯 (括弧と重みを外し小文字): "(smile:1.2)" → "smile"."""
+        return t.strip().strip("()").split(":")[0].strip().lower()
+
+    def _drop_tags(self, s, words):
+        if not words or not s:
+            return s
+        return ", ".join(t for t in split_tags(s) if self._tag_core(t) not in words)
+
+    def _expr_cut(self, parts, act_parts):
+        """表情の優先 (反応 > 行動 > 状態. F46): 上の層に表情の語があれば, 下の層の表情の語を合成で外す.
+        状態の層 (好感度・機嫌など積み上がった値) が, 拗ねた・落ち込んだ反応の顔に笑顔を混ぜないように.
+        語の一覧は組み込みの絵のプロンプト face.words. 層の文そのものは変えない (🧩 で定義へ書き戻すため).
+        照れの頬の赤さは顔色で表情ではないので, 一覧に入れない. 返り値 {id(層): 外す語の芯の集合}"""
+        words = {self._tag_core(t) for t in split_tags(self.prompts.get("face.words")["pos"])}
+
+        def rank(p):
+            if p["src"] == "反応":
+                return 3
+            if id(p) in act_parts:
+                return 2
+            return 1 if p["src"].startswith("状態: ") else 0
+
+        top = max((rank(p) for p in parts if rank(p) >= 2
+                   and any(self._tag_core(t) in words for t in split_tags(p["pos"]))), default=0)
+        out = {}
+        for p in parts:
+            if 1 <= rank(p) < top:
+                hit = {self._tag_core(t) for t in split_tags(p["pos"]) + split_tags(p["neg"])} & words
+                if hit:
+                    out[id(p)] = hit
+        return out
 
     # 家の中で全身が写る絵の足元 (靴の指定が無いと, Illustrious は靴を履かせがち). ソックス・タイツの部品が無ければ裸足
     FEET_RE = re.compile(r"\b(full body|feet|foot focus|soles)\b", re.I)

@@ -679,6 +679,13 @@
   "neg": ""
  },
  {
+  "id": "face.words",
+  "label": "表情の語（優先の判定）",
+  "where": "絵に足す文ではなく語の一覧。反応・行動の層にこの語があれば、状態の層（機嫌・好感度など）のこの語を外す（反応 > 行動 > 状態）",
+  "pos": "smile, gentle smile, small smile, faint smile, warm smile, wide smile, shy smile, calm smile, relaxed smile, polite smile, awkward smile, apologetic smile, embarrassed smile, nervous smile, forced smile, wry smile, weak smile, tired smile, sad smile, lonely smile, worried smile, relieved smile, sympathetic smile, teasing smile, smug smile, confident smile, triumphant smile, grin, smirk, happy, cheerful, laughing, tears of joy, tears of laughter, sparkling eyes, wink, pout, pouting, frown, frowning, annoyed, angry, sad, teary eyes, tears, crying, downcast eyes, surprised, shocked, embarrassed, flustered, nervous, worried, slightly worried, scared, confused, relieved, bored, serious, expressionless, blank stare, calm expression, narrowed eyes",
+  "neg": ""
+ },
+ {
   "id": "blush.light",
   "label": "照れ: ほんのり",
   "where": "照れの値が中くらいのとき、絵の頬の赤さをこれに寄せる",

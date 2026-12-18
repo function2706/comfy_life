@@ -97,6 +97,7 @@
    "e9aec05e6cb202d6f438c4494a1dff7a"
   ],
   "ask_single": [
+   "197138ebacb225d4bd43235c8596afed",
    "90abd79a93e5c7a2eafc2e20e1353e1e",
    "aa3e23034564dd7688ec54ea63536887",
    "e2bfcc3f511a73a559a37f907c7af386"
@@ -215,6 +216,7 @@
    "f080242f94134d20a0787fccbfa65dd9"
   ],
   "food_talk": [
+   "4a2e820576d7cafe81a74fcdca0322b4",
    "facabb31ba13178b9209174c694d3001"
   ],
   "friend_back": [
@@ -2015,7 +2017,8 @@
   "affection": [
    "94c91f3887a49e3a7e74e26bdf0073cd",
    "3d1797e2d03cf2d7af96ebdd3b3ae896",
-   "74eb2efd7365306888c4709ef4d00e45"
+   "74eb2efd7365306888c4709ef4d00e45",
+   "4d7d0355691181f1ef1f415631d521b3"
   ],
   "boredom": [
    "b54601aec6f847d52c6d770d5a6364b5",
@@ -2258,6 +2261,12 @@
   "anniv": [
    "edef2619d44184b038768ed82cbc6e8b"
   ],
+  "blush.light": [
+   "ec80256ae59da9bc507e6980d961c13f"
+  ],
+  "blush.strong": [
+   "1d54ea23f4da85753c63aa50ffafcdd7"
+  ],
   "call_near": [
    "aa4373a476560747660be0539fe73b5e"
   ],
@@ -2275,6 +2284,18 @@
   ],
   "cmd_selfie": [
    "112dd09010825247b8aaf42ed93f3fba"
+  ],
+  "dine.eat": [
+   "8dc70d131fac34038a4a56212b203453"
+  ],
+  "dine.food": [
+   "52563553fd092ebaf94ce9c758f5246a"
+  ],
+  "dine.order": [
+   "4f47cbb54e8ee776aa97a1fb953212d1"
+  ],
+  "dine.seat": [
+   "260c444e4d67a6526bdec675e2b6a1f4"
   ],
   "dress_self": [
    "baa6e62eae8477f5ddeab31903dc432c"
@@ -2303,11 +2324,101 @@
   "face.talk": [
    "64e14acbbed6347585a3e8d03bc33ddf"
   ],
+  "face.words": [
+   "a621346591144bff3947a15b381252b6"
+  ],
+  "favor.carry": [
+   "bf8135caaacad3ededab5b93df926ceb"
+  ],
+  "favor.clean": [
+   "52521ef25d97241fa06788669fbf1c64"
+  ],
+  "favor.furniture": [
+   "d737b671b14b4ae322ebcfe425676509"
+  ],
+  "favor.move": [
+   "e3c528b29e189819d2ddac5628a5a101"
+  ],
+  "favor.pc": [
+   "d0c0720fd308277bc7581ca3b06cba75"
+  ],
   "favor_done": [
    "545f7e0ba3328b83b650ce168b6b7133"
   ],
+  "feet.bare": [
+   "98ec14862d9b49517604c5363ff717c8"
+  ],
+  "feet.no_shoes": [
+   "421a7ad64beef8ed31777adf2f42904c"
+  ],
   "fight": [
    "2daf8a3eaaffec74a35dc76ac25e4cab"
+  ],
+  "forfeit.photo.1": [
+   "79f8df2c62916315548d9bd52ea3b6a2"
+  ],
+  "forfeit.photo.2": [
+   "ece498683de24427b0a6625f17608ec3"
+  ],
+  "forfeit.photo.3": [
+   "b86f5772890a4b50b74042f8608cfe62"
+  ],
+  "forfeit.pose_embarrassed": [
+   "ea4a06715429cab06811ddabc21f908e"
+  ],
+  "forfeit.pose_fallback": [
+   "ab1aa74189ced0cb405b70f708b504e2"
+  ],
+  "forfeit.skin.aan": [
+   "b1ea8a49af966b08fe61bd5dcc6cce74"
+  ],
+  "forfeit.skin.hug": [
+   "e0cb0e7e5f9527e283813109b4a8ff90"
+  ],
+  "forfeit.skin.lap": [
+   "c12527684412fa7a934911e2f745b6c5"
+  ],
+  "forfeit.skin.pat": [
+   "4c633013d286cf235dd6b051885196dc"
+  ],
+  "forfeit.ticket.cook": [
+   "d21b33427ad09045f9492b1503b96b60"
+  ],
+  "forfeit.ticket.dress": [
+   "2dd3882a03fa619d309f808bcd127122"
+  ],
+  "forfeit.ticket.lap": [
+   "d3869e3a202d5740056089c6839c939b"
+  ],
+  "forfeit.ticket.massage": [
+   "87245005af66a51325b89ab1cf196b90"
+  ],
+  "game.blackjack_dealer": [
+   "89fb827aeff4d99c7cb8afb93bbcc6bc"
+  ],
+  "game.doubt": [
+   "bc01d25fd50a7c28cd1a5b132995f900"
+  ],
+  "game.face_smile": [
+   "cfecdcb1a4a3ca7e2baf983dc585b5c7"
+  ],
+  "game.face_surprised": [
+   "8627894afe4a0f5254e9a4f9226ba4cc"
+  ],
+  "game.hanafuda": [
+   "0e444c4b80a3899f15aa3557882e31b3"
+  ],
+  "game.oldmaid": [
+   "655821f7ec472416eb80f748d86e5828"
+  ],
+  "game.poker_show": [
+   "950f199e2f7e76bdee6c01fdff552131"
+  ],
+  "game.speed": [
+   "700779904cce7cf1a43ca4e931ee3e8a"
+  ],
+  "icon.face": [
+   "0fdb2e349f7fa13e2b408819cb412a48"
   ],
   "intim.act.anal_finger": [
    "adbc043f64d2bcf769f84860afbc421c"
@@ -2757,8 +2868,8 @@
    "9e97a7dea259a4a0272f84bea5dca15e"
   ],
   "intim.m.her.legwear": [
-   "bcced5f8d2f22436252e4c0fb16d20b9",
-   "81c8a385fb66772a5a5105c43a749132"
+   "81c8a385fb66772a5a5105c43a749132",
+   "bcced5f8d2f22436252e4c0fb16d20b9"
   ],
   "intim.m.her.mouth": [
    "d75f9903a1fa82f8975d0d223f76962c"
@@ -3211,8 +3322,8 @@
    "e4fb6193c7f5ea3ef84dea0b657ad3d1"
   ],
   "intim.t.her.legwear": [
-   "82a46ced725a45167d9e0205323fe80a",
-   "ac885eb3cdfdcac6e9c78643c1bfb4e9"
+   "ac885eb3cdfdcac6e9c78643c1bfb4e9",
+   "82a46ced725a45167d9e0205323fe80a"
   ],
   "intim.t.her.mouth": [
    "9b33a33f844e76b08d7f27dc5dd8d9fa"
@@ -3227,8 +3338,8 @@
    "f5c833fc4c47b199156f4a6686b3d89a"
   ],
   "intim.t.her.shoes": [
-   "1fa3a10c416d018e0f23673324eef7a9",
-   "664b9f2360be376a44db1b192614fa20"
+   "664b9f2360be376a44db1b192614fa20",
+   "1fa3a10c416d018e0f23673324eef7a9"
   ],
   "intim.t.her.shoulder": [
    "9693273f013b6335b5c9f62985196404"
@@ -3248,17 +3359,284 @@
   "money_talk": [
    "477aeb7160750b1454f0966da017dccc"
   ],
+  "newface.base": [
+   "e69ce2271de39335531cffbbc9f3636a"
+  ],
+  "outfit.apron": [
+   "d09dd12a6dbf8bc82024298ae37087ab"
+  ],
+  "outfit.default": [
+   "7c2ffa88f5292eb392423b11ae324646"
+  ],
+  "outfit.pajamas": [
+   "d75b9698676f92ff618df96c50336102"
+  ],
+  "outfit.sample": [
+   "1e8fdf9ba456eb1971f1ff5e27836286"
+  ],
+  "outfit.sample_fill_bottom": [
+   "38d9a8a7972d15a00ea3bda99f3b58e8"
+  ],
+  "outfit.sample_fill_top": [
+   "a8379b4c59af5b52ee309b8b1110c802"
+  ],
   "photo": [
    "a87fb1fff5f42a4eac1866bd78b0f6fd"
   ],
   "photo_full": [
    "7f17c1e340312a21f61274fc38209332"
   ],
+  "room.aroma": [
+   "cfa0901b43dd2cfa6c1a8c2b73d1c310"
+  ],
+  "room.incense": [
+   "1a29e77a7cf8f4c424f33433862722b8"
+  ],
+  "room.music": [
+   "9cfdf14685cc5387c5ae98507fa5a8bc"
+  ],
+  "room.tv": [
+   "acdfca86a4ec55adb25da078039d19ad"
+  ],
   "say": [
    "38d5879e2e1b6dfebcfafd4ce94ed1de"
   ],
+  "scene.bath": [
+   "7a167c1e7bef569376c31d05264a28aa"
+  ],
+  "scene.bath_skip": [
+   "c77e24af7fa8786298c7ac02a9445948"
+  ],
+  "scene.breakfast": [
+   "222b7e1317cb3d29fb87062185006b55"
+  ],
+  "scene.circle_home": [
+   "b1f8c4832b4ee8d06b5b24dbc40d896c"
+  ],
+  "scene.circle_table": [
+   "40e9ed7fc6116fa172afc9e68a65a4f7"
+  ],
+  "scene.circle_town": [
+   "b3bff4f9dacc58e5fb9e3755488fa980"
+  ],
+  "scene.circle_visit": [
+   "fd4f0a24e21963a69f7ae3ceb3b401b8"
+  ],
+  "scene.class": [
+   "8e0eef3ec5fab076a002a5fe92195b70"
+  ],
+  "scene.class_rest": [
+   "491d88f7c9ff448c1072f5dd01cf88c0"
+  ],
+  "scene.commute": [
+   "5b404da03df6a1850a47451d6e9e9fd2"
+  ],
+  "scene.cooking": [
+   "3a6dc62476faf5e4cec4114c4ca85326"
+  ],
+  "scene.dinner": [
+   "422fc08d43d6906173f85b8ef850ac0b"
+  ],
+  "scene.errand": [
+   "2f44fdb3a2b24d7055deffb1c0fcaa7f"
+  ],
+  "scene.errand_wait": [
+   "e508092c937a04f3df1345f728d1b3e3"
+  ],
+  "scene.guest_home": [
+   "ba5dfd378d92e3e8eb4f6e9fdd3b7693"
+  ],
+  "scene.help_arrive": [
+   "4ae9769f3b634dc5ad0e368446719b4d"
+  ],
+  "scene.helping": [
+   "e86e6f15dd8234ceb8dc630df36ede4c"
+  ],
+  "scene.hobby.baking": [
+   "6cf2be9e87186cc264836763d67addef"
+  ],
+  "scene.hobby.cleaning": [
+   "90d09a33e4319487080c8020f4bae2f2"
+  ],
+  "scene.hobby.drawing": [
+   "9503810770f1417be5177f732f24566e"
+  ],
+  "scene.hobby.game": [
+   "87f854e7c7b78e780a1524214d9a1113"
+  ],
+  "scene.hobby.movie": [
+   "1dbbc5125dd1275757e354f7bc4c7341"
+  ],
+  "scene.hobby.music": [
+   "27f4fd92e1f264da3bace7fb35783737"
+  ],
+  "scene.hobby.reading": [
+   "f4fc0f5d30655b7f5134b13f39df0a99"
+  ],
+  "scene.hobby.stretching": [
+   "11176df4895a3da44823ff9d1c0ff78f"
+  ],
+  "scene.host": [
+   "3589a9338780389be13f4d12f2a5907d"
+  ],
+  "scene.join_out": [
+   "89dbf4daf457915b9635c50d3e5cf7a7"
+  ],
+  "scene.kitchen": [
+   "c5d78c33cdaf92fcf6fc53e0b7735511"
+  ],
+  "scene.lunch": [
+   "66a5f1187c28bae71645fcc3cf4ed6b0"
+  ],
+  "scene.meal_wait": [
+   "26230fb50d27a0b81bce185de8538e9b"
+  ],
+  "scene.morning": [
+   "3e0be8633735bbc1b9cd4f60abbc18e7"
+  ],
+  "scene.night": [
+   "b38b06e1a5244be976891ea945f31087"
+  ],
+  "scene.ready": [
+   "0d49f4c6df57c774769cfd641998bc18"
+  ],
+  "scene.relax": [
+   "684d2731d995d032f658cea034db70ab"
+  ],
+  "scene.sick": [
+   "9dc4cc3602f4749c1d38878793174b9c"
+  ],
+  "scene.sleep": [
+   "ca27259214d0041dd8b07f362e3e7e50"
+  ],
+  "scene.wait_home": [
+   "0c9639ee4ec88ec9c398f082807204ab"
+  ],
+  "scene.work.freelance": [
+   "b8572b83a520fe4dee99423924be8e47"
+  ],
+  "scene.work.night.bookstore": [
+   "ad6bba2975d43cdeca1fb37ba516148f"
+  ],
+  "scene.work.night.cafe": [
+   "1b84b62e2ec6f35037ab70cc66150e4b"
+  ],
+  "scene.work.night.convenience": [
+   "b0e78c702302a9f1865ef790dd4298a0"
+  ],
+  "scene.work.night.drugstore": [
+   "d491c915495ad7ff9802277d262a4d76"
+  ],
+  "scene.work.night.electronics": [
+   "1f71909f640203b5488ec5f363f8aca8"
+  ],
+  "scene.work.night.family": [
+   "291f23bbe571cfa94c072f34debeeef8"
+  ],
+  "scene.work.night.fastfood": [
+   "a329dfaac3db352569530e8a19702995"
+  ],
+  "scene.work.night.generic": [
+   "34d99af0608c506b2340f32b4fc9aac3"
+  ],
+  "scene.work.night.mall": [
+   "70ad9d51a79853a3afcaca31486b8e98"
+  ],
+  "scene.work.night.restaurant": [
+   "e1df51250908f1f9dd4292a145a6d3f3"
+  ],
+  "scene.work.night.supermarket": [
+   "a0360c6905b0ad0603ede80acc104666"
+  ],
+  "scene.work.night_rest": [
+   "e05614d89796163888f16a5c70a71667"
+  ],
+  "scene.work.office": [
+   "74c79420531862bcd96f0fb72f0c5ea0"
+  ],
+  "scene.work.office_rest": [
+   "de9a7aaa52ec36457ca3243b49ceb209"
+  ],
+  "scene.work.shop.bookstore": [
+   "169f89bf838ebcca06f40168a6bcc5ce"
+  ],
+  "scene.work.shop.cafe": [
+   "57d670bd6e2c7ca813692337177cbea2"
+  ],
+  "scene.work.shop.convenience": [
+   "463b0c7d58b1e2d9a2657503a1b7bc7a"
+  ],
+  "scene.work.shop.drugstore": [
+   "b9d25e027a76d4ce2e3b765dd46c19c2"
+  ],
+  "scene.work.shop.electronics": [
+   "7b4c9c122636935490625a312bc8114c"
+  ],
+  "scene.work.shop.family": [
+   "38b4319e0b646e07c1c18a4d09d9a115"
+  ],
+  "scene.work.shop.fastfood": [
+   "4441f08121c9a25abf4681823dc0e69f"
+  ],
+  "scene.work.shop.generic": [
+   "a3babcf4d2628f4f8e5ac8c589a74605"
+  ],
+  "scene.work.shop.mall": [
+   "c9eaa1a1694b001908003156124ef206"
+  ],
+  "scene.work.shop.restaurant": [
+   "176baac81782aa09cbbb8efc7fae7975"
+  ],
+  "scene.work.shop.supermarket": [
+   "665d06cab8d218fe2abccdcb7d8f66c7"
+  ],
+  "scene.work.shop_rest": [
+   "b0b31ccec85e539fcf14b7969ab71c2e"
+  ],
   "shop_talk": [
    "f0e9984077af6b5f88df637fc455cba5"
+  ],
+  "taste.flat": [
+   "1d9f2359c332e3944a2086b486978079"
+  ],
+  "taste.honest": [
+   "df3856b81c1fa1408b1e81bf55879f31"
+  ],
+  "taste.joy": [
+   "53e11e774178448e89d18c77dfbf22f1"
+  ],
+  "taste.ok": [
+   "3bd844afed942268e2bc68d72bcca71f"
+  ],
+  "taste.polite": [
+   "97a1d890dc204237e0d43c0cdb986e74"
+  ],
+  "taste.scorn": [
+   "ca8b2ee5ca02b22fdf47c713a8ede934"
+  ],
+  "taste.touched": [
+   "5acd29ad62e9126c2ccf4aeb26b98825"
+  ],
+  "trip.bike": [
+   "1ddc21a44ca12e96411d3360acb5e007"
+  ],
+  "trip.car": [
+   "3fb88f35363121260f69162020d448fc"
+  ],
+  "trip.ride": [
+   "04a9d12ba29c21073de065de1cee9385"
+  ],
+  "trip.stand": [
+   "f97b86c2d5e2303667350d8e17f93bde"
+  ],
+  "trip.taxi": [
+   "d4597336d0c68faaa7c6780e3aca5fdb"
+  ],
+  "trip.wait": [
+   "ed55266f89f0956b65fabd504612b079"
+  ],
+  "trip.walk": [
+   "d7f53314a24e4ccc326b4fb9e7925773"
   ]
  }
 }
