@@ -849,7 +849,8 @@ class PhoneTalk:
     def pitch_ids(self, char, st, c):
         """電話で振れるもの: メッセージの種類の判定を声で使い回すもの (VOICE) と, 聞く・お金の話 (core/asktalk.py)."""
         bd = bool(self.app.anniv.my_birthday())
-        return [k for k in VOICE if k != "tell_bday" or bd] + self.app.asktalk.available(char, st)
+        single = self.app.manners.ask_single_ok(char["id"])      # 付き合っている相手には出さない (F43)
+        return [k for k in VOICE if (k != "tell_bday" or bd) and (k != "ask_single" or single)] + self.app.asktalk.available(char, st)
 
     def pitch_view(self, char, st, c):
         """画面の「こちらから振る」の中身 (外のコマンドに無いもの: ボタンの文言と印・中身を選ぶ欄)."""
@@ -883,6 +884,8 @@ class PhoneTalk:
         kind = VOICE[aid]
         if kind == "tell_bday" and not app.anniv.my_birthday():
             raise ValueError("あなたの誕生日が決まっていません（設定 → あなた）")
+        if aid == "ask_single" and not app.manners.ask_single_ok(cid):
+            raise ValueError("付き合っている相手には聞けません")
         extra = {VOICE_PICK[kind]: pick} if kind in VOICE_PICK and pick is not None else {}
         if kind == "topic" and not pick:
             raise ValueError("話題を選んでください")

@@ -506,6 +506,12 @@ class Manners:
             return "ask_single_vague", {"shyness": 2}, {}
         return "ask_single_no", {"shyness": 2}, {}
 
+    def ask_single_ok(self, cid):
+        """「恋人がいるか聞く」を出せるか (F43): あなたと付き合っている相手 (同居・婚約も付き合っている印を持つ. core/love.py) には出さない.
+        会って (defaults/actions.json の when の lover=false. 同じ印 love.lover)・会話の中 (会っての可否を見る)・
+        スマホ (core/chat.py)・電話 (core/phonetalk.py) は, どれもこれを通す."""
+        return not self.app.love.lover(cid)
+
     def ask_single_face(self, char, st, now):
         """会って「付き合ってる人いるの？」(コマンド ask_single. 反応の条件 single): メッセージと同じ数え方・同じ判定.
         no / vague / bad / much を返す (効き目は反応の側)."""

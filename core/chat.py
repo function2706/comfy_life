@@ -534,6 +534,8 @@ class Chat:
             extra = dict(extra or {}, appoint=x["id"])
         if kind in ("bind_stay", "bind_fun") and not self.app.bind.open_any(self.app.chars[cid], self.app.state(cid), time.time()):
             raise ValueError("いまは返す予定がありません")
+        if kind == "ask_single" and not self.app.manners.ask_single_ok(cid):
+            raise ValueError("付き合っている相手には聞けません")
         if kind in VM_KINDS and not self.app.visitmark.q_open(self.app.chars[cid], self.app.state(cid), time.time()):
             raise ValueError("いまは聞くことがありません")
         if kind == "ask_home" and not self.app.moving.can_ask(cid):
@@ -802,6 +804,7 @@ class Chat:
         home_ok = not app.bonds.together(cid) and app.moving.can_ask(cid)                  # 家の場所を知らないときだけ (S47)
         bind_ok = not app.bonds.together(cid) and app.bind.open_any(app.chars[cid], st, time.time())     # 交友の予定を前もって言われたときだけ (A77)
         vm_ok = not app.bonds.together(cid) and app.visitmark.q_open(app.chars[cid], st, time.time())    # 相手の家の来客のことがあるときだけ (A85)
+        single_ok = app.manners.ask_single_ok(cid)                                                       # 付き合っている相手には出さない (F43)
         return {"id": cid, "name": app.chars[cid].get("name", ""), "face": self.face(cid), "items": self.with_photos(cid, d["items"][-200:]),
                 "seen_t": d["seen_t"], "waiting": bool(st.get("msg_pending")), "together": app.bonds.together(cid),
                 "promise": st.get("date_promise", 0) if st.get("date_promise", 0) > time.time() else 0,
@@ -813,7 +816,8 @@ class Chat:
                 "groups": ([rg] if rg else []) + [{"id": g, "icon": ic, "label": lb, "kinds": [k for k in ks if (k != "late" or late_ok) and (k != "where_appoint" or where_ok)
                                                                                                 and (k != "ask_home" or home_ok)
                                                                                                 and (k not in ("bind_stay", "bind_fun") or bind_ok)
-                                                                                                and (k not in VM_KINDS or vm_ok)]}
+                                                                                                and (k not in VM_KINDS or vm_ok)
+                                                                                                and (k != "ask_single" or single_ok)]}
                                                   for g, ic, lb, ks in GROUPS],
                 "late_ok": late_ok,
                 "react": {"t": tg["t"]} if rg else None,     # 返していない相手のメッセージ (「返す」のまとまりを出す)

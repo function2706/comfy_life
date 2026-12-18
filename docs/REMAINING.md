@@ -87,8 +87,7 @@
 | S141 muse の S100 取り込み分の点検とリファクタリング | F41 | 軽〜中 | 不要 | 前提なし | `core/parting.py`・`core/engine.py`・`core/bonds.py`・`tools/test_meal_parting.py` |
 | S142 どの自撮りにも感想を返せる | A113 | 軽〜中 | 不要（項目に書いた） | 前提なし。新しいセリフは全性格ぶん（別コミット） | `core/showoff.py`・`core/posing.py`（`pose_offer` の感想）・`core/engine.py`（返事に添える自撮り）・`core/chat.py`（`selfie_yes`）・`static/app.js`（トークの「↩ 返す」）・性格プリセット |
 | S145 会い直しでも前の「うんざり」の数が残る | F42 | 軽 | 不要（項目に書いた） | 前提なし。`bonds.realize` だけを触る（S143・S144 とは別の所） | `core/bonds.py`（`realize`）・`tools/test_bonds.py` |
-| S146 付き合っている相手に「恋人がいるか聞く」が出る | F43 | 軽 | 不要（項目に書いた） | 前提なし | `defaults/actions.json`・`core/chat.py`・`core/phonetalk.py`・`core/facetalk.py`・`core/manners.py` |
-| S147 スマホだけで伝えられることを、会って・会話の中でも | F44 | 軽〜中 | 要（段 1 の洗い出しを項目に書く） | 前提なし。`core/facetalk.py` の `PITCH` を触るので S146 と同時に進めない（続けて進めるのがよい） | `core/facetalk.py`・`defaults/actions.json`・`core/engine.py`・`core/regard.py`・`static/app.js`・性格プリセット |
+| S147 スマホだけで伝えられることを、会って・会話の中でも | F44 | 軽〜中 | 要（段 1 の洗い出しを項目に書く） | 前提なし。（S146 = F43 は 12/18 に済） | `core/facetalk.py`・`defaults/actions.json`・`core/engine.py`・`core/regard.py`・`static/app.js`・性格プリセット |
 | S148 言わずに会ったことを、あとから打ち明ける | A116 | 軽〜中 | 不要（項目に書いた） | S144 のあとが望ましい（重さの式に掛け目を掛けるだけで乗る）。前提ではない。`core/rivalview.py` を触るので S143・S144 と同時に進めない | `core/rivalview.py`（`_told`・`judge`・`tell`）・`core/chat.py`・`core/facetalk.py`・`defaults/actions.json`・性格プリセット |
 | S151 付き合いが長くなると慣れる | A118 | 重 | 要（なじみの増え方・掛け目の形・いつもの会い方の覚え方を、数える道具で決めて項目に書く） | 前提なし。`bonds.realize` を触るので S145 と、`cool_down` の日数を触るので S116 と同時に進めない（S145 のあとが望ましい: 短い飽きの形を先に決める） | `core/bonds.py`（`realize`・`cool_down`・`log_with`）・`core/engine.py`（`HABITUATE`・`SATURATE`）・`core/waves.py`・`core/regard.py`・`core/manners.py`・`tools/check_familiar.py`（新規） |
 | S152 好感度が高いと表情が笑顔に固まる | F46 | 軽〜中 | 不要（項目に書いた） | 前提なし（絵の文の定義を `defaults/prompts.json` へ移す S98 = A88 は 12/18 に済んだ。表情の文も定義のキーで足す） | `defaults/params.json`（`tags`）・`core/engine.py`（`build_prompt`・`active_tags`）・`defaults/prompts.json` |
@@ -1883,14 +1882,6 @@ traits ではないが、同じ「性格で決め打ち」の形。traitvar の�
   - 日ごとの伸びの上限（`gain_cap_affection` / `gain_cap_trust` で鈍る分）は「その日に仲が深まりすぎない」線で、繰り返しとは別。今回は触らない（触るなら別の項目に）。
 - テスト: 同じコマンドを続けてするとうんざりの見込みが上がる / 数時間空けると下がっている / 日をまたいでも同じ式で薄れる（日の境で急に消えない）。くじは式で確かめる。`test_bonds`・`test_realism`。
 - 遡及: 前の形の `acts`（日ごとの回数）は読み捨てる（その日の残りだけの値なので移さない）。
-
-### F43 あなたと付き合っている相手にも「恋人がいるか聞く」が出る — 軽
-
-- 状態: 未着手・追加 12/16（ユーザー「付き合ってても恋人がいるか聞けるの変」）。まとまり S146（群 5）。
-- いま（12/16）: `ask_single` は、会って（`defaults/actions.json` の `when` は `free=true` だけ）も、スマホ（`chat.KINDS`・`GROUPS` の「話す」）も、電話（`phonetalk`）も、会話の中（`facetalk.PITCH`）も、あなたとの仲を見ずに出る。
-- 直し方: あなたと付き合っている相手（`bonds` の恋人の段。同居・婚約も含む）には、4 つの入口のどれにも出さない。出す / 出さないの判定は 1 つの関数にまとめ、4 つの入口はそれを引く（統一して例外を足す）。ほかに付き合っている人がいないかの疑いは、今の「問い詰める」（`confront`）と来客を聞く（`vm_*`）が受け持つので、代わりの行動は足さない。
-- テスト: 付き合っている相手には 4 つの入口とも出ない / 付き合う前は出る / 別れたらまた出る。`test_manners`・`test_phone_talk`・facetalk のテスト。
-- 遡及: 無し。
 
 ### F44 スマホで伝えられることが、会って・会話の中では伝えられない — 軽〜中
 

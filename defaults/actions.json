@@ -1349,7 +1349,7 @@
   "name": "恋人がいるか聞く",
   "icon": "💭",
   "category": "会話",
-  "when": "free=true",
+  "when": "free=true, lover=false",
   "cooldown": 10,
   "mood_action": "ask_single",
   "effects": {},
