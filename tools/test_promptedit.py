@@ -491,6 +491,9 @@ def main():
                 if isinstance(_n, (_ast.Module, _ast.FunctionDef, _ast.AsyncFunctionDef, _ast.ClassDef)):
                     if _n.body and isinstance(_n.body[0], _ast.Expr) and isinstance(_n.body[0].value, _ast.Constant):
                         _docs.add(id(_n.body[0].value))
+                # namedtuple の欄の名前 ("frm to hit" など. 盤のゲームの芯) は絵の文でない
+                if isinstance(_n, _ast.Call) and getattr(_n.func, "id", getattr(_n.func, "attr", "")) == "namedtuple":
+                    _docs.update(id(_a) for _a in _n.args)
             for _n in _ast.walk(_tree):
                 if isinstance(_n, _ast.Constant) and isinstance(_n.value, str) and id(_n) not in _docs:
                     _v = _n.value
