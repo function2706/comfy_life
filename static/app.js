@@ -7986,8 +7986,9 @@ SEC.data = () => {
   ];
 };
 
-// セーブの読み込み: zip を新しいワールドとして足す (いまのワールド・定義・画像は上書きしない)
-function importWorld() {
+// セーブの読み込み: zip を新しいワールドとして足す (いまのワールド・定義・一覧・画像は上書きしない)。
+// 丸ごとの zip は空のデータのときだけ置き換える。設定・workflow はチェックを入れたときだけ当てる
+function importWorld(applySettings) {
   const f = h('input', { type: 'file', accept: '.zip,application/zip' });
   f.onchange = () => {
     const file = f.files[0];
@@ -7996,11 +7997,14 @@ function importWorld() {
     rd.onload = async () => {
       toast('読み込んでいます…');
       try {
-        const r = await api('/api/world/import', { data: rd.result });
+        const r = await api('/api/world/import', { data: rd.result, apply_settings: !!applySettings });
         const bits = [`キャラ ${r.characters} 人`];
         if (Object.keys(r.renamed || {}).length) bits.push(`うち ${Object.keys(r.renamed).length} 人はこちらの定義と中身が違うので別の人として足した`);
         bits.push(r.with_images ? `画像 ${r.images} 枚を足した` : '画像なし（記録の画像は表示されません）');
-        toast(`ワールド「${r.name}」を足しました（${bits.join('・')}）。開くと続きから遊べます`, 'ok');
+        if (r.settings_applied && r.settings_applied.length) bits.push('書き出し元の設定も当てた（当てる前は data_backup に写しあり）');
+        toast(r.replaced ? `丸ごと置き換えました（${bits.join('・')}）`
+          : `ワールド「${r.name}」を足しました（${bits.join('・')}）。開くと続きから遊べます`, 'ok');
+        if (r.replaced) { location.reload(); return; }
         await reloadAll('data');
       } catch (e) { toast(e.message, 'err'); }
     };
@@ -8011,7 +8015,7 @@ function importWorld() {
 
 function worldManager() {
   const W = S.boot.worlds;
-  const ex = SE.exportOpt = SE.exportOpt || { images: false };
+  const ex = SE.exportOpt = SE.exportOpt || { images: false, applySettings: false };
   const nameEl = h('input', { placeholder: '新しいワールドの名前' });
   const fromEl = h('select', {}, h('option', { value: '' }, '登録済みのキャラから始める（間柄はくじ）'),
     W.worlds.map((w) => h('option', { value: w.id }, `「${w.name}」のキャラ・コマンドなどを複製`)));
@@ -8045,11 +8049,20 @@ function worldManager() {
         return r;
       } }, '＋作成して開く')),
     h('div', { class: 'sect' }, 'セーブの書き出し・読み込み'),
-    h('p', { class: 'hint' }, '「書き出す」で、そのワールド（状態・ログ・あなた・トーク・コマンドなどの定義）と、そこにいるキャラの定義（自作・編集した性格プリセットも）を 1 つの zip にします。'
-      + '読み込みは、いつも新しいワールドとして足します（いまのワールド・キャラの定義・画像は上書きしません。同じキャラで中身の違う定義は、別の人として足します）。'),
+    h('p', { class: 'hint' }, '「書き出す」で、そのワールド（状態・ログ・あなた・トーク・コマンドなどの定義）と、そこにいるキャラの定義、'
+      + '服・ポーズの一覧、自作・編集した性格プリセット、設定（API キーなどの秘密は除く）と workflow を 1 つの zip にします。'
+      + '「丸ごと書き出す」は全ワールド・全キャラをまとめたもので、別の PC へ引っ越すときや、まるごと控えを取るとき用です。'
+      + '読み込みは、新しいワールドとして足します（いまのワールド・定義・一覧・画像は上書きしません。同じ id で中身の違うキャラ・服・ポーズ・性格は、別のものとして足して参照を付け替えます）。'
+      + '丸ごとの zip は、空のデータへ戻すときだけ丸ごと置き換え、そうでなければワールドごとに足します。'
+      + '設定と workflow は、チェックを入れたときだけ当てます（既定では当てません。当てる前の設定は自動で控えます）。'),
     h('div', { class: 'row' },
-      chk(ex, 'images', '書き出しに画像も含める（記録・顔のアイコンの画像。ファイルが大きくなります）'),
-      h('button', { class: 'btn', onclick: importWorld }, 'セーブを読み込む')));
+      chk(ex, 'images', '書き出しに画像も含める（記録・顔のアイコンの画像。ファイルが大きくなります）')),
+    h('div', { class: 'row' },
+      chk(ex, 'applySettings', '読み込むときに、書き出し元の設定・workflow も使う（ComfyUI の宛先など PC ごとのものも含みます）')),
+    h('div', { class: 'row' },
+      h('a', { class: 'btn', href: '/api/world/export?all=1', title: '全ワールド・全キャラ・全体の一覧と設定を 1 つのファイル（zip）に',
+        onclick: (ev) => { ev.currentTarget.href = `/api/world/export?all=1${ex.images ? '&images=1' : ''}`; } }, '丸ごと書き出す'),
+      h('button', { class: 'btn', id: 'import-world', onclick: () => importWorld(ex.applySettings) }, 'セーブを読み込む')));
 }
 
 /* ================================================================= events */
