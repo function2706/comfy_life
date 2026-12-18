@@ -169,7 +169,8 @@ f.onload = () => setTimeout(async () => {
       await sleep(800);
       out.push('offline-esc' + (!d.contains(dlg) ? ':OK' : ':NG'));
       S.offlineShown = null;
-    // 1c. 外出中などの覆い (S138 = F38): 絵の側 (.stage) だけにかかり, 右の欄は見えて押せる.
+    }
+    // 1d. 外出中などの覆い (S138 = F38): 絵の側 (.stage) だけにかかり, 右の欄は見えて押せる.
     //     状態は画面側で作る (presence / on_call / meal_now を差し替えて renderAway + renderSoloTab)
     {
       const ov = d.getElementById('away-overlay'), stage = d.getElementById('stage'), side = d.querySelector('.side');
@@ -178,11 +179,15 @@ f.onload = () => setTimeout(async () => {
         const t = d.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
         return !!t && (t === el || el.contains(t)); };
       const within = (a, b) => a.left >= b.left - 1 && a.right <= b.right + 1 && a.top >= b.top - 1 && a.bottom <= b.bottom + 1;
+      // 前の節の取り直し (留守中の報告の既読など) が残っていると, 差し替えた状態をサーバーの状態で描き直してしまう: 済ませてから差し替える
+      closeModal(); if (d.activeElement && d.activeElement.blur) d.activeElement.blur();
+      await w.refresh(); await sleep(800); S.renderPending = false;
       for (const mode of ['out', 'work', 'sleep', 'left']) {
+        closeModal();
         S.view.presence = { mode, label: mode, since: Date.now() / 1000 - 600 };
         S.view.on_call = { name: '相手', mins: 1, beat: null, returns: [] };
         S.view.meal_now = { label: '定食', remain: 10 };
-        closeModal(); w.showTab('solo'); w.renderAway(); w.renderSoloTab();
+        w.showTab('solo'); w.renderAway(); w.renderSoloTab();
         const okStage = !ov.hidden && within(ov.getBoundingClientRect(), stage.getBoundingClientRect());
         const okTabs = ['solo', 'money', 'items', 'people', 'log', 'info'].every((tb) => hit(tabBtn(tb)));
         tabBtn('money').click();
@@ -194,10 +199,15 @@ f.onload = () => setTimeout(async () => {
         const soloCmds = [...d.querySelectorAll('#tab-solo .cat .cmd')];
         const phone = soloCmds.filter((el) => el.textContent.includes('スマホを見る'));
         const moneyTask = [...d.querySelectorAll('#tab-money .cmd')].filter((el) => el.textContent.includes('内職する'));
-        const okCmds = soloCmds.length > 0 && soloCmds.every((el) => el.disabled || phone.includes(el))
-          && moneyTask.every((el) => el.disabled);
+        // 押せない形: disabled か, 理由つき (h() の why: aria-disabled で押すと理由を出す). 休む・家事などはサーバーが決める (状態を画面側で
+        // 差し替えても変わらない. サーバーで断るのは test_out_with_solo) ので, 画面側で覆いに合わせた 食べる・日記・内職 を見る (S138)
+        const off = (el) => el.disabled || el.getAttribute('aria-disabled') === 'true';
+        const gated = soloCmds.filter((el) => /食べる|日記|内職/.test(el.textContent));
+        const okCmds = gated.length === 3 && gated.every(off) && phone.length > 0 && phone.every((el) => !off(el))
+          && moneyTask.length > 0 && moneyTask.every(off);
         out.push('away-' + mode + (okStage && okTabs && okClick && calls === 1 && meals === 1 && okCmds ? ':OK'
-          : ':NG(stage=' + okStage + ' tabs=' + okTabs + ' click=' + okClick + ' call=' + calls + ' meal=' + meals + ' cmds=' + okCmds + ')'));
+          : ':NG(stage=' + okStage + ' tabs=' + okTabs + ' click=' + okClick + ' call=' + calls + ' meal=' + meals + ' cmds=' + okCmds
+            + ' gated=' + JSON.stringify([...gated, ...moneyTask, ...phone].map((el) => el.textContent.trim().slice(0, 8) + (off(el) ? '×' : '○'))) + ')'));
       }
       // 覆いのスクロール位置と右の欄のフォーカスが, 描き直し (renderAway) で戻らない
       ov.scrollTop = 40;
@@ -208,8 +218,8 @@ f.onload = () => setTimeout(async () => {
         : ':NG(' + ov.scrollTop + '/' + wantTop + ' focus=' + (d.activeElement && d.activeElement.dataset.tab) + ')'));
       // スマホ幅: 絵と欄が縦に並び, 覆いは絵の側だけ (欄は下に出て押せる)
       f.style.width = '375px'; await sleep(300);
-      const sr = stage.getBoundingClientRect(), dr = side.getBoundingClientRect();
       tabBtn('solo').scrollIntoView();
+      const sr = stage.getBoundingClientRect(), dr = side.getBoundingClientRect();   // 覆いと同じく, 欄を見える所へ送ったあとで測る
       const card = ov.querySelector('.away-card');
       const okPhone = within(ov.getBoundingClientRect(), sr) && sr.height > 100 && card && card.getBoundingClientRect().height > 0
         && dr.top >= sr.bottom - 1 && hit(tabBtn('solo'));   // 一人でも覆いの置き場の高さが 0 にならない
