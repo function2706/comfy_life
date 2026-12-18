@@ -4854,6 +4854,18 @@
   "rv.said_friend": [
    "{who}って友達じゃなかったっけ。そう言ってたよね"
   ],
+  "rv.cf_ok": [
+   "へえ、{who}と{what}だったんだ。よかったじゃん"
+  ],
+  "rv.cf_unaware": [
+   "……{who}と{what}かぁ。言ってくれたのはいいけど、ちょっと引っかかるな"
+  ],
+  "rv.cf_knew": [
+   "薄々わかってたって。……でも、話してくれたのは、ありがたいかな"
+  ],
+  "rv.cf_lie": [
+   "いやいや、{what}は無理があるでしょ"
+  ],
   "tell_plan.default": [
    "{rv}"
   ],
@@ -4862,6 +4874,9 @@
   ],
   "tell_free.default": [
    "おっけー、了解"
+  ],
+  "confess_met.default": [
+   "{cf}"
   ],
   "peer.talk_warm": [
    "そういえばこの前、{who}と話したんだ。楽しかったよ。"
