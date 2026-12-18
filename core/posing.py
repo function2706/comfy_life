@@ -17,6 +17,7 @@
   本人の服選びが, 概してそちらに寄る (重みが変わるだけで, 確定しない).
 """
 import math
+import hashlib
 import os
 import random
 
@@ -30,16 +31,17 @@ GROUPS = {"stand": "立つ", "sit": "座る", "kneel": "膝立ち・しゃがむ
 SILLY_LABEL = ("ふつう", "少し照れくさい", "照れくさい")
 EXTRA = 0.5                   # 組み合わせの大胆さ: いちばん大胆なもの + EXTRA × 残りの和
 # 以前の既定 (姿勢と手が 1 つに混ざっていた・猫とうさぎを大胆さで数えていた). 手を入れていなければ, 読むときに今の既定に直す (S44)
-OLD_DEFAULT = {
-    "head_rest": {"name": "頬杖", "pos": "head rest, sitting, looking at viewer", "bold": 0},
-    "arms_behind_back": {"name": "後ろで手を組む", "pos": "arms behind back, leaning forward, looking at viewer", "bold": 0},
-    "contrapposto": {"name": "モデル立ち", "pos": "contrapposto, hand on own hip, full body, looking at viewer", "bold": 0},
-    "seiza": {"name": "正座", "pos": "seiza, hands on own knees, looking at viewer", "bold": 0},
-    "paw_pose": {"name": "猫のポーズ", "pos": "paw pose, cat pose, smile, looking at viewer", "bold": 1},
-    "rabbit_pose": {"name": "うさぎのポーズ", "pos": "rabbit pose, smile, looking at viewer", "bold": 1},
-    "on_stomach": {"name": "うつ伏せで頬杖", "pos": "lying, on stomach, head rest, looking at viewer", "bold": 1},
-    "on_side": {"name": "横向きに寝そべる", "pos": "lying, on side, head rest, looking at viewer", "bold": 2},
-    "on_back": {"name": "仰向けで手を頭の後ろに", "pos": "lying, on back, hands behind head, looking at viewer", "bold": 2},
+# 旧い文そのものはコードに残さず, 照合用のハッシュだけを持つ (A88 段 c: 絵の文の直書きを残さない)
+OLD_DEFAULT = {   # id: (name, bold, pos の sha256 先頭 16 桁)
+    "head_rest": ("頬杖", 0, "192771565b05cbf1"),
+    "arms_behind_back": ("後ろで手を組む", 0, "abe07167e23f6617"),
+    "contrapposto": ("モデル立ち", 0, "e21ace02307e1002"),
+    "seiza": ("正座", 0, "7d534c261cb763a9"),
+    "paw_pose": ("猫のポーズ", 1, "7b77ddec4e435f31"),
+    "rabbit_pose": ("うさぎのポーズ", 1, "5417233bd2f28309"),
+    "on_stomach": ("うつ伏せで頬杖", 1, "344a86f1ed000ebd"),
+    "on_side": ("横向きに寝そべる", 2, "5848ce08de65e0c8"),
+    "on_back": ("仰向けで手を頭の後ろに", 2, "729fe6eb5f796e44"),
 }
 ADULT_AGE = 18
 REACTIONS = [("praise", "「きれい」と褒める"), ("shy", "照れて目をそらす"), ("more", "「もっと見たい」と言う"),
@@ -134,8 +136,9 @@ def _norm(o):
     o = dict(o)
     d = _default(o.get("id"))
     old = OLD_DEFAULT.get(o.get("id"))
-    if old and d and all(o.get(k) == v for k, v in old.items()):
-        o.update({k: d[k] for k in old})              # 既定のまま手を入れていない: 今の既定に (データは書き換えない)
+    if old and d and o.get("name") == old[0] and o.get("bold") == old[1] \
+            and hashlib.sha256(str(o.get("pos") or "").encode()).hexdigest()[:16] == old[2]:
+        o.update({k: d[k] for k in ("name", "pos", "bold")})      # 既定のまま手を入れていない: 今の既定に (データは書き換えない)
     o["type"] = o.get("type") if o.get("type") in TYPES else "pose"
     o["bold"] = max(0, min(3, int(o.get("bold") or 0)))
     o["outside_ok"] = bool(o.get("outside_ok"))

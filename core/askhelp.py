@@ -159,7 +159,7 @@ class AskHelp:
         w["until"] = max(float(w.get("until", 0)), now + (float(x.get("h", 1)) + STAY_AFTER_H + 0.5) * 3600)
         app.bonds.save()
         st["override"] = {"activity": "guest", "label": "手伝いに来てくれた", "location": "あなたの家", "until": w["until"],
-                          "pos": "indoors, visiting, casual clothes", "neg": ""}
+                          "pos": "", "neg": "", "pkey": "scene.help_arrive"}
         app.presence.touch(now)
         app.solo.note("home", "%sが%sを手伝いに来てくれた" % (char.get("name", ""), x.get("label", "")), now)
         text = self.line(char, "help.arrive", {"what": x.get("label", "")})
@@ -205,7 +205,7 @@ class AskHelp:
             app.bonds.save()
             st["override"] = {"activity": "help_you", "label": app.favor_label(hp["label"]),
                               "location": "あなたの家", "until": hp["run"]["until"],
-                              "pos": app.FAVOR_POS.get(hp["kind"], "helping each other, indoors"), "neg": ""}
+                              "pos": "", "neg": "", "pkey": app.favor_key(hp["kind"])}
             e = app.note_entry(char, st, now, "_help_start", "手伝ってもらう", "🤝",
                                "（%sと一緒に%sに取りかかった。%g時間ほどかかりそうだ）" % (char.get("name", ""), hp["label"], hp["h"]))
             app.save_state(cid)

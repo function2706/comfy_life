@@ -40,13 +40,13 @@ def check_tables(app):
         assert bid not in places.INVITE_PLACES, "くじの店に相手から誘わない"
         assert (bid in body.EAT_OUT_PLACES) == (k in body.EAT_OUT_KINDS) and (bid in body.BUY_PLACES) == (k in body.BUY_KINDS), bid
         assert (bid in offline.MEAL_PLACES["out"]) == (k in body.EAT_OUT_KINDS), bid
-        for tbl in (topics.PLACE_TAGS, rumor.PLACE_SECTOR, solo.SHOP_BASE, lifetype.SHOP_POS):
+        for tbl in (topics.PLACE_TAGS, rumor.PLACE_SECTOR, solo.SHOP_BASE):
             assert (k in tbl) == (bid in tbl) and tbl.get(bid) == tbl.get(k), (bid, tbl.get(bid))
         assert places.PLACES[bid]["label"].startswith(places.kind_label(k) + "（") and w["name"] in places.PLACES[bid]["label"]
     for k in list(places.PLACES):           # 表にある 2 店目以降は, どの町にもある店か, このワールドのくじの店
         if ":" in k:
             assert k in places.FIXED_BRANCHES or k in sh, k
-    for tbl in (topics.PLACE_TAGS, rumor.PLACE_SECTOR, solo.SHOP_BASE, lifetype.SHOP_POS):
+    for tbl in (topics.PLACE_TAGS, rumor.PLACE_SECTOR, solo.SHOP_BASE):
         assert all(k in places.PLACES for k in tbl if ":" in k), "ほかのワールドの店が表に残っている"
     v = app.places.view()
     assert all(v["places"][b].get("world") for b in sh) and not any(x.get("world") for k, x in v["places"].items() if k not in sh)

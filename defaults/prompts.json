@@ -161,6 +161,874 @@
   "neg": ""
  },
  {
+  "id": "forfeit.skin.hug",
+  "label": "罰ゲーム: ハグ",
+  "where": "スキンシップの罰（ハグ）",
+  "pos": "hugging, embrace, close-up, blush",
+  "neg": ""
+ },
+ {
+  "id": "forfeit.skin.lap",
+  "label": "罰ゲーム: 膝枕",
+  "where": "スキンシップの罰（膝枕）",
+  "pos": "lap pillow, lying on lap, smile, blush",
+  "neg": ""
+ },
+ {
+  "id": "forfeit.skin.aan",
+  "label": "罰ゲーム: あーん",
+  "where": "スキンシップの罰（あーん）",
+  "pos": "feeding, holding spoon, say ah, blush",
+  "neg": ""
+ },
+ {
+  "id": "forfeit.skin.pat",
+  "label": "罰ゲーム: 頭をなでる",
+  "where": "スキンシップの罰（頭をなでる）",
+  "pos": "headpat, hand on head, blush, smile",
+  "neg": ""
+ },
+ {
+  "id": "forfeit.photo.1",
+  "label": "罰ゲームの写真: 変顔1",
+  "where": "罰ゲームの写真（変顔）",
+  "pos": "making a funny face, silly face, puffed cheeks, tongue out",
+  "neg": ""
+ },
+ {
+  "id": "forfeit.photo.2",
+  "label": "罰ゲームの写真: 変顔2",
+  "where": "罰ゲームの写真（変顔）",
+  "pos": "funny face, cross-eyed, pulling cheeks",
+  "neg": ""
+ },
+ {
+  "id": "forfeit.photo.3",
+  "label": "罰ゲームの写真: 猫耳",
+  "where": "罰ゲームの写真（変顔）",
+  "pos": "cosplay, cat ears, embarrassed, blush, peace sign",
+  "neg": ""
+ },
+ {
+  "id": "forfeit.ticket.lap",
+  "label": "券: 膝枕して",
+  "where": "何でも言うことを一つ聞く券（膝枕して）",
+  "pos": "lap pillow, lying on lap, looking down at viewer, smile",
+  "neg": ""
+ },
+ {
+  "id": "forfeit.ticket.cook",
+  "label": "券: 手料理を作って",
+  "where": "何でも言うことを一つ聞く券（手料理を作って）",
+  "pos": "cooking, kitchen, apron, smile",
+  "neg": ""
+ },
+ {
+  "id": "forfeit.ticket.massage",
+  "label": "券: 肩をもんで",
+  "where": "何でも言うことを一つ聞く券（肩をもんで）",
+  "pos": "massaging shoulders, from behind, smile",
+  "neg": ""
+ },
+ {
+  "id": "forfeit.ticket.dress",
+  "label": "券: 好きな服で一日過ごして",
+  "where": "何でも言うことを一つ聞く券（好きな服で一日過ごして）",
+  "pos": "posing, showing outfit, blush",
+  "neg": ""
+ },
+ {
+  "id": "forfeit.pose_fallback",
+  "label": "罰ゲーム: ポーズ（予備）",
+  "where": "着せ替え・ポーズの罰で、選べるポーズが無いとき",
+  "pos": "posing, peace sign, blush",
+  "neg": ""
+ },
+ {
+  "id": "forfeit.pose_embarrassed",
+  "label": "罰ゲーム: ポーズの照れ",
+  "where": "着せ替え・ポーズの罰で、ポーズの層に添える",
+  "pos": "embarrassed, blush",
+  "neg": ""
+ },
+ {
+  "id": "scene.sleep",
+  "label": "場面: 就寝中",
+  "where": "生活の型の睡眠（予定に睡眠が無い人の既定も）",
+  "pos": "sleeping, lying on bed, closed eyes, bedroom, blanket",
+  "neg": ""
+ },
+ {
+  "id": "scene.morning",
+  "label": "場面: 身支度中",
+  "where": "起きてからの身支度",
+  "pos": "bathroom, mirror, brushing hair, morning routine",
+  "neg": ""
+ },
+ {
+  "id": "scene.breakfast",
+  "label": "場面: 朝ごはん",
+  "where": "起きてからの食事",
+  "pos": "eating breakfast, dining table, toast, coffee cup",
+  "neg": ""
+ },
+ {
+  "id": "scene.lunch",
+  "label": "場面: お昼ごはん",
+  "where": "家でのお昼",
+  "pos": "eating lunch, dining table",
+  "neg": ""
+ },
+ {
+  "id": "scene.cooking",
+  "label": "場面: 夕飯の支度",
+  "where": "家で夕飯を作っている",
+  "pos": "kitchen, cooking, frying pan",
+  "neg": ""
+ },
+ {
+  "id": "scene.dinner",
+  "label": "場面: 夕ごはん",
+  "where": "家での夕ごはん（夜勤の人の夕ごはんも）",
+  "pos": "eating dinner, dining table, rice bowl, miso soup",
+  "neg": ""
+ },
+ {
+  "id": "scene.bath",
+  "label": "場面: 入浴中",
+  "where": "お風呂（生活の型・自分から入る・借りる）",
+  "pos": "hallway, bathroom door, steam",
+  "neg": ""
+ },
+ {
+  "id": "scene.bath_skip",
+  "label": "場面: お風呂を飛ばした",
+  "where": "疲れてお風呂は明日にした夜",
+  "pos": "bedroom, sitting on bed, tired, pajamas",
+  "neg": ""
+ },
+ {
+  "id": "scene.night",
+  "label": "場面: 寝る前のひととき",
+  "where": "寝る前の自室",
+  "pos": "bedroom, sitting on bed, reading book",
+  "neg": ""
+ },
+ {
+  "id": "scene.errand",
+  "label": "場面: 買い物に出ている",
+  "where": "休みの日の買い物",
+  "pos": "outdoors, shopping street, walking, holding shopping bag",
+  "neg": ""
+ },
+ {
+  "id": "scene.errand_wait",
+  "label": "場面: 外で時間をつぶしている",
+  "where": "講義とバイトのあいだの短い空き",
+  "pos": "outdoors, street, cafe, sitting",
+  "neg": ""
+ },
+ {
+  "id": "scene.commute",
+  "label": "場面: 通勤・通学・帰宅",
+  "where": "行き帰りの移動",
+  "pos": "outdoors, street, walking, holding bag",
+  "neg": ""
+ },
+ {
+  "id": "scene.ready",
+  "label": "場面: 出かける準備",
+  "where": "出かける前の支度",
+  "pos": "bedroom, getting ready, holding bag",
+  "neg": ""
+ },
+ {
+  "id": "scene.relax",
+  "label": "場面: くつろぎ中",
+  "where": "予定のない時間（普段）",
+  "pos": "living room, sitting on sofa, relaxing",
+  "neg": ""
+ },
+ {
+  "id": "scene.sick",
+  "label": "場面: 寝込んでいる",
+  "where": "風邪で家で休んでいる",
+  "pos": "sick, in bed, pajamas, under blanket, flushed face, fever",
+  "neg": "smile"
+ },
+ {
+  "id": "scene.host",
+  "label": "場面: 家で一緒に過ごしている",
+  "where": "相手の家に来ている・泊まっている間の相手",
+  "pos": "indoors, at home, relaxed",
+  "neg": ""
+ },
+ {
+  "id": "scene.work.office",
+  "label": "場面: 仕事中（会社員）",
+  "where": "職場で仕事中",
+  "pos": "office, sitting at desk, computer, working",
+  "neg": ""
+ },
+ {
+  "id": "scene.work.office_rest",
+  "label": "場面: 昼休み（会社員）",
+  "where": "職場での昼休み",
+  "pos": "office, eating lunch, lunch box",
+  "neg": ""
+ },
+ {
+  "id": "scene.work.shop_rest",
+  "label": "場面: 休憩中（店）",
+  "where": "勤め先の店での休憩",
+  "pos": "break room, sitting, eating, drinking tea",
+  "neg": ""
+ },
+ {
+  "id": "scene.work.night_rest",
+  "label": "場面: 休憩中（夜勤）",
+  "where": "夜勤の休憩",
+  "pos": "break room, sitting, eating, night",
+  "neg": ""
+ },
+ {
+  "id": "scene.work.freelance",
+  "label": "場面: 家で仕事中",
+  "where": "在宅・フリーランスの仕事",
+  "pos": "bedroom, sitting at desk, computer, working",
+  "neg": ""
+ },
+ {
+  "id": "scene.class",
+  "label": "場面: 大学で講義中",
+  "where": "学生の講義",
+  "pos": "classroom, sitting at desk, taking notes",
+  "neg": ""
+ },
+ {
+  "id": "scene.class_rest",
+  "label": "場面: 学食でお昼",
+  "where": "学生のお昼",
+  "pos": "cafeteria, eating lunch",
+  "neg": ""
+ },
+ {
+  "id": "scene.work.shop.supermarket",
+  "label": "場面: スーパーで働いている",
+  "where": "シフト・販売/サービス業・学生のバイトの勤め先",
+  "pos": "supermarket, working, apron, store clerk",
+  "neg": ""
+ },
+ {
+  "id": "scene.work.shop.convenience",
+  "label": "場面: コンビニで働いている",
+  "where": "シフト・販売/サービス業・学生のバイトの勤め先",
+  "pos": "convenience store, working, apron, store clerk",
+  "neg": ""
+ },
+ {
+  "id": "scene.work.shop.drugstore",
+  "label": "場面: ドラッグストアで働いている",
+  "where": "シフト・販売/サービス業・学生のバイトの勤め先",
+  "pos": "drugstore, working, apron, store clerk",
+  "neg": ""
+ },
+ {
+  "id": "scene.work.shop.bookstore",
+  "label": "場面: 本屋で働いている",
+  "where": "シフト・販売/サービス業・学生のバイトの勤め先",
+  "pos": "bookstore, working, apron, store clerk",
+  "neg": ""
+ },
+ {
+  "id": "scene.work.shop.electronics",
+  "label": "場面: 家電量販店で働いている",
+  "where": "シフト・販売/サービス業・学生のバイトの勤め先",
+  "pos": "electronics store, working, apron, store clerk",
+  "neg": ""
+ },
+ {
+  "id": "scene.work.shop.mall",
+  "label": "場面: ショッピングモールで働いている",
+  "where": "シフト・販売/サービス業・学生のバイトの勤め先",
+  "pos": "shopping mall, clothing store, working, apron, store clerk",
+  "neg": ""
+ },
+ {
+  "id": "scene.work.shop.cafe",
+  "label": "場面: カフェで働いている",
+  "where": "シフト・販売/サービス業・学生のバイトの勤め先",
+  "pos": "cafe, waitress, working, apron, store clerk",
+  "neg": ""
+ },
+ {
+  "id": "scene.work.shop.family",
+  "label": "場面: ファミリーレストランで働いている",
+  "where": "シフト・販売/サービス業・学生のバイトの勤め先",
+  "pos": "family restaurant, waitress, working, apron, store clerk",
+  "neg": ""
+ },
+ {
+  "id": "scene.work.shop.fastfood",
+  "label": "場面: ファストフード店で働いている",
+  "where": "シフト・販売/サービス業・学生のバイトの勤め先",
+  "pos": "fast food restaurant, counter, working, apron, store clerk",
+  "neg": ""
+ },
+ {
+  "id": "scene.work.shop.restaurant",
+  "label": "場面: レストランで働いている",
+  "where": "シフト・販売/サービス業・学生のバイトの勤め先",
+  "pos": "restaurant, waitress, working, apron, store clerk",
+  "neg": ""
+ },
+ {
+  "id": "scene.work.shop.generic",
+  "label": "場面: 店で働いている",
+  "where": "勤め先の店が分からないとき",
+  "pos": "shop, working, apron, store clerk",
+  "neg": ""
+ },
+ {
+  "id": "scene.work.night.supermarket",
+  "label": "場面: スーパーで夜勤中",
+  "where": "夜勤の勤め先",
+  "pos": "supermarket, night, working",
+  "neg": ""
+ },
+ {
+  "id": "scene.work.night.convenience",
+  "label": "場面: コンビニで夜勤中",
+  "where": "夜勤の勤め先",
+  "pos": "convenience store, night, working",
+  "neg": ""
+ },
+ {
+  "id": "scene.work.night.drugstore",
+  "label": "場面: ドラッグストアで夜勤中",
+  "where": "夜勤の勤め先",
+  "pos": "drugstore, night, working",
+  "neg": ""
+ },
+ {
+  "id": "scene.work.night.bookstore",
+  "label": "場面: 本屋で夜勤中",
+  "where": "夜勤の勤め先",
+  "pos": "bookstore, night, working",
+  "neg": ""
+ },
+ {
+  "id": "scene.work.night.electronics",
+  "label": "場面: 家電量販店で夜勤中",
+  "where": "夜勤の勤め先",
+  "pos": "electronics store, night, working",
+  "neg": ""
+ },
+ {
+  "id": "scene.work.night.mall",
+  "label": "場面: ショッピングモールで夜勤中",
+  "where": "夜勤の勤め先",
+  "pos": "shopping mall, clothing store, night, working",
+  "neg": ""
+ },
+ {
+  "id": "scene.work.night.cafe",
+  "label": "場面: カフェで夜勤中",
+  "where": "夜勤の勤め先",
+  "pos": "cafe, waitress, night, working",
+  "neg": ""
+ },
+ {
+  "id": "scene.work.night.family",
+  "label": "場面: ファミリーレストランで夜勤中",
+  "where": "夜勤の勤め先",
+  "pos": "family restaurant, waitress, night, working",
+  "neg": ""
+ },
+ {
+  "id": "scene.work.night.fastfood",
+  "label": "場面: ファストフード店で夜勤中",
+  "where": "夜勤の勤め先",
+  "pos": "fast food restaurant, counter, night, working",
+  "neg": ""
+ },
+ {
+  "id": "scene.work.night.restaurant",
+  "label": "場面: レストランで夜勤中",
+  "where": "夜勤の勤め先",
+  "pos": "restaurant, waitress, night, working",
+  "neg": ""
+ },
+ {
+  "id": "scene.work.night.generic",
+  "label": "場面: 夜勤中",
+  "where": "夜勤の勤め先が店でないとき",
+  "pos": "workplace, night, working",
+  "neg": ""
+ },
+ {
+  "id": "scene.hobby.drawing",
+  "label": "場面: 趣味のお絵かき",
+  "where": "休みの日の趣味の時間",
+  "pos": "bedroom, drawing, sketchbook, sitting at desk",
+  "neg": ""
+ },
+ {
+  "id": "scene.hobby.reading",
+  "label": "場面: 読書の時間",
+  "where": "休みの日の趣味の時間",
+  "pos": "living room, reading book, sitting on sofa",
+  "neg": ""
+ },
+ {
+  "id": "scene.hobby.game",
+  "label": "場面: ゲームをしている",
+  "where": "休みの日の趣味の時間",
+  "pos": "bedroom, playing video game, holding controller",
+  "neg": ""
+ },
+ {
+  "id": "scene.hobby.movie",
+  "label": "場面: 映画を観ている",
+  "where": "休みの日の趣味の時間",
+  "pos": "living room, watching tv, sitting on sofa",
+  "neg": ""
+ },
+ {
+  "id": "scene.hobby.cleaning",
+  "label": "場面: 部屋の片付け",
+  "where": "休みの日の趣味の時間",
+  "pos": "bedroom, cleaning, tidying up",
+  "neg": ""
+ },
+ {
+  "id": "scene.hobby.baking",
+  "label": "場面: おやつを作っている",
+  "where": "休みの日の趣味の時間",
+  "pos": "kitchen, baking, apron",
+  "neg": ""
+ },
+ {
+  "id": "scene.hobby.music",
+  "label": "場面: 音楽を聴いている",
+  "where": "休みの日の趣味の時間",
+  "pos": "bedroom, headphones, listening to music",
+  "neg": ""
+ },
+ {
+  "id": "scene.hobby.stretching",
+  "label": "場面: ストレッチをしている",
+  "where": "休みの日の趣味の時間",
+  "pos": "living room, stretching, yoga mat",
+  "neg": ""
+ },
+ {
+  "id": "room.music",
+  "label": "部屋: 音楽",
+  "where": "あなたの家で音楽をかけているとき、部屋の層に付く",
+  "pos": "music, speaker, relaxed",
+  "neg": ""
+ },
+ {
+  "id": "room.incense",
+  "label": "部屋: お香",
+  "where": "あなたの家でお香を焚いているとき、部屋の層に付く",
+  "pos": "incense, thin smoke",
+  "neg": ""
+ },
+ {
+  "id": "room.aroma",
+  "label": "部屋: アロマ",
+  "where": "あなたの家でアロマを焚いているとき、部屋の層に付く",
+  "pos": "aroma diffuser, mist",
+  "neg": ""
+ },
+ {
+  "id": "room.tv",
+  "label": "部屋: テレビ",
+  "where": "あなたの家でテレビが付いていて、行動の絵に画面の光が無いとき、部屋の層に付く",
+  "pos": "light from tv screen",
+  "neg": ""
+ },
+ {
+  "id": "feet.bare",
+  "label": "足元: 裸足",
+  "where": "家の中で全身が写り、脚に何も無いときの足元",
+  "pos": "barefoot",
+  "neg": ""
+ },
+ {
+  "id": "feet.no_shoes",
+  "label": "足元: 靴を描かない",
+  "where": "家の中で全身が写り、スリッパでないときの足元の Negative",
+  "pos": "",
+  "neg": "shoes, sneakers, boots, high heels, loafers"
+ },
+ {
+  "id": "icon.face",
+  "label": "顔アイコン",
+  "where": "顔だけのアイコンで、キャラの外見のあとに足す（設定 images.icon_pos / icon_neg が空のとき）",
+  "pos": "portrait,looking at viewer,simple background,1girl,solo,masterpiece,best quality,amazing quality",
+  "neg": "full body,wide shot,multiple views,worst quality,bad quality,(monochrome),3d,(shiny skin:1.2),worst detail,text,logo,cropped,deformed,blurry,sketch,censor"
+ },
+ {
+  "id": "newface.base",
+  "label": "新しい人の外見の土台",
+  "where": "出会いで新しく作る人と、設定から足す新しいキャラ（外見が空のとき）の外見の先頭",
+  "pos": "1girl, solo",
+  "neg": ""
+ },
+ {
+  "id": "blush.light",
+  "label": "照れ: ほんのり",
+  "where": "照れの値が中くらいのとき、絵の頬の赤さをこれに寄せる",
+  "pos": "light blush",
+  "neg": ""
+ },
+ {
+  "id": "blush.strong",
+  "label": "照れ: しっかり",
+  "where": "照れの値が高いとき、絵の頬の赤さをこれに寄せる",
+  "pos": "blush",
+  "neg": ""
+ },
+ {
+  "id": "scene.wait_home",
+  "label": "場面: 家で待っている",
+  "where": "「今から家においで」と言ったあと、相手が着くまで家にいる場面",
+  "pos": "indoors, at home",
+  "neg": ""
+ },
+ {
+  "id": "scene.help_arrive",
+  "label": "場面: 手伝いに来てくれた",
+  "where": "手伝いの約束で相手があなたの家に来た場面",
+  "pos": "indoors, visiting, casual clothes",
+  "neg": ""
+ },
+ {
+  "id": "scene.helping",
+  "label": "場面: 一緒に手伝う",
+  "where": "手伝いの最中（種類ごとの場面が無いとき）",
+  "pos": "helping each other, indoors",
+  "neg": ""
+ },
+ {
+  "id": "scene.circle_home",
+  "label": "場面: 知り合いが家に来ている",
+  "where": "知り合いとの予定で、自分の家に呼んでいる場面",
+  "pos": "sitting in living room at home, chatting, holding cup",
+  "neg": ""
+ },
+ {
+  "id": "scene.circle_visit",
+  "label": "場面: 知り合いの家にいる",
+  "where": "知り合いとの予定で、登録キャラの家に行っている場面",
+  "pos": "sitting in living room, chatting, holding cup",
+  "neg": ""
+ },
+ {
+  "id": "scene.circle_table",
+  "label": "場面: 知り合いと店で",
+  "where": "知り合いとの予定（店・食事など）の場面",
+  "pos": "sitting at table, restaurant, holding smartphone, casual outing",
+  "neg": ""
+ },
+ {
+  "id": "scene.circle_town",
+  "label": "場面: 知り合いと街で",
+  "where": "知り合いとの予定（ぶらつく）の場面",
+  "pos": "sitting at outdoors, town, holding smartphone, casual outing",
+  "neg": ""
+ },
+ {
+  "id": "scene.kitchen",
+  "label": "場面: 台所で料理中",
+  "where": "相手が台所で料理をしている場面",
+  "pos": "cooking, kitchen, apron, stove, frying pan",
+  "neg": ""
+ },
+ {
+  "id": "scene.meal_wait",
+  "label": "場面: 料理ができるのを待っている",
+  "where": "あなたが料理を作るのを相手が待っている場面",
+  "pos": "sitting, waiting, looking towards the kitchen",
+  "neg": ""
+ },
+ {
+  "id": "scene.guest_home",
+  "label": "場面: あなたの家に遊びに来ている",
+  "where": "あなたの家に遊びに来ている間の場面",
+  "pos": "indoors, apartment, living room",
+  "neg": ""
+ },
+ {
+  "id": "scene.join_out",
+  "label": "場面: 出先で一緒に過ごす",
+  "where": "出先で合流して一緒に過ごしている場面",
+  "pos": "outdoors, walking together, smile",
+  "neg": ""
+ },
+ {
+  "id": "dine.seat",
+  "label": "外食: 店に入るのを待つ",
+  "where": "一緒の外食で、店に入るのを待っている段（お出かけの場面に添える）",
+  "pos": "waiting in line, standing, shop entrance",
+  "neg": ""
+ },
+ {
+  "id": "dine.order",
+  "label": "外食: メニューを選ぶ",
+  "where": "一緒の外食で、メニューを選んでいる段（お出かけの場面に添える）",
+  "pos": "sitting at table, holding menu, reading menu",
+  "neg": ""
+ },
+ {
+  "id": "dine.food",
+  "label": "外食: 料理を待つ",
+  "where": "一緒の外食で、料理が出てくるのを待っている段（お出かけの場面に添える）",
+  "pos": "sitting at table, chatting, glass of water",
+  "neg": ""
+ },
+ {
+  "id": "dine.eat",
+  "label": "外食: 食べている",
+  "where": "一緒の外食で、食べている段（お出かけの場面に添える）",
+  "pos": "eating, food on table",
+  "neg": ""
+ },
+ {
+  "id": "trip.walk",
+  "label": "移動: 歩く・走る",
+  "where": "一緒の移動で、歩いている・走っている区間の場面",
+  "pos": "walking together side by side, street, outdoors",
+  "neg": ""
+ },
+ {
+  "id": "trip.wait",
+  "label": "移動: 駅で待つ",
+  "where": "一緒の移動で、駅で待っている区間の場面",
+  "pos": "waiting together at a train station platform",
+  "neg": ""
+ },
+ {
+  "id": "trip.ride",
+  "label": "移動: 電車で座る",
+  "where": "一緒の移動で、電車に座っている区間の場面",
+  "pos": "sitting side by side on a train, train interior, window",
+  "neg": ""
+ },
+ {
+  "id": "trip.stand",
+  "label": "移動: 電車で立つ",
+  "where": "一緒の移動で、混んだ電車で立っている区間の場面",
+  "pos": "standing close together in a crowded train, holding straps, train interior",
+  "neg": ""
+ },
+ {
+  "id": "trip.bike",
+  "label": "移動: 自転車",
+  "where": "一緒の移動で、自転車に乗っている区間の場面",
+  "pos": "riding bicycles together, street, outdoors",
+  "neg": ""
+ },
+ {
+  "id": "trip.car",
+  "label": "移動: 車",
+  "where": "一緒の移動で、車に乗っている区間の場面",
+  "pos": "sitting in a car, passenger seat, car interior",
+  "neg": ""
+ },
+ {
+  "id": "trip.taxi",
+  "label": "移動: タクシー",
+  "where": "一緒の移動で、タクシーに乗っている区間の場面",
+  "pos": "sitting in the back seat of a taxi, car interior",
+  "neg": ""
+ },
+ {
+  "id": "favor.move",
+  "label": "手伝い: 引っ越し",
+  "where": "頼まれごと（引っ越しの手伝い）の場面",
+  "pos": "moving day, cardboard boxes, carrying a box together, apartment",
+  "neg": ""
+ },
+ {
+  "id": "favor.clean",
+  "label": "手伝い: 大掃除",
+  "where": "頼まれごと（大掃除の手伝い）の場面",
+  "pos": "cleaning the room together, holding a cloth, tidying up, apron, indoors",
+  "neg": ""
+ },
+ {
+  "id": "favor.furniture",
+  "label": "手伝い: 家具の組み立て",
+  "where": "頼まれごと（家具の組み立ての手伝い）の場面",
+  "pos": "assembling furniture together, screwdriver, flat-pack parts on the floor, indoors",
+  "neg": ""
+ },
+ {
+  "id": "favor.pc",
+  "label": "手伝い: パソコンの設定",
+  "where": "頼まれごと（パソコンの設定の手伝い）の場面",
+  "pos": "setting up a computer together, desk, looking at monitor, indoors",
+  "neg": ""
+ },
+ {
+  "id": "favor.carry",
+  "label": "手伝い: 荷物運び",
+  "where": "頼まれごと（荷物運びの手伝い）の場面",
+  "pos": "carrying luggage together, bags, indoors",
+  "neg": ""
+ },
+ {
+  "id": "game.speed",
+  "label": "ゲーム: スピードの終わり",
+  "where": "スピードが終わったときの記録の絵に添える",
+  "pos": "playing cards, table",
+  "neg": ""
+ },
+ {
+  "id": "game.poker_show",
+  "label": "ゲーム: ポーカーの勝負",
+  "where": "ポーカーの勝負がついたときの記録の絵に添える",
+  "pos": "holding cards, showing cards",
+  "neg": ""
+ },
+ {
+  "id": "game.blackjack_dealer",
+  "label": "ゲーム: ブラックジャックの終わり",
+  "where": "ブラックジャックの勝負がついたときの記録の絵に添える",
+  "pos": "holding cards, dealer",
+  "neg": ""
+ },
+ {
+  "id": "game.hanafuda",
+  "label": "ゲーム: こいこいのあがり",
+  "where": "こいこいであがったときの記録の絵に添える",
+  "pos": "hanafuda, holding cards",
+  "neg": ""
+ },
+ {
+  "id": "game.doubt",
+  "label": "ゲーム: ダウトの終わり",
+  "where": "ダウトが終わったときの記録の絵に添える",
+  "pos": "playing cards",
+  "neg": ""
+ },
+ {
+  "id": "game.oldmaid",
+  "label": "ゲーム: ババ抜きの勝ち",
+  "where": "ババ抜きで勝ったときの記録の絵に添える",
+  "pos": "holding cards, joker card",
+  "neg": ""
+ },
+ {
+  "id": "game.face_surprised",
+  "label": "ゲーム: あっち向いてホイで当たった顔",
+  "where": "あっち向いてホイで指した方向を向いてしまったとき、向きの文に添える",
+  "pos": "surprised",
+  "neg": ""
+ },
+ {
+  "id": "game.face_smile",
+  "label": "ゲーム: あっち向いてホイで外した顔",
+  "where": "あっち向いてホイで指した方向を向かなかったとき、向きの文に添える",
+  "pos": "smile",
+  "neg": ""
+ },
+ {
+  "id": "taste.joy",
+  "label": "味の受け止め: 喜ぶ",
+  "where": "作ってあげた料理を食べて喜んだときの反応の絵",
+  "pos": "eating, happy, smile",
+  "neg": ""
+ },
+ {
+  "id": "taste.flat",
+  "label": "味の受け止め: 喜ばない",
+  "where": "作ってあげた料理を食べても喜ばなかったときの反応の絵",
+  "pos": "eating, calm expression",
+  "neg": ""
+ },
+ {
+  "id": "taste.ok",
+  "label": "味の受け止め: ふつう",
+  "where": "作ってあげた料理をふつうに食べたときの反応の絵",
+  "pos": "eating, relaxed",
+  "neg": ""
+ },
+ {
+  "id": "taste.touched",
+  "label": "味の受け止め: まずいが嬉しい",
+  "where": "作ってあげた料理がまずくても嬉しそうなときの反応の絵",
+  "pos": "eating, awkward smile, gentle eyes",
+  "neg": ""
+ },
+ {
+  "id": "taste.polite",
+  "label": "味の受け止め: 気を遣う",
+  "where": "作ってあげた料理に気を遣っておいしいと言うときの反応の絵",
+  "pos": "eating, forced smile",
+  "neg": ""
+ },
+ {
+  "id": "taste.honest",
+  "label": "味の受け止め: 正直に言う",
+  "where": "作ってあげた料理の直すところを正直に言うときの反応の絵",
+  "pos": "eating, wry smile",
+  "neg": ""
+ },
+ {
+  "id": "taste.scorn",
+  "label": "味の受け止め: 低く取る",
+  "where": "作ってあげた料理を低く取るときの反応の絵",
+  "pos": "eating, displeased, frown",
+  "neg": ""
+ },
+ {
+  "id": "outfit.apron",
+  "label": "服装: エプロン姿",
+  "where": "予定の服装がエプロン姿のとき（夕飯の支度・店の仕事など）",
+  "pos": "apron, casual clothes",
+  "neg": ""
+ },
+ {
+  "id": "outfit.pajamas",
+  "label": "服装: パジャマ",
+  "where": "予定の服装がパジャマのとき（就寝中・身支度中など）",
+  "pos": "pajamas",
+  "neg": ""
+ },
+ {
+  "id": "outfit.default",
+  "label": "服装: いつもの服（空のとき）",
+  "where": "いつもの服が空のときの服装",
+  "pos": "casual clothes, knit sweater, long skirt",
+  "neg": ""
+ },
+ {
+  "id": "outfit.sample",
+  "label": "服のサンプル画像",
+  "where": "服のサンプル画像のひな形。{outfit} がその服の服装に置き換わる（設定 images.sample_prompt が空のとき）",
+  "pos": "{outfit}, black hair, straight hair, medium hair, black eyes, looking at viewer, expressionless, full body, contrapposto, simple background, 1girl, solo, masterpiece, best quality, amazing quality",
+  "neg": ""
+ },
+ {
+  "id": "outfit.sample_fill_top",
+  "label": "服のサンプル画像: 無地の上",
+  "where": "服のサンプル画像で、部品1つ（下など）のときに足す無地の上",
+  "pos": "plain grey t-shirt",
+  "neg": ""
+ },
+ {
+  "id": "outfit.sample_fill_bottom",
+  "label": "服のサンプル画像: 無地の下",
+  "where": "服のサンプル画像で、部品1つ（上など）のときに足す無地の下",
+  "pos": "plain black long pants",
+  "neg": ""
+ },
+ {
   "id": "intim.pov",
   "label": "大人の場面: 一人称",
   "where": "大人の場面の絵すべてに付く（あなたの目線。あなたは絵に映さない）",

@@ -204,8 +204,9 @@ class Care:
         if not il or base.get("asleep") or (base.get("activity") == "bath" and il["level"] < 2):
             return base                 # 軽い不調ならお風呂には入る. 寝込むほどなら休む (S67)
         lab = "寝込んでいる" if il["level"] == 2 else "具合が悪くて家で休んでいる"
+        pr = self.app.prompts.get("scene.sick")
         return dict(base, activity="sick", label=lab, location=places_mod.home_label(self.app, char), away=False, busy=False, asleep=False, outing=False,
-                    pos="sick, in bed, pajamas, under blanket, flushed face, fever", neg="smile")
+                    pos=pr["pos"], neg=pr["neg"], pkey="scene.sick")
 
     def view(self, cid, now=None):
         """相手の家の欄に出す: 頼まれた品・渡せる品 (持ち物にある看病の品)."""

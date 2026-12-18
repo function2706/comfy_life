@@ -363,17 +363,17 @@ class Circle:
         who = "知り合い" if p.get("kind") in HIDE_KINDS or x["kind"] == "date" else             p.get("name", "知り合い") if p.get("kind") == "peer" else KINDS.get(p.get("kind"), "知り合い")
         if x.get("home"):                   # 自分の家に呼んでいる (A85): 家にいて手が離せない
             return dict(base, activity="circle_home", label="%sが家に来ている" % who, away=False, busy=True, asleep=False, outing=False,
-                        effects=fx, source="circle", pos="sitting in living room at home, chatting, holding cup", neg="", circle=x)
+                        effects=fx, source="circle", pos=self.app.prompts.get("scene.circle_home")["pos"], neg="", pkey="scene.circle_home", circle=x)
         if x.get("at") in self.app.chars:   # 登録キャラの家に行っている (A85)
             loc = "%sの家" % self.app.chars[x["at"]].get("name", "")
             return dict(base, activity="circle", label="%sの家にいる" % self.app.chars[x["at"]].get("name", ""), location=loc,
                         away=True, busy=False, asleep=False, outing=True, effects=fx, source="circle",
-                        pos="sitting in living room, chatting, holding cup", neg="", plain_outfit=True,
+                        pos=self.app.prompts.get("scene.circle_visit")["pos"], neg="", pkey="scene.circle_visit", plain_outfit=True,
                         outfit=char.get("outfit_outing") or char.get("outfit_default", ""), circle=x)
         return dict(base, activity="circle", label=pk["label"] % (who, loc), location=loc,
                     away=True, busy=False, asleep=False, outing=True, effects=fx, source="circle",
-                    pos="sitting at %s, holding smartphone, casual outing" % ("table, restaurant" if x["kind"] != "hang" else "outdoors, town"),
-                    neg="", outfit=char.get("outfit_outing") or char.get("outfit_default", ""), plain_outfit=True, circle=x)
+                    pos=self.app.prompts.get("scene.circle_table" if x["kind"] != "hang" else "scene.circle_town")["pos"],
+                    neg="", pkey="scene.circle_table" if x["kind"] != "hang" else "scene.circle_town", outfit=char.get("outfit_outing") or char.get("outfit_default", ""), plain_outfit=True, circle=x)
 
     def daily(self, char, st, t):
         """日付が替わったとき: 古い予定を消し, 先 AHEAD 日ぶんの, まだ作っていない日の予定を作る."""

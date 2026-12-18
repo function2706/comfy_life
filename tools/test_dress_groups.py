@@ -329,7 +329,7 @@ def main():
         nc = app.encounters._starter_clothes()
         assert [x["id"] for x in nc[:6]] == st_ids and all((W.get(x["id"]) or {}).get("slot") for x in nc)
         c2 = dict(char, outfit_default="", schedule=[{"from": "00:00", "to": "24:00", "activity": "relax", "label": "x"}], default_activity={})
-        assert app.scheduled_scene(c2, datetime(2026, 4, 1, 15))["outfit"] == W_mod.DEFAULT_OUTFIT, "いつもの服が空のとき"
+        assert app.scheduled_scene(c2, datetime(2026, 4, 1, 15))["outfit"] == app.prompts.get(W_mod.DEFAULT_OUTFIT_KEY)["pos"], "いつもの服が空のとき"
         hina_def = store.load(os.path.join(store.DEFAULTS, "characters", "hina.json"))
         assert not {x["id"] for x in hina_def["clothes"]} & PLAIN and all(W.get(x["id"]) for x in hina_def["clothes"]), "既定のひな"
         print("プリセット: OK", sorted(picked), len(pv))

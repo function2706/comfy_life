@@ -507,7 +507,7 @@ class Street:
             st["override"] = {"activity": "together", "label": "%sで一緒に過ごしている" % PLACES[pl]["label"],
                               "location": PLACES[pl]["label"], "place": pl, "minutes": 90, "until": now + 90 * 60,
                               "outing": True, "outfit": "@outing", "from_action": "_join",
-                              "pos": "outdoors, walking together, smile", "neg": "", "effects": {}}
+                              "pos": "", "neg": "", "pkey": "scene.join_out", "effects": {}}
             app.bonds.start(cid, "meet", now)
             eff, _ = app.bonds.realize(char, st, {"loneliness": -10, "mood": 3, "affection": 1}, "_join", now)
             app.bonds.touch(st, now)

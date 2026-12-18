@@ -35,14 +35,13 @@ STEP = 5
 # 勤め先にできる店 (シフト・学生のバイト / 販売・サービス業). 開いている時間 (分) は places.HOURS から
 SHIFT_SHOPS = ("supermarket", "convenience", "drugstore", "bookstore", "cafe", "family", "fastfood")
 SERVICE_SHOPS = ("mall", "electronics", "bookstore", "restaurant", "cafe", "drugstore")
-SHOP_POS = {"supermarket": "supermarket", "convenience": "convenience store", "drugstore": "drugstore", "bookstore": "bookstore",
-            "electronics": "electronics store", "mall": "shopping mall, clothing store", "cafe": "cafe, waitress",
-            "family": "family restaurant, waitress", "fastfood": "fast food restaurant, counter", "restaurant": "restaurant, waitress"}
-places_mod.expand_keys(SHOP_POS)    # 2 店目以降の勤め先も (A10)
-HOBBIES = (("趣味のお絵かき", "bedroom, drawing, sketchbook, sitting at desk"), ("読書の時間", "living room, reading book, sitting on sofa"),
-           ("ゲームをしている", "bedroom, playing video game, holding controller"), ("映画を観ている", "living room, watching tv, sitting on sofa"),
-           ("部屋の片付け", "bedroom, cleaning, tidying up"), ("おやつを作っている", "kitchen, baking, apron"),
-           ("音楽を聴いている", "bedroom, headphones, listening to music"), ("ストレッチをしている", "living room, stretching, yoga mat"))
+# 勤め先の店の種類 (絵の文は組み込みの絵のプロンプト scene.work.shop.<種類> / scene.work.night.<種類>. 2 店目以降も種類で引く)
+SHOP_KINDS = ("supermarket", "convenience", "drugstore", "bookstore", "electronics", "mall", "cafe", "family", "fastfood", "restaurant")
+# (名前, 場所, 絵の文のキー scene.hobby.<キー>)
+HOBBIES = (("趣味のお絵かき", "自室", "drawing"), ("読書の時間", "リビング", "reading"),
+           ("ゲームをしている", "自室", "game"), ("映画を観ている", "リビング", "movie"),
+           ("部屋の片付け", "自室", "cleaning"), ("おやつを作っている", "リビング", "baking"),
+           ("音楽を聴いている", "自室", "music"), ("ストレッチをしている", "リビング", "stretching"))
 
 # 型: label / くじの重み / 合う年齢 / 寝起きの基本 (起きる, 寝る. 分) / pay・cost は所持金の収支 (core/purse.py)
 # pay: rate は 1 か月の基準 (econ.her_daily_income × 30.4) への倍率. hours は時給の人のひと月の勤務時間の目安 (予定の平均).
@@ -91,26 +90,29 @@ def shop_hours(pid):
 
 
 # ---------------------------------------------------------------------- 場面
-def _scene(activity, label, location, pos, effects=None, outfit="", **flags):
-    s = {"activity": activity, "label": label, "location": location, "outfit": outfit, "pos": pos, "neg": "", "effects": effects or {}}
+def _scene(activity, label, location, pkey, effects=None, outfit="", okey=None, **flags):
+    # 絵の文は組み込みの絵のプロンプト (defaults/prompts.json) のキーで持つ. 文そのものは予定に書かない (A88 段 b)
+    # 服装も、決まった文 (エプロン・パジャマ) は okey で持つ (A88 段 c)。本人の服の文 (outfit) はそのまま
+    s = {"activity": activity, "label": label, "location": location, "outfit": outfit, "okey": okey,
+         "pos": "", "neg": "", "pkey": pkey, "effects": effects or {}}
     s.update(flags)
     return s
 
 
-SLEEP = _scene("sleep", "就寝中", "寝室", "sleeping, lying on bed, closed eyes, bedroom, blanket", {"energy": 12, "sleepiness": -13},
-               "pajamas", asleep=True)
-MORNING = _scene("morning", "身支度中", "洗面所", "bathroom, mirror, brushing hair, morning routine", {"hygiene": 30}, "pajamas")
-LUNCH = _scene("lunch", "お昼ごはん", "ダイニング", "eating lunch, dining table", {"satiety": 60, "hydration": 30})
-COOKING = _scene("cooking", "夕飯の支度", "キッチン", "kitchen, cooking, frying pan", {}, "apron, casual clothes")
-DINNER = _scene("dinner", "夕ごはん", "ダイニング", "eating dinner, dining table, rice bowl, miso soup", {"satiety": 70, "hydration": 40})
-BATH = _scene("bath", "入浴中", "浴室", "hallway, bathroom door, steam", {"hygiene": 120, "stress": -10}, busy=True)
-NIGHT = _scene("night", "寝る前のひととき", "自室", "bedroom, sitting on bed, reading book", {}, "pajamas")
-ERRAND = _scene("errand", "買い物に出ている", "商店街", "outdoors, shopping street, walking, holding shopping bag", {"boredom": -6}, away=True)
+SLEEP = _scene("sleep", "就寝中", "寝室", "scene.sleep", {"energy": 12, "sleepiness": -13},
+               okey="outfit.pajamas", asleep=True)
+MORNING = _scene("morning", "身支度中", "洗面所", "scene.morning", {"hygiene": 30}, okey="outfit.pajamas")
+LUNCH = _scene("lunch", "お昼ごはん", "ダイニング", "scene.lunch", {"satiety": 60, "hydration": 30})
+COOKING = _scene("cooking", "夕飯の支度", "キッチン", "scene.cooking", {}, okey="outfit.apron")
+DINNER = _scene("dinner", "夕ごはん", "ダイニング", "scene.dinner", {"satiety": 70, "hydration": 40})
+BATH = _scene("bath", "入浴中", "浴室", "scene.bath", {"hygiene": 120, "stress": -10}, busy=True)
+NIGHT = _scene("night", "寝る前のひととき", "自室", "scene.night", {}, okey="outfit.pajamas")
+ERRAND = _scene("errand", "買い物に出ている", "商店街", "scene.errand", {"boredom": -6}, away=True)
 
 
 def _breakfast(m):
     label = "朝ごはん" if m < 570 else "遅めの朝ごはん" if m < 690 else "起きてからの食事"
-    return _scene("breakfast", label, "ダイニング", "eating breakfast, dining table, toast, coffee cup", {"satiety": 70, "hydration": 45}, "pajamas")
+    return _scene("breakfast", label, "ダイニング", "scene.breakfast", {"satiety": 70, "hydration": 45}, okey="outfit.pajamas")
 
 
 class _Week:
@@ -263,8 +265,8 @@ def _work_plan(char, life, rnd):
     plan = {}
     if tid == "office":
         s = 510 + 30 * int(life.get("slot", 1))
-        work = _scene("work", "仕事中", "職場", "office, sitting at desk, computer, working", {"energy": -6, "boredom": -3}, out_fit, away=True)
-        rest = _scene("lunch", "昼休み", "職場", "office, eating lunch, lunch box", {"satiety": 60, "hydration": 30}, out_fit, away=True)
+        work = _scene("work", "仕事中", "職場", "scene.work.office", {"energy": -6, "boredom": -3}, out_fit, away=True)
+        rest = _scene("lunch", "昼休み", "職場", "scene.work.office_rest", {"satiety": 60, "hydration": 30}, out_fit, away=True)
         for d in range(7):
             if d not in off:
                 plan[d] = (s, s + 540, 45, [(s, 720, work), (720, 780, rest), (780, s + 540, work)])
@@ -274,10 +276,10 @@ def _work_plan(char, life, rnd):
         s = max(o, 420) if not int(life.get("slot", 0)) else min(c, DAY) - length
         label = "%sで%s" % (places_mod.PLACES[wp]["label"], "バイト中" if tid == "shift" else "仕事中")
         work = _scene("parttime" if tid == "shift" else "work", label, places_mod.PLACES[wp]["label"],
-                      "%s, working, apron, store clerk" % SHOP_POS.get(wp, "shop"), {"energy": -6, "boredom": -4}, "apron, casual clothes",
-                      away=True, workplace=wp)
-        rest = _scene("lunch", "休憩中", places_mod.PLACES[wp]["label"], "break room, sitting, eating, drinking tea",
-                      {"satiety": 55, "hydration": 30}, "apron, casual clothes", away=True)
+                      "scene.work.shop." + (places_mod.kind_of(wp) if places_mod.kind_of(wp) in SHOP_KINDS else "generic"),
+                      {"energy": -6, "boredom": -4}, okey="outfit.apron", away=True, workplace=wp)
+        rest = _scene("lunch", "休憩中", places_mod.PLACES[wp]["label"], "scene.work.shop_rest",
+                      {"satiety": 55, "hydration": 30}, okey="outfit.apron", away=True)
         mid = _r5(s + length / 2.0 - 20)
         for d in range(7):
             if d not in off and d not in closed:
@@ -285,19 +287,22 @@ def _work_plan(char, life, rnd):
     elif tid == "night":
         label = "%sで夜勤中" % places_mod.PLACES[wp]["label"] if wp else "夜勤中"
         work = _scene("work", label, places_mod.PLACES[wp]["label"] if wp else "職場",
-                      "%s, night, working" % (SHOP_POS.get(wp, "workplace") if wp else "workplace"), {"energy": -7, "boredom": -3},
-                      "apron, casual clothes" if wp else out_fit, away=True, **({"workplace": wp} if wp else {}))
-        rest = _scene("lunch", "休憩中", "職場", "break room, sitting, eating, night", {"satiety": 55, "hydration": 30}, out_fit, away=True)
+                      "scene.work.night." + (places_mod.kind_of(wp) if wp and places_mod.kind_of(wp) in SHOP_KINDS else "generic"),
+                      {"energy": -7, "boredom": -3},
+                      "" if wp else out_fit, okey="outfit.apron" if wp else None, away=True,
+                      **({"workplace": wp} if wp else {}))
+        rest = _scene("lunch", "休憩中", "職場", "scene.work.night_rest", {"satiety": 55, "hydration": 30}, out_fit, away=True)
         for d in range(7):
             if d not in off:
                 plan[d] = (1320, 1800, 45, [(1320, 1560, work), (1560, 1605, rest), (1605, 1800, work)])
     elif tid == "student":
-        cls = _scene("class", "大学で講義中", "大学", "classroom, sitting at desk, taking notes", {"hydration": 2}, out_fit, away=True)
-        rest = _scene("lunch", "学食でお昼", "大学", "cafeteria, eating lunch", {"satiety": 60, "hydration": 30}, out_fit, away=True)
+        cls = _scene("class", "大学で講義中", "大学", "scene.class", {"hydration": 2}, out_fit, away=True)
+        rest = _scene("lunch", "学食でお昼", "大学", "scene.class_rest", {"satiety": 60, "hydration": 30}, out_fit, away=True)
         o, c, closed = shop_hours(wp)
         label = "%sでバイト中" % places_mod.PLACES[wp]["label"]
-        job = _scene("parttime", label, places_mod.PLACES[wp]["label"], "%s, working, apron, store clerk" % SHOP_POS.get(wp, "shop"),
-                     {"energy": -6, "boredom": -4}, "apron, casual clothes", away=True, workplace=wp)
+        job = _scene("parttime", label, places_mod.PLACES[wp]["label"],
+                     "scene.work.shop." + (places_mod.kind_of(wp) if places_mod.kind_of(wp) in SHOP_KINDS else "generic"),
+                     {"energy": -6, "boredom": -4}, okey="outfit.apron", away=True, workplace=wp)
         kinds = {}
         for d in range(5):
             if d not in off:
@@ -323,7 +328,7 @@ def _work_plan(char, life, rnd):
                 plan[d] = (s, s + 300, 30, [(s, s + 300, job)])
     elif tid == "freelance":
         s = _r5(max(540, min(840, 600 + 60 * int(life.get("slot", 1)) + int(life.get("chrono", 0)) / 2.0)))
-        work = _scene("work", "家で仕事中", "自室", "bedroom, sitting at desk, computer, working", {"energy": -4, "boredom": -2}, busy=True)
+        work = _scene("work", "家で仕事中", "自室", "scene.work.freelance", {"energy": -4, "boredom": -2}, busy=True)
         for d in range(7):
             if d not in off:
                 plan[d] = (s, s + 480, 0, [(s, s + 210, work), (s + 270, s + 480, work)])
@@ -370,8 +375,8 @@ def build(char):
             bed[d] = _r5(b)
     for d in range(7):                                # 睡眠 (最優先)
         wk.paint(d, bed[d], DAY + wake[(d + 1) % 7], SLEEP)
-    commute = _scene("commute", "移動中", "移動中", "outdoors, street, walking, holding bag", {}, out_fit, away=True)
-    ready = _scene("getready", "出かける準備", "自室", "bedroom, getting ready, holding bag", {}, out_fit)
+    commute = _scene("commute", "移動中", "移動中", "scene.commute", {}, out_fit, away=True)
+    ready = _scene("getready", "出かける準備", "自室", "scene.ready", {}, out_fit)
     for d, (s, e, go, segs) in sorted(plan.items()):  # 仕事・講義と, 行き帰り
         for a, b, sc in segs:
             wk.paint(d, a, b, sc)
@@ -384,7 +389,7 @@ def build(char):
                     continue
                 if b - a <= 120:
                     wk.paint(d, b - min(go, b - a), b, dict(commute, label="移動中"))
-                    wk.paint(d, a, b, _scene("errand", "外で時間をつぶしている", "街", "outdoors, street, cafe, sitting", {}, out_fit, away=True))
+                    wk.paint(d, a, b, _scene("errand", "外で時間をつぶしている", "街", "scene.errand_wait", {}, out_fit, away=True))
                 else:
                     wk.paint(d, a, a + go, dict(commute, label="帰宅中", location="帰り道"))
                     wk.paint(d, b - go, b, dict(commute, label="移動中", location="行き道"))
@@ -415,12 +420,12 @@ def build(char):
                 wk.paint(d, max(630, w + 90), max(630, w + 90) + 90, ERRAND, fit=True)
             hb = hobby if d % 2 == 0 else hobby2
             wk.paint(d, max(840, w + 150), max(840, w + 150) + 120,
-                     _scene("hobby", hb[0], "自室" if "bedroom" in hb[1] else "リビング", hb[1], {"boredom": -15, "stress": -5}), fit=True)
+                     _scene("hobby", hb[0], hb[1], "scene.hobby." + hb[2], {"boredom": -15, "stress": -5}), fit=True)
     return wk.rows()
 
 
 def default_activity():
-    return {"activity": "relax", "label": "くつろぎ中", "location": "リビング", "pos": "living room, sitting on sofa, relaxing", "neg": "",
+    return {"activity": "relax", "label": "くつろぎ中", "location": "リビング", "pos": "", "neg": "", "pkey": "scene.relax",
             "effects": {"hydration": 3}}
 
 

@@ -80,8 +80,9 @@ class Visit:
         w = self.rec(char.get("id"))
         if not w or not (w.get("t", 0) - 60 <= t < w.get("until", 0)):       # (時刻を日時にすると丸まるので, 少し余裕)
             return base
+        pr = self.app.prompts.get("scene.host")
         return dict(base, activity="host", label="家で一緒に過ごしている", location=places_mod.home_label(self.app, char), away=False, busy=False, asleep=False,
-                    outing=False, pos="indoors, at home, relaxed", neg="")
+                    outing=False, pos=pr["pos"], neg=pr["neg"], pkey="scene.host")
 
     # ------------------------------------------------------------------ 慣れ
     def _fam_rec(self, cid, st, now):

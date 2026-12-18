@@ -32,9 +32,8 @@ EFFECTS = {"joy": {"mood": 8, "affection": 3, "trust": 2},
            "polite": {"mood": 0, "affection": 0.5},
            "honest": {"mood": -1, "trust": 0.5},
            "scorn": {"mood": -3, "affection": -2, "trust": -1}}
-POS = {"joy": "eating, happy, smile", "flat": "eating, calm expression", "ok": "eating, relaxed",
-       "touched": "eating, awkward smile, gentle eyes", "polite": "eating, forced smile", "honest": "eating, wry smile",
-       "scorn": "eating, displeased, frown"}
+# 受け止めの絵の文は組み込みの絵のプロンプト taste.<受け止め> (A88 段 c)
+POS_KEYS = {k: "taste." + k for k in ("joy", "flat", "ok", "touched", "polite", "honest", "scorn")}
 LINES = {"cook.joy": "おいしい……！ これ、すごく好きな味です。",
          "cook.flat": "おいしいです。……ごめんなさい、いまはあまりたくさん入らなくて。",
          "cook.ok": "ありがとうございます。いただきます。",
@@ -309,7 +308,7 @@ class Taste:
         app.body.meal_note(char["id"], level)                 # 一緒に食べているなら, 食べながらの話に (engine.meal_with)
         if notes:
             text += "\n（%s）" % "。".join(notes)
-        return {"text": text, "override": True, "taken": True, "effects": fx, "pos": POS[take], "key": "_taste_" + take,
+        return {"text": text, "override": True, "taken": True, "effects": fx, "pos": "", "pkey": POS_KEYS[take], "key": "_taste_" + take,
                 "taste": {"level": level, "take": take, "dish": did}}
 
     # ------------------------------------------------------------------ 「何が好き？」と聞く
