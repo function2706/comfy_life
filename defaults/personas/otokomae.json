@@ -4911,6 +4911,12 @@
   "tell_plan.default": [
    "{rv}"
   ],
+  "tell_free.asked": [
+   "ありがとう。次からはその時間に声をかけよう"
+  ],
+  "tell_free.default": [
+   "わかった。覚えておく"
+  ],
   "peer.talk_warm": [
    "この前、{who}と話した。気持ちのいいやつだ。"
   ],

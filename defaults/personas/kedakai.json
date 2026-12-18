@@ -4897,6 +4897,12 @@
   "tell_plan.default": [
    "{rv}"
   ],
+  "tell_free.asked": [
+   "答えてくれてよかったわ。次はその時間に、{fp}から誘ってあげる"
+  ],
+  "tell_free.default": [
+   "そう。心に留めておくわ"
+  ],
   "peer.talk_warm": [
    "そういえば先日、{who}とお話ししたわ。品のある方よね。"
   ],

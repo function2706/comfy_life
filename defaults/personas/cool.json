@@ -4899,6 +4899,12 @@
   "tell_plan.default": [
    "{rv}"
   ],
+  "tell_free.asked": [
+   "助かる。次はそこで誘う"
+  ],
+  "tell_free.default": [
+   "わかった"
+  ],
   "peer.talk_warm": [
    "この前、{who}と話した。……悪くなかった。"
   ],

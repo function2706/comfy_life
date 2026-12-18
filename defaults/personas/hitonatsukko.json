@@ -4856,6 +4856,12 @@
   "tell_plan.default": [
    "{rv}"
   ],
+  "tell_free.asked": [
+   "教えてくれてありがと！ 次はそこで誘うからね"
+  ],
+  "tell_free.default": [
+   "そうなんだ！ わかった、覚えとく"
+  ],
   "peer.talk_warm": [
    "そういえばこの前、{who}としゃべったんだ。やっぱいい人だなー。"
   ],

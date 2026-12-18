@@ -4860,6 +4860,12 @@
   "tell_plan.default": [
    "{rv}"
   ],
+  "tell_free.asked": [
+   "ありがとう。それなら次は時間が合うはず。その枠で誘う"
+  ],
+  "tell_free.default": [
+   "了解。記録しておく"
+  ],
   "peer.talk_warm": [
    "そういえばこの前、{who}と話したんだ。話が噛み合うから楽しいんだよね。"
   ],

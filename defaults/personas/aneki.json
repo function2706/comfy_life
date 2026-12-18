@@ -5202,6 +5202,12 @@
   "tell_plan.default": [
    "{rv}"
   ],
+  "tell_free.asked": [
+   "助かるわ。次はそこに合わせて声をかけるわね"
+  ],
+  "tell_free.default": [
+   "了解。頭に入れておくわ"
+  ],
   "peer.talk_warm": [
    "そういえばこの前、{who}と話したのよ。相変わらず気持ちのいい人ね。"
   ],

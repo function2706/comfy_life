@@ -4867,6 +4867,12 @@
   "tell_plan.default": [
    "{rv}"
   ],
+  "tell_free.asked": [
+   "素直に答えたわね。じゃあ次はその時間に呼ぶから、空けておきなさい"
+  ],
+  "tell_free.default": [
+   "ふうん。一応、覚えておいてあげる"
+  ],
   "peer.talk_warm": [
    "この前、{who}と話したわ。なかなか面白い子よね。"
   ],

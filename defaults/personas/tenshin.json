@@ -4911,6 +4911,12 @@
   "tell_plan.default": [
    "{rv}"
   ],
+  "tell_free.asked": [
+   "教えてくれてありがと！ じゃあ次はその時間に誘うね！"
+  ],
+  "tell_free.default": [
+   "わかった！ その時間ね！"
+  ],
   "peer.talk_warm": [
    "そういえばこの前、{who}と話したよ！ 楽しかったなあ。"
   ],
