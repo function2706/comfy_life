@@ -83,7 +83,6 @@
 | S116 日数・回数で区切るメタ判定をなくす | F34 | 中〜重 | 要（段 1 の洗い出し 105 件は済み 12/18。分類案の確定と置き換え方を項目に書く） | 前提なし。`core/regard.py`・`core/appoint.py` を触るので、S26・S60 と同時に進めない | `core/love.py`・`core/regard.py`・`core/appoint.py`・`core/moving.py`・`core/manners.py`・`core/parting.py`・`core/peers.py`・`core/shoesin.py`・`core/rivalview.py`・`core/stance.py`・`core/asktalk.py`・`core/cookby.py`・`defaults/actions.json` / `approaches.json`（`cooldown`） |
 | S120 振る舞いの出やすさを性格で決め打ちしない（既存の行動の見直し） | F35 | 重（段に分ける） | 要（段 1 の洗い出しは済み 12/18。数で比べる道具 `check_persona_spread` はまだ。`caution` の符号の向きは 12/18 に決めた: + が大胆に揃える・お金まわりは別の軸） | 前提なし。S116 と同じファイルを触るので同時に進めない。個人の値の作りは A90 と共通にする（S101 で済: `core/intimacy.py` の `vals` を共通の関数へ移す） | 段 1 は読むだけ（`core/` の traits を読む所・`core/traitvar.py`・`core/taste.py`）と `tools/check_persona_spread.py`（新規）。段 2 以降は種類ごとに決まる |
 | S140 性格「狂気を孕む無邪気」のセリフの作り直し | F40 | 中〜重 | 不要（項目に書いた） | 前提なし。こちらでやる（muse に頼まない） | `defaults/personas/mujaki.json` |
-| S142 どの自撮りにも感想を返せる | A113 | 軽〜中 | 不要（項目に書いた） | 前提なし。新しいセリフは全性格ぶん（別コミット） | `core/showoff.py`・`core/posing.py`（`pose_offer` の感想）・`core/engine.py`（返事に添える自撮り）・`core/chat.py`（`selfie_yes`）・`static/app.js`（トークの「↩ 返す」）・性格プリセット |
 | S147 スマホだけで伝えられることを、会って・会話の中でも | F44 | 軽〜中 | 要（段 1 の洗い出しを項目に書く） | 前提なし。（S146 = F43 は 12/18 に済） | `core/facetalk.py`・`defaults/actions.json`・`core/engine.py`・`core/regard.py`・`static/app.js`・性格プリセット |
 | S148 言わずに会ったことを、あとから打ち明ける | A116 | 軽〜中 | 不要（項目に書いた） | S144 のあとが望ましい（重さの式に掛け目を掛けるだけで乗る）。前提ではない。`core/rivalview.py` を触るので S143・S144 と同時に進めない | `core/rivalview.py`（`_told`・`judge`・`tell`）・`core/chat.py`・`core/facetalk.py`・`defaults/actions.json`・性格プリセット |
 | S151 付き合いが長くなると慣れる | A118 | 重 | 要（なじみの増え方・掛け目の形・いつもの会い方の覚え方を、数える道具で決めて項目に書く） | 前提なし。`cool_down` の日数を触るので S116 と同時に進めない（短い飽きの形は S145 = F42 で 12/18 に決めた: `bonds.tire`。コマンドごとの `st["tire"]` = {v, t}・半減 `tire_half`） | `core/bonds.py`（`realize`・`cool_down`・`log_with`）・`core/engine.py`（`HABITUATE`・`SATURATE`）・`core/waves.py`・`core/regard.py`・`core/manners.py`・`tools/check_familiar.py`（新規） |
@@ -2289,20 +2288,6 @@ traits ではないが、同じ「性格で決め打ち」の形。traitvar の�
 - 株（A111・S134）: 店の棚の記録（特売の多さ・見切りの深さ・品切れ）を、その店の銘柄の業績の手がかりにできる（A111 にも書いた）。
 - テスト: 新しく `tools/test_shelf.py`（同じ日・同じ店は同じ値段 / 日が変われば変わる / 見切りは時刻を過ぎてから・遅いほど深い / 「安ければ」は特売・見切りのときだけ買う / 前の形の `shop_list`（数だけ）が読める）。値の割合はループを回さず式で確かめる。`test_soldout`・`test_shop`・`test_items`・`test_world_shops`。
 - 遡及: `shop_list` の形だけ読み替える（数 → `{n, when: いつでも}`。一度だけ・二重にしない）。`sold_out` の記録は日が変われば消えるので移さない。値段・持ち物は動かさない。
-
-### A113 どの自撮りにも感想を返せるように — 軽〜中
-
-- 状態: 未着手・追加 12/16（ユーザー「自撮りに感想を言いたい。今も似たシステムあるはず」）。まとまり S142（群 5）。
-- いま（12/16）: 自撮りが届く道は 3 本あり、感想を返せるのは 1 本だけ。
-  - 見せたくなる場面の写メ（`showoff.send_photo`。A44 段 2）: `st["pose_offer"]`（kind `photo`）を置き、トークの「↩ 返す」から感想を選べる。返事しだいで `showoff.reacted`（good / neutral / bad / ignored）が見せたい気持ちに効き、待ちを過ぎれば ignored。
-  - メッセージの返事に添えられる自撮り（`engine` の `selfie`。テンションしだいのくじ。「（📷 自撮りが添えられていた）」）: 感想を返す口が無い。
-  - ねだって送ってもらった自撮り（`chat` の `ask_selfie` → `selfie_yes`）: 同じく無い。
-- 作り（統一して例外を足す）: 残りの 2 本も、写メと同じ `pose_offer`（kind `photo`。`itype` は「自撮り」）を置き、同じ感想の選び方・同じ `reacted` に乗せる。道を新しく作らない。違いは例外として足すだけ:
-  - ねだった自撮りは、褒めないと「頼んでおいて」の受け止めで、ふつうの写メより返事がないときの下がりが大きい（値の掛け目。日数・回数のゲートは置かない）。
-  - 感想の選択肢は意図の形（「褒める」「からかう」など。いまの写メの感想と同じボタン）。同じ意味は同じボタン。
-- セリフ: 自撮りの種類ごとに変える必要があるものだけ足す（ねだった自撮りを褒めた / 流した）。全性格ぶん（別コミット）。
-- テスト: 3 本の道のどれでも `pose_offer` が置かれ、感想で `reacted` が呼ばれる / 待ちを過ぎると ignored。`test_chat_photo`・`test_msgreply`・`test_focus_keep`（新しい欄があれば）。
-- 遡及: 無し（届いたあとの自撮りに今から感想は付けない）。
 
 ### A114 一緒にいる最中に、よその人へ連絡する（相手との間柄で重さ・メッセージより電話）— 中
 

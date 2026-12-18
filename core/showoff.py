@@ -35,6 +35,11 @@ PHOTO_RATE = 0.06          # 離れていて写メを送る (1 時間あたり. 
 PHOTO_WAIT = 3 * 3600      # 写メへの返事を待つ
 DATE_H = 3                 # 会う約束の何時間前から「今日これで行くけど」
 DATE_MULT = 4.0
+# 自撮り (A113): メッセージの返事に添えた自撮り・ねだって送ってもらった自撮りも, 写メと同じ pose_offer (itype selfie) に乗せる.
+# ねだった自撮り (asked) だけの例外: 返事がないと「頼んでおいて」で機嫌が下がり, 褒めない感想は受け止めが重い (掛け目).
+ASKED_IGNORE = -3.0        # ねだった自撮りに返事がない: 機嫌 (揺らぎと性格の値で散らす)
+ASKED_FLAT_K = 1.5         # ねだった自撮りへの感想がよくなかった: 下がる値の掛け目
+ASKED_NEUTRAL = -1.5       # ねだった自撮りへの感想がふつう: それでも少し下がる (褒めてほしかった)
 
 
 class Showoff:
@@ -70,6 +75,27 @@ class Showoff:
             if key not in sh:
                 sh.append(key)
                 del sh[:-60]
+
+    def selfie_sent(self, char, st, now, entry_id, asked=False):
+        """メッセージの返事に自撮りを添えた / ねだって送ってもらった (A113): 写メと同じ返事待ち (pose_offer) を置き,
+        トークの「↩ 返す」から同じ感想で返せるようにする. ほかの見せたもの・持ちかけが返事待ちなら置かない (先のものを流さない)."""
+        if st.get("pose_offer"):
+            return None
+        off = {"kind": "photo", "itype": "selfie", "item": "", "name": "自撮り", "t": now, "until": now + PHOTO_WAIT, "entry": entry_id}
+        if asked:
+            off["asked"] = True
+        st["pose_offer"] = off
+        return off
+
+    def ignored(self, char, st, off, now, rng=random):
+        """写メ・自撮りに返事がなかった (返さない・待ちが過ぎた). ねだった自撮りは機嫌も下がる (頼んでおいて)."""
+        self.reacted(char, st, "ignored", now)
+        if not off.get("asked"):
+            return {}
+        eff, _ = self.app.bonds.realize(char, st, {"mood": ASKED_IGNORE * rng.uniform(0.6, 1.4)}, "_selfie_ignored", now)
+        d = self.app.apply_effects(st, self.app.trait_effects(char, eff))
+        self.app.trace.add("showoff", "ねだった自撮りに返事がなかった", char["id"], now, deltas=d)
+        return d
 
     def reacted(self, char, st, how, now):
         """見せたものへの返事 (good / neutral / bad / ignored)."""
@@ -141,7 +167,7 @@ class Showoff:
         off = st.get("pose_offer")
         if off and off.get("kind") == "photo" and now >= off["until"]:
             st["pose_offer"] = None
-            self.reacted(char, st, "ignored", now)
+            self.ignored(char, st, off, now)
             return None
         if off or st.get("approach") or not app.posing.adult_ok(char):
             return None

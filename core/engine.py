@@ -2771,6 +2771,7 @@ class App:
             entry["text_src"] = text_src
             if selfie:
                 entry["selfie"] = True
+                self.showoff.selfie_sent(char, st, now, entry["id"])     # 返事に添えた自撮りにも感想を返せる (A113. 写メと同じ返事待ち)
             if money:
                 entry["money"] = money
             if any(skill_up.values()):
@@ -3594,6 +3595,7 @@ class App:
             e["reply"] = True
             if selfie:
                 e["selfie"] = True
+                self.showoff.selfie_sent(char, st, now, e["id"], asked=key == "selfie_yes")     # 感想を返せる (A113. ねだった自撮りは asked)
                 if self.settings.get("auto_generate"):
                     e["job"] = self._present_image(cid, e)
             self.save_state(cid)

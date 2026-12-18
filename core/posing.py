@@ -75,6 +75,8 @@ LINES = {
     "pose.react.stop.good": "あ、はい。……ふふ、{call}って真面目ですね",
     "pose.react.stop.neutral": "……そうですか",
     "pose.react.stop.bad": "……せっかく見せたのに",
+    "pose.asked.good": "よかった。送ってって言われたから、ちょっと頑張って撮ったんです",
+    "pose.asked.flat": "……送ってって言ったの、そっちですよね？",
     # 見せたくなる場面 (A44 段 2. core/showoff.py)
     "dress.self.new": "（{name}が、着替えて戻ってきた）……この前の{item}、着てみたんです。どうですか？",
     "dress.self.costume": "（{name}が、{item}に着替えて戻ってきた）……たまには、こういうのもいいかなって",
@@ -96,6 +98,8 @@ SCENE_LABEL = {
     "photo.pose": "離れていて写メ: ポーズを撮って送る ({item})", "photo.show": "離れていて写メ: 見せて送る ({item})",
     "photo.new": "離れていて写メ: 手に入れた服を着て送る ({item} に服の名前)",
     "photo.date": "離れていて写メ: 会う約束の前に, 今日の服を送る", "photo.attention": "写メの前のひとこと: しばらく会えていなくて, 構ってほしい",
+    "pose.asked.good": "ねだられて送った自撮りを, 褒めてもらえた (A113)",
+    "pose.asked.flat": "ねだられて送った自撮りなのに, 褒めてもらえなかった (感想がふつう・よくなかった. A113)",
 }
 for _k, _l in REACTIONS:
     for _o, _ol in (("good", "よく効いた"), ("neutral", "ふつう"), ("bad", "よくなかった")):
@@ -334,8 +338,10 @@ class Posing:
             st["pose_offer"] = None
             if off.get("kind") != "photo":
                 self.app.apply_effects(st, {"mood": -1})
-            if off.get("kind") in ("did", "dress", "photo"):
+            if off.get("kind") in ("did", "dress"):
                 self.app.showoff.reacted(char, st, "ignored", now)      # 見せたのに返事がなかった
+            elif off.get("kind") == "photo":
+                self.app.showoff.ignored(char, st, off, now)            # 写メ・自撮り (ねだった自撮りは機嫌も)
             return None
         if off or st.get("approach") or st.get("game"):
             return None
@@ -434,8 +440,9 @@ class Posing:
         if not off:
             return None
         o = self.get(off["item"]) or {"name": off.get("name") or off["item"], "icon": "📸"}
-        if off["kind"] == "photo":           # 離れていて写メ: トークの「↩ 返す」から感想を選ぶ
-            return {"id": "_pose", "entry": off.get("entry"), "until": off["until"], "label": "写真を送ってきた（感想は？）", "icon": "📷",
+        if off["kind"] == "photo":           # 離れていて写メ・自撮り (A113): トークの「↩ 返す」から感想を選ぶ
+            return {"id": "_pose", "entry": off.get("entry"), "until": off["until"],
+                    "label": "自撮りを送ってきた（感想は？）" if off.get("itype") == "selfie" else "写真を送ってきた（感想は？）", "icon": "📷",
                     "apart": True, "accept": "", "later": "返さない", "choices": [{"id": k, "label": l} for k, l in REACTIONS]}
         if off["kind"] == "dress":
             return {"id": "_pose", "entry": off.get("entry"), "until": off["until"],
@@ -482,8 +489,10 @@ class Posing:
             st["pose_offer"] = None
             if off["kind"] != "photo":
                 app.apply_effects(st, {"mood": -1})
-            if off["kind"] in ("did", "dress", "photo"):
+            if off["kind"] in ("did", "dress"):
                 app.showoff.reacted(char, st, "ignored", now)
+            elif off["kind"] == "photo":
+                app.showoff.ignored(char, st, off, now, rng)      # 写メ・自撮り (ねだった自撮りは機嫌も. A113)
             return None
         if off["kind"] == "offer":
             if choice == "yes":
@@ -512,13 +521,21 @@ class Posing:
             raise ValueError("感想の選び方が違います")
         st["pose_offer"] = None
         res = self.judge(char, st, choice, rng)
-        eff, _ = app.bonds.realize(char, st, dict(EFFECT[res]), "_pose_react", now)
+        base = dict(EFFECT[res])
+        if off.get("asked") and res != "good":         # ねだった自撮りを褒めなかった (A113): 「頼んでおいて」で受け止めが重い
+            from .showoff import ASKED_FLAT_K, ASKED_NEUTRAL
+            base = {k: v * ASKED_FLAT_K if v < 0 else v for k, v in base.items()}
+            if res == "neutral":
+                base["mood"] = base.get("mood", 0) + ASKED_NEUTRAL
+        eff, _ = app.bonds.realize(char, st, base, "_pose_react", now)
         app.bonds.touch(st, now)
         deltas = app.apply_effects(st, app.trait_effects(char, eff))
         if key_pref:
             self.learn(st, key_pref, REACT_LEARN[choice])
         app.showoff.reacted(char, st, res, now)        # 見せたい気持ち (A44 段 2): 褒められると乗る・嫌がられると下がる
         key = "pose.react.%s.%s" % (choice, res)
+        if off.get("asked"):                 # ねだった自撮り: 褒めてもらえた / もらえなかった の受け止めで返す
+            key = "pose.asked.good" if res == "good" else "pose.asked.flat"
         if off["kind"] == "photo":           # 写メへの返事: トークで返し, 相手の返しもトークに
             from datetime import datetime
             d = datetime.fromtimestamp(now)
