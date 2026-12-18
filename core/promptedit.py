@@ -7,7 +7,8 @@
 いまの定義の文を出す (cur. 記録の文は rec) ので, 開き直しても直した文が見え, 続けて直せる.
 反応は文の一致でしか引けないので, 文が変わっていれば書き戻さない.
 服装など複数の定義から組み立てている層は書き戻さない (試し描きでだけ変えられる). 場面・部屋・足元・反応でも,
-定義 1 つから来る層は key を持ち, その定義に書き戻せる (A88 段 b・c). キーの無い以前の記録の層は試しだけ. ただし場面が
+定義 1 つから来る層は key を持ち, その定義に書き戻せる (A88 段 b・c). キーの無い以前の記録の層は試しだけ. 場面で
+キーが無く, 文がキャラの予定の行と同じなら, その行 (同じ文の行すべて) に書き戻す (sched. 12/19). ただし場面が
 行動の一時シーンの定義のまま (層に ov: 行動の id) なら, その定義 (actions の override) に書き戻す (act_ov. いま続いている一時シーンにも).
 記録に ref は持たせない: 開くたびに突き合わせる.
 
@@ -56,6 +57,12 @@ def _one(found):
     return found[0] if len(found) == 1 else None
 
 
+def _sched_rows(c, p):
+    """キャラの予定の行 (と既定の場面) のうち, 文 (pos, neg) が p と同じで定義のキーを持たないもの."""
+    rows = list((c or {}).get("schedule") or []) + ([c["default_activity"]] if isinstance((c or {}).get("default_activity"), dict) else [])
+    return [r for r in rows if isinstance(r, dict) and not r.get("pkey") and (r.get("pos") or "").strip() and _same(r, p)]
+
+
 def _prompt_ref(app, key):
     it = app.prompts.item(key)
     if not it:
@@ -98,6 +105,12 @@ def resolve(app, part, cid, aid):
         if not c:
             return None, CHANGED, None
         return {"t": "char", "id": cid}, "%sの外見（全ワールド共通・履歴に残ります）" % c.get("name", ""), _pn(c)
+    if head == "場面":                        # キャラ固有に手で書いた予定の行 (定義のキーが無い): その行へ書き戻す
+        c = store.all_characters().get(cid) or {}
+        rows = _sched_rows(c, part)
+        if rows:
+            return ({"t": "sched", "id": cid}, "%sの予定「%s」の場面（全ワールド共通・同じ文の行 %d 個）"
+                    % (c.get("name", ""), rest, len(rows)), _pn(rows[0]))
     if head == "あなた":
         looks = (app.player_profile().get("looks") or "").strip()
         return {"t": "looks"}, "あなたの見た目（Negative はありません）", {"pos": looks, "neg": part.get("neg") or ""}
@@ -257,6 +270,12 @@ def save(app, cid, items):
                     raise KeyError("キャラクターが見つかりません")
                 _check(char, was)
                 char["pos"], char["neg"] = pos, neg
+            elif t == "sched":                   # キャラの予定の行 (同じ文の行すべて)
+                char = char or copy.deepcopy(store.all_characters().get(ref.get("id")))
+                rows = _sched_rows(char, was) if char else []
+                _check(rows[0] if rows else None, was)
+                for r in rows:
+                    r["pos"], r["neg"] = pos, neg
             elif t == "phase":
                 ph = (world.get("phases") or [])
                 d = ph[ref["i"]] if ref.get("i") is not None and ref["i"] < len(ph) else None

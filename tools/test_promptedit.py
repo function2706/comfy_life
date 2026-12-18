@@ -1,7 +1,7 @@
 """🧩 プロンプトの層ごとの編集・試し描き・ギャラリーのまとめて削除 (一時データ. 数秒).
 
 1. 記録の層をいまの定義と突き合わせ, 共通 / キャラクター / 時間帯 / 状態 / 行動 / 反応 は書き戻せる (ref),
-   服装・場面は書き戻せない (試しだけ).
+   服装は書き戻せない (試しだけ). 場面は定義のキー (以前の直書きの予定も既定の文なら) か, キャラの予定の行へ.
 2. 書き戻すと定義が変わる (キャラは外見の履歴にも残る). 開いたあとでほかで変わっていた層が 1 つでもあれば, 何も書かない.
    書き戻したあと古い記録を開き直すと, 定義の場所が分かる層はいまの文で出て続けて直せる (反応は文でしか引けないので試しだけ).
    組み込みの行動 (返信の自撮り・写メとそのポーズ・表情 …) は組み込みの絵のプロンプト / ポーズの一覧へ.
@@ -390,8 +390,17 @@ def main():
         assert (sc["pos"], sc["neg"], sc["pkey"]) == (OLD_SCENE["scene.bath"], "", "scene.bath"), sc
         sc = app._norm_scene({"activity": "bath", "label": "入浴中", "pkey": "scene.bath", "pos": "hand written", "neg": "x"}, char, "schedule")
         assert (sc["pos"], sc["neg"], sc["pkey"]) == ("hand written", "x", None), sc
+        # 以前の形 (直書き) でも既定の文のままなら定義の場面 (🧩 で書き戻せる. 12/19 「入浴中が直せない」). 上書き (一時シーン) は読み替えない
         sc = app._norm_scene({"activity": "bath", "label": "入浴中", "pos": OLD_SCENE["scene.bath"]}, char, "schedule")
-        assert (sc["pos"], sc["pkey"]) == (OLD_SCENE["scene.bath"], None), sc
+        assert (sc["pos"], sc["pkey"]) == (OLD_SCENE["scene.bath"], "scene.bath"), sc
+        sc = app._norm_scene({"activity": "relax", "pos": OLD_SCENE["scene.relax"]}, char, "default")
+        assert sc["pkey"] == "scene.relax", sc
+        sc = app._norm_scene({"activity": "bath", "label": "入浴中", "pos": OLD_SCENE["scene.bath"]}, char, "override")
+        assert sc["pkey"] is None, sc
+        sc = app._norm_scene({"activity": "bath", "label": "入浴中", "pos": OLD_SCENE["scene.bath"] + ", x"}, char, "schedule")
+        assert sc["pkey"] is None, sc
+        for k in OLD_SCENE:     # どのキーも文 1 つで決まる (重なる文が無い)
+            assert app.prompts.shipped_key(OLD_SCENE[k], "smile" if k == "scene.sick" else "", "scene.") == k, k
         # 組み立てた絵の文: 場面の層がキーを持ち、文は移す前と同じ。定義を直すと次の絵に効く (🧩 の書き戻し先も定義)
         char2 = dict(char, schedule=[{"days": "all", "from": "00:00", "to": "24:00", "activity": "bath", "label": "入浴中",
                                      "location": "浴室", "pos": "", "neg": "", "pkey": "scene.bath", "effects": {}}],
@@ -410,6 +419,32 @@ def main():
         sick = app.care.sick_scene(char, {"ill": {"until": time.time() + 3600, "level": 2}}, dict(base), time.time())
         assert (sick["pkey"], sick["pos"], sick["neg"]) == ("scene.sick", OLD_SCENE["scene.sick"], "smile"), sick
         assert app.care.sick_scene(char, {}, dict(base), time.time())["pkey"] == "scene.relax"   # かかっていなければそのまま
+        # キャラ固有に手で書いた予定の行 (既定に無い文): 🧩 からその行 (同じ文の行すべて) へ書き戻せる
+        import copy as _copy
+        orig = _copy.deepcopy(store.all_characters()[cid])
+        c3 = _copy.deepcopy(orig)
+        row = {"days": "all", "from": "00:00", "to": "24:00", "activity": "bath", "label": "入浴中", "location": "浴室",
+               "pos": "hand bath row", "neg": "hand neg", "effects": {}}
+        c3["schedule"] = [dict(row), dict(row, days="none", **{"from": "00:00", "to": "00:01"})]
+        app.save_character(c3)
+        _, _, parts4 = app.build_prompt(app.chars[cid], st, dt)
+        sp4 = [p for p in parts4 if p["src"].startswith("場面")][0]
+        assert not sp4.get("key") and sp4["pos"] == "hand bath row", sp4
+        ref4, note4, cur4 = promptedit.resolve(app, sp4, cid, None)
+        assert ref4 == {"t": "sched", "id": cid} and cur4 == {"pos": "hand bath row", "neg": "hand neg"}, (ref4, note4)
+        promptedit.save(app, cid, [{"ref": ref4, "was": cur4, "pos": "edited row", "neg": ""}])
+        rows4 = store.all_characters()[cid]["schedule"]
+        assert all((r["pos"], r["neg"]) == ("edited row", "") for r in rows4), rows4
+        pos5, _, _ = app.build_prompt(app.chars[cid], st, dt)
+        assert "edited row" in pos5 and "hand bath row" not in pos5, pos5
+        try:        # 開いたあとで変わっていた: 何も書かない
+            promptedit.save(app, cid, [{"ref": ref4, "was": cur4, "pos": "again", "neg": ""}])
+            raise AssertionError("古い文で書き戻せてしまう")
+        except ValueError:
+            pass
+        assert store.all_characters()[cid]["schedule"][0]["pos"] == "edited row"
+        app.save_character(orig)
+        print("場面の層: 以前の直書きの予定も既定の文なら定義へ / 手で書いた予定の行へ書き戻せる: OK")
         # 直書きが残っていない (対象のモジュール)
         for f in ("lifetype.py", "clean.py", "care.py", "visit.py", "stay.py"):
             src = open(os.path.join(core_dir, f), encoding="utf-8").read()

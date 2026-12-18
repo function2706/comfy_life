@@ -49,6 +49,21 @@ class Prompts:
     def item(self, key):
         return next((x for x in self.all() if x.get("id") == key), None)
 
+    _shipped = None
+
+    def shipped_key(self, pos, neg, prefix):
+        """出荷時の既定 (defaults/prompts.json) で文 (pos, neg) がちょうど一致する prefix の id. 一つに決まらなければ None.
+        A88 段 b より前に作った予定の行は文を直書きで持つ (移すとき文は 1 字も変えていない). それを定義の場面として扱い,
+        🧩 から書き戻せるようにする (12/19 ユーザー「入浴中が直せない」)."""
+        pos, neg = (pos or "").strip(), (neg or "").strip()
+        if not pos:
+            return None
+        if Prompts._shipped is None:
+            import os
+            Prompts._shipped = [self._norm(o) for o in store.load(os.path.join(store.DEFAULTS, FILE), [])]
+        hit = [o["id"] for o in Prompts._shipped if o["id"].startswith(prefix) and o["pos"] == pos and o["neg"] == neg]
+        return hit[0] if len(hit) == 1 else None
+
     def set(self, key, pos, neg):
         items = [dict(x) for x in self.all()]
         o = next((x for x in items if x.get("id") == key), None)

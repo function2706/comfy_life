@@ -817,6 +817,11 @@ class App:
     def _norm_scene(self, e, char, src):
         asleep = bool(e.get("asleep"))
         pos, neg, pkey = e.get("pos", ""), e.get("neg", ""), e.get("pkey")
+        if not pkey and src in ("schedule", "default"):
+            # 段 b より前の予定 (文の直書き) も, 既定の文のままなら定義の場面として扱う (🧩 で書き戻せる. 12/19)
+            pkey = self.prompts.shipped_key(pos, neg, "scene.")
+            if pkey:
+                pos = neg = ""
         if pkey and not pos and not neg:
             # 場面の絵の文は組み込みの絵のプロンプトからキーで引く (A88 段 b. 生活の型・お風呂・寝込み・相手の家・お泊り)
             pr = self.prompts.get(pkey)
