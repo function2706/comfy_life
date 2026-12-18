@@ -1668,7 +1668,7 @@ class Games:
         m = game["nm"]
         if game.get("over"):
             raise ValueError("この勝負は終わっています")
-        act, val = payload.get("act"), str(payload.get("value") or "")
+        act, val = payload.get("act"), NM.normalize(payload.get("value"))
         if act == "secret":
             if m["phase"] != "secret" or not NM.valid(val):
                 raise ValueError("違う数字 3 つを選んでください")

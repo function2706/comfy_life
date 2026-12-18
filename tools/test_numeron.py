@@ -109,6 +109,27 @@ def main():
         assert r["ended"] == "draw", r
         G.quit()
         print("引き分け: OK")
+        # 全角で打った数は半角に直して受け付ける. ほかの文字の数字は断る (相手の数と決して一致しないため)
+        G.start("numeron")
+        for bad in ("١٢٣", "१२३", "１１２"):
+            try:
+                G.move(payload={"act": "secret", "value": bad})
+                raise AssertionError("半角に直せない数を秘密にできた: %s" % bad)
+            except ValueError:
+                pass
+        G.move(payload={"act": "secret", "value": "４７９"})
+        m = st["game"]["nm"]
+        assert m["mine"] == "479" and m["phase"] == "guess", m
+        m["hers"] = "123"
+        G.move(payload={"act": "guess", "value": " １２４ "})
+        assert m["p"][-1] == ["124", 2, 0], m["p"]
+        try:
+            G.move(payload={"act": "guess", "value": "١٢٣"})
+            raise AssertionError("ほかの文字の数字で言えた")
+        except ValueError:
+            pass
+        G.quit()
+        print("全角の数: OK")
         print("ALL OK")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

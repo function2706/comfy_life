@@ -267,6 +267,10 @@ def test_numeron():
     # 半角でない数字は, 相手の数 (半角) と決して一致しないので有効にしない
     for bad in ("１２３", "١٢٣", "१२३", "²³⁴"):
         assert not N.valid(bad), bad
+    # 受け付ける前に直す: 全角の数字と前後の空白だけ半角に寄せる (ほかの文字の数字は寄せない)
+    assert N.normalize("１２３") == "123" and N.valid(N.normalize(" １２３ "))
+    for bad in ("١٢٣", "१२३", "²³⁴", None, ""):
+        assert not N.valid(N.normalize(bad)), bad
 
 
 # ---------------------------------------------------------------------- ローマ字

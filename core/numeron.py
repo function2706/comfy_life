@@ -17,8 +17,18 @@ def hb(secret, guess):
     return hit, blow
 
 
+_FULLWIDTH = str.maketrans("０１２３４５６７８９", "0123456789")
+
+
+def normalize(s):
+    """打たれた数を受け付ける形に: 全角の数字は半角に, 前後の空白は除く."""
+    return str(s or "").translate(_FULLWIDTH).strip()
+
+
 def valid(s):
-    return isinstance(s, str) and len(s) == 3 and s.isdigit() and len(set(s)) == 3
+    """半角の違う数字 3 つ. 半角でない数字 (全角・ほかの文字の数字) は相手の数と決して一致しないので弾く."""
+    return (isinstance(s, str) and len(s) == 3 and all("0" <= c <= "9" for c in s)
+            and len(set(s)) == 3)
 
 
 def candidates(history):
