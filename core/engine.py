@@ -1257,9 +1257,12 @@ class App:
     def meal_with(self, cid, ctx, t):
         """いま cid と一緒に食べている食事: out = 一緒に出かけた店で過ごしている (spot=eat) / mine = あなたが作った /
         hers = 作ってもらった / stock = 作り置きを温めた / none = 一緒に食べていない. 店のほかは, 食事中の記録の with で見る
-        (場所によらない 1 つの食事中. core/body.py の meal_begin)."""
+        (場所によらない 1 つの食事中. core/body.py の meal_begin).
+        店では, 食事の途中の判定 (body.meal_state) が「店で食べている」と言うあいだだけ out. 入るまで待つ・注文・料理を待つ・
+        食べ終えたあとは none (F45: 料理が来る前の「料理の話」が食べている場面になっていた. dine の記録を直に読まない)."""
         if ctx.get("spot") == "eat":
-            return "out"
+            ms = self.body.meal_state(cid, t)
+            return "out" if ms and ms["kind"] == "eat" and ms["src"] == "dine" else "none"
         if ctx.get("apart"):
             return "none"
         m = self.body.eating(t)

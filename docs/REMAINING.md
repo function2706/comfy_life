@@ -93,7 +93,6 @@
 | S152 好感度が高いと表情が笑顔に固まる | F46 | 軽〜中 | 不要（項目に書いた） | 前提なし（絵の文の定義を `defaults/prompts.json` へ移す S98 = A88 は 12/18 に済んだ。表情の文も定義のキーで足す） | `defaults/params.json`（`tags`）・`core/engine.py`（`build_prompt`・`active_tags`）・`defaults/prompts.json` |
 | S154 お礼と謝罪のバリエーションを充実させる | A119 | 中〜重 | 要（お礼の心当たり・謝る理由の一覧と、返事のまとまりを項目に書く） | 前提なし。`core/manners.py` を触るので S116・S143 と同時に進めない。新しいセリフは全性格ぶん（別コミット） | `core/manners.py`・`core/msgpick.py`・`core/memquiz.py`・`defaults/approaches.json`・`defaults/actions.json`・`core/appoint.py`・`core/visit.py`・`core/chat.py`・`static/app.js`・性格プリセット |
 | S155 夜中の「おまかせ」の電車の道が始発待ちになる | F48 | 軽〜中 | 不要（項目に書いた） | 前提なし。`core/geo.py` の経路を触るので、引っ越し（S87）と同時に進めない | `core/geo.py`（`VARIANTS`・`routes`）・`static/app.js`（`routeList`・`segAt`） |
-| S150 料理待ちの「料理の話」が食べている場面になる | F45 | 軽 | 不要（項目に書いた） | 前提なし。S141（F41。S100 の点検）と同じ食事の途中の判定（`body.meal_state`）のまわりなので、続けて進めるのがよい（同時に進めない） | `core/engine.py`（`meal_with`）・`tools/test_dine_talk.py`（新規） |
 | S149 「今何してるの？」に正直に / 嘘で答える | A117 | 中 | 要（嘘の釣り合いの数を、数える道具で決めて項目に書く） | S148 のあとが望ましい（同じ `told_plan`・`judge` を使う）。前提ではない。`core/rivalview.py` を触るので S143・S144・S148 と同時に進めない。新しいセリフは全性格ぶん（別コミット） | `core/phonetalk.py`（`_who_answer`）・`core/react.py`（`re_answer`）・`core/rivalview.py`・`core/bonds.py`・`tools/check_jealousy.py`・性格プリセット |
 | S144 伝えずに会ったときの重さを、会った長さと中身で変える | A115 | 軽〜中 | 不要（項目に書いた） | 前提なし。S143 と同じ `bonds.notice` のまわりを触るので同時に進めない（続けて進めるのがよい） | `core/rivalview.py`（`judge`・`met_what`）・`core/bonds.py`（`notice`・`met_mins`）・`tools/check_jealousy.py` |
 | S143 一緒にいる最中に、よその人へ連絡する | A114 | 中 | 要（重さの式と、気づかれ方を項目に書く） | 前提なし。`core/bonds.py` の `seen_msg`（S78）を広げる。`core/manners.py` を触るので S116 と同時に進めない。新しいセリフは全性格ぶん（別コミット） | `core/bonds.py`・`core/engine.py`（連絡の入口 `_phoned` のあたり）・`core/manners.py`・`core/react.py`・性格プリセット |
@@ -1894,15 +1893,6 @@ traits ではないが、同じ「性格で決め打ち」の形。traitvar の�
 - セリフ: 会って言われたときの受け答えが今のスマホの文（📱『』）しか無ければ、会っての文を全性格ぶん（別コミット）。
 - テスト: 会って・会話の中で伝えても、スマホと同じ記録（`regard` の空いている時間・`told_plan`）が残る。新しい欄があれば `test_focus_keep` に足す。
 - 遡及: 無し。
-
-### F45 外食で料理を待っているあいだに「料理の話をする」と、食べている絵とセリフになる — 軽
-
-- 状態: 未着手・追加 12/16（ユーザー「料理待ちに料理の話をすると食事シーンの画像になる。セリフも多分食事」）。まとまり S150（群 5）。
-- 原因（12/16 に確かめた）: `engine.meal_with`（`core/engine.py` 1246 行あたり）は、店で過ごしているあいだ（`ctx["spot"] == "eat"`）なら外食の段（`core/dine.py` の stage: seat 入るまで待つ / order 注文 / food 料理を待つ / eat 食べている）を見ずに `out` を返す。`food_talk` の条件は `meal!=none` で、`meal=out` の反応は絵の文が `eating`、セリフも「これ、おいしいですね」など食べながらのものなので、料理が来る前でも食事の場面になる。食べ終えて店に残っているあいだも同じ。
-- 直し方（統一して例外を足す: 新しい判定を作らず、S100 で作った食事の途中の判定 `body.meal_state` を使う）: 店では `meal_state` が「店で食べている」（`kind == "eat"`・`src == "dine"`）と言うあいだだけ `out`、それ以外（入るまで待つ・注文・料理を待つ・食べ終えた）は `none`。`dine` の記録を `meal_with` から直に読まない（判定が 2 本になるため）。
-  - 料理を待つあいだの料理の話（「何にした？」「楽しみですね」）を出すなら、セリフが全性格ぶん要る（28 性格が `food_talk` の食べながらのセリフを持っている）。上の直しでは出さない（待ちのあいだは今の「話す」）。待ちの料理の話を足すかは、着手のときにユーザーに聞く。
-- テスト: 新しく `tools/test_dine_talk.py`（seat / order / food の段では `meal=none`・eat の段で食べ終える時刻の前は `out`・食べ終えた / 外食の記録が無い / 別の人との外食は `none`・店にいなければ `out` にしない）。`test_meal_talk`・`test_dine`・`test_meal_parting`。`test_dine` は表示に絵文字があるので `PYTHONIOENCODING=utf-8`（`run_test.py` から流せば要らない）。
-- 遡及: 無し（場面とセリフの選び方だけ）。
 
 ### F46 好感度が高いと、表情が笑顔に固まる — 軽〜中
 
