@@ -129,6 +129,7 @@ def main():
             x2 = A._maybe_invite(cid, time.time(), 50)
             if x2:
                 break
+        A.get(x2["id"]).pop("pull_at", None)   # 返事を待てずに引っ込める (regard の乱数. 種が無い) はここでは確かめない: 流れる道に固定
         m0 = st["params"]["mood"]
         A.live(time.time() + 25 * 3600)
         assert A.get(x2["id"])["status"] == "lapsed" and st["params"]["mood"] < m0, "誘いに返事をしないと, 流れる (少し寂しがる)"
