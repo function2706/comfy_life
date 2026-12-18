@@ -2845,6 +2845,12 @@
   "pose.react.stop.bad": [
    "……せっかく見せたのに"
   ],
+  "pose.asked.good": [
+   "ほんと……？ いちばん元気そうに見えるのを選んで送ったの"
+  ],
+  "pose.asked.flat": [
+   "……せっかく撮ったんだけどな。気に入らなかった？"
+  ],
   "chat.appoint_invite_myhome": [
    "📱『{call}、{when}、うちに来ない？ 外は疲れちゃうから、おうちでゆっくりしたいな』"
   ],

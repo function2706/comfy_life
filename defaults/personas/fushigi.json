@@ -2778,6 +2778,12 @@
   "pose.react.stop.bad": [
    "……せっかく見せたのに"
   ],
+  "pose.asked.good": [
+   "ふふ……誰かに見せるために撮ったの、初めてかも。よかった"
+  ],
+  "pose.asked.flat": [
+   "……見たいって言ってくれたから、撮ったのにな"
+  ],
   "chat.appoint_invite_myhome": [
    "📱『{call}、{when}、うちに来ない？ 窓から見える空を、一緒に見たいの』"
   ],

@@ -3266,6 +3266,12 @@
   "pose.react.stop.bad": [
    "……せっかく見せたのに。ねえ、もう一回見せたら見てくれる？"
   ],
+  "pose.asked.good": [
+   "えへへ、いっぱい撮ったんだよ！ もっと送ってもいい？"
+  ],
+  "pose.asked.flat": [
+   "……送ってって言ったの、{call}だよね？ ねえ、なんで？"
+  ],
   "chat.appoint_invite_myhome": [
    "📱『{call}、{when}にうちへ遊びに来ない？ ねえ、断ったら誘い続けるよ』"
   ],

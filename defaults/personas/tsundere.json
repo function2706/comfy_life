@@ -2808,6 +2808,12 @@
   "pose.react.stop.bad": [
    "……せっかく見せてあげたのに"
   ],
+  "pose.asked.good": [
+   "頼まれたから撮っただけよ。……でも、そう言われるのは悪くないわね"
+  ],
+  "pose.asked.flat": [
+   "撮らせておいて、何よそれ。……もう送らないから"
+  ],
   "chat.appoint_invite_myhome": [
    "📱『{call}、{when}、うちに来なさいよ。暇ならね』"
   ],

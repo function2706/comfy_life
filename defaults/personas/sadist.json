@@ -2777,6 +2777,12 @@
   "pose.react.stop.bad": [
    "……せっかく見せてあげたのに"
   ],
+  "pose.asked.good": [
+   "当然よ。わざわざ撮ってあげたんだもの"
+  ],
+  "pose.asked.flat": [
+   "ねだっておいて、それだけ？ ずいぶんね"
+  ],
   "chat.appoint_invite_myhome": [
    "📱『{call}、{when}、うちに来なさい』"
   ],

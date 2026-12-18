@@ -3269,6 +3269,12 @@
   "pose.react.stop.bad": [
    "……せっかく見せてあげたのに"
   ],
+  "pose.asked.good": [
+   "でしょ？ 特別に撮ってあげたんだから、感謝してよね"
+  ],
+  "pose.asked.flat": [
+   "ちょっと、ねだっといてそれ？ 次はもう送らないからね"
+  ],
   "chat.appoint_invite_myhome": [
    "📱『{call}、{when}、うちに来ない？ 何をするかは、来てからのお楽しみ』"
   ],

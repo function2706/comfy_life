@@ -3115,6 +3115,12 @@
   "pose.react.stop.bad": [
    "……せっかく見せたのに"
   ],
+  "pose.asked.good": [
+   "でしょ？ 送れって言うから、ちょっとがんばったんだよね"
+  ],
+  "pose.asked.flat": [
+   "は？ 自分で頼んどいて、それだけ？"
+  ],
   "chat.appoint_invite_myhome": [
    "📱『{call}、{when}、うち来なよ。どうせヒマでしょ』"
   ],

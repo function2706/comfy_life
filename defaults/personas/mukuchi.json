@@ -2820,6 +2820,12 @@
   "pose.react.stop.bad": [
    "……せっかく、見せたのに"
   ],
+  "pose.asked.good": [
+   "……がんばって、撮った。……よかった"
+  ],
+  "pose.asked.flat": [
+   "……ほしいって、言ったのに"
+  ],
   "chat.appoint_invite_myhome": [
    "📱『……{call}。{when}、うち、来る？』"
   ],

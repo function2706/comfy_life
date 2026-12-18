@@ -2821,6 +2821,12 @@
   "pose.react.stop.bad": [
    "……せっかく見せたのに"
   ],
+  "pose.asked.good": [
+   "やったー！ どれにしようか迷ったんだよ"
+  ],
+  "pose.asked.flat": [
+   "えー、反応うすーい"
+  ],
   "chat.appoint_invite_myhome": [
    "📱『{call}、{when}、うちに遊びに来ない？』"
   ],

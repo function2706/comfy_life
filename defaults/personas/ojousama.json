@@ -2814,6 +2814,12 @@
   "pose.react.stop.bad": [
    "……せっかく見せたのに"
   ],
+  "pose.asked.good": [
+   "まぁ……何度も撮り直した甲斐があったわ"
+  ],
+  "pose.asked.flat": [
+   "……見たいとおっしゃったから送ったのに。少しさみしいわ"
+  ],
   "chat.appoint_invite_myhome": [
    "📱『{call}、{when}、{fp}の家に来ない？』"
   ],

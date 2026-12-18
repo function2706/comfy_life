@@ -2893,6 +2893,12 @@
   "pose.react.stop.bad": [
    "……せっかく見せたのにぃ"
   ],
+  "pose.asked.good": [
+   "よかったわぁ。お願いされたから、ちょっとがんばって撮ったのよぉ"
+  ],
+  "pose.asked.flat": [
+   "あらぁ、見たいって言ってくれたのにねぇ"
+  ],
   "chat.appoint_invite_myhome": [
    "📱『{call}、{when}、うちに来ない？ お茶を用意して待ってるわ』"
   ],

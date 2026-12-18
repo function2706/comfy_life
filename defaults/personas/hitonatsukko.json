@@ -2766,6 +2766,12 @@
   "pose.react.stop.bad": [
    "……せっかく見せたのに"
   ],
+  "pose.asked.good": [
+   "やった！ いちばんいいの選んで送ったんだよ"
+  ],
+  "pose.asked.flat": [
+   "えー、もっと何か言ってよ。せっかく撮ったのに"
+  ],
   "chat.appoint_invite_myhome": [
    "📱『{call}、{when}、うちに遊びにおいでよ！』"
   ],

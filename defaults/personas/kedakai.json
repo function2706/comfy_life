@@ -2807,6 +2807,12 @@
   "pose.react.stop.bad": [
    "……{fp}がせっかく見せたのに"
   ],
+  "pose.asked.good": [
+   "{fp}に撮らせたのだもの、当然の感想ね。……でも、うれしいわ"
+  ],
+  "pose.asked.flat": [
+   "{fp}にわざわざ撮らせておいて、その程度なの？"
+  ],
   "chat.appoint_invite_myhome": [
    "📱『{call}、{when}、うちにいらっしゃい。もてなしてあげるわ』"
   ],
