@@ -248,10 +248,63 @@ def main():
         _fin = json.load(open(os.path.join(store.DEFAULTS, "intimacy.json"), encoding="utf-8"))["body"]["fin"]["outer"]
         keys |= {"intim.fin." + k for k in _fin + ["condom", "vagina", "anus", "mouth", "onahole"]}     # intimscene の c["fin"] に入る値 (S123: 出す所)
         keys |= {"face." + k for k in facetalk.LOOK}
+        from core import forfeit as forfeit_mod
+        keys |= {"forfeit.skin." + k for k in forfeit_mod.SKIN} | set(forfeit_mod.PHOTO_KEYS)
+        keys |= {"forfeit.ticket." + k for k in forfeit_mod.TICKET_REQ if k not in ("date", "secret")}     # date・secret は絵なし (記録だけ)
+        keys |= {"forfeit.pose_fallback", "forfeit.pose_embarrassed"}
         ids = {o["id"] for o in store.load(os.path.join(store.DEFAULTS, "prompts.json"))}
         assert keys <= ids, keys - ids
         bad = re.findall(r'\{"id": "_\w+"[^}\n]*"pos": "[a-z(]', src_all)
         assert not bad, bad
+        forfeit_src = open(os.path.join(core_dir, "forfeit.py"), encoding="utf-8").read()
+        for tag in ("hugging, embrace", "lap pillow", "feeding, holding spoon", "headpat", "making a funny face",
+                    "cross-eyed", "cosplay, cat ears", "cooking, kitchen", "massaging shoulders",
+                    "posing, showing outfit", "posing, peace sign"):
+            assert tag not in forfeit_src, tag
+        assert not ({"forfeit.ticket.date", "forfeit.ticket.secret"} & ids), "絵の無い券にキーを作らない"
+        # 移しかえで中身を変えない: 定義の文は、移す前に core/forfeit.py に直書きされていた文と 1 字も違わない
+        # (secret の文は元のコードでも使われていなかったので、キーにしていない。date は空だった)
+        _defs = {o["id"]: o for o in store.load(os.path.join(store.DEFAULTS, "prompts.json"))}
+        _want = {"forfeit.skin.hug": "hugging, embrace, close-up, blush",
+                 "forfeit.skin.lap": "lap pillow, lying on lap, smile, blush",
+                 "forfeit.skin.aan": "feeding, holding spoon, say ah, blush",
+                 "forfeit.skin.pat": "headpat, hand on head, blush, smile",
+                 "forfeit.photo.1": "making a funny face, silly face, puffed cheeks, tongue out",
+                 "forfeit.photo.2": "funny face, cross-eyed, pulling cheeks",
+                 "forfeit.photo.3": "cosplay, cat ears, embarrassed, blush, peace sign",
+                 "forfeit.ticket.lap": "lap pillow, lying on lap, looking down at viewer, smile",
+                 "forfeit.ticket.cook": "cooking, kitchen, apron, smile",
+                 "forfeit.ticket.massage": "massaging shoulders, from behind, smile",
+                 "forfeit.ticket.dress": "posing, showing outfit, blush",
+                 "forfeit.pose_fallback": "posing, peace sign, blush",
+                 "forfeit.pose_embarrassed": "embarrassed, blush"}
+        assert {k for k in ids if k.startswith("forfeit.")} == set(_want), "forfeit のキーは 13 件"
+        for _k, _v in _want.items():
+            assert _defs[_k]["pos"] == _v and _defs[_k]["neg"] == "", (_k, _defs[_k])
+        # ポーズの予備 + 照れ: 移す前は 1 つの文 "posing, peace sign, blush, embarrassed, blush" で、
+        # 組み立ての重複除去 (join_tags) で blush は 1 つになる。層に分けても同じ組み立てになる
+        assert engine.join_tags([_want["forfeit.pose_fallback"], _want["forfeit.pose_embarrassed"]]) == \
+            engine.join_tags(["posing, peace sign, blush, embarrassed, blush"])
+        # 罰ゲームの絵の層: key / pose を持ち、🧩 の書き戻し先が引ける。定義を直せば次の絵に効く (A88)
+        from datetime import datetime as _dt
+        _char, _st = app4.chars[cid], app4.state(cid)
+        _pose = next(o for o in app4.posing.all("pose") if o.get("pos"))
+        _act = {"id": "_game_ticket", "name": "券（罰ゲーム）", "pos": "", "neg": "",
+                "more": [{"src": "券: 膝枕して", "key": "forfeit.ticket.lap"}] + app4.posing.layers(_pose)
+                + [{"src": "罰ゲーム: ポーズの照れ", "key": "forfeit.pose_embarrassed"}]}
+        _pos, _neg, _parts = app4.build_prompt(_char, _st, _dt.now(), _act, {"text": "x"})
+        _by_src = {p["src"]: p for p in _parts}
+        assert _by_src["券: 膝枕して"]["key"] == "forfeit.ticket.lap" and "lap pillow" in _pos, _parts
+        assert _by_src["罰ゲーム: ポーズの照れ"]["key"] == "forfeit.pose_embarrassed", _parts
+        assert any(p.get("pose") == _pose["id"] for p in _parts), _parts
+        for _p in _parts:
+            if _p.get("key") or _p.get("pose"):
+                _ref, _note, _cur = promptedit.resolve(app4, _p, cid, "_game_ticket")
+                assert _ref and _ref["id"] in (_p.get("key"), _p.get("pose")), (_p, _ref)
+        app4.prompts.set("forfeit.ticket.lap", "edited lap tag", "")
+        _pos2, _n2, _parts2 = app4.build_prompt(_char, _st, _dt.now(), _act, {"text": "x"})
+        assert "edited lap tag" in _pos2 and "lap pillow" not in _pos2, _pos2     # 直した定義が効く / 元の文は残らない
+        print("罰ゲームの絵の層 (key / pose・書き戻し先・定義の直しが効く): OK")
         print("キーが全部定義にある (%d) / 組み込みの行動に文の直書きが無い: OK" % len(keys))
 
         # 3. まとめて削除

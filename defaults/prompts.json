@@ -161,6 +161,97 @@
   "neg": ""
  },
  {
+  "id": "forfeit.skin.hug",
+  "label": "罰ゲーム: ハグ",
+  "where": "スキンシップの罰（ハグ）",
+  "pos": "hugging, embrace, close-up, blush",
+  "neg": ""
+ },
+ {
+  "id": "forfeit.skin.lap",
+  "label": "罰ゲーム: 膝枕",
+  "where": "スキンシップの罰（膝枕）",
+  "pos": "lap pillow, lying on lap, smile, blush",
+  "neg": ""
+ },
+ {
+  "id": "forfeit.skin.aan",
+  "label": "罰ゲーム: あーん",
+  "where": "スキンシップの罰（あーん）",
+  "pos": "feeding, holding spoon, say ah, blush",
+  "neg": ""
+ },
+ {
+  "id": "forfeit.skin.pat",
+  "label": "罰ゲーム: 頭をなでる",
+  "where": "スキンシップの罰（頭をなでる）",
+  "pos": "headpat, hand on head, blush, smile",
+  "neg": ""
+ },
+ {
+  "id": "forfeit.photo.1",
+  "label": "罰ゲームの写真: 変顔1",
+  "where": "罰ゲームの写真（変顔）",
+  "pos": "making a funny face, silly face, puffed cheeks, tongue out",
+  "neg": ""
+ },
+ {
+  "id": "forfeit.photo.2",
+  "label": "罰ゲームの写真: 変顔2",
+  "where": "罰ゲームの写真（変顔）",
+  "pos": "funny face, cross-eyed, pulling cheeks",
+  "neg": ""
+ },
+ {
+  "id": "forfeit.photo.3",
+  "label": "罰ゲームの写真: 猫耳",
+  "where": "罰ゲームの写真（変顔）",
+  "pos": "cosplay, cat ears, embarrassed, blush, peace sign",
+  "neg": ""
+ },
+ {
+  "id": "forfeit.ticket.lap",
+  "label": "券: 膝枕して",
+  "where": "何でも言うことを一つ聞く券（膝枕して）",
+  "pos": "lap pillow, lying on lap, looking down at viewer, smile",
+  "neg": ""
+ },
+ {
+  "id": "forfeit.ticket.cook",
+  "label": "券: 手料理を作って",
+  "where": "何でも言うことを一つ聞く券（手料理を作って）",
+  "pos": "cooking, kitchen, apron, smile",
+  "neg": ""
+ },
+ {
+  "id": "forfeit.ticket.massage",
+  "label": "券: 肩をもんで",
+  "where": "何でも言うことを一つ聞く券（肩をもんで）",
+  "pos": "massaging shoulders, from behind, smile",
+  "neg": ""
+ },
+ {
+  "id": "forfeit.ticket.dress",
+  "label": "券: 好きな服で一日過ごして",
+  "where": "何でも言うことを一つ聞く券（好きな服で一日過ごして）",
+  "pos": "posing, showing outfit, blush",
+  "neg": ""
+ },
+ {
+  "id": "forfeit.pose_fallback",
+  "label": "罰ゲーム: ポーズ（予備）",
+  "where": "着せ替え・ポーズの罰で、選べるポーズが無いとき",
+  "pos": "posing, peace sign, blush",
+  "neg": ""
+ },
+ {
+  "id": "forfeit.pose_embarrassed",
+  "label": "罰ゲーム: ポーズの照れ",
+  "where": "着せ替え・ポーズの罰で、ポーズの層に添える",
+  "pos": "embarrassed, blush",
+  "neg": ""
+ },
+ {
   "id": "intim.pov",
   "label": "大人の場面: 一人称",
   "where": "大人の場面の絵すべてに付く（あなたの目線。あなたは絵に映さない）",
