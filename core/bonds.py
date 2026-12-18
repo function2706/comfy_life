@@ -590,6 +590,35 @@ class Bonds:
     def trait(self, char, k, default=0.0):
         return float(self.app.traits(char).get(k, default))
 
+    # ---- 同じことの繰り返しの「飽き」(F42): コマンドごとの値 st["tire"][key] = {v, t}. するたびに 1 足し, 時間とともに指数で薄れる.
+    # 日の境では消えない (日ごとの回数の区切りを置かない). 半分に薄れるまでの時間は, 退屈しやすさ (rate.boredom) と個人の揺らぎで.
+    TIRE_HALF = 90.0         # 半分に薄れるまでの分 (退屈しやすさ 1・揺らぎ 0 の人. 目安 1〜2 時間)
+    TIRE_K = 0.12            # 薄れたあとの値 1 あたりの, うんざりの見込み (値 1 までは 0)
+    TIRE_MAX = 0.5
+
+    def tire_half(self, char):
+        """飽きが半分に薄れるまでの分: 退屈しやすいほど長く残る (0.6〜1.6 倍) × 個人の揺らぎ (0.75〜1.35 倍ほど. 毎回同じ)."""
+        from . import traitvar
+        rate = max(0.6, min(1.6, float((self.app.traits(char).get("rate") or {}).get("boredom", 1.0))))
+        return self.TIRE_HALF * rate * math.exp(0.3 * traitvar.unit(char.get("id", ""), "tire_half"))
+
+    def tire(self, char, st, key, now, add=False):
+        """コマンド key の, いまの飽きの値 (薄れたあと. add なら今回のぶん 1 を足す前の値を返し, 記録には足す)."""
+        rec = st.setdefault("tire", {})
+        x = rec.get(key) or {}
+        v = float(x.get("v", 0.0)) * 0.5 ** (max(0.0, now - float(x.get("t", now))) / 60.0 / self.tire_half(char))
+        if add:
+            rec[key] = {"v": round(v + 1.0, 3), "t": now}
+            for k in [k for k, y in rec.items() if k != key and
+                      float(y.get("v", 0)) * 0.5 ** (max(0.0, now - float(y.get("t", now))) / 60.0 / self.tire_half(char)) < 0.05]:
+                rec.pop(k)                       # 薄れきったものは捨てる
+        return v
+
+    @classmethod
+    def tire_odds(cls, v):
+        """飽きの値 v (今回の前) からの, うんざりの見込み: 値 1 までは 0, そこから連続に上がる (上限 0.5)."""
+        return max(0.0, min(cls.TIRE_MAX, cls.TIRE_K * (v - 1.0)))
+
     def realize(self, char, st, eff, key, now, gift=None):
         """交流で動く好感度・信頼を, 現実的にする. (直した効果, 添えるナレーション or None) を返す.
         key: 繰り返しを数える目印 (コマンド id など. None なら数えない).
@@ -597,16 +626,16 @@ class Bonds:
         c = self.cfg()
         gd = st.get("gain_day") or {}
         if gd.get("d") != self._day(now):
-            gd = {"d": self._day(now), "affection": 0.0, "trust": 0.0, "acts": {}}
+            gd = {"d": self._day(now), "affection": 0.0, "trust": 0.0}
+        gd.pop("acts", None)                     # 以前の形 (その日の回数. F42) は読み捨てる
         st["gain_day"] = gd
-        n = gd["acts"].get(key, 0) if key else 0
-        if key:
-            gd["acts"][key] = n + 1
+        v = self.tire(char, st, key, now, add=True) if key else 0.0
         eff = dict(eff)
         pos = [k for k in ("affection", "trust") if float(eff.get(k, 0)) > 0]
         note = None
-        # 同じことの繰り返し: 3 回目あたりから, うんざりされることがある
-        if pos and n >= 2 and random.random() < min(0.5, 0.12 * (n - 1)):
+        # 同じことの繰り返し: 続けて何度もすると, うんざりされることがある (時間を空ければ薄れている)
+        odds = self.tire_odds(v)
+        if pos and odds > 0 and random.random() < odds:      # 見込みが 0 ならくじを引かない
             for k in pos:
                 eff[k] = -0.4 * float(eff[k])
             eff["mood"] = float(eff.get("mood", 0)) - 2

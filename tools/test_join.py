@@ -43,6 +43,7 @@ def main():
                 S.start("out", place="park")
             app.set_params(dict({"affection": 50, "mood": 60, "loneliness": 50}, **params), cid)
             st["gain_day"] = {}
+            st["tire"] = {}
             St._meet("char", cid, "公園", None, time.time(), "park")
             return St.resolve(choice)
 

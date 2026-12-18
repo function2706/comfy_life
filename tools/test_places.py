@@ -74,6 +74,9 @@ def main():
         # ---- 3. 店ごとの品ぞろえ: 本は本屋, 洗剤はドラッグストアやスーパー. スーパーに本は無い
         I.set_list("book_talk", 1)
         I.set_list("detergent", 1)
+        # 品ぞろえだけを見る: その日の品切れ (店の欠品しやすさ. 12/13) は切る. 一度品切れになると同じ日は何度行っても品切れなので,
+        # 種しだいで洗剤が買えずに落ちていた (元のコードでも)
+        short0, places.short_rate = places.short_rate, (lambda pid: 0.0)
         for _ in range(10):
             I.shop("supermarket")
         assert I.count("book_talk") == 0 and I.count("detergent") >= 1
@@ -82,6 +85,7 @@ def main():
             if I.count("book_talk"):
                 break
         assert I.count("book_talk") == 1
+        places.short_rate = short0
         print("out by place / shops: OK")
 
         # ---- 4. 約束なしに相手の家を訪ねる
@@ -165,6 +169,7 @@ def main():
         for i in range(40):
             app.set_params({"affection": 60, "trust": 55, "mood": 60}, cid)
             st["gain_day"] = {}
+            st["tire"] = {}
             r = app.drop_in(cid)
             got[r["started"]] += 1
             if r["started"] == "visit":

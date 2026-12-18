@@ -193,6 +193,7 @@ def main():
             app.presence.rec().pop("travel", None)
             app.set_params({"affection": 45, "trust": 40, "mood": 40}, cid)
             st["gain_day"] = {}
+            st["tire"] = {}
             r = app.drop_in(cid)
             if r["started"] == "visit":
                 assert not app.presence.view(time.time()).get("door")

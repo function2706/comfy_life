@@ -42,6 +42,7 @@ def at_home_date(app, cid, mode):
     st["override"] = None
     st["cooldowns"] = {}
     st["gain_day"] = {}
+    st["tire"] = {}
     app.bonds.start(cid, mode)
     if mode == "guest":
         st["override"] = app._guest_override("invite_home", time.time())

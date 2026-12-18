@@ -30,7 +30,8 @@ def old_state(app, cid, now, pending=None, extra_reasons=()):
     app.chat.save(cid, {"seen_t": 0, "items": []})
     for k in NEW_KEYS:
         st.pop(k, None)
-    st.pop("gain_day", None)                 # 前の節の「同じことの繰り返し」(bonds.realize) を持ち越さない
+    st.pop("gain_day", None)
+    st.pop("tire", None)                 # 前の節の「同じことの繰り返し」(bonds.realize) を持ち越さない
     st["reasons"] = [
         # 以前の連絡しすぎ (同じ理由が続いてまとめられ, 効き目が足し合わさっている)
         {"kind": "player", "mood": "bad", "tell": "ユウさんからの連絡が多くて、少し疲れた", "t": now - 3600, "told": True,

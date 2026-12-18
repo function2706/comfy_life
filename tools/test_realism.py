@@ -31,6 +31,7 @@ def main():
 
         def reset_day():
             st.pop("gain_day", None)
+            st.pop("tire", None)
 
         # ---- 1. 揺らぎと鈍り: 同じ +5 でも毎回違い, その日のうちに上がるほど小さくなる
         app.set_params({"mood": 70})
@@ -64,13 +65,46 @@ def main():
         app.set_params({"mood": 70, "sleepiness": 0, "energy": 80})
         app.life.player_state()["skills"]["talk"] = 60     # 会話が下手で沈黙する反応 (うんざり以前) にならないように
         texts = []
-        for _ in range(10):
+        for _ in range(30):                 # 3 回目から見込み 0.12〜0.5 のくじ. 種しだいで 10 回では当たらないことがある (元のコードでも) ので, 当たるまで
             st["cooldowns"] = {}
             # 「話したい」は弾めば対面の会話に続き, 効き目は話し終えてから (core/facetalk.py) なので, その場で効く「褒める」で見る
             texts.append(app.act("praise")["entry"]["text"])
+            if "うんざり" in texts[-1]:
+                break
         assert any("うんざり" in t for t in texts), texts
         assert B.freq(st, time.time()) == 1 and st["last_touch"] > now - 60, "交流した日が記録される"
         print("repetition backfire: OK", notes, "/ 12")
+
+        # ---- 2b. 飽きは時間で薄れる (F42): 同じ日に時間を空けて会い直せば, 前に多くしたコマンドでもうんざりの見込みは下がっている.
+        # 日の境で急に消えない (同じ式で薄れる). くじは回さず, 値と見込みの式で確かめる
+        reset_day()
+        t0 = now
+        for i in range(4):
+            B.realize(char, st, {"affection": 4}, "praise", t0 + i * 60)
+        v_now = B.tire(char, st, "praise", t0 + 240)
+        assert v_now > 3.5 and B.tire_odds(v_now) > 0.25, v_now                  # 続けて 4 回: 5 回目は見込みが高い
+        half = B.tire_half(char)
+        assert 30 < half < 200, half
+        v_later = B.tire(char, st, "praise", t0 + 240 + 3 * half * 60)        # 半減の 3 倍あと (同じ日の夕方を想定)
+        assert abs(v_later - v_now / 8) < 0.01 and B.tire_odds(v_later) == 0, (v_now, v_later)
+        assert B.tire_odds(1.0) == 0 and B.tire_odds(2.0) == B.TIRE_K and B.tire_odds(9) == B.TIRE_MAX
+        # 日の境: 23:59 と 0:01 で値はほとんど変わらない (日ごとの回数のように 0 に戻らない)
+        mid = time.mktime(time.strptime(time.strftime("%Y-%m-%d", time.localtime(t0)), "%Y-%m-%d")) + 86400
+        reset_day()
+        for i in range(4):
+            B.realize(char, st, {"affection": 4}, "praise", mid - 300 + i * 30)
+        a, b = B.tire(char, st, "praise", mid - 60), B.tire(char, st, "praise", mid + 60)
+        assert b > a * 0.95 and b > 3, (a, b)
+        B.realize(char, st, {"affection": 4}, "praise", mid + 60)
+        assert st["tire"]["praise"]["v"] > 4, st["tire"]
+        # 以前の形 (その日の回数 acts) は読み捨てる
+        st["gain_day"]["acts"] = {"praise": 9}
+        B.realize(char, st, {"affection": 4}, "greet", mid + 120)
+        assert "acts" not in st["gain_day"]
+        # 薄れきった記録は捨てる
+        B.realize(char, st, {"affection": 4}, "greet", mid + 120 + 30 * 86400)
+        assert "praise" not in st["tire"], st["tire"]
+        print("tire decays: OK | 半減 %.0f 分, 4 回直後 %.2f → 半減 3 回ぶんあと %.2f" % (half, v_now, v_later))
 
         # ---- 3. ご無沙汰で冷める (同居は除く). 長く会わないと家に行ける仲も遠のく
         mio = app.new_character("みお")
@@ -150,7 +184,7 @@ def main():
         f4 = sum(B.gift_feel(mc, sm, time.time()) for _ in range(50)) / 50
         assert f4 < f0 - 40, (f0, f4)
         # 性格の gift 倍率: 気高い人は物では動きにくい
-        reset = lambda: sm.pop("gain_day", None)  # noqa: E731
+        reset = lambda: (sm.pop("gain_day", None), sm.pop("tire", None))  # noqa: E731
         mc["persona_id"] = "kedakai"
         reset()
         k = sum(B.realize(mc, sm, {"affection": 5}, None, time.time(), gift="item")[0]["affection"] for _ in range(30))
