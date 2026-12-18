@@ -55,6 +55,29 @@ def main():
         assert lg["note"] == "始発を待った" and lg["min"] > 180, lg
         print("位置と行き方: OK | 駅まで%d分, 海まで電車%d分・%d円" % (m, o["transit"]["min"], o["transit"]["fare"]))
 
+        # ---- 1b. 歩き・使える自転車・車で着くより遅い電車・バスの道は出さない (F48. 夜中, 近い所へ始発を何時間も待つ道が出ていた).
+        # 遠くて歩けない所なら始発待ちの道は出る (上の海). 道の種類の名前に「おまかせ」(行き方全体のおまかせ) を使わない
+        cut, kept = [], 0
+        for hm in ("23:55", "02:00", "12:00"):
+            t = at("2026-05-01", hm)
+            for pid in PL.OUT_PLACES:
+                if pid not in PL.PLACES:
+                    continue
+                o2 = geo.options(home, pid, t)
+                direct = min([x["min"] for k, x in o2["modes"].items() if k in ("walk", "bike", "car") and x["ok"]] or [9e9])
+                assert all(r["min"] < direct for r in o2["routes"]), (hm, pid, direct, [r["min"] for r in o2["routes"]])
+                assert all(r["label"] != "おまかせ" for r in o2["routes"]), o2["routes"]
+                kept += len(o2["routes"])
+                raw = geo.routes(home, pid, t) if o2["km"] > 1.2 else []
+                if any(r["min"] >= direct for r in raw):
+                    cut.append((hm, pid))
+                    s_ = geo._route_search(pid, t, "depart", home, t)
+                    assert all(r["min"] < direct for r in s_["routes"]), (hm, pid, [r["min"] for r in s_["routes"]])     # 経路検索も同じ
+                    if o2["modes"].get("transit"):
+                        assert o2["modes"]["transit"]["min"] < direct, o2["modes"]["transit"]
+        assert any(h_ in ("23:55", "02:00") for h_, _ in cut), "夜中に歩くより遅い電車の道が一つも無い (確かめになっていない)"
+        print("歩くより遅い電車の道は出さない: OK | 外した %d 件 (%s) / 残った道 %d 本" % (len(cut), ", ".join("%s %s" % x for x in cut[:4]), kept))
+
         # ---- 2. 一人の外出: 移動中 → 着く (店の買い物は着いてから) → 帰る (家へ移動中) → 家に着く
         app.items.set_list("bread", 1)
         r = app.solo.start("out", place="supermarket", how="walk")

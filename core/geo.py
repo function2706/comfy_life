@@ -275,11 +275,6 @@ class Geo:
         modes = {"walk": {"min": round(walk), "fare": 0, "ok": walk <= WALK_MAX_MIN,
                           "note": "" if walk <= WALK_MAX_MIN else "歩いて行くには遠すぎる（%d時間を超える）" % (WALK_MAX_MIN // 60)}}
         routes = self.routes(a, b, t, pair, known=known) if km > 1.2 else []
-        if routes and routes[0]["min"] < walk * 0.9:
-            r0 = routes[0]
-            modes["transit"] = {"min": r0["min"], "fare": r0["fare"], "ok": True, "note": r0["note"]}
-        elif km > 1.2 and not routes and walk > 30:
-            modes["transit"] = {"min": 0, "fare": 0, "ok": False, "note": "いまは電車・バスで行けない（走っていない時間）"}
         if pair:
             pass                                               # 一緒の移動: 自転車は出さない (自転車は置いた所に残る. 取りに行くのは F14)
         elif km > 0 and self._vehicle_ok("bicycle", a, t):    # 自転車は近場でも乗れる
@@ -297,6 +292,16 @@ class Geo:
             m = CAR_ADD + self.drive(p, t)
             modes["car"] = {"min": round(m), "fare": self.gas(km) + self.parking(b), "ok": False,
                             "note": "車は%sに置いてある" % self.app.places.label(self.veh_at("car", t))}
+        # 電車・バスの道は, 歩き・使える自転車・車で着くより早いものだけ (F48: 夜中, 自転車 10 分の所へ始発を 5 時間待つ道が出ていた).
+        # 歩いても行けない遠い所なら, 始発を待つ道も出る (注「始発を待つ」つき)
+        direct = min([m["min"] for k, m in modes.items() if k in ("walk", "bike", "car") and m["ok"]] or [float("inf")])
+        ran = bool(routes)
+        routes = [r for r in routes if r["min"] < direct]
+        if routes and routes[0]["min"] < walk * 0.9:
+            r0 = routes[0]
+            modes["transit"] = {"min": r0["min"], "fare": r0["fare"], "ok": True, "note": r0["note"]}
+        elif km > 1.2 and not ran and walk > 30:
+            modes["transit"] = {"min": 0, "fare": 0, "ok": False, "note": "いまは電車・バスで行けない（走っていない時間）"}
         if km > 0.5:
             night = h >= 22 or h < 5
             m = (15 if night else 7) + self.drive(p, t)
@@ -512,7 +517,7 @@ class Geo:
                 out[sid] = min(c, key=lambda x: (x[0], x[1]))
         return out
 
-    VARIANTS = (("auto", "おまかせ", False, transit_mod.TRANSFER_BUF), ("few", "乗り換え少なめ", False, 15.0),
+    VARIANTS = (("auto", "早く着く", False, transit_mod.TRANSFER_BUF), ("few", "乗り換え少なめ", False, 15.0),
                 ("taxi", "タクシーも使う", True, transit_mod.TRANSFER_BUF))
 
     def routes(self, a, b, t, pair=False, known=None):
@@ -570,7 +575,7 @@ class Geo:
 
         def keep(r):
             if r["key"] != "route:2":
-                return True        # タクシーも使う: おまかせより 5 分以上早く, タクシーだけより安く・早くないと出さない
+                return True        # タクシーも使う: 早く着く (route:0) より 5 分以上早く, タクシーだけより安く・早くないと出さない
             return (auto is None or r["t_arr"] <= auto["t_arr"] - 300) and r["fare"] < tx_f and r["t_arr"] < t + tx_m * 60
         return [r for r in out if keep(r)]
 
@@ -733,7 +738,9 @@ class Geo:
             modes = {k: {"min": m["min"], "fare": m["fare"], "ok": m["ok"], "note": m["note"]} for k, m in o["modes"].items() if k != "transit"}
         except Exception:  # noqa: BLE001 - 目安なので
             modes = {}
-        return {"by": by, "at": at, "routes": [self.route_view(r, at) for r in self.routes(frm, to, at, known=now)], "note": "", "modes": modes}
+        direct = min([m["min"] for k, m in modes.items() if k in ("walk", "bike", "car") and m["ok"]] or [float("inf")])
+        return {"by": by, "at": at, "routes": [self.route_view(r, at) for r in self.routes(frm, to, at, known=now) if r["min"] < direct],     # options と同じ (F48)
+                "note": "", "modes": modes}
 
     def route_leg(self, r, t):
         """経路を, 移動 1 回 (leg) の形に."""
