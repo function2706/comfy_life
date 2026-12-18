@@ -59,7 +59,8 @@ def main():
         p1, p2 = taste_mod.prefs(char), taste_mod.prefs(char)
         assert p1 == p2, "毎回同じに決まる"
         assert len(p1["fav"]) == 2 and len(p1["ng"]) <= 2 and not set(p1["fav"]) & set(p1["ng"]), p1
-        others = [taste_mod.prefs({"id": "c%d" % i, "persona_id": pid}) for i, pid in enumerate(app.personas)]
+        pids = list(app.personas)    # 分布を見るので人数を多めに (28 人だと, 種しだいで片側がいないことがあった)
+        others = [taste_mod.prefs({"id": "c%d" % i, "persona_id": pids[i % len(pids)]}) for i in range(300)]
         assert len({tuple(o["fav"]) for o in others}) > len(others) // 2, "キャラごとに好物が違う"
         assert any(o["kara"] < -0.5 for o in others) and any(o["kara"] > 0.5 for o in others), "辛いのが苦手な人も好きな人もいる"
         print("好み (ひな): 好物 %s・苦手 %s・濃さ %.2f・辛さ %.2f" % (p1["fav"], p1["ng"], p1["koi"], p1["kara"]))
