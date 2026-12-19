@@ -1424,3 +1424,8 @@ body.phone-only .chat-close { display: none; }
 }
 .ppl-dlg .tag { display: inline-block; margin-top: 2px; }
 .ppl-card .person-grid { grid-template-columns: max-content minmax(0, 1fr); margin-top: 0; }
+/* 店の棚の印 (S136): 特売 / 見切りのシール. 買い物の知らせ・地図のチラシ・買うものリストで同じ見た目 */
+.deal-tag { display: inline-block; font-size: 11px; line-height: 1.5; padding: 0 6px; margin: 0 2px; border-radius: 8px; vertical-align: 1px; white-space: nowrap; }
+.deal-tag.sale { background: #4a2a2a; color: #ffc9b8; }
+.deal-tag.mark { background: #4a4220; color: #f6e39a; }
+.flyer { margin: 4px 0; line-height: 1.9; }

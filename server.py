@@ -372,6 +372,8 @@ def route(method, path, q, body):
             return {"diary": a.solo.write_diary()}
         if path == "/api/items/list":
             return a.items.set_list(b["id"], int(b.get("qty", 0)))
+        if path == "/api/items/when":             # 買うものリストの「いつ買う」: any いつでも / cheap 安ければ (A112)
+            return a.items.set_when(b["id"], b.get("when", "any"))
         if path == "/api/items/stock":
             return a.items.set_stock(b["id"], int(b.get("qty", 0)))
         if path == "/api/items/bag":             # カバンに入れる (n > 0) / 出す (n < 0). 家にいるときだけ (A59)

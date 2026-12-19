@@ -11,6 +11,7 @@
 - 以前の行き先の表し方 (お出かけの一時シーンの日本語の場所・一人の時間の散歩/買い物/カフェ・行動パターンの do) は,
   ここで読み替える (LOCATION_PLACE / LEGACY_DO).
 """
+import random
 
 # 時間帯ごとの人の多さの型
 _CROWD = {
@@ -147,7 +148,7 @@ FIRST_NAME_DYN = {"teishoku": "駅前店", "ramen": "駅前店", "fastfood": "�
                   "soba": "駅前店", "gyudon": "駅前店", "bakery": "商店街店"}
 FIXED_BRANCHES = {
     "supermarket:2": {"name": "駅前店", "rule": ("station", 0.1, 0.5), "hours": {"open": "09:00", "close": "24:00"},
-                      "price": 1.10, "lacks": ["rice", "beef"], "crowd": 1.2},
+                      "price": 1.10, "lacks": ["rice", "beef"], "crowd": 1.2, "shelf": {"sale": 3, "mark": 21.0, "deep": 0.3}},
     "convenience:2": {"name": "駅前店", "rule": ("station", 0.05, 0.3), "price": 1.0, "crowd": 1.3},
     "convenience:3": {"name": "二丁目店", "rule": ("home", 0.5, 1.1), "hours": {"open": "06:00", "close": "24:00"},
                       "price": 1.0, "lacks": ["cold_medicine", "novel"], "crowd": 0.7},
@@ -163,8 +164,9 @@ WORLD_SHOPS = {}                    # いまのワールドのくじの店 (geo.
 VARIANTS = {
     "super_town": {"hours": {"open": "09:30", "close": "21:30"}, "crowd": 0.9},
     "super_discount": {"label": "安売りの店", "hours": {"open": "09:00", "close": "20:00"}, "price": 0.85,
-                       "lacks": ["tea_leaves", "coffee_beans", "fruit", "pudding", "cookies"], "crowd": 1.3, "short": 0.05},
-    "super_24h": {"label": "24時間店", "hours": "24h", "price": 1.03, "crowd": 0.7},
+                       "lacks": ["tea_leaves", "coffee_beans", "fruit", "pudding", "cookies"], "crowd": 1.3, "short": 0.05,
+                       "shelf": {"sale": 8, "mark": 17.0, "deep": 0.5}},
+    "super_24h": {"label": "24時間店", "hours": "24h", "price": 1.03, "crowd": 0.7, "shelf": {"mark": 21.5, "deep": 0.3}},
     "office_meal": {"hours": {"open": "11:00", "close": "20:00", "closed_days": [5, 6]}, "crowd": 1.2},
     "office_cafe": {"hours": {"open": "07:30", "close": "19:00", "closed_days": [5, 6]}, "crowd": 1.1},
     "office_soba": {"hours": {"open": "06:30", "close": "20:00", "closed_days": [6]}},
@@ -259,6 +261,8 @@ def _shop_def(w):
         d["lacks"] = list(v["lacks"])
     if v.get("short"):
         d["short"] = v["short"]
+    if v.get("shelf"):
+        d["shelf"] = dict(v["shelf"])
     return d
 
 
@@ -384,6 +388,31 @@ SHORT_RATE = 0.02     # 品切れのしやすさ (品ごと・その日に一度
 def short_rate(pid):
     """その店で, ある品がその日に品切れになっている見込み (店のやり方. 品の性質では決めない)."""
     return float((BRANCHES.get(pid) or {}).get("short", SHORT_RATE))
+
+
+# 店の棚 (A112・S136): 特売の品の数 (sale. 日ごと)・見切りの時刻 (mark. 時. 無ければ見切りをしない)・見切りの深さ (deep. いちばん深い値引き).
+# 店のやり方で決める (品の性質では決めない). 種類ごとの既定 → 店の上書き (FIXED_BRANCHES / VARIANTS の shelf) → ワールドのくじで少し散らす.
+# 安売りの店は特売が多く見切りが早い・駅前の小さなスーパーや 24 時間店は見切りが遅く浅い・コンビニとドラッグストアは見切りをしない
+KIND_SHELF = {"supermarket": {"sale": 5, "mark": 19.0, "deep": 0.5}, "shopping_street": {"sale": 3, "mark": 18.0, "deep": 0.4},
+              "greengrocer": {"sale": 2, "mark": 17.5, "deep": 0.4}, "butcher": {"sale": 2, "mark": 18.0, "deep": 0.4},
+              "fishmonger": {"sale": 2, "mark": 17.5, "deep": 0.5}, "bakery": {"sale": 1, "mark": 18.5, "deep": 0.3},
+              "mall": {"sale": 3, "mark": 19.5, "deep": 0.4}, "station": {"sale": 1, "mark": 20.0, "deep": 0.3},
+              "drugstore": {"sale": 4}, "convenience": {"sale": 1}}
+
+
+def shelf_rule(pid, world=""):
+    """その店の棚の決まり {sale, mark, deep, seed}. 特売も見切りもしない店は {}. 同じワールド・同じ店なら毎回同じ (くじの種)."""
+    d = dict(KIND_SHELF.get(kind_of(pid)) or {})
+    d.update((BRANCHES.get(pid) or {}).get("shelf") or {})
+    if not d:
+        return {}
+    rnd = random.Random("shelf|%s|%s" % (world, pid))
+    if d.get("sale"):
+        d["sale"] = max(1, int(d["sale"]) + rnd.choice((-1, 0, 0, 1)))
+    if d.get("mark") is not None:
+        d["mark"] = float(d["mark"]) + rnd.choice((-0.5, 0.0, 0.0, 0.5, 1.0))
+    d["seed"] = rnd.random()                 # 曜日の癖 (どの曜日に何を安くするか) を決める種
+    return d
 
 
 def lacks(pid):

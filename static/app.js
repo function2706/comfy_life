@@ -4429,8 +4429,8 @@ function shopCard(p, inMap) {
       h('span', { class: 'shop-total' }, `合計 ${yen(sh.total)}`)),
     sh.nothing ? h('div', { class: 'small' }, sh.nothing) : '',
     sh.again ? h('div', { class: 'small muted' }, `今回 ${yen((sh.round || []).reduce((a, b) => a + b.price, 0))}（この店での合計に、前の買い物も入っている）`) : '',
-    bought.filter((b) => !b.impulse).length ? h('div', { class: 'small' }, '買えた: ' + bought.filter((b) => !b.impulse).map((b) => `${b.icon || ''}${b.name}（${yen(b.price)}）`).join('、')) : '',
-    bought.filter((b) => b.impulse).length ? h('div', { class: 'small' }, 'ついでに買った: ' + bought.filter((b) => b.impulse).map((b) => `${b.icon || ''}${b.name}（${yen(b.price)}）`).join('、')) : '',
+    bought.filter((b) => !b.impulse).length ? h('div', { class: 'small' }, '買えた: ', boughtList(bought.filter((b) => !b.impulse))) : '',
+    bought.filter((b) => b.impulse).length ? h('div', { class: 'small' }, 'ついでに買った: ', boughtList(bought.filter((b) => b.impulse))) : '',
     (sh.missed || []).length ? h('div', { class: 'small down' }, '買えなかった: ' + sh.missed.join('。')) : '',
     (sh.elsewhere || []).length ? h('div', { class: 'small muted' }, `この店には売っていない: ${sh.elsewhere.join('、')}（ほかの店で）`) : '',
     h('div', { class: 'row', style: 'gap:6px;justify-content:center;margin-top:6px;flex-wrap:wrap' },
@@ -4767,6 +4767,24 @@ function mapWhere(od, pres) {
   if (pres.mode === 'none') return `🏠 家にいる${comp ? `（${comp}と）` : ''}`;
   return `いま: ${pres.label || ''}（🏠 家）`;
 }
+// 店の棚の印 (A112・S136): 特売 / 見切りのシール. 買い物の知らせ・地図のチラシ・買うものリストで同じ部品 (同じ役目は同じ見た目)
+const offWord = (off) => (off >= 0.5 - 1e-9 ? '半額' : `${Math.round(off * 10)}割引`);
+function dealTag(state, off) {
+  if (!state) return '';
+  return h('span', { class: 'deal-tag ' + state, title: state === 'sale' ? '今日の特売（チラシに載っている）' : '見切り（お勤め品）のシール' },
+    state === 'sale' ? `特売${off ? ' ' + offWord(off) : ''}` : `${offWord(off || 0.2)}のシール`);
+}
+// 買った品の並び: 品（値段）と印を、読点で
+function boughtList(arr) {
+  return arr.flatMap((b, i) => [i ? '、' : '', `${b.icon || ''}${b.name}`, dealTag(b.shelf, b.off), `（${yen(b.price)}）`]);
+}
+// 地図で選んだ店の今日のチラシ (特売は前もって分かってよい. 見切り・品切れは店で見てから)
+function flyerRow(pid) {
+  const fl = (((S.view || {}).items || {}).flyers || {})[pid];
+  if (!fl || !fl.length) return '';
+  return h('div', { class: 'small flyer' }, h('b', {}, '📰 今日のチラシ '),
+    ...fl.flatMap((x, i) => [i ? '・' : '', `${x.icon}${x.name}`, dealTag('sale', x.off)]));
+}
 function renderMap() {
   const od = (S.view || {}).outdoor || {};
   const M = od.map || {}, P = od.places || {}, G = od.groups || {};
@@ -4825,6 +4843,7 @@ function renderMap() {
         h('span', { class: 'muted small' }, [placeTip(sel).replace(/\n/g, '・'), r ? `道のり ${r.km}km` : ''].filter(Boolean).join('・')),
         h('div', { class: 'spacer' }), h('button', { class: 'btn ghost small', onclick: () => { S.mapSel = null; renderMap(); } }, '✕')),
       pl.open === false ? h('div', { class: 'small down' }, `閉まっています（${pl.note}）`) : '',
+      flyerRow(sel),
       withHome ? h('div', { class: 'small muted' }, withHome) : '',
       od.out_with && !here ? h('div', { class: 'small muted' }, od.out_with) : '',
       od.with_outing && !here ? h('div', { class: 'small' }, sel === 'home:me' ? `${od.with_outing.name}と一緒に帰るときは、「誰かと」の「家に帰る」から`

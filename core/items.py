@@ -18,7 +18,7 @@ import random
 import time
 from datetime import datetime
 
-from . import places as places_mod
+from . import places as places_mod, store
 
 # id: (名前, 印, 種類, 値段, 売っている行き先, 好みの印, プレゼントにできるか)
 _C = [
@@ -242,6 +242,23 @@ class _Located:
     def __exit__(self, *a):
         _LOC.home = self.prev
         return False
+
+
+# 店の棚 (A112・S136): 特売に出る品の種類 (服・本・家電・乗り物は出さない) と, 見切りのシールが付く日持ちしない品 (PERISH とお弁当).
+# 品の側の印は「日持ち」だけで, 品切れの起きやすさには使わない (品切れは店のやり方. places.short_rate)
+SALE_KINDS = ("food", "meal", "tea", "sweets", "detergent", "medicine", "aroma", "incense")
+MARKDOWN = set(PERISH) | {"bento", "okayu"}
+SHOP_WHEN = ("any", "cheap")             # 買うものリストの「いつ買う」: いつでも / 安ければ (特売・見切りのときだけ)
+
+
+def sale_cat(it):
+    """曜日の癖で使う分類 (食材は野菜・肉・魚… 、ほかは種類)."""
+    return it.get("fcat") or it["kind"]
+
+
+def off_word(off):
+    """値引きの言葉 (半額 / 2割引)."""
+    return "半額" if off >= 0.5 - 1e-9 else "%d割引" % round(off * 10)
 
 
 def sold_at(it, place):
@@ -764,6 +781,22 @@ class Items:
             sl[iid] = min(99, int(qty))
         else:
             sl.pop(iid, None)
+            self.ps().get("shop_when", {}).pop(iid, None)
+        self.save()
+        return self.view()
+
+    def set_when(self, iid, when):
+        """買うものリストの品の「いつ買う」(A112): any いつでも / cheap 安ければ (特売・見切りのときだけ買う). リストにある品だけ."""
+        if when not in SHOP_WHEN:
+            raise ValueError("いつ買うかが分かりません: %s" % when)
+        ps = self.ps()
+        if iid not in ps["shop_list"]:
+            raise ValueError("買うものリストに無い品です")
+        w = ps.setdefault("shop_when", {})
+        if when == "cheap":
+            w[iid] = "cheap"
+        else:
+            w.pop(iid, None)
         self.save()
         return self.view()
 
@@ -810,7 +843,7 @@ class Items:
         thrift = self.app.life.skill_soft("budget")          # やりくりがうまいほど, 少し安く買え, 衝動買いが減る (確定ではない)
         keep, why = self.app.life.reserve(t or time.time())  # 先の支払い (家賃など) の分は残す. 気づくか・どこまで見越すかはやりくりしだい
         held = []
-        rate = places_mod.price_rate(place)                   # 店ごとの値段 (A10: 駅前の小さなスーパーは少し高い など)
+        when = ps.setdefault("shop_when", {})                 # 「安ければ」の品 (A112. 無ければ いつでも)
         order = sorted([kv for kv in ps["shop_list"].items() if kv[0] not in ADULT or self.app.intimacy.on()], key=lambda kv: (not (CATALOG.get(kv[0]) or {}).get("essential"), (CATALOG.get(kv[0]) or {}).get("price", 0)))
         for iid, want in order:
             it = CATALOG.get(iid)
@@ -823,25 +856,31 @@ class Items:
                 if self.count(iid) > 0:
                     missed.append("%sはもう持っている" % it["name"])
                     ps["shop_list"].pop(iid, None)
+                    when.pop(iid, None)
                     continue
                 if iid == "car" and not self.app.quals.has("drive"):
                     missed.append("免許がないので、%sは買えなかった" % it["name"])
                     continue
                 want = 1
             out_now = self.sold_out(place, iid, t)            # 品切れ: 品ごとに一度だけ (個数ぶんは引かない). その日は覚えておく
+            sh = self.shelf(place, iid, t)                    # その日の棚: 店の倍率・その日の揺れ・特売 / 見切りの値引き (A112)
+            if when.get(iid) == "cheap" and not out_now and not sh["state"]:
+                missed.append("%sは安くなっていなかったので見送った" % it["name"])      # リストには残す (安い日に)
+                continue
             for _ in range(int(want)):
                 if out_now:
-                    alt = self._substitute(it, place, t) if random.random() < 0.15 + 0.45 * thrift and it["kind"] != "appliance" else None
+                    alt = self._substitute(it, place, t) if random.random() < 0.15 + 0.45 * thrift and it["kind"] != "appliance" and when.get(iid) != "cheap" else None
                     if alt and ps["money"] >= alt["price"]:          # 品切れ: 代わりの品を選ぶ (同じ使い道のもの)
                         ps["money"] -= alt["price"]
                         self.app.life.ledger(t, -alt["price"], "food" if alt["kind"] in FOOD_KINDS else "shopping", alt["name"])
                         self.add(alt["id"], alt.get("servings", 1))
-                        bought.append({"id": alt["id"], "name": alt["name"], "icon": alt["icon"], "price": alt["price"], "instead": it["name"]})
+                        bought.append({"id": alt["id"], "name": alt["name"], "icon": alt["icon"], "price": alt["price"], "instead": it["name"],
+                                       "shelf": alt.get("shelf") or "", "off": alt.get("off") or 0})
                         missed.append("%sは品切れだったので、代わりに%sを買った" % (it["name"], alt["name"]))
                     else:
                         missed.append("%sは品切れだった" % it["name"])
                     break
-                price = int(round(it["price"] * rate * random.uniform(0.85, 1.15 - 0.08 * thrift) / 10.0)) * 10
+                price = int(round(it["price"] * sh["rate"] * (1.0 - 0.05 * thrift) / 10.0)) * 10      # やりくりがうまいほど少し安く
                 if ps["money"] < price:
                     missed.append("%sはお金が足りなくて買えなかった" % it["name"])
                     break
@@ -855,29 +894,112 @@ class Items:
                 if it["kind"] == "vehicle":       # 買った店に置いてある (乗って帰る)
                     self.app.geo.rec().setdefault("veh", {})[iid] = place
                     self.app.geo.save()
-                bought.append({"id": iid, "name": it["name"], "icon": it["icon"], "price": price})
+                bought.append({"id": iid, "name": it["name"], "icon": it["icon"], "price": price, "shelf": sh["state"], "off": sh["off"]})
                 ps["shop_list"][iid] = ps["shop_list"].get(iid, 0) - 1
                 if ps["shop_list"][iid] <= 0 or it["kind"] in ("vehicle", "appliance"):     # 一台だけの品は, 買えばリストから外す
                     ps["shop_list"].pop(iid, None)
+                    when.pop(iid, None)
         if held:
             missed.append("%sが近いので、%sは見送った" % (why, "・".join(held)) if why == "家賃" else
                           "この先の生活費を考えて、%sは見送った" % "・".join(held))
         # 衝動買い: 安いものをたまに (長くいるほど)
         cheap = [i for i in CATALOG.values() if sold_at(i, place) and i["price"] <= 1500 and i["id"] not in ADULT]
         if cheap and not strict and random.random() < min(0.35, 0.12 * max(0.5, hours)) * (1.0 - 0.5 * thrift):
-            it = random.choice(cheap)
-            price = int(round(it["price"] * rate * random.uniform(0.85, 1.15) / 10.0)) * 10
+            deals = [i for i in cheap if self.shelf(place, i["id"], t)["state"]]
+            it = random.choice(deals if deals and random.random() < 0.5 else cheap)        # 特売・見切りの品に目が行きやすい
+            sh = self.shelf(place, it["id"], t)
+            price = int(round(it["price"] * sh["rate"] / 10.0)) * 10
             if ps["money"] >= price + max(3000, keep):
                 ps["money"] -= price
                 self.app.life.ledger(t, -price, "food" if it["kind"] in FOOD_KINDS else "medical" if it["kind"] == "medicine" else "shopping", it["name"])
                 self.add(it["id"], it.get("servings", 1))
-                bought.append({"id": it["id"], "name": it["name"], "icon": it["icon"], "price": price, "impulse": True})
+                bought.append({"id": it["id"], "name": it["name"], "icon": it["icon"], "price": price, "impulse": True, "shelf": sh["state"], "off": sh["off"]})
         self.save()
         if bought or missed:
             self.app.life.train("budget", 0.3)                # 買い物をするたびに, 少しずつ
         if any(b["id"] == "clothes" for b in bought):
             self.app.life.train("groom", 0.8)                 # 服を選ぶ
         return bought, missed
+
+    # ------------------------------------------------------------------ 店の棚 (A112・S136)
+    # 特売・お勤め品 (見切り)・その日の値段. 「ワールド・店・日・品」で種を決めたくじなので, セーブに残さなくても同じ日・同じ店は
+    # 同じ値段・同じ特売になる (チラシで前もって見える特売と, 店で見た棚が食い違わない). 品切れは sold_out (その日の記録) のまま.
+    def _day(self, t=None):
+        return datetime.fromtimestamp(t or time.time()).strftime("%Y-%m-%d")
+
+    def sale_ids(self, place, t=None):
+        """その店のその日の特売の品 (チラシに載る). 店ごとの数 (places.shelf_rule の sale) を, その店で売っている品から選ぶ.
+        曜日の癖: 店ごとに曜日ごとの「安くする分類」(野菜・肉・魚・お菓子・日用品 …) があり, その分類の品が選ばれやすい (確定ではない)."""
+        day = self._day(t)
+        key = (store.WORLD, place, day)
+        cache = self.__dict__.setdefault("_sale_cache", {})
+        if key in cache:
+            return cache[key]
+        rule = places_mod.shelf_rule(place, store.WORLD)
+        out = []
+        if rule.get("sale"):
+            cands = [c for c in CATALOG.values() if sold_at(c, place) and c["id"] not in ADULT and c["kind"] in SALE_KINDS]
+            cats = sorted({sale_cat(c) for c in cands})
+            if cands:
+                wd = datetime.strptime(day, "%Y-%m-%d").weekday()
+                fav = cats[int(rule["seed"] * 7919 + wd * 3) % len(cats)]          # その曜日に安くする分類 (店ごとに違う)
+                rnd = random.Random("sale|%s|%s|%s" % (store.WORLD, place, day))
+                pool = [(c["id"], 4.0 if sale_cat(c) == fav else 1.0) for c in cands]
+                for _ in range(min(int(rule["sale"]), len(pool))):
+                    x = rnd.uniform(0, sum(w for _, w in pool))
+                    for j, (iid, w) in enumerate(pool):
+                        x -= w
+                        if x <= 0:
+                            break
+                    out.append(pool.pop(j)[0])
+        if len(cache) > 400:
+            cache.clear()
+        cache[key] = out
+        return out
+
+    def shelf(self, place, iid, t=None):
+        """その店のその品のいまの棚 {state: "" | "sale" (特売) | "mark" (見切りのシール), off: 値引き (0〜0.5), rate: 値段の倍率}.
+        rate = 店の倍率 × その日の揺れ (±8%. 一個ごとではなく, その日に一度) × (1 − 値引き).
+        見切り: 日持ちしない品 (MARKDOWN) だけ, 店の見切りの時刻を過ぎてから. 遅いほど深く (2 割 → 店のいちばん深い値引き),
+        シールの付いた分は売れていくので, 遅いほど残っていない (そのときはふつうの値段の品を買う)."""
+        t = t or time.time()
+        day = self._day(t)
+        rnd = random.Random("shelf|%s|%s|%s|%s" % (store.WORLD, place, day, iid))
+        rate = places_mod.price_rate(place) * rnd.uniform(0.92, 1.08)
+        left = rnd.random()
+        state, off = "", 0.0
+        if iid in self.sale_ids(place, t):
+            state, off = "sale", rnd.choice((0.2, 0.2, 0.25, 0.3))
+        sale_off = off                       # チラシに載っている値引き (見切りのシールが深くても, チラシはこちら)
+        rule = places_mod.shelf_rule(place, store.WORLD)
+        if rule.get("mark") is not None and iid in MARKDOWN:
+            dt = datetime.fromtimestamp(t)
+            late = dt.hour + dt.minute / 60.0 - float(rule["mark"])
+            if late >= 0 and left > min(0.9, 0.3 + 0.25 * late):            # シールの付いた分が, まだ残っている
+                deep = float(rule.get("deep", 0.3))
+                o = round((0.2 + (deep - 0.2) * min(1.0, late / 2.5)) * 10) / 10.0
+                if o > off:
+                    state, off = "mark", o
+        return {"state": state, "off": off, "rate": rate * (1.0 - off), "sale_off": sale_off}
+
+    def flyers(self, t=None):
+        """いまのワールドの店ぜんぶの今日のチラシ {店: [品]} (特売をする店だけ)."""
+        out = {}
+        for pid in list(places_mod.PLACES) + list(places_mod.BRANCHES):
+            if places_mod.shelf_rule(pid, store.WORLD).get("sale"):
+                f = self.flyer(pid, t)
+                if f:
+                    out[pid] = f
+        return out
+
+    def flyer(self, place, t=None):
+        """その店の今日のチラシ (特売の品 [{id, name, icon, off}]). 特売は前もって分かってよい (見切り・品切れは店で見てから)."""
+        out = []
+        for iid in self.sale_ids(place, t):
+            c = CATALOG.get(iid)
+            if c and (iid not in ADULT or self.app.intimacy.on()):
+                out.append({"id": iid, "name": c["name"], "icon": c["icon"], "off": self.shelf(place, iid, t)["sale_off"]})
+        return out
 
     def sold_out(self, place, iid, t=None):
         """その店でその品が品切れか. 店の欠品しやすさ (places.short_rate. 仕入れの絞り方は店のやり方) で, その日の最初に見たとき一度だけ決め,
@@ -890,27 +1012,32 @@ class Items:
         key = "%s|%s" % (place, iid)
         if key in so["out"]:
             return True
-        if random.random() < places_mod.short_rate(place):
+        if random.random() < places_mod.short_rate(place) * (1.6 if iid in self.sale_ids(place, t) else 1.0):     # 特売の品は売れる
             so["out"].append(key)
             return True
         return False
 
     def _substitute(self, it, place, t=None):
-        """品切れの品の代わり: 同じ種類 (食材なら同じ分類: 野菜なら別の野菜) で, この店に売っている別の品 (その日に切れていないもの)."""
-        for c in CATALOG.values():
-            if c["id"] == it["id"] or not sold_at(c, place):
-                continue
-            if ((it.get("fcat") and c.get("fcat") == it.get("fcat")) or (not it.get("fcat") and c["kind"] == it["kind"] and c["kind"] != "goods")) \
-                    and not self.sold_out(place, c["id"], t):
-                return dict(c, price=int(round(c["price"] * places_mod.price_rate(place) * random.uniform(0.9, 1.1) / 10.0)) * 10)
+        """品切れの品の代わり: 同じ種類 (食材なら同じ分類: 野菜なら別の野菜) で, この店に売っている別の品 (その日に切れていないもの).
+        やりくりがうまいほど, 特売・見切りの品を先に見やすい (確定ではなく寄せるだけ). 値段はその日の棚のもの."""
+        cands = [c for c in CATALOG.values() if c["id"] != it["id"] and sold_at(c, place)
+                 and ((it.get("fcat") and c.get("fcat") == it.get("fcat")) or (not it.get("fcat") and c["kind"] == it["kind"] and c["kind"] != "goods"))]
+        if cands and random.random() < 0.3 + 0.5 * self.app.life.skill_soft("budget"):
+            cands.sort(key=lambda c: not self.shelf(place, c["id"], t)["state"])
+        for c in cands:
+            if not self.sold_out(place, c["id"], t):
+                sh = self.shelf(place, c["id"], t)
+                return dict(c, price=int(round(c["price"] * sh["rate"] / 10.0)) * 10, shelf=sh["state"], off=sh["off"])
         return None
 
     @staticmethod
     def describe(bought, missed):
         parts = []
         if bought:
-            parts.append("買ったもの: " + "、".join("%s%s（%s円）" % (b["name"], "・衝動買い" if b.get("impulse") else "",
-                                                                 format(b["price"], ",")) for b in bought))
+            parts.append("買ったもの: " + "、".join("%s%s%s（%s円）" % (
+                b["name"], "・衝動買い" if b.get("impulse") else "",
+                "・特売" if b.get("shelf") == "sale" else "・%sのシール" % off_word(b.get("off") or 0) if b.get("shelf") == "mark" else "",
+                format(b["price"], ",")) for b in bought))
         parts += missed
         return "。".join(parts)
 
@@ -945,7 +1072,9 @@ class Items:
                               if not home and i in CATALOG and n > 0 and not self.free(i) and (i not in ADULT or adult)],     # 外にいるあいだ, 家に置いてある物
                 "reading": {"title": r.get("title"), "where": r.get("where", "bag"),
                             "fits": self.bag_load() + READING_SIZE <= BAG_CAP} if r else None,
-                "shop_list": [dict(CATALOG[i], want=n) for i, n in sorted(ps["shop_list"].items()) if i in CATALOG and (i not in ADULT or adult)],
+                "shop_list": [dict(CATALOG[i], want=n, when=(ps.get("shop_when") or {}).get(i, "any"))
+                              for i, n in sorted(ps["shop_list"].items()) if i in CATALOG and (i not in ADULT or adult)],
+                "flyers": self.flyers(),          # 今日のチラシ (特売をする店ごと. 地図の店に出す)
                 "stock": {i: n for i, n in ps["stock"].items() if i in CATALOG and (i not in ADULT or adult)},
                 "owned": self.owned(ps),
                 "free_kinds": list(FREE_KINDS),

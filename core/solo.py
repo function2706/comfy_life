@@ -793,10 +793,10 @@ class Solo:
 
     def _shop_now(self, place, h, now):
         """店で買い物を済ませる. 買うものがなかったとき (リストが空・この店に売っていない・全部品切れ) も, そうと分かる結果に."""
-        from .items import CATALOG
+        from .items import CATALOG, sold_at
         app = self.app
         want = dict(app.items.ps()["shop_list"])
-        here = [i for i in want if place in (CATALOG.get(i) or {}).get("places", [])]
+        here = [i for i in want if i in CATALOG and sold_at(CATALOG[i], place)]      # 2 店目 (supermarket:2 など) も種類で見る
         bought, missed = app.items.shop(place, h, now)
         listed = [b for b in bought if not b.get("impulse")]
         nothing = None
@@ -806,7 +806,7 @@ class Solo:
             elif not here:
                 nothing = "リストの品（%s）は、この店には売っていなかった" % "、".join(CATALOG[i]["name"] for i in want if i in CATALOG)
             else:
-                nothing = "リストの品は、品切れやお金が足りなくて買えなかった"
+                nothing = "リストの品は、品切れ・お金が足りない・安くなっていない（安ければの品）で買わなかった"
         text = app.items.describe(bought, missed)
         if nothing:
             text = "この店で買うものはなかった（%s）" % nothing + ("。" + text if text else "")
