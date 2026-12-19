@@ -94,10 +94,14 @@ def main():
             assert c["trip"] == "none" and c["spot"] == spot, (aid, c["trip"], c["spot"])
             got = looks()
             assert got and all(word in t for t in got if "歩きながら" not in t) and not any("歩きながら" in t for t in got), (aid, got)
-            # 出先の「料理の話をする」は食べる所でだけ押せる (押せる = 本当にできる. 家などで一緒に食べる食事は tools/test_meal_talk.py)
+            # 出先の「料理の話をする」は食べる所で, 料理が来てからだけ押せる (押せる = 本当にできる. 着いたときはまだ席を待つ・注文の段:
+            # F45. 段ごとは tools/test_dine_talk.py. 家などで一緒に食べる食事は tools/test_meal_talk.py)
             av = app.available(char, st, datetime.now())
-            assert bool(av.get("food_talk", {}).get("ok")) == (spot == "eat"), (aid, av.get("food_talk"))
+            assert not av.get("food_talk", {}).get("ok"), (aid, av.get("food_talk"))
             if spot == "eat":
+                app.presence.rec()["dine"] = {"with": cid, "stage": "eat", "next": time.time() + 1800}     # 料理が来て食べている段
+                av = app.available(char, st, datetime.now())
+                assert av.get("food_talk", {}).get("ok"), (aid, av.get("food_talk"))
                 ft = app.action("food_talk")
                 fts = {r["text"] for r in ft["reactions"]}
                 pf = os.path.join(store.DEFAULTS, "personas", "%s.json" % char.get("persona_id", ""))
@@ -116,6 +120,7 @@ def main():
                 assert any("話す気分じゃ" in t or any(t.startswith(x.split("{")[0][:6]) for x in refuse) for t in seen), seen  # 機嫌が悪いと断る
                 assert len(seen) >= 3, seen
                 print("料理の話:", " / ".join(sorted(seen))[:300])
+                app.presence.rec().pop("dine", None)
             checked += 1
         assert checked == 4
         # 出かけていない (家) で, 一緒に食べてもいなければ押せない

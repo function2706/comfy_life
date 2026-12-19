@@ -71,6 +71,7 @@ from . import nori as nori_mod
 from . import react as react_mod
 from . import attach as attach_mod
 from . import waves as waves_mod
+from . import familiar as familiar_mod
 from . import circle as circle_mod
 from . import regard as regard_mod
 from . import topics as topics_mod
@@ -257,6 +258,7 @@ class App:
         self.attach = attach_mod.Attach(self)        # 献身度・依存度 (相手ごと. 画面には出さない)
         self.waves = waves_mod.Waves(self)          # 相手の生活の波 (時期) と, あなたへの慣れ・新鮮さ (画面には出さない)
         self.circle = circle_mod.Circle(self)        # 相手の交友関係: 知り合いと, その人たちと会う予定 (A34. 画面には出さない)
+        self.familiar = familiar_mod.Familiar(self)    # 付き合いの長さの慣れ (なじみ・デートの中身の飽き・いつもの会い方. A118)
         self.regard = regard_mod.Regard(self)        # 相手の中の「あなたの見立て」(思われている度と確かさ. 画面には出さない)
         self.peers = peers_mod.Peers(self)          # キャラどうしの仲を知る手立て: 話す・聞く・三人でいるとき (A76)
         self.pairs = pairs_mod.Pairs(self)          # キャラどうしが会う・仲が動く (あなたを介さずに. A78)
@@ -1406,6 +1408,9 @@ class App:
             t = now - MAX_CATCHUP_SEC
         t_from = t
         changed = False
+        if not st.get("familiar_v1"):
+            self.familiar.retro(char, st, now)     # なじみ・いつもの会い方を, 今ある記録から一度だけ見積もる (A118)
+            changed = True
         self.life.tick_world(now)
         self.home.tick(now)                    # 家は暮らしているうちに少しずつ散らかる
         while t + STEP_SEC <= now:
@@ -1833,6 +1838,32 @@ class App:
     # 照れ・ドキドキは, 短い間に何度も揺さぶられると慣れる (秒, 1 回あたりの鈍り). 褒める・見つめるを続けても, 赤くなり続けはしない
     HABITUATE = {"shyness": (1800, 0.35), "heart": (1800, 0.35)}
 
+    # 付き合いの長さの慣れ (A118. core/familiar.py): 照れ・ドキドキ・機嫌の上がりと, 好感度の下がり一回ぶん
+    FAMILIAR = ("shyness", "heart", "mood", "affection")
+
+    def _familiar_k(self, st, now):
+        """この相手のいまの掛け目 {shyness, heart, mood, drop()}. 照れ・ドキドキはなじみとデートの飽き, 機嫌はデートの飽き (一緒にいる間だけ).
+        好感度の下がりは drop() を呼ぶたびにくじ (下がらないことも). 相手の状態でなければ (あなた・相手の家) 掛けない."""
+        cid = next((c for c, s in self.states.items() if s is st), None)
+        char = self.chars.get(cid) if cid else None
+        if not char:
+            return {"drop": lambda: 1.0}
+        fm = self.familiar
+        dk = fm.date_k(char, st, now) if self.bonds.together(cid, now) else 1.0
+        bk = fm.blush_k(char, st, now) * dk
+        return {"shyness": bk, "heart": bk, "mood": dk, "drop": lambda: fm.drop_k(char, st, now)}
+
+    def familiar_say(self, cid, st, now):
+        """デートの中身に飽きが溜まって「たまには違う所に行きたい」(A118). そばにいるときの一言として残す."""
+        char = self.chars[cid]
+        text = self.persona_text(char, "fam.want_new") or familiar_mod.LINES["fam.want_new"]
+        try:
+            return self.her_says(cid, self.format_text(text, char, self.scene_at(char, st, datetime.fromtimestamp(now)),
+                                                       datetime.fromtimestamp(now)), "たまには違う所に", "🔁", now)
+        except Exception as ex:          # 記録に残せなくても, 時間の進みは止めない
+            self.trace.add("familiar", "「たまには違う所に」を残せなかった: %s" % ex, cid, now)
+            return None
+
     def her_fill(self, st, gain, now, until=None, src="meal"):
         """相手が食べた分 (お腹・水分) を, 食べている間に少しずつ入るようにする (あなたの食事と同じ形. body.fill_add / digest).
         あなたと一緒に食べているなら, あなたの食事中の終わりに合わせる. そうでなければ, 一人 / 二人の食べる時間 (body.EAT_MIN)."""
@@ -1861,11 +1892,16 @@ class App:
             if float(effects.get("hydration", 0) or 0) > 0:
                 g["hydration"] = float(effects.pop("hydration"))
             self.her_fill(st, g, now)
+        fam = None
         for pid, dv in effects.items():
             p = self.param_def(pid)
             if not p:
                 continue
             dv = float(dv)
+            if pid in self.FAMILIAR and (dv > 0) == (pid != "affection") and dv:
+                if fam is None:
+                    fam = self._familiar_k(st, now)
+                dv *= fam.get(pid, 1.0) if dv > 0 else fam["drop"]()
             if dv > 0 and pid in self.SATURATE:
                 dv *= min(1.0, max(0.0, float(p.get("max", 100)) - st["params"][pid]) / self.SATURATE[pid])
             if dv > 0 and pid in self.HABITUATE:
@@ -5187,8 +5223,10 @@ class App:
                     "深い仲": "はい" if B.deep(cid) else "いいえ（好感度 %g 以上で）" % float(c["deep_affection"]),
                     "最近14日で交流した日数": B.freq(st, now),
                     "最後の交流から": "%.1f 日" % gap,
-                    "ご無沙汰で冷める": ("冷めている最中（1日 %g ずつ、%g まで）" % (float(c["cool_per_day"]), float(c["cool_floor"]))
-                                    if gap >= float(c["cool_after_days"]) else "あと %.1f 日で冷め始める" % (float(c["cool_after_days"]) - gap))
+                    "ご無沙汰で冷める": ("冷めている最中（いつもの間隔 %.1f 日より空いたぶんで。1日 最大 %g ずつ、%g まで）"
+                                    % (self.familiar.usual(st), float(c["cool_per_day"]), float(c["cool_floor"]))
+                                    if self.familiar.overdue(st, gap) > 0 else "いつもの間隔 %.1f 日を過ぎると冷め始める（あと %.1f 日）"
+                                    % (self.familiar.usual(st), self.familiar.usual(st) - gap))
                     if B.stage(cid) != "live" else "同居中は冷めない",
                     "今日上がった好感度": "%.1f（上限の目安 %g。上がるほど次が上がりにくい: いまは ×%.2f）" % (
                         gd.get("affection", 0) if today else 0, float(c["gain_cap_affection"]),

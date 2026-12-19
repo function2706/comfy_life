@@ -211,6 +211,9 @@ class Regard:
         if not d0:
             return 0.0
         now = now or time.time()
+        fm = getattr(self.app, "familiar", None)
+        if fm:
+            d0 *= fm.sign_k(st, d0, now)          # なじむほど, 当たり前のことを外すと響き, してもらっても小さい (A118)
         r = self.rec(char, st)
         bias, _ = self.reading(char)
         d = d0 * ((1 + 0.4 * bias) if d0 > 0 else (1 - 0.4 * bias))       # 読み違え
@@ -244,9 +247,10 @@ class Regard:
         gap = B.gap_days(st, t)
         if t - float(st.get("last_met") or 0) < 86400:
             self.sign(char, st, "met_day", t)
-        elif gap >= 3 and B.stage(char["id"]) != "live":
-            # 付き合っている / 片思い寄りの相手ほど, 音沙汰がないことを重く受け取る (A84)
-            self.sign(char, st, "no_contact", t, k=min(2.0, gap / 5.0) * (1 + B.aware_w(char["id"])))
+        elif self.app.familiar.overdue(st, gap) > 0 and B.stage(char["id"]) != "live":
+            # 付き合っている / 片思い寄りの相手ほど, 音沙汰がないことを重く受け取る (A84). 一律の 3 日でなく,
+            # いつもの会い方より空いたぶん (A118. よく会う仲ほど少し空いただけで気にする)
+            self.sign(char, st, "no_contact", t, k=min(2.0, self.app.familiar.overdue(st, gap)) * (1 + B.aware_w(char["id"])))
             r["sure"] = round(max(0.05, r["sure"] - 0.01), 3)
 
     # ------------------------------------------------------------------ あなたの癖

@@ -29,7 +29,7 @@ fix_noon(engine)
 
 
 def texts(app, char, aid, rkey):
-    """コマンドの反応 rkey の, ありうる文 (性格のセリフ + 既定)."""
+    """コマンドの反応 rkey の, ありうる文 (性格のセリフ + 既定). 記録は 1 行目で比べる (家の様子などの一言が続くことがある)."""
     p = app.personas.get(char.get("persona_id") or "") or {}
     got = p.get("lines", {}).get("%s.%s" % (aid, rkey)) or []
     got = [got] if isinstance(got, str) else list(got)
@@ -90,7 +90,7 @@ def main():
         tok = next(c["id"] for c in q["choices"] if c["label"] == "飲み物を淹れてくれた")
         st["cooldowns"], st["override"] = {}, None
         e = app.act("thank", cid, opts={"pick": tok})["entry"]
-        assert e["text"] in texts(app, char, "thank", "thanks_effort"), e["text"]
+        assert e["text"].split("\n")[0] in texts(app, char, "thank", "thanks_effort"), e["text"]
         print("その場のお礼 (飲み物):", e["text"])
 
         # ---- 4. メッセージのお礼: 会ってのセリフを 📱 で. 2 回目は今までどおり
@@ -121,7 +121,7 @@ def main():
             e = app.act("apologize", cid)["entry"]
         finally:
             random.gauss = g
-        assert e["text"] in texts(app, char, "apologize", "apology_visit"), e["text"]
+        assert e["text"].split("\n")[0] in texts(app, char, "apologize", "apology_visit"), e["text"]
         print("その場で謝る (急に訪ねた):", e["text"])
         # メッセージで謝る
         st["reasons"], st["apologies"], st["apology_last"], st["apology_tries"] = [], [], None, []

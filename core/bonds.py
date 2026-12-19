@@ -44,7 +44,7 @@ APART_CATEGORIES = ("連絡", "会う", "あなたの予定")
 APART_TEXT = {"work": "仕事から帰ってきた。今日の稼ぎは {amount}円", "_back": "戻ってきた", "go_work": "仕事に出かけた",
               "go_out": "ちょっと出かけた", "go_sleep": "寝ることにした", "go_leave": "ひと休みすることにした",
               "go_busy": "作業を始めた", "_return": "家に戻った"}
-DEFAULTS = {"gain_cap_affection": 6, "gain_cap_trust": 5, "cool_after_days": 3, "cool_per_day": 0.5, "cool_floor": 25,
+DEFAULTS = {"gain_cap_affection": 6, "gain_cap_trust": 5, "cool_per_day": 0.5, "cool_floor": 25,
             "visit_hours": 3, "meet_min_affection": 35, "deep_affection": 60, "jealousy_per_day": 0.6,
             "renotice_days": 7, "selfie_rate": 1.0}
 
@@ -501,6 +501,9 @@ class Bonds:
         days = st.setdefault("touch_days", [])
         d = self._day(now)
         if d not in days:
+            fm = getattr(self.app, "familiar", None)
+            if fm:
+                fm.touched(st, max(days) if days else None, d)     # いつもの会い方を覚える (A118)
             days.append(d)
             del days[:-30]
 
@@ -550,6 +553,12 @@ class Bonds:
             if not asleep:
                 d["awake_with"] = round(d.get("awake_with", 0) + mins, 1)
             st["with_last"] = t
+            fm = getattr(self.app, "familiar", None)
+            if fm and cid in self.app.chars:     # 付き合いの長さの慣れ (A118): なじみの積み重ねと, デートの中身ごとの飽き
+                if not asleep:
+                    fm.add(st, t, h)
+                if fm.mark(self.app.chars[cid], st, m, t):
+                    self.app.familiar_say(cid, st, t)
             rv = getattr(self.app, "rivalview", None)
             if rv:
                 rv.log(cid, st, t, asleep)        # 会った中身 (用事 < 食事 < 遊び < 家 < 泊まり. A75)
@@ -646,9 +655,10 @@ class Bonds:
             return eff, "（{name}は、同じことの繰り返しに少しうんざりしているようだ）"
         mood_f = 0.5 if st["params"].get("mood", 50) < 35 else 1.0
         gift_f = self.trait(char, "gift", 1.0) if gift else 1.0
+        fam_f = self.app.familiar.gain_k(char, st, now) if hasattr(self.app, "familiar") else 1.0    # なじむほど・高いほど伸びにくい (A118)
         for k in pos:
             used = gd.get(k, 0.0)
-            v = float(eff[k]) * random.uniform(0.5, 1.25) * mood_f * gift_f / (1 + used / float(c["gain_cap_" + k]))
+            v = float(eff[k]) * random.uniform(0.5, 1.25) * mood_f * gift_f * (fam_f if k == "affection" else 1.0)                 / (1 + used / float(c["gain_cap_" + k]))
             gd[k] = used + v
             eff[k] = v
         return eff, note
@@ -770,10 +780,11 @@ class Bonds:
             return
         c = self.cfg()
         gap = (t - st["last_touch"]) / 86400.0
-        if gap < float(c["cool_after_days"]):
+        od = self.app.familiar.overdue(st, gap)      # 一律の日数でなく, いつもの会い方より空いたぶん (A118. よく会う仲ほど早く気にする)
+        if od <= 0:
             return
         fd = self.app.attach.factor(char, st, "dependence")
-        r = float(c["cool_per_day"]) * h / 24.0 * max(0.4, 1 + 0.6 * fd)
+        r = float(c["cool_per_day"]) * h / 24.0 * max(0.4, 1 + 0.6 * fd) * min(1.0, od)
         floor = float(c["cool_floor"])
         p = st["params"]
         if p.get("affection", 0) > floor:
