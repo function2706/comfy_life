@@ -982,6 +982,34 @@ class Items:
                     state, off = "mark", o
         return {"state": state, "off": off, "rate": rate * (1.0 - off), "sale_off": sale_off}
 
+    def shop_here(self, t=None):
+        """いまいる店・向かっている店で買える物 (A107・S131): {place, label, moving, ids, deals: {id: [state, off]}}. 店でなければ None.
+        外出中 (一人・誰かとのお出かけ) はいる店, 移動中はその行き先 (家へ帰る途中は無し). 2 店目 (supermarket:2・くじの店) も支店ごとに.
+        印: 特売はチラシで分かるので向かっている間も. 見切りのシールは, その店にいて棚を見ているときだけ (見えないはずのものは見せない)."""
+        try:
+            od = self.app.activity.outdoor(t)
+        except Exception:  # noqa: BLE001 - 起動の途中などで居場所が分からなければ, 絞り込みは出さない
+            return None
+        if not od:
+            return None
+        moving = bool(od.get("moving"))
+        pl = od.get("dest") if moving else od.get("place")
+        if not moving and od.get("kind") == "out":
+            pl = self.app.presence.rec().get("place") or pl          # PLACES に無い支店の id もそのまま (activity は町に丸める)
+        if not pl or places_mod.is_home(pl):
+            return None
+        adult = self.app.intimacy.on()
+        ids = [i for i, c in CATALOG.items() if sold_at(c, pl) and (i not in ADULT or adult)]
+        if not ids:
+            return None
+        deals = {i: ["sale", self.shelf(pl, i, t)["sale_off"]] for i in self.sale_ids(pl, t) if i in ids}
+        if not moving:
+            for i in ids:
+                sh = self.shelf(pl, i, t)
+                if sh["state"] == "mark":
+                    deals[i] = ["mark", sh["off"]]
+        return {"place": pl, "label": self.app.places.label(pl), "moving": moving, "ids": ids, "deals": deals}
+
     def flyers(self, t=None):
         """いまのワールドの店ぜんぶの今日のチラシ {店: [品]} (特売をする店だけ)."""
         out = {}
@@ -1075,6 +1103,7 @@ class Items:
                 "shop_list": [dict(CATALOG[i], want=n, when=(ps.get("shop_when") or {}).get(i, "any"))
                               for i, n in sorted(ps["shop_list"].items()) if i in CATALOG and (i not in ADULT or adult)],
                 "flyers": self.flyers(),          # 今日のチラシ (特売をする店ごと. 地図の店に出す)
+                "shop_here": self.shop_here(),    # いる店・向かっている店で買える物 (買うものリストの絞り込み. S131)
                 "stock": {i: n for i, n in ps["stock"].items() if i in CATALOG and (i not in ADULT or adult)},
                 "owned": self.owned(ps),
                 "free_kinds": list(FREE_KINDS),

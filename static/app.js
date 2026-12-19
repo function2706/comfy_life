@@ -1061,13 +1061,7 @@ function openMeal() {
   const toList = async (d) => {
     if (S.busy) return;
     S.busy = true;
-    try {
-      const want = Object.fromEntries(((S.view.items || {}).shop_list || []).map((x) => [x.id, x.want]));
-      const ids = [...new Set(d.missing.map((m) => m.buy))].filter((id) => !want[id]);
-      for (const id of ids) await api('/api/items/list', { id, qty: 1 });
-      const nm = (id) => ((((S.boot.catalog || {}).items || []).find((x) => x.id === id)) || {}).name || id;
-      toast(ids.length ? `${ids.map(nm).join('・')}を買うものリストに入れた` : 'もう買うものリストに入っています', 'ok');
-    } catch (e) { toast(e.message, 'err'); }
+    try { await addToList(d.missing.map((m) => m.buy)); } catch (e) { toast(e.message, 'err'); }      // 料理から (drawShopList) と同じ
     finally { S.busy = false; await refresh(); draw(); }
   };
   const NU = { staple: '主食', protein: 'たんぱく質', veg: '野菜' };
@@ -2503,7 +2497,7 @@ async function shopListSet(path, id, qty) {
     if (iv && iv.shop_list && S.view) S.view.items = iv;
     renderItems();
   } catch (e) { toast(e.message, 'err'); }
-  if (S.slDlg && S.slDlg.open) drawShopList();
+  if (S.slDlg && S.slDlg.open) softRender(drawShopList);      // 読んでいた位置のまま (列の中のスクロール)
 }
 // 買うものリストの 1 行の持ち物の状況 (F33): 家とカバンの数 (0 も. 外にいても家の分) と, 食材なら置き場ごとの傷み具合. 値段とは別の行に
 function slHave(it, iv) {
@@ -2514,28 +2508,67 @@ function slHave(it, iv) {
     w ? h('span', { class: 'down' }, `（${w}）`) : '');      // 数は途中で折らない (傷みの言葉だけ折れてよい)
   return h('div', { class: 'small sl-have' }, part('🏠', '家に', o.home, o.home_word), '・', part('🎒', 'カバンに', o.bag, o.bag_word));
 }
+// 買うものリストの 1 行 (A107・S131): 「品（値段・回分）」「持っている（家・カバン・傷み）」「リストに入れる数 −n＋」「いつ買う（いつでも / 安ければ）」
+// 「常備 −n＋」を列で揃え, 売っている店は行の下に小さなチップで (いまいる・向かっている店は目立たせる). 列の見出しは slHead.
+// opts.where === false: 店のチップを出さない (店ごとの表示). opts.deal: [state, off] 特売 / 見切りの印 (チラシ・店で見た棚で分かる分だけ)
+function slHead() {
+  return h('div', { class: 'sl-row sl-head muted small' }, h('span', {}, '品'), h('span', {}, '持っている'), h('span', {}, 'リストに'),
+    h('span', { title: '安ければ: 特売・見切りのときだけ買う（無ければリストに残す）' }, 'いつ買う'), h('span', {}, '常備'));
+}
 function slRow(it, iv, opts = {}) {
   let sel = '';
   if (it.variants) {
-    sel = colorDots(it.variants, () => { if (S.slDlg && S.slDlg.open) drawShopList(); else renderItems(); });
+    sel = colorDots(it.variants, () => { if (S.slDlg && S.slDlg.open) drawShopList(); });
     it = Object.assign({}, it.variants.find((v) => v.id === sel.value) || it.variants[0], { name: it.name });
   }
-  const want = Object.fromEntries(iv.shop_list.map((x) => [x.id, x.want]));
-  const stock = iv.stock || {};
-  return h('div', { class: 'row item-row' + (want[it.id] ? ' on' : ''), style: 'flex-wrap:wrap' },
-    h('span', { style: 'flex:1;min-width:10em' }, `${it.icon} ${it.name}`,
-      h('span', { class: 'muted small' }, ` ${yen(it.price)}前後${it.servings > 1 ? `（${it.servings}回分）` : ''}`),
+  const L = Object.fromEntries(iv.shop_list.map((x) => [x.id, x]));
+  const want = (L[it.id] || {}).want || 0, when = (L[it.id] || {}).when || 'any';
+  const stock = (iv.stock || {})[it.id] || 0;
+  const here = (iv.shop_here || {}).place;
+  const herek = here ? here.split(':')[0] : '';
+  const deal = opts.deal || [];
+  return h('div', { class: 'sl-item' + (want ? ' on' : '') },
+    h('div', { class: 'sl-row' },
+      h('span', { class: 'sl-name' }, h('span', {}, `${it.icon} ${it.name}`, dealTag(deal[0], deal[1])),
+        h('span', { class: 'muted small' }, `${yen(it.price)}前後${it.servings > 1 ? `（${it.servings}回分）` : ''}`, sel),
+        iv.in_debt && !it.essential ? h('span', { class: 'muted small down' }, '借金のあいだは買わない') : ''),
       slHave(it, iv),
-      opts.where === false ? '' : h('div', { class: 'muted small' }, it.places.map(PLACE_LABEL).join(' ')),
-      iv.in_debt && !it.essential ? h('span', { class: 'muted small down' }, '（借金のあいだは買わない）') : ''),
-    sel,
-    h('button', { class: 'btn small', disabled: !want[it.id], onclick: () => shopListSet('/api/items/list', it.id, (want[it.id] || 0) - 1) }, '−'),
-    h('span', { style: 'min-width:2em;text-align:center' }, String(want[it.id] || 0)),
-    h('button', { class: 'btn small', onclick: () => shopListSet('/api/items/list', it.id, (want[it.id] || 0) + 1) }, '＋'),
-    h('span', { class: 'muted small', style: 'margin-left:10px' }, '常備'),
-    h('button', { class: 'btn small ghost', disabled: !stock[it.id], title: '常備数を減らす', onclick: () => shopListSet('/api/items/stock', it.id, (stock[it.id] || 0) - 1) }, '−'),
-    h('span', { class: 'small', style: 'min-width:3.2em;text-align:center;white-space:nowrap' }, stock[it.id] ? `${stock[it.id]}${it.nut ? '回' : ''}` : '—'),
-    h('button', { class: 'btn small ghost', title: '常備数を増やす', onclick: () => shopListSet('/api/items/stock', it.id, (stock[it.id] || 0) + 1) }, '＋'));
+      h('span', { class: 'sl-ctl', 'data-label': 'リストに' },
+        h('button', { class: 'btn small', disabled: !want, onclick: () => shopListSet('/api/items/list', it.id, want - 1) }, '−'),
+        h('span', { class: 'sl-n' }, String(want)),
+        h('button', { class: 'btn small', onclick: () => shopListSet('/api/items/list', it.id, want + 1) }, '＋')),
+      h('span', { class: 'sl-ctl', 'data-label': 'いつ買う' },
+        h('button', { class: 'btn small' + (want && when === 'cheap' ? ' primary' : ' ghost'), disabled: !want,
+          title: want ? (when === 'cheap' ? '安ければ: 特売・見切りのときだけ買う。押すと「いつでも」に戻す' : 'いつでも: 売っていれば買う。押すと「安ければ」に')
+            : 'リストに入れると選べます',
+          onclick: () => slWhen(it.id, when === 'cheap' ? 'any' : 'cheap') }, want ? (when === 'cheap' ? '💴 安ければ' : 'いつでも') : '—')),
+      h('span', { class: 'sl-ctl', 'data-label': '常備' },
+        h('button', { class: 'btn small ghost', disabled: !stock, title: '常備数を減らす', onclick: () => shopListSet('/api/items/stock', it.id, stock - 1) }, '−'),
+        h('span', { class: 'sl-n' }, stock ? `${stock}${it.nut ? '回' : ''}` : '—'),
+        h('button', { class: 'btn small ghost', title: '常備数を増やす', onclick: () => shopListSet('/api/items/stock', it.id, stock + 1) }, '＋'))),
+    opts.where === false ? '' : h('div', { class: 'sl-stores' }, ...it.places.map((pl) =>
+      h('span', { class: 'sl-store' + (pl === herek ? ' here' : '') }, PLACE_LABEL(pl)))));
+}
+// いつ買う (A112): いつでも / 安ければ
+async function slWhen(id, when) {
+  try {
+    const iv = await api('/api/items/when', { id, when });
+    if (iv && iv.shop_list && S.view) S.view.items = iv;
+  } catch (e) { toast(e.message, 'err'); }
+  if (S.slDlg && S.slDlg.open) softRender(drawShopList);
+}
+// 足りない物をまとめてリストへ (食べる画面の「足りない物をリストへ」と「料理から」で同じ): まだリストに無い品だけ 1 つずつ
+async function addToList(ids) {
+  const want = Object.fromEntries(((S.view.items || {}).shop_list || []).map((x) => [x.id, x.want]));
+  const add = [...new Set(ids)].filter((id) => !want[id]);
+  for (const id of add) await api('/api/items/list', { id, qty: 1 });
+  const nm = (id) => ((((S.boot.catalog || {}).items || []).find((x) => x.id === id)) || {}).name || id;
+  toast(add.length ? `${add.map(nm).join('・')}を買うものリストに入れた` : 'もう買うものリストに入っています', 'ok');
+}
+// 候補のうち, 1 回分あたりがいちばん安い品 (食べる画面の「足りない物」の選び方 core/body.py menu の buy と同じ)
+function cheapestOf(ids) {
+  const C = Object.fromEntries(((S.boot.catalog || {}).items || []).map((x) => [x.id, x]));
+  return ids.filter((i) => C[i]).sort((a, b) => C[a].price / (C[a].servings || 1) - C[b].price / (C[b].servings || 1))[0];
 }
 // 買うものリストのまとめ: 何品・およそいくら・どの店でいくつ買えるか
 function slSummary(iv, cat) {
@@ -2624,13 +2657,18 @@ function renderItems(force) {
         right.length ? itemGroups(right, rightRow, 'inv-bag', redraw) : rd && rd.where === 'bag' ? '' : h('p', { class: 'muted small' }, home ? 'カバンは空です。左の「カバンへ」で、出かけるときに持っていく物を入れておけます。' : 'カバンは空です。持っていきたい物は、家にいるときにカバンに入れておけます。'),
         rdRow(true))));
 }
-// 買うものリストのウィンドウ: リスト (いま入っているもの) / 店ごと (その店で買えるもの) / 種類ごと
+// 買うものリストのウィンドウ: リスト (いま入っているもの) / 店ごと (その店で買えるもの) / 種類ごと / 料理から (献立 → 要る食材. S131)
+// いまいる店・向かっている店があれば「🏪 〇〇で買える物だけ」で絞れる (iv.shop_here. リスト・種類ごと・料理からに効く. 店ごとはその店を選んで開く)
 function openShopList(view) {
   if (!S.slDlg) {
-    S.slDlg = h('dialog', { class: 'modal', style: 'width:min(720px,96vw);height:min(86vh,900px);overflow:auto' });
+    S.slDlg = h('dialog', { class: 'modal plan-dlg sl-dlg', id: 'shoplist-dlg' });
     document.body.append(S.slDlg);
   }
   if (view) S.slView = view;
+  if (!S.slDlg.open) {
+    const here = ((S.view || {}).items || {}).shop_here;
+    if (here) { S.slHere = true; S.slStore = here.place.split(':')[0]; }      // 店にいる・向かっている: その店で買える物から
+  }
   drawShopList();
   if (!S.slDlg.open) S.slDlg.showModal();
 }
@@ -2638,9 +2676,17 @@ function drawShopList() {
   const iv = (S.view || {}).items || { items: [], shop_list: [] };
   const cat0 = (S.boot.catalog || {}).items || [];
   const sm = slSummary(iv, cat0);
+  const here = iv.shop_here;
+  const hereOn = !!(here && S.slHere);
+  const hereIds = new Set(here ? here.ids : []);
+  const pass = (it) => !hereOn || hereIds.has(it.id) || (it.variants || []).some((v) => hereIds.has(v.id));
+  const deal = (it) => (hereOn ? (here.deals || {})[it.id] : null);
   const cat = groupVariants(cat0);           // 色違いの服は 1 行に (S30)
-  const view = S.slView || 'list';
+  const view = ['list', 'store', 'kind', 'dish'].includes(S.slView) ? S.slView : 'list';
   const tab = (id, label) => h('button', { class: 'btn small' + (view === id ? ' primary' : ' ghost'), onclick: () => { S.slView = id; drawShopList(); } }, label);
+  const hereChip = here && view !== 'store' ? h('button', { class: 'btn small' + (hereOn ? ' primary' : ' ghost'),
+    title: here.moving ? '向かっている店で売っている物だけを出す（特売はチラシで分かる分）' : 'いまいる店で売っている物だけを出す（特売・見切りのシールも）',
+    onclick: () => { S.slHere = !hereOn; drawShopList(); } }, `🏪 ${here.moving ? '向かっている' : ''}${here.label}で買える物だけ`) : '';
   let body;
   if (view === 'store') {
     const stores = {};
@@ -2651,32 +2697,95 @@ function drawShopList() {
     const inList = (pl) => (stores[pl] || []).filter((it) => sm.list.some((x) => x.id === it.id || (it.variants || []).some((v) => v.id === x.id))).length;
     const od = ((S.view || {}).outdoor || {}).places || {};
     const P = od[cur] || {};
+    const fl = ((iv.flyers || {})[cur] || []);
+    const flDeal = Object.fromEntries(fl.map((x) => [x.id, ['sale', x.off]]));
     body = [h('div', { class: 'row', style: 'flex-wrap:wrap;gap:4px;margin-bottom:8px' }, ...ids.map((pl) =>
         h('button', { class: 'btn small' + (pl === cur ? ' primary' : ' ghost'), onclick: () => { S.slStore = pl; drawShopList(); } },
           `${PLACE_LABEL(pl)}${inList(pl) ? `（${inList(pl)}）` : ''}`))),
       h('div', { class: 'muted small', style: 'margin-bottom:6px' }, `${PLACE_LABEL(cur)}で売っているもの${P.hours ? `・${P.hours}` : ''}${P.open === false ? `・いまは${P.note || '閉まっている'}` : ''}。（ ）はリストの中でこの店で買えるもの`),
-      ...clothesTabs(stores[cur], (it) => slRow(it, iv, { where: false }), drawShopList, 'shop-store')];
+      flyerRow(cur), slHead(),
+      ...clothesTabs(stores[cur], (it) => slRow(it, iv, { where: false, deal: flDeal[it.id] }), drawShopList, 'shop-store')];
   } else if (view === 'kind') {          // 種類ごとはサブタブ (S37. 服は服の棚)
-    const gs = SL_GROUPS.filter(([g]) => cat.some((it) => slGroup(it) === g));
+    const shown = cat.filter(pass);
+    const gs = SL_GROUPS.filter(([g]) => shown.some((it) => slGroup(it) === g));
     const g = gs.some(([x]) => x === S.slKind) ? S.slKind : (gs[0] || [])[0];
     S.slKind = g;
-    const its = cat.filter((it) => slGroup(it) === g);
+    const its = shown.filter((it) => slGroup(it) === g);
     body = [h('div', { class: 'kind-tabs' }, gs.map(([x, label]) => h('button', { class: 'btn small' + (x === g ? ' primary' : ' ghost'),
-        onclick: () => { S.slKind = x; drawShopList(); } }, `${label} ${cat.filter((it) => slGroup(it) === x).length}`))),
-      ...clothesTabs(its, (it) => slRow(it, iv), drawShopList, 'shop-kind')];
+        onclick: () => { S.slKind = x; drawShopList(); } }, `${label} ${shown.filter((it) => slGroup(it) === x).length}`))),
+      its.length ? slHead() : h('p', { class: 'muted' }, 'この店で買える物はありません。'),
+      ...clothesTabs(its, (it) => slRow(it, iv, { deal: deal(it) }), drawShopList, 'shop-kind')];
+  } else if (view === 'dish') {
+    body = dishFinder(iv, pass, deal);
   } else {
+    const list = sm.list.filter((x) => pass(sm.byId[x.id]));
     body = sm.list.length ? [
-      h('div', { class: 'small', style: 'margin-bottom:6px' }, `${sm.list.length}品・およそ ${yen(sm.total)}`),
+      h('div', { class: 'small', style: 'margin-bottom:6px' }, `${sm.list.length}品・およそ ${yen(sm.total)}`,
+        hereOn ? h('span', { class: 'muted' }, `（${here.label}で買える物 ${list.length}品）`) : ''),
       h('div', { class: 'muted small', style: 'margin-bottom:8px' }, '回りやすい店: ' + sm.best.slice(0, 5).map(([pl, n]) => `${PLACE_LABEL(pl)} ${n}/${sm.list.length}品`).join('・')),
-      ...itemGroups(sm.list, (x) => slRow(sm.byId[x.id], iv), 'sl-list', drawShopList, (x) => sm.byId[x.id])]
-      : [h('p', { class: 'muted' }, 'リストは空です。「店ごと」「種類ごと」から入れられます。')];
+      list.length ? slHead() : h('p', { class: 'muted' }, `リストの品は、${here ? here.label : 'この店'}では売っていません。`),
+      ...itemGroups(list, (x) => slRow(sm.byId[x.id], iv, { deal: deal(sm.byId[x.id]) }), 'sl-list', drawShopList, (x) => sm.byId[x.id])]
+      : [h('p', { class: 'muted' }, 'リストは空です。「店ごと」「種類ごと」「料理から」から入れられます。')];
   }
-  S.slDlg.replaceChildren(h('div', { style: 'padding:16px' },
-    h('div', { class: 'row' }, h('h3', { style: 'margin:0' }, '📝 買うものリスト'), helpBtn('shoplist'), h('div', { class: 'spacer' }),
-      h('button', { class: 'btn ghost small', onclick: () => S.slDlg.close() }, '✕')),
-    h('div', { class: 'row', style: 'gap:6px;margin:10px 0' }, tab('list', `リスト（${sm.list.length}）`), tab('store', '店ごと'), tab('kind', '種類ごと')),
-    h('p', { class: 'hint' }, '買い物（とカフェ）に出たとき、その店で売っていれば買ってきます。品切れや値段の上下があり、お金が足りなければ買えません。「常備」はいつも置いておきたい数で、使って減って下回ると足りない分がリストに戻ります。'),
-    ...body));
+  S.slDlg.replaceChildren(
+    h('div', { class: 'modal-head' }, h('b', {}, '📝 買うものリスト'), helpBtn('shoplist'),
+      h('span', { class: 'muted small' }, '買い物（とカフェ）に出たとき、その店で売っていれば買ってきます。「安ければ」の品は特売・見切りのときだけ。「常備」はいつも置いておきたい数で、下回ると足りない分がリストに戻ります。'),
+      h('button', { class: 'btn small ghost', style: 'margin-left:auto', onclick: () => S.slDlg.close() }, '✕ 閉じる')),
+    h('div', { class: 'sl-tabs' }, tab('list', `リスト（${sm.list.length}）`), tab('store', '店ごと'), tab('kind', '種類ごと'), tab('dish', '🍳 料理から'), hereChip),
+    h('div', { class: 'sl-body' }, ...body));
+}
+// 料理から (A107・S131): 献立を選ぶ (系統のチップ + 名前で探す) → 枠ごとに要る食材 (候補のどれか)・家とカバンの数・✓ / ✗ と, 候補の行.
+// 作れるかの印は家 + カバンの数で枠ごとの目安 (同じ品を 2 枠で使う重なりは「食べる」の画面で). 要る家電も同じ形で
+function dishFinder(iv, pass, deal) {
+  const R = (S.boot.catalog || {}).recipes || [];
+  const C = Object.fromEntries(((S.boot.catalog || {}).items || []).map((x) => [x.id, x]));
+  const ow = iv.owned || {};
+  const have = (id) => ((ow[id] || {}).home || 0) + ((ow[id] || {}).bag || 0);
+  const slotOk = (ids) => ids.some((i) => have(i) > 0);
+  const st = S.slDish = S.slDish || { q: '', genre: '', sel: '' };
+  const genres = [...new Map(R.map((d) => [d.genre, d.genre_label])).entries()];
+  const filters = h('div', { class: 'sl-dish-filters' });
+  const listBox = h('div', { class: 'sl-dish-list' });
+  const detail = h('div', { class: 'sl-dish-detail' });
+  const chip = (on, label, fn) => h('button', { type: 'button', class: 'btn small' + (on ? ' primary' : ' ghost'), onclick: fn }, label);
+  const paint = () => {
+    const q = st.q.trim().toLowerCase();
+    const shown = R.filter((d) => (!st.genre || d.genre === st.genre) && (!q || d.name.toLowerCase().includes(q)));
+    listBox.replaceChildren(...shown.map((d) => {
+      const ok = d.slots.every(slotOk) && d.tools.every((t) => have(t) > 0);
+      return h('button', { type: 'button', class: 'btn small dish-pick' + (st.sel === d.id ? ' primary' : ' ghost'), title: ok ? 'いまの持ち物で作れそう' : '足りない物がある',
+        onclick: () => { st.sel = d.id; paint(); } }, `${ok ? '✓' : '✗'} ${d.name}`);
+    }), shown.length ? '' : h('span', { class: 'muted small' }, '見つかりません。'));
+    const d = R.find((x) => x.id === st.sel);
+    if (!d) { detail.replaceChildren(h('p', { class: 'muted small' }, '献立を選ぶと、要る食材と、家・カバンにあるかが出ます。')); return; }
+    const miss = d.slots.filter((ids) => !slotOk(ids)).map(cheapestOf).concat(d.tools.filter((t) => have(t) <= 0));
+    const slotCard = (ids, i, tool) => {
+      const ok = tool ? have(ids[0]) > 0 : slotOk(ids);
+      const its = ids.map((x) => C[x]).filter(Boolean);
+      const shownIts = its.filter(pass);
+      return h('div', { class: 'ppl-card sl-slot' + (ok ? ' ok' : ' ng') },
+        h('div', { class: 'sl-slot-head' }, h('b', {}, ok ? '✓ ' : '✗ '), tool ? `要る家電: ${its.map((x) => x.name).join('')}`
+          : `${its.map((x) => x.name).join(' / ')}${its.length > 1 ? '（どれか）' : ''}`,
+          h('span', { class: 'muted small' }, '　家とカバンに ' + its.map((x) => `${x.name} ${have(x.id)}`).join('・'))),
+        shownIts.length ? [slHead(), ...shownIts.map((x) => slRow(x, iv, { deal: deal(x) }))] : h('p', { class: 'muted small' }, 'この店では売っていません。'));
+    };
+    detail.replaceChildren(
+      h('div', { class: 'row', style: 'gap:8px;flex-wrap:wrap;align-items:center;margin:4px 0 8px' },
+        h('b', {}, `${d.name}`), h('span', { class: 'muted small' }, d.genre_label),
+        h('span', { class: 'small' }, miss.length ? `足りない物 ${miss.length}` : 'いまの持ち物で作れそう（目安）'),
+        h('div', { class: 'spacer' }),
+        h('button', { class: 'btn small primary', disabled: S.busy || !miss.length, title: '枠ごとに、1 回分あたりがいちばん安い品を 1 つずつ',
+          onclick: async () => { if (S.busy) return; S.busy = true; try { await addToList(miss); } catch (e) { toast(e.message, 'err'); } finally { S.busy = false; await refresh(); } } },
+          '足りない物をまとめてリストへ')),
+      h('p', { class: 'muted small' }, '作れるかは家とカバンの数での目安です（同じ品を 2 つの枠で使うときの数え方は「食べる」の画面で）。調味料は家にある扱い。'),
+      ...d.slots.map((ids, i) => slotCard(ids, i, false)), ...d.tools.map((t, i) => slotCard([t], i, true)));
+  };
+  filters.replaceChildren(
+    h('input', { type: 'search', class: 'search-box sl-dish-q', value: st.q, placeholder: '🔍 献立の名前で探す（例: チャーハン）', oninput: (ev) => { st.q = ev.target.value; paint(); } }),
+    h('div', { class: 'kind-tabs', style: 'margin:6px 0 0' }, chip(!st.genre, 'すべて', () => { st.genre = ''; softRender(drawShopList); }),
+      ...genres.map(([g, l]) => chip(st.genre === g, l, () => { st.genre = g; softRender(drawShopList); }))));
+  paint();
+  return [filters, listBox, detail];
 }
 async function giveItem(item, cid) {
   if (S.busy) return;

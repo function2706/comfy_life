@@ -1429,3 +1429,25 @@ body.phone-only .chat-close { display: none; }
 .deal-tag.sale { background: #4a2a2a; color: #ffc9b8; }
 .deal-tag.mark { background: #4a4220; color: #f6e39a; }
 .flyer { margin: 4px 0; line-height: 1.9; }
+/* 買うものリスト (S131): 予定の画面と同じ大きさ. 行は列を揃え (品・持っている・リストに・いつ買う・常備), 店は行の下のチップ */
+.sl-tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 16px 0; }
+.sl-body { flex: 1; min-height: 0; overflow: auto; padding: 10px 16px 16px; }
+.sl-row { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1.3fr) 7.2em 7em 8.4em; gap: 8px; align-items: center; }
+.sl-head { padding: 0 6px 4px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+.sl-item { padding: 6px; border-radius: 8px; }
+.sl-item:hover { background: var(--panel2); }
+.sl-item.on { background: color-mix(in srgb, var(--accent, #e88) 10%, transparent); }
+.sl-name { display: flex; flex-direction: column; min-width: 0; }
+.sl-ctl { display: flex; align-items: center; gap: 4px; }
+.sl-n { min-width: 2.2em; text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sl-stores { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+.sl-store { font-size: 11px; padding: 0 6px; border-radius: 8px; background: var(--panel3); color: var(--muted); }
+.sl-store.here { background: #2f4a3a; color: #cfeedd; }
+.sl-dish-list { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0; max-height: 9.5em; overflow: auto; }
+.sl-slot.ng { border-color: #6a3a3a; }
+.sl-slot-head { margin-bottom: 4px; }
+@media (max-width: 760px) {
+  .sl-head { display: none; }
+  .sl-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); row-gap: 4px; }
+  .sl-ctl::before { content: attr(data-label); font-size: 11px; color: var(--muted); margin-right: 2px; white-space: nowrap; }
+}

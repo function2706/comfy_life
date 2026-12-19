@@ -209,6 +209,14 @@ def kitchen_need(did):
     return need
 
 
+def recipes_catalog():
+    """買うものリストの「料理から」(A107・S131) に渡す献立の表: [{id, name, genre, genre_label, slots: [[候補の品 id]], tools: [家電 id]}].
+    枠は DISHES のまま (候補のどれか 1 つ). A102 (核 + 役割) で献立の形が変わったら, ここも合わせる."""
+    return [{"id": did, "name": name, "genre": genre, "genre_label": GENRE_LABEL[genre],
+             "slots": [list(slot) if isinstance(slot, tuple) else [slot] for slot in need], "tools": kitchen_need(did)}
+            for did, name, need, diff, genre, mins in DISHES]
+
+
 EXERCISE_PER_DAY = 30.0      # 運動の蓄えの減り (1 日あたり. 30 分ほど歩けば, その日の分になる)
 # 体を動かす量 (1 時間あたり): 何をしているか (在席・一人の時間の中身・行き先) から
 MOVE_PER_H = {"jog": 120.0, "walk": 66.0, "outing": 48.0, "shop": 36.0, "see": 40.0, "chores": 24.0, "work": 2.0, "other": 12.0}

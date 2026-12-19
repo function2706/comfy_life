@@ -6,7 +6,8 @@
 - 画面の上の「🗺 地図」で開いた地図が, 描き直しで閉じない (A40)
 - 地図の時刻を決めて調べる: プルダウン・時刻の欄にフォーカスを置いたまま描き直しても, フォーカスが残る
 - 予定の画面 (挿入する・置き換える・未指定時コマンド・自動の応答のタブの欄すべて. 左右の欄のスクロール位置も)・一人でタブのほかの欄・お金・ログのタブ・
-  関係性と持ち物のポップ (S130. 左右の列のスクロール位置・人を選び直したあと・種類のチップのあと)・トークの約束の欄 (出ている欄はすべて)
+  関係性と持ち物のポップ (S130. 左右の列のスクロール位置・人を選び直したあと・種類のチップのあと)・トークの約束の欄 (出ている欄はすべて)・
+  買うものリストの「料理から」の献立の名前で探す欄とスクロール位置 (S131)
 - 設定の「表示」の知らせの音の欄 (A33)
 - 設定の「ランダムな人のくじ」: 1 行 1 つの欄のフォーカス・打ちかけの空行が描き直しで消えない・スクロール位置 (12/12)
 - 設定の「データ」のセーブ読み込みのチェック (書き出し元の設定も使う) が描き直しで外れない (S46)
@@ -241,6 +242,8 @@ f.onload = () => setTimeout(async () => {
     for (const tb of ['money', 'log']) await keepAll(() => { closeModal(); w.showTab(tb); }, '#tab-' + tb, tb);
     await keepAll(() => { closeModal(); w.openPeople(); }, '#people-dlg', 'people');
     await keepAll(() => { closeModal(); S.invKind = 'all'; w.openItems(); }, '#items-dlg', 'items');
+    // 買うものリストの「料理から」(S131): 献立の名前で探す欄 (打ちかけでも描き直しで消えない)
+    await keepAll(() => { closeModal(); S.slDish = { q: 'チャ', genre: '', sel: 'chahan' }; w.openShopList('dish'); }, '#shoplist-dlg', 'shoplist-dish');
     // 4a. 家の様子: 音楽のジャンル・香り・焚き方のプルダウン (S61)
     await keepAll(() => { closeModal(); w.openHome(); }, 'dialog.home-dlg', 'home');
     // 4a2. ステージの ✏️ 表示中のセリフを直す: 当たったセリフの欄 (12/13). 性格の無いキャラなら付けてから
@@ -286,6 +289,11 @@ f.onload = () => setTimeout(async () => {
     await keepScrollAll(() => { closeModal(S.itemsDlg); S.invKind = 'food'; w.openItems(); }, '#items-dlg', 'scroll-items-food');
     if (S.itemsDlg) S.itemsDlg.close();
     S.invKind = 'all';
+    // 買うものリストの中の欄 (リスト・料理から): 描き直しで先頭へ戻らない
+    const low4 = d.createElement('style'); low4.textContent = '.sl-body{max-height:120px!important;flex:none!important}'; d.head.append(low4);
+    await keepScrollAll(() => { closeModal(S.slDlg); S.slDish = { q: '', genre: '', sel: 'curry' }; w.openShopList('dish'); }, '#shoplist-dlg', 'scroll-shoplist-dish');
+    if (S.slDlg) S.slDlg.close();
+    low4.remove();
     // 予定の画面の左 (その日の流れ)・右 (組む欄)
     await keepScrollAll(() => { closeModal(S.planDlg); w.showTab('solo'); S.planMode = 'add'; w.openPlan(); }, 'dialog.plan-dlg', 'scroll-plan');
     if (S.planDlg) S.planDlg.close();
@@ -324,16 +332,17 @@ f.onload = () => setTimeout(async () => {
       filler.remove(); db.style.maxHeight = ''; db.style.overflowY = ''; pd.hidden = true;
       // 買うものリスト: ＋ / − で窓を描き直しても, 読んでいた位置のまま
       w.openShopList('kind');
-      const sl = S.slDlg;
-      sl.style.height = '200px';
+      const sl = S.slDlg.querySelector('.sl-body');        // S131: 窓の中の欄がスクロールする (予定の画面と同じ形)
+      sl.style.height = '200px'; sl.style.flex = 'none';
       sl.scrollTop = 150;
       const want2 = sl.scrollTop;
       const iid = (((S.boot.catalog || {}).items || [])[0] || {}).id;
       await w.shopListSet('/api/items/list', iid, 1); await w.refresh();
       await w.shopListSet('/api/items/list', iid, 0);
-      const now2 = sl.scrollTop;
+      const sl2 = S.slDlg.querySelector('.sl-body');
+      const now2 = sl2.scrollTop;
       out.push('scroll-shoplist' + (want2 > 0 && Math.abs(now2 - want2) <= 1 ? ':OK' : ':NG(' + now2 + '/' + want2 + ')'));
-      sl.style.height = ''; sl.close();
+      sl2.style.height = ''; sl2.style.flex = ''; S.slDlg.close();
     }
     // 4c4. 二人で過ごす場面の欄 (A90 段 2. S117): 欄は 1.5 秒ごとの問い合わせ・選んだあとに描き直す. 誰かとタブのスクロール位置が,
     // その描き直しと 30 秒ごとの描き直しで先頭に戻らない. NSFW モード・20 歳・開放度を一時に入れ, 誘って場面に入る (あとで戻す)
@@ -504,8 +513,9 @@ f.onload = () => setTimeout(async () => {
     }
     // スマホ幅 (375px) で, 区分のタブ・色の丸が買うものリストの窓から横にはみ出さない
     f.style.width = '375px'; await sleep(600); w.drawShopList();
-    const sd = d.querySelector('dialog[open]');
-    out.push('narrow-shop' + (sd.scrollWidth - sd.clientWidth <= 1 ? ':OK' : ':NG(' + (sd.scrollWidth - sd.clientWidth) + ')'));
+    const sd = d.querySelector('dialog[open]'), sb = sd.querySelector('.sl-body') || sd;
+    const overS = Math.max(sd.scrollWidth - sd.clientWidth, sb.scrollWidth - sb.clientWidth);
+    out.push('narrow-shop' + (overS <= 1 ? ':OK' : ':NG(' + overS + ')'));
     f.style.width = '1280px'; await sleep(400);
     S.slDlg.close();
     // 4h. 設定の服の一覧 (S35): 売る色を色の丸で切り替える (全部付いている = 空, 1 つ外すと 13 色)
@@ -791,7 +801,7 @@ def main():
     print("focus keep:", res)
     items = res.split()
     bad = [x for x in items if not (x.endswith(":OK") or x.endswith(":NONE"))]
-    assert items and not bad and {"map-select:OK", "map-time:OK", "map-top:OK", "resume:OK", "gal-who:OK", "offline-report:OK", "offline-edge:OK", "offline-mobile:OK", "offline-esc:OK"} <= set(items) and all(any(x.startswith("plan-" + m) and x.endswith(":OK") for x in items) for m in ("add", "fallback", "auto"))         and any(x.startswith("chat") and x.endswith(":OK") for x in items)         and sum(1 for x in items if x.startswith("scroll-") and x.endswith(":OK")) >= 5 and {"scroll-plan0:OK", "scroll-plan1:OK"} <= set(items) and all(any(x.startswith(k) and x.endswith(":OK") for x in items) for k in ("scroll-people", "scroll-items", "scroll-items-food"))         and {"quiz-apology:OK", "quiz-thanks:OK"} <= set(items) and "sound0:OK" in items         and {"owned:OK", "shop-tabs:OK", "sell-colors:OK", "outfit-shoes:OK", "outfit-deco:OK", "outfit-group:OK", "outfit-warm:OK", "coord-swatch:OK", "scroll-save:OK", "scroll-pd-chat:OK", "scroll-pd-stage:OK", "scroll-shoplist:OK", "shoes-in:OK", "guest-coord:OK", "narrow-shop:OK", "narrow-dress:OK"} <= set(items)         and sum(1 for x in items if x.startswith("forfeit") and x.endswith(":OK")) >= 5         and sum(1 for x in items if x.startswith("table") and x.endswith(":OK")) >= 2         and "scroll-lab:OK" in items and sum(1 for x in items if x.startswith("lab") and x.endswith(":OK")) >= 10 and {"away-out:OK", "away-work:OK", "away-sleep:OK", "away-left:OK", "away-scroll-focus:OK", "away-phone:OK", "away-back:OK"} <= set(items), res
+    assert items and not bad and {"map-select:OK", "map-time:OK", "map-top:OK", "resume:OK", "gal-who:OK", "offline-report:OK", "offline-edge:OK", "offline-mobile:OK", "offline-esc:OK"} <= set(items) and all(any(x.startswith("plan-" + m) and x.endswith(":OK") for x in items) for m in ("add", "fallback", "auto"))         and any(x.startswith("chat") and x.endswith(":OK") for x in items)         and sum(1 for x in items if x.startswith("scroll-") and x.endswith(":OK")) >= 5 and {"scroll-plan0:OK", "scroll-plan1:OK"} <= set(items) and all(any(x.startswith(k) and x.endswith(":OK") for x in items) for k in ("scroll-people", "scroll-items", "scroll-items-food", "scroll-shoplist-dish", "shoplist-dish"))         and {"quiz-apology:OK", "quiz-thanks:OK"} <= set(items) and "sound0:OK" in items         and {"owned:OK", "shop-tabs:OK", "sell-colors:OK", "outfit-shoes:OK", "outfit-deco:OK", "outfit-group:OK", "outfit-warm:OK", "coord-swatch:OK", "scroll-save:OK", "scroll-pd-chat:OK", "scroll-pd-stage:OK", "scroll-shoplist:OK", "shoes-in:OK", "guest-coord:OK", "narrow-shop:OK", "narrow-dress:OK"} <= set(items)         and sum(1 for x in items if x.startswith("forfeit") and x.endswith(":OK")) >= 5         and sum(1 for x in items if x.startswith("table") and x.endswith(":OK")) >= 2         and "scroll-lab:OK" in items and sum(1 for x in items if x.startswith("lab") and x.endswith(":OK")) >= 10 and {"away-out:OK", "away-work:OK", "away-sleep:OK", "away-left:OK", "away-scroll-focus:OK", "away-phone:OK", "away-back:OK"} <= set(items), res
     print("ALL OK")
 
 
