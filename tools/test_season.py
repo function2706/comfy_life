@@ -1,4 +1,4 @@
-"""季節と気温 (S38. core/season.py): 一年の気温の並び・季節の表が 1 つ・服の暖かさ・気温 × 暑がり寒がり × 本人の選ぶ服・
+"""季節と気温 (S38. core/season.py): 一年の気温の並び・季節の表が 1 つ・服の部位ごとの暖かさ (F37)・気温 × 暑がり寒がり × 本人の選ぶ服・
 アウターを羽織る割合・着せ替えの寒い断り・外出の気分 (効きすぎていない)・誘いの返事・体調の内訳.
 気温は本物を使う (testclock の fix_noon は気温を 20℃ に固定するので使わない. 必要な所だけ気温を差し替える).
 
@@ -81,21 +81,22 @@ def main():
         assert {"temp", "lo", "hi"} <= set(wv) and wv["lo"] <= wv["hi"], wv
         print("季節の表: OK")
 
-        # ---- 3. 服の暖かさ: 夏服 < 冬服・重ね着は足し算
-        g = lambda oid: season.warmth(W.get(oid))      # noqa: E731
-        # 組み合わせのプリセット (S62 段 2) は部品の暖かさの足し算
-        gp = lambda pid: season.total([W.get(x) for x in W_mod.preset(pid)["coord"].values()])      # noqa: E731
-        assert g("bikini") < gp("offshoulder") < gp("casual") < gp("winter_coat"), [g("bikini")] + [gp(x) for x in ("offshoulder", "casual", "winter_coat")]
-        assert gp("cool_lounge") < gp("lounge") < gp("fleece_lounge"), "夏の部屋着 < 部屋着 < もこもこ"
-        assert g("trench") < g("long_coat") <= g("down_jacket"), [g(x) for x in ("trench", "long_coat", "down_jacket")]
-        assert g("p_tank") < g("p_tshirt") < g("p_knit") <= g("p_turtleneck"), [g(x) for x in ("p_tank", "p_tshirt", "p_knit", "p_turtleneck")]
-        assert g("p_denim_shorts") <= g("p_miniskirt") < g("p_pleated") < g("p_long_skirt") < g("p_jeans")
-        assert g("p_scarf") > 0 and g("p_necklace") == 0 and g("p_beanie") > g("p_cap")
-        assert season.warmth(dict(W.get("p_tshirt"), warmth=2.5)) == 2.5, "書いてあればその値"
-        raw = store.load(store.dpath("outfits.json"))
-        assert not any("warmth" in o for o in raw), "服のデータは書き換えない"
-        assert season.total([W.get("p_tshirt"), W.get("p_jeans")]) < season.total([W.get("p_knit"), W.get("p_jeans"), W.get("p_scarf")])
-        assert season.total([W.get("p_lingerie")]) == 0
+        # ---- 3. 服の暖かさ (部位ごと. F37): 夏服 < 冬服・重ね着は部位ごとの足し算
+        U = lambda oid, p="upper": season.warm(W.get(oid)).get(p, 0.0)      # noqa: E731
+        gp = lambda pid, p: season.layer([W.get(x) for x in W_mod.preset(pid)["coord"].values()]).get(p, 0.0)      # noqa: E731
+        assert U("bikini") < gp("offshoulder", "upper") < gp("casual", "upper") < gp("winter_coat", "upper")
+        assert gp("cool_lounge", "upper") < gp("lounge", "upper") < gp("fleece_lounge", "upper"), "夏の部屋着 < 部屋着 < もこもこ"
+        assert U("trench") < U("long_coat") <= U("down_jacket"), [U(x) for x in ("trench", "long_coat", "down_jacket")]
+        assert U("p_tank") < U("p_tshirt") < U("p_knit") <= U("p_turtleneck")
+        L = lambda oid: U(oid, "lower")      # noqa: E731
+        assert L("p_denim_shorts") <= L("p_miniskirt") < L("p_pleated") < L("p_long_skirt") < L("p_jeans")
+        assert U("p_scarf", "neck") > 0 and season.warm(W.get("p_necklace")) == {} and U("p_beanie", "neck") > U("p_cap", "neck")
+        assert U("p_sandals", "feet") == 0 < U("p_sneakers", "feet") < U("p_ankle_boots", "feet")
+        assert season.warm(dict(W.get("p_tshirt"), warm={"upper": 2.5})) == {"upper": 2.5}, "書いてあればその値"
+        assert season.warm({"slot": "top", "seasons": ["winter"]})["upper"] > season.warm({"slot": "top", "seasons": ["summer"]})["upper"], "書いていない服は推測"
+        assert season.layer([W.get("p_tshirt"), W.get("p_jeans")])["upper"] < season.layer([W.get("p_knit"), W.get("p_jeans"), W.get("p_scarf")])["upper"]
+        assert season.layer([W.get("p_lingerie")]) == {p: 0.0 for p in season.PARTS}
+        assert season.layer([W.get("p_sneakers")], feet=False)["feet"] == 0, "家の中は靴を数えない"
         print("服の暖かさ: OK")
 
         # ---- 4. 暑がり・寒がり (性格 × キャラごとの揺れ). 編集した性格に無い値は既定から
@@ -111,13 +112,15 @@ def main():
         store.save_persona(dict(p, traits={k: v for k, v in p["traits"].items() if k not in ("heat", "cold", "outdoorsy")}))
         assert store.load_personas()["genki"]["traits"]["outdoorsy"] == p["traits"]["outdoorsy"], "既定から補う"
         os.remove(store.dpath("personas", "genki.json"))
-        assert season.gap(app, weak, 3.0, 5) < season.gap(app, strong, 3.0, 5), "寒がりは寒い側に"
-        assert season.gap(app, weak, 2.0, 33) > season.gap(app, strong, 2.0, 33), "暑がりは暑い側に"
-        assert season.gap(app, weak, 2.0, 0, inside=True) > season.gap(app, weak, 2.0, 0), "家の中はやわらぐ"
-        assert season.fit_weight(0.5) == 1.0 and season.fit_weight(-4) >= 0.08 and season.fit_weight(3) < 0.2
+        w3 = {"upper": 1.6, "lower": 0.8}
+        assert season.devs(app, weak, w3, 5)["upper"] < season.devs(app, strong, w3, 5)["upper"] < 0, "寒がりは寒い側に"
+        assert season.devs(app, weak, w3, 33)["upper"] > season.devs(app, strong, w3, 33)["upper"] > 0, "暑がりは暑い側に"
+        assert season.devs(app, weak, w3, 0, inside=True)["upper"] > season.devs(app, weak, w3, 0)["upper"], "家の中はやわらぐ"
+        assert season.fits({"upper": 0.9, "feet": -1.0}) and not season.fits({"upper": 0.2, "feet": -1.01})
+        assert season.worst({"upper": 0.5, "feet": -1.2}) == -1.2 and season.badness({"upper": 1.5, "feet": -1.2}) == 0.7
         print("暑がり寒がり: OK", sw, ss)
 
-        # ---- 5. 本人が選ぶ服: 同じ季節でも, 寒い日はニット・暑い日は T シャツ (必ずではない)
+        # ---- 5. 本人が選ぶ服: 同じ季節でも, 寒い日はニット・暑い日は T シャツ (気温の合わない方は外す)
         ch = mk("seijitsu", "s38")
         ch["clothes"] = [{"id": "p_tshirt", "color": "white", "t": 0}, {"id": "p_knit", "color": "navy", "t": 0},
                          {"id": "p_jeans", "color": "black", "t": 0}, {"id": "p_sneakers", "color": "white", "t": 0}]
@@ -127,15 +130,15 @@ def main():
             fixed(tc)
             got = collections.Counter()
             for i in range(400):
-                o = W.self_pick(ch, st, datetime(2026 + i // 50, 4, 1, 15) + timedelta(days=i % 50), outing=True)
+                o = W.self_pick(ch, st, datetime(2026 + i // 50, 4, 1, 15) + timedelta(days=i % 50), outing=True, usual=False)
                 if o:
                     got["knit" if "knit" in o["pos"] else "t"] += 1
             share[tc] = got["knit"] / float(sum(got.values()))
         real()
-        assert share[8] > 0.75 and share[27] < 0.3 and share[27] > 0.0, share
+        assert share[8] > 0.9 and share[27] < 0.05, share
         print("本人が選ぶ服: OK ニットの割合 8℃ %.2f / 27℃ %.2f" % (share[8], share[27]))
 
-        # ---- 6. アウター: 足りないほど羽織る (11 月. 秋冬のアウターを持っている)
+        # ---- 6. アウター: 寒い部位があるほど羽織る (11 月. 秋冬のアウターを持っている). 羽織ると暑すぎる日は着ない
         ch["clothes"] += [{"id": "trench", "t": 0}, {"id": "long_coat", "t": 0}]
         rate, which = {}, {}
         for tc in (3, 13, 24):
@@ -148,13 +151,12 @@ def main():
                     kinds[o["id"]] += 1
             rate[tc], which[tc] = n / 300.0, kinds
         real()
-        assert rate[3] > 0.85 and 0.35 < rate[13] < 0.98 and rate[24] < 0.25 and rate[3] > rate[13] > rate[24], rate
+        assert rate[3] > 0.85 and 0.35 < rate[13] < 0.98 and rate[24] < 0.15 and rate[3] > rate[13] > rate[24], rate
         assert which[3]["long_coat"] > which[3]["trench"], which[3]
-        fixed(26)
-        assert W.temp_gap(ch, W.get("p_tshirt"), datetime(2026, 7, 1, 13), outing=True) > -1.2
         fixed(2)
-        assert W.temp_gap(ch, W.get("p_tshirt"), datetime(2026, 1, 1, 13), outing=True) > \
-            W.temp_gap(dict(ch, clothes=ch["clothes"][:4]), W.get("p_tshirt"), datetime(2026, 1, 1, 13), outing=True), "アウターで補える"
+        tee = W.warm_of(W.item(ch, W.owned_ids(ch)[0]), True)
+        assert not season.fits(W._devs(ch, *tee, 2, False)) and \
+            min(W._devs(ch, *tee, 2, False, W._outers(ch, datetime(2026, 1, 1, 13))).values()) > min(W._devs(ch, *tee, 2, False).values()), "アウターで補える"
         real()
         print("アウター: OK", {k: round(v, 2) for k, v in rate.items()})
 
@@ -162,8 +164,8 @@ def main():
         bik = W.get("bikini")
         fixed(1)
         cold = {c["id"]: sum(W.temp_feel(c, bik, datetime.now()) == "cold" for _ in range(400)) / 400.0 for c in (weak, strong)}
-        assert 0.2 < cold[strong["id"]] < cold[weak["id"]] <= 0.85, cold
-        fleece = {"slot": "coord", "warmth": season.total([W.get("p_fleece_hoodie"), W.get("p_fleece_pants")])}     # もこもこ部屋着 (S62 段 2)
+        assert 0.08 < cold[strong["id"]] < cold[weak["id"]] <= 0.85, cold
+        fleece = {"slot": "coord", "warm": season.layer([W.get("p_fleece_hoodie"), W.get("p_fleece_pants")])}     # もこもこ部屋着 (S62 段 2)
         assert not any(W.temp_feel(weak, fleece, datetime.now()) for _ in range(50))
         fixed(30)
         assert not any(W.temp_feel(weak, bik, datetime.now()) for _ in range(50))

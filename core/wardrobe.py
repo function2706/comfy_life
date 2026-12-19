@@ -104,7 +104,6 @@ SAMPLE_FILL_KEYS = (("top", "outfit.sample_fill_top"), ("bottom", "outfit.sample
 COLOR_WORDS = re.compile(r"\b(white|black|gr[ae]y|navy|blue|red|pink|yellow|green|khaki|beige|brown|purple|ivory|cream|"
                          r"orange|gold|golden|silver|denim|pastel|lavender|burgundy|camel|olive|mint|multicolored|rainbow)\b", re.I)
 OUTER = "outer"                       # 上に羽織るもの (コート・ジャケット). 着せ替えの一式ではなく, いまの服の上に重ねる
-BASE_WARMTH = 2.3                     # 服の暖かさが文から分からないときの見積もり (トップス + ボトムス + 靴 + 靴下ほど. S38)
 TRYON_MIN = 60                        # 買ってもらったアウターを「いま着てみて」と頼める時間 (分)
 SEASONS = {"spring": "春", "summer": "夏", "autumn": "秋", "winter": "冬"}
 BOLD_LABEL = ("ふつう", "少し大胆", "大胆", "かなり大胆")
@@ -124,11 +123,30 @@ def bold_need(b):
 STAGE_BONUS = {"known": -10, "contact": 0, "visit": 8, "live": 15}
 HOME_KINDS = ("casual", "lounge")     # 家で本人が選ぶ服
 OUT_KINDS = ("casual", "formal")      # 出かけるときに本人が選ぶ服
+# 気温に合う服 (F37. 部位ごと. core/season.py)
+BODY_PARTS = ("neck", "upper", "lower")          # 足元のほかの部位 (足元は外で靴が分かるときだけ判断する)
+PART_OF = {"top": ("upper",), "onepiece": ("upper", "lower"), "bottom": ("lower",), "shoes": ("feet",), "set": ("upper", "lower"),
+           "outer": ("upper",)}                  # 文の中にその区分の部品があれば, その部位は分かった (0 でも)
+MAIN_PARTS = {"top": ("upper",), "onepiece": ("upper", "lower"), "bottom": ("lower",), "shoes": ("feet",)}   # コーデを組むとき区分が受け持つ部位
+COVER = {"upper": ("top", "onepiece", "set"), "lower": ("bottom", "onepiece", "set"), "feet": ("shoes",)}   # その部位を覆う区分
+SPAN_GROUPS = (("top", "onepiece", "set"), ("bottom",), ("legwear",), ("shoes",), ("hat",), ("acc",), ("outer",))   # 一度に 1 つ着る区分のまとまり
+USUAL = "usual"                       # self_pick の候補の重みの印: いつもの服の文
+USUAL_W = 0.8                         # いつもの服の重み = ほかに合う候補の重みの合計 × これ (どれも合っていれば 4 割強)
+WANT_RATE = 0.03                      # 欲しいから買う: 一日あたり (興味 1・お金がふつう・季節の変わり目でない). 一年に 13 着ほど
+NEED_SPEND = 0.6                      # 足りないから買う: 所持金のこれまでの服
+OUTER_HOT = 1.3                       # 羽織ると暑すぎるアウター: 部位のずれがこれを越える (前を開けられるので ±1 より少し広く)
+NEED_SET_KINDS = ("casual", "lounge")         # 足りないから買う一式の種類
+BUY_KINDS = ("casual", "formal", "lounge", "pajamas", "work", "outer", "part")    # 本人が自分で買う種類
+
+
+def _sq(d):
+    return sum(v * v for v in (d or {}).values())
 # 組み合わせのプリセット (S62 段 2. defaults/coord_presets.json): 上下の部品で表せる服 (以前の一式 14 着) の, 部品の組み合わせのひな形.
 # {id, name, icon, kind, seasons, tags, coord: {区分: 部品の id}, outer?}. 服ではない (持つのは部品). 部品を全部持っていれば選べ,
 # 選ぶと部品が枠に入る (あとは部品ごとに差し替えられる). 本人が選ぶ服では, 以前の一式と同じく種類 kind で候補になる
 PRESETS_FILE = "coord_presets.json"
 STARTER = ("casual", "lounge", "pajamas")     # 新しい人が最初から持っている組み合わせ (その部品を持つ)
+STARTER_PARTS = ("p_sneakers",)               # ほかに最初から持っている部品 (外の靴. F37: 靴を 1 足も持たず, 外でも文の服装のままだった)
 DEFAULT_OUTFIT_KEY = "outfit.default"     # いつもの服が空のときの服装のキー (文は組み込みの絵のプロンプト. A88 段 c)
 _PRESETS = []
 
@@ -157,17 +175,16 @@ def fill_starter(char):
 def starter_entries():
     """新しい人の持っている服: 最初の組み合わせ (STARTER) の部品 (色は付けない = その人の毎回同じ色)."""
     out, seen = [], set()
-    for pid in STARTER:
-        for x in ((preset(pid) or {}).get("coord") or {}).values():
-            if x not in seen:
-                seen.add(x)
-                out.append({"id": x, "from": "default"})
+    for x in [x for pid in STARTER for x in ((preset(pid) or {}).get("coord") or {}).values()] + list(STARTER_PARTS):
+        if x not in seen:
+            seen.add(x)
+            out.append({"id": x, "from": "default"})
     return out
 # サンプル画像のプロンプトのキー. {outfit} がその服の服装のプロンプトに置き換わる
 # (文は組み込みの絵のプロンプト outfit.sample. 設定 images.sample_prompt があればそちらが勝つ. A88 段 c)
 SAMPLE_PROMPT_KEY = "outfit.sample"
 FIELDS = ("id", "name", "icon", "kind", "group", "slot", "bold", "outing_ok", "seasons", "price", "places", "when", "pos", "neg", "colors",
-          "match", "tags", "sample")
+          "match", "tags", "sample", "warm")
 
 # ---- 服の好み (S36)
 STYLES = {"casual": "カジュアル", "girly": "ガーリー", "elegant": "きれいめ", "street": "ストリート", "natural": "ナチュラル",
@@ -323,6 +340,16 @@ def _default_tags():
 
 
 _DEF_GROUPS = {}
+_DEF_WARM = {}
+
+
+def _default_warm():
+    """既定の服の一覧の id → 部位ごとの防寒 warm (F37 より前に直した服で欄の無いものを補う)."""
+    if not _DEF_WARM:
+        for o in store.load(os.path.join(store.DEFAULTS, "outfits.json"), []) or []:
+            if isinstance(o.get("warm"), dict):
+                _DEF_WARM[o.get("id")] = dict(o["warm"])
+    return _DEF_WARM
 
 
 def _default_groups():
@@ -431,6 +458,14 @@ def _norm(o):
     o["places"] = list(o.get("places") or ["mall"])
     for k in ("when", "pos", "neg"):
         o[k] = o.get(k) or ""
+    o.pop("warm_est", None)                   # 画面の見積もり (保存しない)
+    if isinstance(o.get("warm"), dict):       # 部位ごとの防寒 (F37): 書いてあれば確かめ, 無ければ既定の同じ id の値で補う (データは書き換えない)
+        o["warm"] = {p: round(max(0.0, min(5.0, float(v))), 2) for p, v in o["warm"].items()
+                     if p in season_mod.PARTS and isinstance(v, (int, float)) and not isinstance(v, bool)}
+    elif "warm" not in o and o["id"] in _default_warm():
+        o["warm"] = dict(_default_warm()[o["id"]])
+    else:
+        o.pop("warm", None)
     if slot == "set":                         # 一式の分け方 (S62): 欄の無い服 (以前の一覧) は既定の同じ id で補う (データは書き換えない)
         g = o.get("group") if "group" in o else _default_groups().get(o["id"], "costume" if o["kind"] == "costume" else "")
         o["group"] = g if g in GROUPS else ""
@@ -628,7 +663,7 @@ class Wardrobe:
     def _own(self, char, x, o):
         """持っている 1 着 (char.clothes の x) を, 一覧の o に色とその人用の上書きを重ねて作る (owned の 1 行)."""
         o = paint(o, x.get("color") or self._color(char, o))
-        o = dict(o, owned_from=x.get("from", "default"), owned_t=x.get("t") or 0, owned_out=bool(x.get("out")))
+        o = dict(o, owned_from=x.get("from", "default"), owned_t=x.get("t") or 0, owned_out=bool(x.get("out")), owned_why=x.get("why") or "")
         for k in ("pos", "neg"):
             if (x.get(k) or "").strip():
                 o[k] = x[k]
@@ -653,8 +688,9 @@ class Wardrobe:
         hit = next(((x, o) for x, o in own if self._own_key(char, x, o) == key), None) or next(((x, o) for x, o in own if o["id"] == key), None)
         return self._own(char, *hit) if hit else None
 
-    def give_to(self, char, key, src, t=None):
-        """持っている服に足す (定義は全体なので, 全ワールドで持っていることになる). key は鍵 (色違いの部品は "<id>:<色>")."""
+    def give_to(self, char, key, src, t=None, why=None):
+        """持っている服に足す (定義は全体なので, 全ワールドで持っていることになる). key は鍵 (色違いの部品は "<id>:<色>").
+        why: 本人が買った理由 (need 足りない / want 欲しい. F37)."""
         if key in self.owned_ids(char):
             return False
         oid, color = split_key(key)
@@ -662,6 +698,8 @@ class Wardrobe:
         x = {"id": oid, "from": src, "t": t or time.time()}
         if color:
             x["color"] = color
+        if why:
+            x["why"] = why
         c.setdefault("clothes", []).append(x)
         store.save_character(c)
         if char is not c:
@@ -828,7 +866,7 @@ class Wardrobe:
                 "name": "・".join(o["name"] for o in parts if o["slot"] != "lingerie" or not top) or "（何も着ていない）",
                 "pos": ", ".join(o["pos"] for o in d), "neg": ", ".join(o["neg"] for o in d if o.get("neg")),
                 "bold": max([o["bold"] for o in d] or [0]), "when": "", "seasons": [],
-                "warmth": season_mod.total(d),            # 重ね着の暖かさ (S38)
+                "warm": season_mod.layer(d),              # 重ね着の部位ごとの暖かさ (描かれる部品. F37)
                 "outing_ok": top and low and all(o["outing_ok"] for o in worn),
                 "coord": pack_coord(parts)}
 
@@ -1123,13 +1161,15 @@ class Wardrobe:
         return season_mod.AC_DEFAULT
 
     def temp_feel(self, char, o, dt):
-        """家の中で着替えを頼まれたとき, 寒すぎる服か (cold / ""). 外が 15℃ 未満の時期に, ずれが −2.5 より寒い側で,
-        寒いほど断りやすい (S38. 暖かい時期の家の中では, 薄着でも寒いとは言わない). 室温はその家の冷暖房しだい (S39)."""
+        """家の中で着替えを頼まれたとき, 寒すぎる服か (cold / ""). 外が 15℃ 未満の時期に, どこかの部位 (首・上半身・下半身) の
+        ずれが −0.6 より寒い側で, 寒いほど断りやすい (S38・F37. 着てすぐの家の中なので, 外を選ぶときの線 ±1 より浅く見る.
+        暖かい時期の家の中では, 薄着でも寒いとは言わない). 室温はその家の冷暖房しだい (S39)."""
         t = season_mod.temp(dt)
-        d = season_mod.gap(self.app, char, season_mod.warmth(o or {}), t, inside=self.ac_of(char, dt))
-        if t >= 15 or d > -2.5:
+        d = season_mod.devs(self.app, char, season_mod.warm(o or {}), t, inside=self.ac_of(char, dt), known=BODY_PARTS)
+        c = min(d.values())
+        if t >= 15 or c > -0.6:
             return ""
-        return "cold" if random.random() < min(0.85, 0.2 * (-d - 2.0)) else ""
+        return "cold" if random.random() < min(0.85, 0.6 * (-c - 0.4)) else ""
 
     def comfort(self, char, st):
         """本人が自分から着る服の大胆さの上限 (恥じらいと機嫌しだい)."""
@@ -1139,19 +1179,76 @@ class Wardrobe:
             c = 2
         return c
 
-    def self_pick(self, char, st, dt, outing=False, usual=True):
-        """頼まれていないときに本人が選ぶ服 (無ければ予定どおりの服). その日・場面ごとに決まり, 見るたびには変わらない.
-        usual=False: 会う約束のために選ぶ (「今日はいつもの服」にしない. 候補が無ければ None)."""
+    # ------------------------------------------------------------------ 気温に合う服 (F37. 部位ごと)
+    def text_warm(self, text):
+        """文の服装の部位ごとの暖かさと, 分かった部位: (warm, known). 部品 (find_parts) か語 (season.WORD_WARM) で分かったかけらだけ数える.
+        何も分からなければ (None, 空)."""
+        ws, known = [], set()
+        for tok, o in self.find_parts(text):
+            if o:
+                if o["slot"] == "lingerie":
+                    continue
+                w = season_mod.warm(o)
+                known |= set(PART_OF.get(o["slot"], ()))
+            else:
+                w = season_mod.word_warm(tok)
+                if w is None:
+                    continue
+            known |= set(w)
+            ws.append(w)
+        return (season_mod.add(*ws), known) if ws else (None, set())
+
+    def text_parts(self, text):
+        """文の服装の部位ごとの暖かさ (分からない部位は見積もり BASE_PARTS)."""
+        w, known = self.text_warm(text)
+        guess = {p: v for p, v in season_mod.BASE_PARTS.items() if p not in known}
+        return season_mod.add(guess, {p: (w or {}).get(p, 0.0) for p in known})
+
+    def scene_warm(self, s):
+        """場面の服 (羽織ったアウターを除く) の部位ごとの暖かさ: 服を決めたときの値 (s["warm"]) か, 文の服装から."""
+        return s.get("warm") or self.text_parts(s.get("outfit") or "")
+
+    @staticmethod
+    def warm_of(o, outing):
+        """候補 1 着の部位ごとの暖かさと, 判断する部位 (足元は外で靴が分かるときだけ. 家の中は靴を脱いでいる)."""
+        if o.get("coord") is not None or o.get("slot") == "coord":
+            w, shoes = dict(o.get("warm") or {}), bool((o.get("coord") or {}).get("shoes"))
+        else:
+            w, shoes = season_mod.warm(o), False
+            sw = season_mod.word_warm(o.get("shoes") or "") if o.get("slot") == "set" and outing and o.get("shoes") else None
+            if sw is not None:
+                w, shoes = season_mod.add(w, sw), True
+        return w, set(BODY_PARTS) | ({"feet"} if outing and shoes else set())
+
+    def _devs(self, char, w, known, t, inside, outers=()):
+        """部位ごとのずれ. 外で寒すぎるときは, 持っているアウターのうちいちばん合うものを羽織ったとして."""
+        d = season_mod.devs(self.app, char, w, t, inside, known)
+        if not outers or season_mod.fits(d) or min(d.values(), default=0.0) >= -1.0:
+            return d
+        best = d
+        for x in outers:
+            d2 = season_mod.devs(self.app, char, season_mod.add(w, season_mod.warm(x)), t, inside, known)
+            if (season_mod.badness(d2), _sq(d2)) < (season_mod.badness(best), _sq(best)):
+                best = d2
+        return best
+
+    def self_pick(self, char, st, dt, outing=False, usual=True, text=None):
+        """頼まれていないときに本人が選ぶ服. その日・場面ごとに決まり, 見るたびには変わらない.
+        候補: 持っている服・組み合わせのプリセット・持っている部品で組んだコーデと, いつもの服の文 (text. 省くとキャラの文).
+        気温は部位ごとに見て (F37), どれか 1 つの部位でも合わない候補は外し, 残りから好みの重みで選ぶ (外の寒さは持っているアウターで
+        補える). いつもの服の重みは, ほかに合う候補の重みの合計の USUAL_W 倍. 全部合わなければ, いちばんましなもの.
+        いつもの服の文のままなら None (文のまま着る). 靴だけが合わないいつもの服は, 合う靴に差し替えた {usual: True, pos}.
+        usual=False: 会う約束のために選ぶ (いつもの服の文は候補にしない. 候補が無ければ None)."""
         rng = random.Random("%s|%s|%s" % (char["id"], dt.date().isoformat(), "out" if outing else "home"))
-        if rng.random() < 0.45 and usual:           # 今日はいつもの服
-            return None
         season = self.season(dt)
         rain = outdoor_mod.weather(dt)["id"] in ("rain", "snow")
         t = season_mod.temp(dt)
+        inside = False if outing else self.ac_of(char, dt)
+        outers = self._outers(char, dt) if outing else []
         aff = st["params"].get("affection", 40)
         cap = self.comfort(char, st)
         day0 = dt.replace(hour=0, minute=0, second=0, microsecond=0).timestamp()     # 好みの薄れはその日の 0 時で (見るたびに変えない)
-        cands, weights = [], []
+        cands = []                        # [候補, 重み, ずれ]
         for o in self.owned(char) + self._preset_cands(char, outing):     # 持っている服と, 組み合わせのプリセット (S62 段 2)
             if o["kind"] not in (OUT_KINDS if outing else HOME_KINDS) or (outing and not o["outing_ok"]):
                 continue
@@ -1166,12 +1263,10 @@ class Wardrobe:
             if outing and rain and o["kind"] == "formal":
                 w *= 0.4
             w *= max(0.3, 1.0 + 0.15 * prefs_mod.pref(st, "outfit:" + o["id"], day0))     # あなたの好み (着せた服)
-            w *= season_mod.fit_weight(self.temp_gap(char, o, dt, outing, t))         # その時の気温 (S38)
-            cands.append(o)
-            weights.append(w)
+            cands.append([o, w, self._devs(char, *self.warm_of(o, outing), t, inside, outers)])
         cos, seen = [], set()
-        for _ in range(4):                # 持っている部品から組んだコーデも候補に (4 通り組んで, 気温に合うものを選びやすく)
-            co = self._pick_coord(char, st, rng, season, outing, cap, aff, day0)
+        for _ in range(4):                # 持っている部品から組んだコーデも候補に (4 通り組む. 組むときも気温に合う部品を選びやすい)
+            co = self._pick_coord(char, st, rng, season, outing, cap, aff, day0, t, inside, outers)
             if not co:
                 break
             k = tuple(sorted(co["coord"].items()))
@@ -1179,11 +1274,41 @@ class Wardrobe:
                 seen.add(k)
                 cos.append(co)
         for co in cos:                    # 合わせて一式 1 着と同じ重み
-            cands.append(co)
-            weights.append(season_mod.fit_weight(self.temp_gap(char, co, dt, outing, t)) / len(cos))
-        if not cands:
+            cands.append([co, 1.0 / len(cos), self._devs(char, *self.warm_of(co, outing), t, inside, outers)])
+        if usual:                         # いつもの服の文も候補の 1 つ (以前の「45% はいつもの服」のくじはやめた. F37)
+            txt = text if text is not None else ((char.get("outfit_outing") if outing else "") or char.get("outfit_default")
+                                                 or self.app.prompts.get(DEFAULT_OUTFIT_KEY)["pos"])
+            w, known = self.text_warm(txt)
+            if not outing:
+                known.discard("feet")
+            d = self._devs(char, w or {}, known, t, inside, outers)
+            alt = None
+            if outing and not season_mod.fits(d) and season_mod.fits({p: v for p, v in d.items() if p != "feet"}):
+                alt = self._swap_shoes(char, txt, t, outers, season)       # 靴だけが合わない: 持っている合う靴に替える
+            cands.append([{"usual": True, "pos": alt[0]} if alt else None, USUAL, alt[1] if alt else d])
+        ok = [c for c in cands if season_mod.fits(c[2])]
+        if ok:
+            others = sum(c[1] for c in ok if c[1] is not USUAL)
+            ws = [(USUAL_W * others if others > 0 else 1.0) if c[1] is USUAL else c[1] * math.exp(-0.3 * _sq(c[2])) for c in ok]
+            pick = rng.choices(ok, ws)[0]
+        elif cands:
+            pick = min(cands, key=lambda c: season_mod.badness(c[2]))      # 全部合わない: いちばんまし (足りない服は step で買う)
+        else:
             return None
-        return dressed(rng.choices(cands, weights)[0], outing)
+        return pick[0] if pick[1] is USUAL else dressed(pick[0], outing)
+
+    def _swap_shoes(self, char, txt, t, outers, season):
+        """いつもの服の文の靴を, 持っている合う靴に替える: (文, ずれ). 合う靴が無ければ None. 好みに合う靴から."""
+        keep = [x.strip() for x in (txt or "").split(",") if x.strip() and not SHOE_RE.search(x)]
+        w0, kn = self.text_warm(", ".join(keep))
+        best = None
+        for o in self.owned(char):
+            if o["slot"] != "shoes" or not o["outing_ok"] or o.get("when") or (o["seasons"] and season not in o["seasons"]):
+                continue
+            d = self._devs(char, season_mod.add(w0, season_mod.warm(o)), kn | {"feet"}, t, False, outers)
+            if season_mod.fits(d) and (best is None or fit(char, o) > best[2]):
+                best = (", ".join(keep + [o["pos"]]), d, fit(char, o))
+        return best[:2] if best else None
 
     @staticmethod
     def _match(a, b):
@@ -1192,9 +1317,9 @@ class Wardrobe:
             return 1.0
         return 0.3
 
-    def _pick_coord(self, char, st, rng, season, outing, cap, aff, day0=None):
+    def _pick_coord(self, char, st, rng, season, outing, cap, aff, day0=None, t=None, inside=False, outers=()):
         """持っている部品から本人が組むコーデ (トップス + ボトムス か ワンピース. 外なら靴. ときどきソックス・ハット・アクセサリー).
-        組めなければ None."""
+        t (気温) があれば, 部位に合わない部品は選びにくく, 寒い部位 (下半身・足元・首) は重ねて補いやすい (F37). 組めなければ None."""
         by = {}
         for o in self.owned(char):
             if o["slot"] not in COORD_SLOTS or o["slot"] == "lingerie" or o["bold"] > cap or o.get("when"):
@@ -1205,8 +1330,8 @@ class Wardrobe:
                 continue
             by.setdefault(o["slot"], []).append(o)
 
-        def pick(slot, base=None):
-            xs = by.get(slot) or []
+        def pick(slot, base=None, xs=None):
+            xs = xs if xs is not None else (by.get(slot) or [])
             if not xs:
                 return None
             w = []
@@ -1218,24 +1343,40 @@ class Wardrobe:
                 x *= max(0.3, 1.0 + 0.15 * prefs_mod.pref(st, "outfit:" + o["key"], day0))
                 for b in base or []:
                     x *= self._match(o.get("color"), b.get("color"))
+                if t is not None and slot in MAIN_PARTS:      # その区分が受け持つ部位の気温 (上はアウターで補える)
+                    d = self._devs(char, season_mod.warm(o), set(MAIN_PARTS[slot]), t, inside,
+                                   outers if slot in ("top", "onepiece") else ())
+                    x *= 1.0 if season_mod.fits(d) else max(0.02, math.exp(-3.0 * season_mod.badness(d) ** 2))
                 w.append(x)
             return rng.choices(xs, w)[0]
         two = bool(by.get("top") and by.get("bottom"))
         if by.get("onepiece") and (not two or rng.random() < 0.35):
             parts = [pick("onepiece")]
         elif two:
-            t = pick("top")
-            parts = [t, pick("bottom", [t])]
+            tp = pick("top")
+            parts = [tp, pick("bottom", [tp])]
         else:
             return None
         if outing:
             sh = pick("shoes", parts)
             if sh:
                 parts.append(sh)
+        if t is not None:                 # 寒い部位を, ソックス・タイツ・マフラー・帽子で補う
+            kn = set(BODY_PARTS) | ({"feet"} if outing and any(o["slot"] == "shoes" for o in parts) else set())
+            d = self._devs(char, season_mod.layer(parts), kn, t, inside, outers)
+            for p, slots in (("lower", ("legwear",)), ("feet", ("legwear",)), ("neck", ("acc", "hat"))):
+                if d.get(p, 0.0) >= -0.6 or rng.random() >= 0.85:
+                    continue
+                used = {o["slot"] for o in parts}
+                xs = [o for sl in slots if sl == "acc" or sl not in used for o in by.get(sl) or []
+                      if season_mod.warm(o).get(p, 0.0) > 0 and o["key"] not in [y["key"] for y in parts]]
+                if xs:
+                    parts.append(pick(xs[0]["slot"], parts, xs))
+                    d = self._devs(char, season_mod.layer(parts), kn, t, inside, outers)
         for slot, p in (("legwear", 0.4), ("hat", 0.25 if outing else 0.0), ("acc", 0.3)):
-            if rng.random() < p:
+            if rng.random() < p and (slot == "acc" or slot not in {o["slot"] for o in parts}):
                 x = pick(slot, parts)
-                if x:
+                if x and x["key"] not in [y["key"] for y in parts]:
                     parts.append(x)
         while parts[-1]["slot"] == "acc" and rng.random() < 0.3:      # アクセサリーは重ねることもある (3 つまで. S37)
             rest = [o for o in by.get("acc") or [] if o["key"] not in [x["key"] for x in parts]]
@@ -1257,33 +1398,28 @@ class Wardrobe:
         return [o for o in self.owned(char) if o["kind"] == OUTER and (not o["seasons"] or season in o["seasons"])
                 and o["owned_t"] < day0]
 
-    def temp_gap(self, char, o, dt, outing=False, t=None):
-        """服 o のその時の気温とのずれ (+ 暑すぎ / − 寒すぎ. S38). 外では, 寒い分は持っているアウターで補える."""
-        t = season_mod.temp(dt) if t is None else t
-        d = season_mod.gap(self.app, char, season_mod.warmth(o), t, inside=False if outing else self.ac_of(char, dt))
-        if outing and d < 0:
-            d = min(0.0, d + max([season_mod.warmth(x) for x in self._outers(char, dt)] or [0.0]))
-        return d
-
-    def text_warmth(self, text):
-        """文の服装の暖かさ (見つかった部品・アウターの足し算. 見つからなければ None)."""
-        found = [o for _, o in self.find_parts(text) if o and (o["slot"] in COORD_SLOTS or o["kind"] == OUTER)]
-        return season_mod.total(found) if found else None
-
     def outer_pick(self, char, st, dt, base=None):
-        """出かけるときに本人が羽織っていくアウター (無ければ None). いまの服の暖かさ base で足りない分 (と寒がり) で羽織るかを決め,
-        足りない分に近いものを選びやすい (S38). その日ごとのくじなので, 見るたびには変わらない (気温が下がれば羽織る)."""
+        """出かけるときに本人が羽織っていくアウター (無ければ None). いまの服の部位ごとの暖かさ base (省くと見積もり) の
+        上半身のずれ (と寒がり) から羽織るかを決め (ちょうどの日で 3 割強・寒いほどたいてい・暖かいほどまれ), 羽織ったときに
+        どの部位も合うものを選びやすい (F37). 羽織ると暑すぎるもの (前を開けても) は着ない.
+        その日ごとのくじなので, 見るたびには変わらない (気温が下がれば羽織る)."""
         cands = self._outers(char, dt)
         if not cands:
             return None
         rng = random.Random("%s|%s|outer" % (char["id"], dt.date().isoformat()))
-        short = -season_mod.gap(self.app, char, BASE_WARMTH if base is None else base, season_mod.temp(dt))   # 足りない暖かさ
-        if rng.random() >= max(0.05, min(0.97, 1.0 / (1.0 + math.exp(-2.2 * (short - 0.5))))):
-            return None                   # 今日は羽織らない (足りないほど, たいてい着る)
+        t = season_mod.temp(dt)
+        w0 = base or season_mod.BASE_PARTS
+        short = -season_mod.devs(self.app, char, w0, t, False, ("upper",))["upper"]      # 上半身の寒さ (+ 寒い / − 暖かい)
+        if rng.random() >= max(0.03, min(0.97, 1.0 / (1.0 + math.exp(-3.0 * (short - 0.2))))):
+            return None                   # 今日は羽織らない (寒いほど, たいてい着る)
         aff = st["params"].get("affection", 40)
+        ds = [season_mod.devs(self.app, char, season_mod.add(w0, season_mod.warm(o)), t, False, BODY_PARTS) for o in cands]
+        cands = [(o, d) for o, d in zip(cands, ds) if max(d.values()) <= OUTER_HOT]   # 羽織ると暑すぎるものは着ない
+        if not cands:
+            return None
         w = [(max(0.5, min(2.5, 1 + (aff - 45) / 30.0)) if o.get("owned_from") == "player" else 1.0)
-             * max(0.1, math.exp(-0.6 * (season_mod.warmth(o) - max(short, 0.8)) ** 2)) for o in cands]
-        return rng.choices(cands, w)[0]
+             * max(1e-3, math.exp(-0.5 * _sq(d))) for o, d in cands]
+        return rng.choices(cands, w)[0][0]
 
     def tryon_feel(self, char, st, o, dt):
         """買ってもらったアウターを, その場で着てみてと頼まれたとき: glad (喜んで) / yes / later (帰ってから) /
@@ -1291,8 +1427,9 @@ class Wardrobe:
         p = st["params"]
         if o.get("seasons") and self.season(dt) not in o["seasons"]:
             return "season"
-        if season_mod.gap(self.app, char, BASE_WARMTH + season_mod.warmth(o), season_mod.temp(dt)) > 2.0 and random.random() < 0.7:
-            return "season"               # 羽織ると暑すぎる日 (S38)
+        d = season_mod.devs(self.app, char, season_mod.add(season_mod.BASE_PARTS, season_mod.warm(o)), season_mod.temp(dt), False, BODY_PARTS)
+        if max(d.values()) > 1.5 and random.random() < 0.7:
+            return "season"               # 羽織ると暑すぎる日 (S38. 部位ごと F37)
         if p.get("mood", 50) < 25:
             return "mood"
         aff = p.get("affection", 40)
@@ -1303,34 +1440,154 @@ class Wardrobe:
             return "later"
         return "glad" if aff >= 60 and p.get("mood", 50) >= 60 and random.random() < 0.5 else "yes"
 
-    # ------------------------------------------------------------------ 本人が服を買う
+    # ------------------------------------------------------------------ 本人が服を買う (F37. 足りないから / 欲しいから)
+    def interest(self, char):
+        """服への興味 (0.1〜4. 1 がふつう): 好きなもの / 苦手なもの (fashion)・部位へのこだわり・キャラごとの揺れ (毎回同じ) の連続値.
+        性格の一覧では決めない."""
+        likes, dislikes = self.app.items.likes(char)
+        x = 2.0 if "fashion" in likes else 0.3 if "fashion" in dislikes else 1.0
+        fz = list(fashion_of(char)["fuss"].values())
+        x *= (1 + 0.2 * sum(1 for v in fz if v == 2)) * max(0.5, 1 - 0.1 * sum(1 for v in fz if v == 0))
+        g = random.Random(int(hashlib.md5(("%s|interest" % char.get("id", "")).encode("utf-8")).hexdigest()[:8], 16)).gauss(0, 1)
+        return round(max(0.1, min(4.0, x * math.exp(0.4 * g))), 3)
+
+    @staticmethod
+    def _day_temps(dt):
+        """その日の朝 (8 時) と昼 (14 時) の気温: 足りない服を見る寒い側と暑い側."""
+        d = dt.date()
+        return (season_mod.temp(datetime.datetime(d.year, d.month, d.day, 8)),
+                season_mod.temp(datetime.datetime(d.year, d.month, d.day, 14)))
+
+    @staticmethod
+    def _usable(o, outing, season=None, cap=9):
+        """足りない服を見るときに使える 1 着か (外用 / 家用)."""
+        if o.get("when") or o["bold"] > cap or o["slot"] == "lingerie" or (season and o["seasons"] and season not in o["seasons"]):
+            return False
+        if o["slot"] == "set" and o["kind"] not in (OUT_KINDS if outing else HOME_KINDS):
+            return False
+        if outing:
+            return bool(o["outing_ok"] or o["kind"] == OUTER)
+        return o["kind"] != OUTER and o["slot"] != "shoes"
+
+    @staticmethod
+    def _span(xs):
+        """持っている服で作れる, 部位ごとのいちばん暖かい重ね着 (区分のまとまりごとに一番暖かいものの足し算) と,
+        いちばん薄い服 (上半身・下半身を覆う服・靴の, いちばん薄いもの): (hi, lo)."""
+        ws = [(o["slot"], season_mod.warm(o)) for o in xs]
+        hi = season_mod.add(*[{p: max([w.get(p, 0.0) for sl, w in ws if sl in grp] or [0.0]) for p in season_mod.PARTS}
+                              for grp in SPAN_GROUPS])
+        lo = {"neck": 0.0}
+        for p, slots in (("upper", ("top", "onepiece", "set")), ("lower", ("bottom", "onepiece", "set")), ("feet", ("shoes",))):
+            lo[p] = min([w.get(p, 0.0) for sl, w in ws if sl in slots] or [0.0])
+        return hi, lo
+
+    def lacking(self, char, st, dt):
+        """いまの季節に, 気温に合う服が足りない所: [(out 外用 / home 家用, 部位, cold / hot / none)]. 朝 (8 時) の寒さと昼 (14 時) の
+        暑さで, 持っている服をいちばん暖かく / 薄く組んでも, その部位が許す幅に入らないもの (家の中は室温. 足元は外だけ).
+        none: その部位を覆う服 (上・下・外の靴) が, いまの季節に 1 つも無い (夏に冬服しか無い, など)."""
+        season, cap = self.season(dt), self.comfort(char, st)
+        own = self.owned(char)
+        tc, th = self._day_temps(dt)
+        out = []
+        for where in ("out", "home"):
+            outing = where == "out"
+            xs = [o for o in own if self._usable(o, outing, season, cap)]
+            hi, lo = self._span(xs)
+            inside = False if outing else self.ac_of(char, dt)
+            known = set(season_mod.PARTS) if outing else set(BODY_PARTS)
+            none = {p for p, slots in COVER.items() if (outing or p != "feet") and not any(o["slot"] in slots for o in xs)}
+            out += [(where, p, "none") for p in season_mod.PARTS if p in none]
+            out += [(where, p, "cold") for p, v in season_mod.devs(self.app, char, hi, tc, inside, known).items() if v < -1.0 and p not in none]
+            out += [(where, p, "hot") for p, v in season_mod.devs(self.app, char, lo, th, inside, known).items() if v > 1.0 and p not in none]
+        return out
+
     def step(self, char, st, t, h):
-        """ときどき自分で服を買う (お金と好みしだい. 一日に一度ほど考えて, 買うのはまれ)."""
-        likes = self.app.items.likes(char)[0]
-        rate = 0.03 * (2.0 if "fashion" in likes else 1.0) * h / 24.0
+        """本人が自分で服を買う (F37. 理由は 2 つ).
+        足りない (need): 一日に一度 (朝 7 時から), いまの季節に部位が合う服を持っているかを見て, 足りなければ買う (誰でも).
+        欲しい (want): 足りていても, 服への興味 × お金の余裕 × 季節の変わり目 (3 週間) で, ときどき新しい服を買う."""
+        dt = datetime.datetime.fromtimestamp(t)
+        day = dt.date().isoformat()
+        if st.get("cloth_day") != day and dt.hour >= 7:
+            st["cloth_day"] = day
+            lack = self.lacking(char, st, dt)
+            if lack:
+                got = self._buy(char, st, t, dt, lack)
+                if got:
+                    return got
+        money = self.app.life.her_money(st)["a"]
+        rate = WANT_RATE * self.interest(char) * max(0.15, min(1.5, money / 40000.0)) \
+            * (2.0 if season_mod.season_day(dt.date()) < 21 else 1.0) * h / 24.0
         if random.random() >= 1 - math.exp(-rate):
             return None
+        return self._buy(char, st, t, dt, None)
+
+    def _buy(self, char, st, t, dt, lack):
+        """服を 1 着買う. lack (足りない所) があれば, それを埋める服から (所持金の NEED_SPEND まで). 無ければ欲しい服を
+        (所持金の 3 割まで. 持っている服と区分・系統がかぶるものは選びにくく, 同じ区分で持っている色は避けやすい). 買えなければ None."""
         money = self.app.life.her_money(st)["a"]
-        have = set(self.owned_ids(char))
-        cap = self.comfort(char, st)
-        cands = [o for o in self.all() if 0 < o["price"] <= money * 0.3 and o["bold"] <= cap and o["slot"] != "lingerie"
-                 and o["kind"] in ("casual", "formal", "lounge", "pajamas", "work", OUTER, "part") and not o.get("when")]
-        cands = [o for o in cands if colored(o) or o["id"] not in have]
+        season, cap = self.season(dt), self.comfort(char, st)
+        own = self.owned(char)
+        have = {o["key"] for o in own}
+        have_ids = {o["id"] for o in own}
+
+        def buyable(o, limit, outing=None):
+            if not (0 < o["price"] <= limit) or o["kind"] not in BUY_KINDS or (not colored(o) and o["id"] in have_ids):
+                return False
+            if outing is None:
+                return self._usable(o, True, season, cap) or self._usable(o, False, season, cap)
+            return self._usable(o, outing, season, cap)
+        cands, weights = [], []
+        if lack:
+            tc, th = self._day_temps(dt)
+            why = "need"
+            for where, p, way in lack:
+                outing = where == "out"
+                xs = [o for o in own if self._usable(o, outing, season, cap)]
+                inside = False if outing else self.ac_of(char, dt)
+                for o in self.all():
+                    if not buyable(o, money * NEED_SPEND, outing) or (o["slot"] == "set" and o["kind"] not in NEED_SET_KINDS):
+                        continue              # 足りない分は普段の服で埋める (振袖・よそ行きは買わない)
+                    if way == "none":         # 覆う服が無い: その部位を覆い, 朝も昼も気温に合うもの
+                        ok = o["slot"] in COVER[p] and all(abs(season_mod.devs(self.app, char, season_mod.warm(o), x, inside, {p})[p]) <= 1.0
+                                                           for x in (tc, th))
+                    else:
+                        hi, lo = self._span(xs + [o])
+                        v = season_mod.devs(self.app, char, hi if way == "cold" else lo, tc if way == "cold" else th, inside, {p})[p]
+                        ok = (v >= -1.0) if way == "cold" else (v <= 1.0)
+                    if ok:
+                        cands.append(o)
+                        weights.append(math.exp(fit(char, o, color="")))
+                if cands:
+                    break
+        else:
+            why = "want"
+            for o in self.all():
+                if not buyable(o, money * 0.3):
+                    continue
+                st_o = set(o.get("tags") or []) & set(STYLES)
+                n = sum(1 for x in own if x["slot"] == o["slot"] and (x["id"] == o["id"] or st_o & set(x.get("tags") or [])))
+                cands.append(o)
+                weights.append(math.exp(fit(char, o, color="")) / (1.0 + 0.6 * n))     # 好みの系統・種類に寄せ, かぶるものは避けやすい
         if not cands:
             return None
-        o = random.choices(cands, [math.exp(fit(char, x, color="")) for x in cands])[0]     # 好みの系統・種類に寄せる
-        if colored(o):                    # 色は無彩色と好きな色に寄せたくじ. 持っている色なら買わない
-            o = paint(o, self._color(char, o, random, pref=fashion_of(char)))
+        o = random.choices(cands, weights)[0]
+        if colored(o):                    # 色は無彩色と好きな色に寄せたくじ. 同じ区分で持っている色は 1 回引き直す. 持っている色なら買わない
+            used = {x.get("color") for x in own if x["slot"] == o["slot"]}
+            c = self._color(char, o, random, pref=fashion_of(char))
+            if c in used:
+                c = self._color(char, o, random, pref=fashion_of(char))
+            o = paint(o, c)
             if o["key"] in have:
                 return None
         else:
             o = dict(o, key=o["id"])
         self.app.life.her_money(st)["a"] -= o["price"]
-        self.give_to(char, o["key"], "self", t)
-        return o
+        self.give_to(char, o["key"], "self", t, why)
+        return dict(o, why=why)
 
     # ------------------------------------------------------------------ 画面
     def catalog_view(self):
-        return {"items": self.all(), "kinds": KINDS, "seasons": SEASONS, "bold": BOLD_LABEL,
+        items = [o if "warm" in o else dict(o, warm_est=season_mod.warm(o)) for o in self.all()]    # 書いていない服は推測を見せる (F37)
+        return {"items": items, "parts": season_mod.PART_LABEL, "kinds": KINDS, "seasons": SEASONS, "bold": BOLD_LABEL,
                 "sample_prompt": self.app.prompts.get(SAMPLE_PROMPT_KEY)["pos"], "slots": SLOTS, "groups": GROUPS, "presets": presets(), "styles": STYLES, "types": TYPES, "traits": TRAITS, "fuss": FUSS_LABEL, "colors": {k: {"name": v[0], "tag": v[1], "hex": HEX[k]} for k, v in COLORS.items()}}
 

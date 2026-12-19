@@ -162,8 +162,15 @@ def main():
         winter = datetime(2027, 1, 20, 12, 0)
         summer = datetime(2027, 8, 5, 14, 0)
         st["override"]["place"] = "park"
-        cold = sum(app.wear_feel(char(), st, dict(sc, outing=True), False, jacket, winter) == "cold" for _ in range(200))
-        hot = sum(app.wear_feel(char(), st, dict(sc, outing=True), True, jacket, summer) == "hot" for _ in range(200))
+        from core import season as season_mod          # 気温は testclock で 20℃ に固定してある. 冬・夏の気温をここだけ与える (F37)
+        keep_t = season_mod.temp
+        try:
+            season_mod.temp = lambda dt, wx=None: 3.0
+            cold = sum(app.wear_feel(char(), st, dict(sc, outing=True), False, jacket, winter) == "cold" for _ in range(200))
+            season_mod.temp = lambda dt, wx=None: 31.0
+            hot = sum(app.wear_feel(char(), st, dict(sc, outing=True), True, jacket, summer) == "hot" for _ in range(200))
+        finally:
+            season_mod.temp = keep_t
         st["override"]["place"] = "mall"
         app.set_params({"mood": 10}, cid)
         moody = sum(app.wear_feel(char(), st, sc, True, None, summer) == "mood" for _ in range(200))
@@ -183,6 +190,8 @@ def main():
         # ---- 6b. 文の服装 (組み合わせでない) で出かけていても, 外で着けたアクセサリー・帽子は外せる / また着けられる
         dress0, carry0 = st.get("dress"), {k: list(v) if isinstance(v, list) else v for k, v in st["carry"].items()}
         st["dress"] = None
+        keep_pick = W.self_pick                    # 本人が選ぶのも文の服装のまま (F37 で一律のくじが無くなり, 日によっては組み合わせを選ぶ)
+        W.self_pick = lambda *a, **k: None
         st["carry"]["off"], st["carry"]["on"] = [], [k2]
         sc = scene()
         assert not sc["carry_coord"], sc["carry_coord"]
@@ -198,6 +207,7 @@ def main():
         ask("on:acc:" + k2, "on")
         assert acc_pos in scene()["outfit"]
         st["dress"], st["carry"] = dress0, carry0
+        W.self_pick = keep_pick
         print("文の服装でも着脱: OK")
 
         # ---- 7. 家に帰ると, 持ち出しの記録は消える (家の服に戻る)

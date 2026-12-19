@@ -1908,7 +1908,7 @@ function dressDetail(t, d, o) {
   const tip = (o.when ? '条件: ' + o.when + ' / ' : '') + (o.bold ? `大胆さ ${o.bold}（着てくれるかは仲・気分・性格しだい）` : '');
   const head = h('div', { class: 'row', style: 'flex-wrap:wrap;gap:4px 8px' }, h('b', {}, `${o.icon || '👕'} ${o.base_name || o.name}${boldMark(o.bold)}`),
     swatch(o.color), o.color ? h('span', { class: 'muted small' }, colorName(o.color)) : '',
-    h('span', { class: 'muted small' }, OWNED_FROM[o.owned_from] || ''));
+    h('span', { class: 'muted small' }, (OWNED_FROM[o.owned_from] || '') + (o.owned_from === 'self' ? OWNED_WHY[o.owned_why] || '' : '')));
   if (o.kind === 'outer') return [head];
   const isSet = (o.slot || 'set') === 'set';
   const tipRow = tip ? h('span', { class: 'muted small' }, tip) : '';
@@ -7023,6 +7023,7 @@ SEC.schedule = () => {
 /* ---- 着せ替え (その人の持っている服) */
 const boldMark = (b) => (b ? ' ' + '🔥'.repeat(b) : '');
 const OWNED_FROM = { default: '最初から', player: 'あなたが贈った', self: '自分で買った' };
+const OWNED_WHY = { need: '（寒さ・暑さに合わせて）', want: '（欲しくて）' };      // 本人が買った理由 (F37)
 SEC.wardrobe = () => {
   const c = SE.char;
   const all = ((S.boot.outfits || {}).items) || [];
@@ -7129,6 +7130,13 @@ SEC.outfits = () => {
     h('input', { type: 'checkbox', checked: (o.seasons || []).includes(k), onchange: (ev) => {
       o.seasons = (o.seasons || []).filter((x) => x !== k).concat(ev.target.checked ? [k] : []);
     } }), label)), h('span', { class: 'muted small' }, '（どれも付けなければ通年）'));
+  // 部位ごとの防寒 (F37): 首・上半身・下半身・足元. 書いていない服 (自作) は推測を薄い字で出し, どれかに入れると 4 つとも書く
+  const warmRow = (o) => h('div', { class: 'row outfit-warm', style: 'flex-wrap:wrap;gap:4px 10px' }, Object.entries(O.parts || {}).map(([p, l]) => h('label', { class: 'check' }, l + ' ',
+    h('input', { type: 'number', step: '0.1', min: '0', max: '5', style: 'width:5em', value: o.warm ? String(o.warm[p] ?? 0) : '',
+      placeholder: o.warm ? '' : String((o.warm_est || {})[p] ?? 0), oninput: (ev) => {
+        if (!o.warm) o.warm = Object.assign({}, o.warm_est || {});
+        o.warm[p] = ev.target.value === '' ? 0 : Number(ev.target.value);
+      } }))));
   const draw = () => {               // 服の棚で選んだ 1 着の編集カードだけ出す (S37)
     list.replaceChildren(closet('olist', items, { redraw: draw, detail: (o) => cardOf(o, items.indexOf(o)),
       sub: (o) => (o.price ? yen(o.price) : '店に並べない') }));
@@ -7152,6 +7160,8 @@ SEC.outfits = () => {
         fld('値段（0 で店に並べない）', inp(o, 'price', { type: 'number' })),
         fld('売っている店', inp(o, 'places', { fmt: (v) => (v || []).join(', '), parse: (v) => v.split(/[,、\s]+/).filter(Boolean) }), 'mall, shopping_street, boutique, used_clothes, sports_shop, costume_shop, kimono_shop'),
         h('div', { class: 'fld spanall' }, h('span', { class: 'fl' }, '季節'), seasons(o)),
+        h('div', { class: 'fld spanall' }, h('span', { class: 'fl' }, '防寒（部位ごと）'), warmRow(o),
+          h('span', { class: 'muted small' }, '0 で覆わない。目安: Tシャツ 上半身 0.6・ニット 1.6・コート 上半身 1.7 下半身 0.5・マフラー 首 1.2・ブーツ 足元 1.0。薄い数字は書いていない服の推測（季節の札などから）')),
         fld('着られる条件', inp(o, 'when', { ph: 'affection>=40' })),
         fld('Positive（服装）', inp(o, 'pos', { type: 'textarea', rows: 2 }), '部品は {color} を入れると色違いで売ります（例: {color} pleated skirt）', 'span2'),
         fld('Negative', inp(o, 'neg', { type: 'textarea', rows: 2 }), null, 'span2'),

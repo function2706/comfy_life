@@ -77,7 +77,9 @@ def main():
         ov["until"] = now.timestamp() + 3600
         st["override"] = ov
         s = app.scene_at(app.char(), st, now)
-        assert "pajama" not in s["outfit"] and s["outfit"] == app.wardrobe.resolve(app.char(), app.char()["outfit_outing"]), s["outfit"]
+        # お出かけ着の文か, 本人が選んだ外に着ていける服 (F37: いつもの服の文も候補の 1 つ. 一律のくじは無い)
+        assert "pajama" not in s["outfit"] and (s["outfit"] == app.wardrobe.resolve(app.char(), app.char()["outfit_outing"])
+                                                or s.get("self_picked")), s["outfit"]
         st["dress"] = {"id": "onepiece"}
         s = app.scene_at(app.char(), st, now)
         assert "one-piece" in s["outfit"], s["outfit"]

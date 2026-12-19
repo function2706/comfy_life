@@ -325,9 +325,9 @@ def main():
         other = next(c for c in W_mod.sell_colors(W.get("p_knit")) if c != knit["color"])
         assert W_mod.key_of("p_knit", other) not in W.owned_ids(char)
         st_ids = [x["id"] for x in W_mod.starter_entries()]
-        assert st_ids == ["p_knit", "p_long_skirt", "p_hoodie", "p_shorts", "p_pajama_top", "p_pajama_pants"], st_ids
+        assert st_ids == ["p_knit", "p_long_skirt", "p_hoodie", "p_shorts", "p_pajama_top", "p_pajama_pants", "p_sneakers"], st_ids   # 外の靴 (F37)
         nc = app.encounters._starter_clothes()
-        assert [x["id"] for x in nc[:6]] == st_ids and all((W.get(x["id"]) or {}).get("slot") for x in nc)
+        assert [x["id"] for x in nc[:7]] == st_ids and all((W.get(x["id"]) or {}).get("slot") for x in nc)
         c2 = dict(char, outfit_default="", schedule=[{"from": "00:00", "to": "24:00", "activity": "relax", "label": "x"}], default_activity={})
         assert app.scheduled_scene(c2, datetime(2026, 4, 1, 15))["outfit"] == app.prompts.get(W_mod.DEFAULT_OUTFIT_KEY)["pos"], "いつもの服が空のとき"
         hina_def = store.load(os.path.join(store.DEFAULTS, "characters", "hina.json"))

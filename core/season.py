@@ -3,7 +3,8 @@
 気温はリアルの日時から決まる (毎回同じ. 保存しない):
   月の平年値 (東京の 1991〜2020 年の平均. 月の中ほどの値を日でつなぐ) + その日の振れ (前後の日をならした波 + 5 日ごとの波)
   + 一日の上下 (5 時ごろが低く 14 時ごろが高い. くもり・雨で幅が小さい) + 天気 (雨・雪の時間帯は少し下がる).
-服の暖かさ (warmth) は服の一覧に書いてあればそれ, 無ければ区分・季節の札・種類のタグ・大胆さから読むときに決める.
+服の防寒は部位ごと (首・上半身・下半身・足元. F37): 服の一覧の warm に書いてあればそれ, 無ければ (自作の服) 区分・季節の札・種類のタグ・
+大胆さから読むときに推測する. 要る暖かさも部位ごとに気温から決まり, どれか 1 つの部位でも許す幅を越えたら合わない服.
 暑がり / 寒がり / 外好きは性格プリセットの traits (heat / cold / outdoorsy. 1 がふつう) に, キャラごとの小さな揺れを掛ける.
 効かせるのは確率と重みだけ (気温で必ず断る・必ず喜ぶ道は作らない).
 冷暖房 (S39): 家ごとの使い方で室温が決まる (room). 電気代・体力の戻り・眠り・体調・家にいる相手の機嫌・家に呼ぶ乗り気に.
@@ -13,6 +14,7 @@ import functools
 import hashlib
 import math
 import random
+import re
 from datetime import date, datetime
 
 SEASONS = {12: "winter", 1: "winter", 2: "winter", 3: "spring", 4: "spring", 5: "spring",
@@ -197,27 +199,138 @@ def ac_best(app, char, t):
     return min(AC_ORDER, key=lambda m: (abs(ac_fuss(app, char, t, m)), AC_ORDER.index(m)))
 
 
-def need(t):
-    """その気温でちょうどいい服の暖かさ (暖かさの足し算で. 28℃ で 1.5・18℃ で 3.3・5℃ で 5.6)."""
-    return 1.5 + 0.18 * (28.0 - t) if t < 28 else max(0.5, 1.5 - 0.1 * (t - 28.0))
+# ------------------------------------------------------------------ 服の防寒 (F37. 部位ごと)
+# 部位: 首・上半身・下半身・足元. 服は部位ごとの値 warm {部位: 値} を持ち, 重ね着は部位ごとに足す.
+# 要る暖かさも部位ごと (気温から). ずれは許す幅 (寒い側 / 暑い側) で割った値で, どれか 1 つでも ±1 を越えたら合わない
+PARTS = ("neck", "upper", "lower", "feet")
+PART_LABEL = {"neck": "首", "upper": "上半身", "lower": "下半身", "feet": "足元"}
+NEED = {"neck": (14.0, 0.08), "upper": (26.0, 0.115), "lower": (25.0, 0.075), "feet": (24.0, 0.065)}   # (これより寒いと要る ℃, 1℃ ごと)
+TOL_COLD = {"neck": 0.8, "upper": 0.7, "lower": 0.6, "feet": 0.5}     # 寒い側に許す幅 (÷ 寒がり)
+TOL_HOT = {"neck": 1.0, "upper": 1.0, "lower": 1.1, "feet": 0.8}      # 暑い側に許す幅 (÷ 暑がり)
+HOT_SLACK = 0.3           # 寒い日ほど暑い側の幅を広げる (要る暖かさ × これ. 厚着は前を開けられる: 3℃ のニット + ダウンは暑すぎない)
+BASE_PARTS = {"upper": 0.9, "lower": 0.9, "feet": 0.5}                # 服装が文から分からないときの見積もり (シャツ・ズボン・靴ほど)
+# 文の服装の語 (部品として見つからなかったかけら): 上から順に, 最初に当たったもの (sandals のように 0 でも「分かった」に数える)
+WORD_WARM = (
+    (r"down jacket|puffer", {"upper": 2.2, "neck": 0.4}),
+    (r"fur coat", {"upper": 2.0, "lower": 0.4, "neck": 0.4}),
+    (r"\bcoat\b", {"upper": 1.7, "lower": 0.5}),
+    (r"jacket|blazer|parka|windbreaker", {"upper": 1.0}),
+    (r"cardigan", {"upper": 1.0}),
+    (r"sweater|\bknit\b|turtleneck", {"upper": 1.6}),
+    (r"hoodie|sweatshirt", {"upper": 1.3}),
+    (r"kimono|furisode", {"upper": 1.4, "lower": 1.0}),
+    (r"yukata", {"upper": 0.5, "lower": 0.5}),
+    (r"swimsuit|bikini|leotard|lingerie", {"upper": 0.1, "lower": 0.05}),
+    (r"dress|gown", {"upper": 0.6, "lower": 0.5}),
+    (r"t-shirt|tank top|camisole|crop top|tube top", {"upper": 0.5}),
+    (r"shirt|blouse|\btop\b", {"upper": 0.7}),
+    (r"pantyhose|tights", {"lower": 0.3, "feet": 0.2}),
+    (r"socks|kneehighs|thighhighs", {"lower": 0.15, "feet": 0.3}),
+    (r"leggings", {"lower": 0.7}),
+    (r"shorts", {"lower": 0.2}),
+    (r"mini ?skirt", {"lower": 0.2}),
+    (r"skirt", {"lower": 0.5}),
+    (r"jeans|pants|trousers|slacks", {"lower": 1.0}),
+    (r"sandals?|flip-flops|geta|zori", {"feet": 0.0}),
+    (r"boots", {"feet": 1.0}),
+    (r"heels|pumps|mary janes|flats|stilettos", {"feet": 0.3}),
+    (r"sneakers|loafers|slippers|shoes", {"feet": 0.5}),
+    (r"scarf|muffler", {"neck": 1.2}),
+)
+_WORD_RX = [(re.compile(rx, re.I), w) for rx, w in WORD_WARM]
 
 
-# ------------------------------------------------------------------ 服の暖かさ
+def word_warm(tok):
+    """文のかけら 1 つの防寒 ({部位: 値}. 当たらなければ None)."""
+    for rx, w in _WORD_RX:
+        if rx.search(tok or ""):
+            return dict(w)
+    return None
+
+
+def need_parts(t):
+    """気温 t で部位ごとに要る暖かさ (11℃ で 上半身 1.7・下半身 1.05・足元 0.85・首 0.24)."""
+    return {p: round(max(0.0, s * (c - t)), 3) for p, (c, s) in NEED.items()}
+
+
+def add(*ws):
+    """部位ごとの暖かさを足す."""
+    out = {p: 0.0 for p in PARTS}
+    for w in ws:
+        for p, v in (w or {}).items():
+            if p in out:
+                out[p] = round(out[p] + float(v), 3)
+    return out
+
+
+def layer(items, feet=True):
+    """重ね着の部位ごとの暖かさ (ランジェリーは数えない. feet=False: 靴は数えない = 家の中)."""
+    return add(*[warm(o) for o in items if o and o.get("slot") != "lingerie" and (feet or o.get("slot") != "shoes")])
+
+
+def devs(app, char, w, t, inside=False, known=None):
+    """部位ごとのずれ (+ 暑すぎ / − 寒すぎ. 許す幅で割った値: ±1 を越えたら合わない). w: 部位ごとの暖かさ. t: 外の気温.
+    inside: 家の中 (True はその家の冷暖房が控えめ. 冷暖房の使い方 AC_MODES の名前も渡せる). known: 判断する部位 (省くと全部).
+    寒がりは寒い側の幅が, 暑がりは暑い側の幅が狭い."""
+    tt = room(t, inside if isinstance(inside, str) else AC_DEFAULT)[0] if inside else t
+    sn = sense(app, char)
+    nd = need_parts(tt)
+    out = {}
+    for p in PARTS:
+        if known is not None and p not in known:
+            continue
+        g = float((w or {}).get(p, 0.0)) - nd[p]
+        out[p] = round(g * sn["cold"] / TOL_COLD[p] if g < 0 else g * sn["heat"] / (TOL_HOT[p] + HOT_SLACK * nd[p]), 3)
+    return out
+
+
+def fits(d):
+    """どの部位も許す幅の中か."""
+    return all(abs(v) <= 1.0 for v in (d or {}).values())
+
+
+def worst(d):
+    """いちばん大きいずれ (符号つき. 無ければ 0)."""
+    return max((d or {}).values(), key=abs, default=0.0)
+
+
+def badness(d):
+    """許す幅を越えた分の合計 (合わない服どうしで, ましな方を選ぶ)."""
+    return round(sum(max(0.0, abs(v) - 1.0) for v in (d or {}).values()), 3)
+
+
 _SEASON_SCORE = {"summer": 0.0, "spring": 1.0, "autumn": 1.0, "winter": 2.0}
-BY_ID = {"winter_coat": 4.8, "detective": 4.0, "santa": 3.5}          # 既定の一式のうち, コートまで含むもの (札だけでは薄く出る)
-SLOT_BASE = {"top": 1.0, "onepiece": 1.5, "bottom": 1.0, "legwear": 0.4, "shoes": 0.2, "hat": 0.0, "acc": 0.0,
-             "lingerie": 0.0, "outer": 1.8, "set": 2.0}
+# 推測の部位の分け方 (区分 → {部位: 推測の値に掛ける数})
+# (以前の 1 つの値の尺度を, 既定の服に書いた値の尺度に合わせてある: T シャツ 0.6・ニット 1.6・トレンチ 1.0 ほど)
+SPREAD = {"top": {"upper": 0.62}, "onepiece": {"upper": 0.35, "lower": 0.27}, "bottom": {"lower": 1.0},
+          "legwear": {"lower": 0.5, "feet": 0.5}, "shoes": {"feet": 2.0}, "hat": {"neck": 0.5}, "acc": {"neck": 2.0},
+          "outer": {"upper": 0.55, "lower": 0.15}, "set": {"upper": 0.4, "lower": 0.3}, "lingerie": {}}
 
 
-def warmth(o):
-    """服の暖かさ (−0.5〜3.5 ほど). 書いてあればその値, 無ければ区分・季節の札・種類のタグ・大胆さから."""
+def warm(o):
+    """服の部位ごとの暖かさ {部位: 値}. 書いてあれば (warm) その値. 無ければ (自作の服) 区分・季節の札・種類・大胆さから推測."""
+    w = (o or {}).get("warm")
+    if isinstance(w, dict):
+        out = {}
+        for p, v in w.items():
+            try:
+                if p in PARTS:
+                    out[p] = float(v)
+            except (TypeError, ValueError):
+                pass
+        return out
+    slot = (o or {}).get("slot") or ("outer" if (o or {}).get("kind") == "outer" else "set")
+    s = _scalar(o or {})
+    return {p: round(s * k, 2) for p, k in SPREAD.get(slot, {"upper": 0.5, "lower": 0.5}).items()}
+
+
+def _scalar(o):
+    """推測のもとの 1 つの値 (以前の暖かさ. 書き手が以前の欄 warmth に入れた値もここで部位に分ける)."""
     if o.get("warmth") is not None:
         try:
             return float(o["warmth"])
         except (TypeError, ValueError):
             pass
-    if o.get("id") in BY_ID:
-        return BY_ID[o["id"]]
     slot = o.get("slot") or ("outer" if o.get("kind") == "outer" else "set")
     ss = [s for s in o.get("seasons") or [] if s in _SEASON_SCORE]
     lo_ = min(_SEASON_SCORE[x] for x in ss) if ss else None                 # いちばん薄い季節 (0 夏 〜 2 冬)
@@ -227,7 +340,7 @@ def warmth(o):
     if slot == "set":
         w = 0.0 if o.get("kind") == "swim" else (2.0 if s is None else 0.5 + lo_ + 0.5 * hi_)
     elif slot == "outer":
-        w = SLOT_BASE["outer"] if s is None else 0.8 + 0.7 * lo_ + 0.4 * hi_
+        w = 1.8 if s is None else 0.8 + 0.7 * lo_ + 0.4 * hi_
     elif slot == "top":
         w = 1.2 if s is None else 0.5 + lo_ + 0.5 * hi_                     # タンク 0.5・T シャツ 1.0・ニット 2.5
     elif slot == "onepiece":
@@ -247,12 +360,7 @@ def warmth(o):
     bold = int(o.get("bold") or 0)
     if bold > 0 and slot in ("set", "top", "onepiece"):
         w -= 0.4 * bold                                            # 肌の出る服は薄い (ボトムスは丈で見ている)
-    return round(w, 2)
-
-
-def total(items):
-    """重ね着の暖かさ (描かれる服の足し算. ランジェリーは数えない)."""
-    return round(sum(warmth(o) for o in items if o and o.get("slot") != "lingerie"), 2)
+    return round(max(0.0, w), 2)
 
 
 # ------------------------------------------------------------------ 暑がり・寒がり・外好き
@@ -263,23 +371,11 @@ def sense(app, char):
     return {k: round(float(tr.get(k, 1.0)), 3) for k in ("heat", "cold", "outdoorsy")}
 
 
-def gap(app, char, w, t, inside=False):
-    """服の暖かさ w のずれ (+ 暑すぎ / − 寒すぎ). t は外の気温. 暑がりは暑い側に, 寒がりは寒い側にずれる.
-    inside: 家の中 (True はその家の冷暖房が控えめ. 冷暖房の使い方 AC_MODES の名前も渡せる)."""
-    tt = room(t, inside if isinstance(inside, str) else AC_DEFAULT)[0] if inside else t
-    sn = sense(app, char)
-    d = w - need(tt)
-    if tt < 20:
-        d -= 0.8 * (sn["cold"] - 1.0)
-    elif tt > 24:
-        d += 0.8 * (sn["heat"] - 1.0)
-    return round(d, 2)
-
-
-def fit_weight(d):
-    """ずれ d の服の選ばれやすさ (±1 までは変わらない. 下限 0.08: 必ず外すわけではない)."""
-    x = abs(d) - 1.0
-    return 1.0 if x <= 0 else max(0.08, math.exp(-2.0 * x * x))
+def season_day(d):
+    """季節が変わってから何日目か (3・6・9・12 月の 1 日が 0)."""
+    m = d.month - (d.month % 3)
+    start = date(d.year - (1 if m == 0 else 0), 12 if m == 0 else m, 1)
+    return (d - start).days
 
 
 # ------------------------------------------------------------------ 外出の気分

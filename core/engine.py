@@ -386,9 +386,9 @@ class App:
                 d = store.load(os.path.join(store.DEFAULTS, "characters", c["id"] + ".json")) or {}
                 c["clothes"] = d.get("clothes") or wardrobe_mod.starter_entries()
                 store.save_character(c)
-            if not c.get("starter_fill"):         # 最初の服の部品を持っていない人に足す (F47. 一度だけ. 空の並び・贈り物だけ・自分で買った服だけの人)
-                wardrobe_mod.fill_starter(c)
-                c["starter_fill"] = 1
+            if int(c.get("starter_fill") or 0) < 2:     # 最初の服の部品を持っていない人に足す (F47. 一度だけ. 空の並び・贈り物だけ・自分で買った服だけの人)
+                wardrobe_mod.fill_starter(c)          # 2: 最初の靴 (F37. STARTER_PARTS) を足した
+                c["starter_fill"] = 2
                 store.save_character(c)
             self.wardrobe.seed_usual(c)           # いつもの服・お出かけ着の文の部品を, その色で持たせる (文ごとに一度だけ. S30)
         self._retro_wearable()                    # 持っている服がそろってから
@@ -863,13 +863,17 @@ class App:
             o = None          # 部屋着・パジャマなどは外に着ていかない (お出かけ着のまま)
         s["shoes_in"] = bool(o and not s["outing"] and not s["fixed_outfit"] and (st.get("dress") or {}).get("shoes_in"))
         if not o and dt is not None and s.get("plain_outfit") and not s["fixed_outfit"] and not s["asleep"]:
-            o = self.wardrobe.self_pick(char, st, dt, outing=s["outing"])
+            o = self.wardrobe.self_pick(char, st, dt, outing=s["outing"] or bool(s.get("plain_out")), text=s["outfit"])
+            if o and o.get("usual"):                           # いつもの服の文 (靴だけ気温に合うものに替えた. F37)
+                s["outfit"], o = o["pos"], None
             s["self_picked"] = bool(o)
             s["self_coord"] = self.wardrobe.as_coord(o)        # 着せ替えの下書きを, 本人が選んだ服から始める (S62)
         carry = self._carry(char, st, s, dt)
         extra = []
         if carry is not None and not s["fixed_outfit"]:
             o, extra = self._carry_coord(char, st, o, carry, s)     # 外で脱いだ帽子・アクセサリー, 外で着けた物 (A59 段 2)
+        s["warm"] = self.wardrobe.warm_of(o, s["outing"])[0] if o and not s["fixed_outfit"] \
+            else self.wardrobe.text_parts(s["outfit"])         # 羽織る前の服の部位ごとの暖かさ (F37. 羽織る・脱ぐの判断に)
         if o and not s["fixed_outfit"]:
             s["outfit"], s["outfit_neg"], s["dress"] = o.get("pos", ""), o.get("neg", ""), o.get("name", o["id"])
             s["dress_items"] = self._dress_items(char, o) + [
@@ -959,9 +963,8 @@ class App:
         """店の中 (屋外でない行き先) で, アウターを着ていると暑い: 本人が脱いで手に持つ (1 時間ごとのくじ. 見るたびには変わらない)."""
         if dt is None or not self._inside(st, s):
             return False
-        base = self.wardrobe.text_warmth(s["outfit"])
-        w = (wardrobe_mod.BASE_WARMTH if base is None else base) + season_mod.warmth(o)
-        if season_mod.gap(self, char, w, season_mod.temp(dt), inside=True) <= 0.8:
+        w = season_mod.add(self.wardrobe.scene_warm(s), season_mod.warm(o))      # 部位ごと (F37)
+        if max(season_mod.devs(self, char, w, season_mod.temp(dt), True, wardrobe_mod.BODY_PARTS).values()) <= 0.6:
             return False
         return random.Random("%s|%s|outer_off" % (char["id"], dt.strftime("%Y%m%d%H"))).random() < 0.85
 
@@ -1025,7 +1028,7 @@ class App:
         item = None
         if slot == "outer":
             item = self.wardrobe_item(char, key) if on and key else \
-                (self.wardrobe.outer_pick(char, st, dt, base=self.wardrobe.text_warmth(scene["outfit"])) if not on else None)
+                (self.wardrobe.outer_pick(char, st, dt, base=self.wardrobe.scene_warm(scene)) if not on else None)
             if not on and not item:
                 item = next((x for x in (self.wardrobe_item(char, k) for k in (st.get("carry") or {}).get("on") or [])
                              if x and x["kind"] == wardrobe_mod.OUTER), None)
@@ -1039,17 +1042,20 @@ class App:
 
     def wear_feel(self, char, st, scene, on, item, dt):
         """外で着て / 脱いで と頼まれたときの返事: on / off (受ける) / cold (寒いから脱ぎたくない) / hot (暑いから着たくない) /
-        mood. 暑さ寒さは, いまの服の暖かさとその品の暖かさから (必ず受ける, にはしない)."""
+        mood. 暑さ寒さは, いまの服とその品の部位ごとの暖かさから (必ず受ける, にはしない. F37)."""
         if st["params"].get("mood", 50) < 25 and random.random() < 0.7:
             return "mood"
         if item is not None:
-            base = self.wardrobe.text_warmth(scene.get("outfit") or "")
-            w0 = wardrobe_mod.BASE_WARMTH if base is None else base
-            dw = season_mod.warmth(item)
-            g = season_mod.gap(self, char, w0 + (dw if on else -dw), season_mod.temp(dt), inside=self._inside(st, scene))
-            if not on and g < -1.0 and random.random() < 0.75:
+            w0 = self.wardrobe.scene_warm(scene)              # 羽織ったアウターは入っていない
+            dw = season_mod.warm(item)
+            if on:
+                w = season_mod.add(w0, dw)
+            else:
+                w = w0 if item.get("kind") == wardrobe_mod.OUTER else season_mod.add(w0, {p: -v for p, v in dw.items()})
+            d = season_mod.devs(self, char, w, season_mod.temp(dt), self._inside(st, scene), wardrobe_mod.BODY_PARTS)
+            if not on and min(d.values()) < -1.0 and random.random() < 0.75:
                 return "cold"
-            if on and g > 1.0 and random.random() < 0.75:
+            if on and max(d.values()) > 1.0 and random.random() < 0.75:
                 return "hot"
         return "on" if on else "off"
 
@@ -1094,7 +1100,7 @@ class App:
             if s["outing"]:
                 o = self.wardrobe_item(char, st["outer"].get("id"))
         elif dt is not None and s["outing"]:
-            o = self.wardrobe.outer_pick(char, st, dt, base=self.wardrobe.text_warmth(s["outfit"]))   # いまの服の暖かさで (S38)
+            o = self.wardrobe.outer_pick(char, st, dt, base=self.wardrobe.scene_warm(s))   # いまの服の部位ごとの暖かさで (S38・F37)
         if o and c is not None and ("outer" in (c.get("off") or []) or (not mine and self._warm_inside(char, st, s, o, dt))):
             s["outer_hand"], s["outer_hand_key"] = o.get("name", o["id"]), o.get("key", o["id"])     # 脱いで手に持っている
             o = None
@@ -1134,7 +1140,9 @@ class App:
                 s = self._norm_scene(DEFAULT_SLEEP_SCENE, char, "default_sleep")
             else:
                 s = self._norm_scene(char.get("default_activity") or {}, char, "default")
-        s["plain_outfit"] = not s["outfit"]       # 予定に服の指定が無い (普段着): 本人が選ぶことがある
+        oo = char.get("outfit_outing") or ""
+        s["plain_out"] = bool(oo) and s["outfit"] == oo and not s["outing"]     # 仕事など: 予定の服装がお出かけ着の文のまま (F37)
+        s["plain_outfit"] = not s["outfit"] or s["plain_out"]       # 予定に服の指定が無い (普段着): 本人が選ぶ
         s["outfit"] = s["outfit"] or char.get("outfit_default", "") or self.prompts.get("outfit.default")["pos"]
         return s
 

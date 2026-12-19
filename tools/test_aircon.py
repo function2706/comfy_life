@@ -170,8 +170,7 @@ def main():
         # ---- 7. 着せ替えの寒い断り: あなたの家にいる人は, 暖房を使っていないと断りやすい. 本人の家は控えめのまま
         cid = app.settings["active_character"]
         char = app.chars[cid]
-        thin = next(o for o in app.wardrobe.owned(char) if season.warmth(o) < 1.5) if any(
-            season.warmth(o) < 1.5 for o in app.wardrobe.owned(char)) else {"id": "x", "slot": "set", "kind": "swim"}
+        thin = {"id": "x", "slot": "set", "kind": "swim", "warm": {"upper": 0.1, "lower": 0.05}}     # 水着ほどの薄着 (部位ごとの暖かさ. F37)
         fixed(2)
         app.bonds.set_stage(cid, "visit")
         app.bonds.wrec()["with"] = {"cid": cid, "mode": "guest", "t": t0}

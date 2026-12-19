@@ -17,7 +17,7 @@
 - ステージの ✏️ 表示中のセリフを直すダイアログの欄 (12/13)
 - 誰かと → ゲームの「罰ゲーム・勝負の形を選んで遊ぶ」の欄 (A12. 家に来てもらっている形にして. 脱ぐ段階の名前・タグの欄も. S29)
 - 誰かと → お願いの服の棚の名前で探す欄・系統のプルダウン (S37. 以前は「部品で合わせる」のプルダウン)
-- 服の棚で選んだ服が描き直しで戻らない・コーデの下書きの色の見本 / 買うものリストの服の区分のタブと色の丸 / 服の一覧の売る色 (S35・S37)・一式の靴の欄 (S54)・コスプレの装飾の欄と分け方 (S62)・靴下の性質のチェック (タイツ. 12/13)
+- 服の棚で選んだ服が描き直しで戻らない・コーデの下書きの色の見本 / 買うものリストの服の区分のタブと色の丸 / 服の一覧の売る色 (S35・S37)・一式の靴の欄 (S54)・コスプレの装飾の欄と分け方 (S62)・部位ごとの防寒の欄 (F37)・靴下の性質のチェック (タイツ. 12/13)
 - 設定のキャラクター → 服の好みのプルダウンと色の丸 (S36)
 - 誰かと → お願いのポーズ: 部位ごとに選んだものが描き直しで戻らない (S44)
 - 誰かと → お願いのコーデの「家でも靴を履いてもらう」のチェックが描き直しで外れない (S68)
@@ -531,6 +531,20 @@ f.onload = () => setTimeout(async () => {
       else await keep(gs, 'outfit-group');
     }
     closeModal();
+    // 4h3b. 設定の服の一覧 (F37): 部位ごとの防寒の数字の欄. 既定のロングブーツは足元 1.2. 打ちかけで描き直してもフォーカスと値が残る
+    S.cz = Object.assign(S.cz || {}, { olist: { tab: 'shoes', sel: 'p_knee_boots', q: '', style: '', season: false } });
+    await w.openSettings('outfits');
+    {
+      const wi = () => [...d.querySelectorAll('#sbody .card .outfit-warm input[type=number]')];
+      if (wi().length !== 4) out.push('outfit-warm:NONE');
+      else if (wi()[3].value !== '1.2') out.push('outfit-warm:NG(' + wi()[3].value + ')');
+      else {
+        const el = wi()[3]; el.focus(); el.value = '1.4'; el.dispatchEvent(new Event('input', { bubbles: true }));
+        await w.refresh(); await w.refresh();
+        out.push('outfit-warm' + (d.activeElement === el && d.contains(el) && el.value === '1.4' ? ':OK' : ':NG'));
+      }
+    }
+    closeModal();
     // 4h4. 設定の服の一覧 (12/13): 靴下の「性質」のチェック (タイツ). 既定のタイツは付いている. 外して描き直しても外れたまま
     S.cz = Object.assign(S.cz || {}, { olist: { tab: 'legwear', sel: 'p_pantyhose', q: '', style: '', season: false } });
     await w.openSettings('outfits');
@@ -766,7 +780,7 @@ def main():
     print("focus keep:", res)
     items = res.split()
     bad = [x for x in items if not (x.endswith(":OK") or x.endswith(":NONE"))]
-    assert items and not bad and {"map-select:OK", "map-time:OK", "map-top:OK", "resume:OK", "gal-who:OK", "offline-report:OK", "offline-edge:OK", "offline-mobile:OK", "offline-esc:OK"} <= set(items) and all(any(x.startswith("plan-" + m) and x.endswith(":OK") for x in items) for m in ("add", "fallback", "auto"))         and any(x.startswith("chat") and x.endswith(":OK") for x in items)         and sum(1 for x in items if x.startswith("scroll-") and x.endswith(":OK")) >= 5 and {"scroll-plan0:OK", "scroll-plan1:OK"} <= set(items)         and {"quiz-apology:OK", "quiz-thanks:OK"} <= set(items) and "sound0:OK" in items         and {"owned:OK", "shop-tabs:OK", "sell-colors:OK", "outfit-shoes:OK", "outfit-deco:OK", "outfit-group:OK", "coord-swatch:OK", "scroll-save:OK", "scroll-pd-chat:OK", "scroll-pd-stage:OK", "scroll-shoplist:OK", "shoes-in:OK", "guest-coord:OK", "narrow-shop:OK", "narrow-dress:OK"} <= set(items)         and sum(1 for x in items if x.startswith("forfeit") and x.endswith(":OK")) >= 5         and sum(1 for x in items if x.startswith("table") and x.endswith(":OK")) >= 2         and "scroll-lab:OK" in items and sum(1 for x in items if x.startswith("lab") and x.endswith(":OK")) >= 10 and {"away-out:OK", "away-work:OK", "away-sleep:OK", "away-left:OK", "away-scroll-focus:OK", "away-phone:OK", "away-back:OK"} <= set(items), res
+    assert items and not bad and {"map-select:OK", "map-time:OK", "map-top:OK", "resume:OK", "gal-who:OK", "offline-report:OK", "offline-edge:OK", "offline-mobile:OK", "offline-esc:OK"} <= set(items) and all(any(x.startswith("plan-" + m) and x.endswith(":OK") for x in items) for m in ("add", "fallback", "auto"))         and any(x.startswith("chat") and x.endswith(":OK") for x in items)         and sum(1 for x in items if x.startswith("scroll-") and x.endswith(":OK")) >= 5 and {"scroll-plan0:OK", "scroll-plan1:OK"} <= set(items)         and {"quiz-apology:OK", "quiz-thanks:OK"} <= set(items) and "sound0:OK" in items         and {"owned:OK", "shop-tabs:OK", "sell-colors:OK", "outfit-shoes:OK", "outfit-deco:OK", "outfit-group:OK", "outfit-warm:OK", "coord-swatch:OK", "scroll-save:OK", "scroll-pd-chat:OK", "scroll-pd-stage:OK", "scroll-shoplist:OK", "shoes-in:OK", "guest-coord:OK", "narrow-shop:OK", "narrow-dress:OK"} <= set(items)         and sum(1 for x in items if x.startswith("forfeit") and x.endswith(":OK")) >= 5         and sum(1 for x in items if x.startswith("table") and x.endswith(":OK")) >= 2         and "scroll-lab:OK" in items and sum(1 for x in items if x.startswith("lab") and x.endswith(":OK")) >= 10 and {"away-out:OK", "away-work:OK", "away-sleep:OK", "away-left:OK", "away-scroll-focus:OK", "away-phone:OK", "away-back:OK"} <= set(items), res
     print("ALL OK")
 
 
