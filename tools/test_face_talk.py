@@ -71,7 +71,9 @@ def main():
         fresh()
         M.favor(st, "treat", time.time() - 600)
         t = text(app.act("thank", cid, opts={"pick": pick("thanks", "favor")}))
-        assert "うれしい" in t, t
+        want = app.chat.grp_line(app.char(cid), "thanks", "money")        # 何へのお礼か (ごちそう → お金) で言い方が変わる (A119)
+        want = (want or "").replace("{fp}", app.pronouns(app.char(cid))[0]).replace("{call}", app.pronouns(app.char(cid))[2])
+        assert want and want[2:-1] in t, (t, want)
         st["cooldowns"] = {}
         t = text(app.act("thank", cid, opts={"pick": pick("thanks", "shift")}))
         assert "心当たり" in t, t

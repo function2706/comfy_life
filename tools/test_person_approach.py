@@ -1,6 +1,7 @@
 """個人の値が主の振る舞い (traitvar.PERSONAL. F35 = S120 段 2) を, 値ごとに確かめる. 一時データ.
 - approach (話しかけ・連絡・誘いの多さ. 段 2 の 1 つ目) = (1 + 0.35 × (性格の値 − 1)) × 個人のくじ (対数正規)
 - caution (心を開く判定. + が大胆. 段 2 の 2 つ目) = −2 + 0.35 × (性格の値 + 2) + 個人のくじ (正規)
+- modesty (恥じらい)・play (おどけ) (大胆な服・ふれあい. 段 2 の 3 つ目) も同じ足し算の形. 自分から着る服の上限 (wardrobe.comfort) は段で切らない
 - 性格は平均を少し寄せるだけで, 同じ性格の中の散らばりが性格のあいだより大きい / 性格の並びの向きは平均では保つ
 - 全体の平均は変わらない (性格の値の平均のまわり) / 同じキャラは毎回同じ / 同じ性格でも正反対の人が出る
 - キャラの定義の person.<値> があればそちら / テストの時計 (traitvar.ON = False) では性格の値のまま
@@ -30,7 +31,8 @@ def main():
         app.create_world("個人の値")
         base = app.char(app.settings["active_character"])
         pids = sorted(app.personas)
-        for key, dflt, tol, fix in (("approach", 1.0, 0.05, 0.42), ("caution", 0.0, 0.4, -9.5)):
+        for key, dflt, tol, fix in (("approach", 1.0, 0.05, 0.42), ("caution", 0.0, 0.4, -9.5),
+                                    ("modesty", 0.0, 0.5, 6.5), ("play", 0.0, 0.1, 0.5)):
             raw = {p: float((app.personas[p].get("traits") or {}).get(key, dflt)) for p in pids}
             by = {p: [app.traits(dict(base, id="pa_%s_%03d" % (p, i), persona_id=p))[key] for i in range(150)] for p in pids}
             allv = [x for v in by.values() for x in v]
@@ -62,6 +64,17 @@ def main():
                 assert app.traits(c)[key] == raw[hi_p]
             finally:
                 traitvar.ON = True
+        # 自分から着る服の上限は連続値 (恥じらいが低いほど・機嫌がいいほど上がる. 段で切らない)
+        W = app.wardrobe
+        cs = []
+        for m in (-6.0, -2.0, 0.0, 2.0, 3.0, 6.0):
+            cc = dict(base, id="cm", person={"modesty": m})
+            cs.append(W.comfort(cc, {"params": {"mood": 55}}))
+        assert cs == sorted(cs, reverse=True) and len(set(cs)) == len(cs), cs
+        assert W.comfort(cc, {"params": {"mood": 80}}) > W.comfort(cc, {"params": {"mood": 40}})
+        assert W.show_cap(cc, {"params": {"mood": 55, "heart": 60}}) == W.comfort(cc, {"params": {"mood": 55}}) + 1
+        assert W.show_cap(cc, {"params": {"mood": 55, "heart": 40}}) == round(W.comfort(cc, {"params": {"mood": 55}}) + 0.5, 3)
+        print("自分から着る服の上限:", cs)
         # street は app.traits を通す
         src = open(os.path.join(ROOT, "core", "street.py"), encoding="utf-8").read()
         assert 'get("traits", {}).get("approach"' not in src and 'get("traits") or {}).get("caution"' not in src

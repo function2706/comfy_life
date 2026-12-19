@@ -44,6 +44,12 @@ def behaviors(app):
     return [
         ("話しかけ・連絡・誘いの多さ approach の値 (段 2 済)", lambda c, s: app.traits(c).get("approach", 1.0), None),
         ("心を開く caution の値 (段 2 済)", lambda c, s: app.traits(c).get("caution", 0.0), True),
+        ("恥じらい modesty の値 (段 2 済)", lambda c, s: app.traits(c).get("modesty", 0.0), None),
+        ("おどけ play の値 (段 2 済)", lambda c, s: app.traits(c).get("play", 0.0), None),
+        ("自分から着る服の上限 wardrobe.comfort", lambda c, s: app.wardrobe.comfort(c, s), None),
+        ("大胆な服を頼まれた点 wardrobe.accept (大胆さ 2)", lambda c, s: {"refuse": 0, "angry": 0, "reluctant": 1, "shy": 2, "ok": 3, "eager": 4}[
+            app.wardrobe.accept(c, s, {"bold": 2}, time.time(), record=False)], None),
+        ("見せての乗り気 posing.eagerness", lambda c, s: app.posing.eagerness(c, s), None),
         ("連絡の許容 bonds.tolerance (approach)", lambda c, s: B.tolerance(c, c["id"], s, now), None),
         ("誘いを断るとき別の日を返す appoint.counter_chance", lambda c, s: app.appoint.counter_chance(c, s["params"], False), True),
         ("罰の乗り気 forfeit.readiness", lambda c, s: app.forfeit.readiness(c, s, now), True),

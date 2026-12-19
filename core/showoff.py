@@ -108,8 +108,8 @@ class Showoff:
 
     # ------------------------------------------------------------------ 場面
     def cap(self, char, st):
-        """自分から見せる大胆さの上限 (着る服の上限 + ドキドキ 50 以上で 1. core/posing.py の pick と同じ)."""
-        return self.app.wardrobe.comfort(char, st) + (1 if st["params"].get("heart", 0) >= 50 else 0)
+        """自分から見せる大胆さの上限 (wardrobe.show_cap. core/posing.py の pick と同じ)."""
+        return self.app.wardrobe.show_cap(char, st)
 
     def new_clothes(self, char, st, now, cap=None):
         """手に入れてまだ見せていない服 (一式・ワンピース. NEW_DAYS 日まで. 着られる大胆さまで)."""

@@ -65,7 +65,7 @@ def main():
             app.traits = lambda c, tr=tr: tr
             rows[pid] = {w: dist(w) for w in ("own", "ours")}
             assert shoesin.place(app, cid) == "ours"
-        assert len(rows) == 27, len(rows)
+        assert len(rows) == len(app.personas), (len(rows), len(app.personas))      # 全性格に manners がある (性格が増えても)
         app.traits = real_traits
         ok = lambda c: (c["eager"] + c["ok"]) / sum(c.values())
         no = lambda c: (c["refuse"] + c["angry"]) / sum(c.values())

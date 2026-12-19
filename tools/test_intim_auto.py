@@ -318,6 +318,7 @@ def main():
         assert p3 > 0 and c["heart_t"] == t0 + sec * 3
         for _ in range(3):                                     # 同じ時刻に何度見ても進まない
             assert not S._heart(char, st, c, t0 + sec * 3 + 1) and c["pain"] == p3
+        c["beat"]["due"] = t0 + 3600                         # 相手の番は先へ (心拍の進みだけを見る. 相手が止めることもあるので)
         app.presence.save()
         app.save_state(cid)
         app2 = engine.App()                                    # 開き直しても二重にならない

@@ -157,7 +157,8 @@ def main():
         app.circle._event(char, st, r, {"t": now - 60, "kind": "pester", "pid": "p9"}, now)
         assert st["params"]["stress"] > 26 and st["params"]["mood"] < 60 and sui["flags"]["interest"] < 80
         days, pings = 0, 0
-        t = now
+        t = now - (now - time.mktime(time.localtime(now)[:3] + (0, 0, 0, 0, 0, -1))) + 9 * 3600     # 日の始まり (9 時) から進める
+        # (連絡はその日の 10〜22 時の, 日の処理より後に置かれる. 夜に流すと置けずに数が足りなくなっていた)
         while not sui.get("gone") and days < 400:
             t += 86400
             days += 1

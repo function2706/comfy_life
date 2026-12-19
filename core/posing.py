@@ -309,7 +309,7 @@ class Posing:
 
     def pick(self, char, st, rng=random, cap_drop=0):
         """相手が自分から選ぶポーズ・部位 (自分から出せる大胆さまで. 覚えた好みに寄る). cap_drop: 写メは形に残るので 1 段下げる."""
-        cap = self.app.wardrobe.comfort(char, st) + (1 if st["params"].get("heart", 0) >= 50 else 0) - cap_drop
+        cap = self.app.wardrobe.show_cap(char, st) - cap_drop
         out = self.outside(char["id"])
         play = self.play(char)               # 照れくさいものは, おどけが平気な人ほど自分からもする
         cands = [o for o in self.all() if o["bold"] <= cap and (not out or o["outside_ok"]) and o["silly"] * (1 - play) <= 1]

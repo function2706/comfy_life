@@ -433,8 +433,8 @@ class FaceTalk(PhoneTalk):
         p = st["params"]
         r = random.random() + 0.3 * (p.get("affection", 50) - 60) / 40.0 + (0.2 if how == "cover" else 0)
         mood = "glad" if r > 0.65 else "shy" if r > 0.3 else "awkward"
-        if float(self.app.traits(char).get("modesty", 0)) > 3 and mood == "glad":
-            mood = "shy"
+        if mood == "glad" and random.random() < max(0.0, min(1.0, (float(self.app.traits(char).get("modesty", 0)) - 1) / 5.0)):
+            mood = "shy"                                   # 恥じらう人ほど照れに変わりやすい (連続値. F35)
         st["face_doze"] = {"t": t, "mood": mood, "how": how, "due": t + random.uniform(*DOZE_WAKE)}
 
     def wake(self, char, st, now):

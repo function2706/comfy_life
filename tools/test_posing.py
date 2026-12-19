@@ -260,7 +260,7 @@ def main():
                 app.set_params({"affection": aff, "trust": trust, "mood": mood}, cid)
                 k += W.accept(char, st, o, time.time(), asks_key="pose_asks") not in ("refuse", "angry")
             return k / float(n)
-        one, two, worn = rate({"bold": 1}, "teinei"), rate({"bold": 1.5}, "teinei"), rate({"bold": P.with_clothes(1, 2)}, "teinei")
+        one, two, worn = (rate(o, "teinei", 45, 45, 50) for o in ({"bold": 1}, {"bold": 1.5}, {"bold": P.with_clothes(1, 2)}))     # 頭打ちにならない仲で (渋々も受けに数える)
         assert one > two > worn, (one, two, worn)
         print("大胆さ 1 / 1.5 / 服 2 込み: %.2f / %.2f / %.2f" % (one, two, worn))
         # 照れくささ: 恥じらいではなく, おどけへの平気さで効く (クール・気高いは嫌がり, 天真は平気)
