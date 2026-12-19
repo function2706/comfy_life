@@ -49,12 +49,14 @@ def main():
                 v = flat(app.traits({"id": cid, "persona_id": pid}))
                 assert set(v) == set(base[pid]), (pid, cid)
                 for k, x in v.items():
+                    if k in TV.PERSONAL:          # 個人の値が主 (F35. 小さな揺れではない): tools/test_person_approach.py
+                        continue
                     b = base[pid][k]
                     assert abs(x - b) <= amp(k, b) + 1e-6, (pid, cid, k, b, x)
                     if k.split(".")[0] in TV.UNIT:
                         assert 0 <= x <= 1, (k, x)
                 got[pid, cid] = v
-        same = [k for pid in personas for k in base[pid] if amp(k, base[pid][k]) > 0
+        same = [k for pid in personas for k in base[pid] if amp(k, base[pid][k]) > 0 and k not in TV.PERSONAL
                 and len({got[pid, c][k] for c in CIDS}) == 1]
         assert not same, "揺れない値: %s" % same[:5]
         assert app.traits({"id": "c001", "persona_id": "genki"})["chrono"] == personas["genki"]["traits"]["chrono"], "chrono は lifetype が持つ"
@@ -72,7 +74,7 @@ def main():
         flips, pairs, worst = 0, 0, {}
         for k, by in vals.items():
             lv = sorted(set(by.values()))
-            if len(lv) < 2:
+            if len(lv) < 2 or k in TV.PERSONAL:       # 個人の値が主の値は, 性格の並びを保たない (それが狙い)
                 continue
             width = lv[-1] - lv[0]
             assert abs(width - wd[k]) < 1e-9, (k, width, wd[k])
@@ -112,8 +114,8 @@ def main():
         t2 = app.traits(char)
         assert set(flat(t2)) == set(base[other]) and t2 is not t1, "性格が替われば作り直す"
         char["persona_id"] = old
-        app.personas[old] = dict(app.personas[old], traits=dict(app.personas[old]["traits"], approach=1.5))
-        assert abs(app.traits(char)["approach"] - 1.5) <= 1.5 * TV.MULT + 1e-6 and app.traits(char) is not t1, "プリセットが替われば作り直す"
+        app.personas[old] = dict(app.personas[old], traits=dict(app.personas[old]["traits"], jealousy=1.5))     # 小さな揺れの値で (approach は個人の値が主)
+        assert abs(app.traits(char)["jealousy"] - 1.5) <= 1.5 * TV.MULT + 1e-6 and app.traits(char) is not t1, "プリセットが替われば作り直す"
         sn = season.sense(app, char)
         tr = app.traits(char)
         assert all(sn[k] == round(float(tr.get(k, 1.0)), 3) for k in sn), "季節の揺れは二重にしない"

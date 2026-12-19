@@ -194,7 +194,7 @@ class Street:
             self.save_people(ppl)
             p_call = CALL_P[min(stage_i, 4)] * (0.3 if now < pr.get("cool_until", 0) else 1.0)
             name = c.get("name", "") if stage_i >= 3 else ("見覚えのある人" if stage_i >= 1 else "知らない人")
-        p_call *= float((self.app.personas.get(c.get("persona_id") or "") or {}).get("traits", {}).get("approach", 1))
+        p_call *= float(self.app.traits(c).get("approach", 1))     # 個人の値を通す (F35. 以前はプリセットを直接読み, 個体差が無かった)
         typ = "call" if random.random() < min(0.9, p_call) else "sight"
         text = ""
         if typ == "call":
@@ -334,7 +334,7 @@ class Street:
             return {"text": "（その人は、もういなかった）"}
         c = pr["char"]
         stage = int(pr.get("stage", 0))
-        caution = float(((app.personas.get(c.get("persona_id") or "") or {}).get("traits") or {}).get("caution", 0))
+        caution = float(app.traits(c).get("caution", 0))           # 個体差を通す (F35)
         f = max(0.3, 1 + caution / 40.0)
         noticed = not (auto and pend["type"] == "sight")
         if noticed:

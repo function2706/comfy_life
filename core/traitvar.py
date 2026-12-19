@@ -22,6 +22,10 @@ UNIT = {"carer", "greed", "punctual", "pride"}      # 0〜1 の値
 SKIP = {"chrono"}
 LIMIT = {"play": (-1.0, 1.0)}
 SUB_DEFAULT = {"drift": 0.0}                         # 中身を持たない性格の値 (ほかの rate・gain・hurt・drift_speed は 1)
+# 個人の値が主の振る舞い (F35 段 2): 性格は平均を少し寄せるだけ (1 からの開きを K 倍に縮める), 個人のくじ (対数正規の幅 S) で大きく散らす.
+# 同じ性格でも正反対の人が出る. 全体の平均は変えない (くじの平均を 1 にそろえる). キャラの定義の person.<値> があればそちら (engine.traits).
+# 値: (K, S, 下限, 上限)
+PERSONAL = {"approach": (0.35, 0.33, 0.3, 2.4)}       # 話しかけ・連絡・誘いの多さ (12/19 S120 段 2 の 1 つ目)
 
 
 def _num(v):
@@ -99,12 +103,24 @@ def _one(cid, key, v, width):
     return round(out, 3)
 
 
+def personal(cid, key, v):
+    """個人の値が主の振る舞い (PERSONAL) の, キャラ cid の値: (1 + K × (性格の値 − 1)) × 個人のくじ. 毎回同じ."""
+    import math
+    k, s, lo, hi = PERSONAL[key]
+    z = random.Random("pv:%s:%s" % (cid, key)).gauss(0, 1)
+    return round(max(lo, min(hi, (1 + k * (float(v) - 1)) * math.exp(s * z - s * s / 2))), 3)
+
+
 def vary(cid, tr, wd):
-    """性格の値 tr に, キャラ cid の揺れを掛けた新しい dict (tr は書き換えない). wd は widths(...) の結果."""
+    """性格の値 tr に, キャラ cid の揺れを掛けた新しい dict (tr は書き換えない). wd は widths(...) の結果.
+    PERSONAL の値は, 小さな揺れでなく個人のくじが主 (personal)."""
     if not ON or not cid or not tr:
         return tr
     out = {}
     for k, v in tr.items():
+        if k in PERSONAL and _num(v):
+            out[k] = personal(cid, k, v)
+            continue
         if isinstance(v, dict):
             out[k] = {k2: _one(cid, k + "." + k2, v2, wd.get(k + "." + k2, 0.0)) for k2, v2 in v.items()}
         else:

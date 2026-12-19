@@ -1770,8 +1770,15 @@ class App:
             wd = self._traits_w = (self.personas, traitvar_mod.widths(self.personas))
         cache = self.__dict__.setdefault("_traits_var", {})
         hit = cache.get(cid)
-        if hit is None or hit[0] is not tr or hit[1] is not wd:
-            hit = cache[cid] = (tr, wd, traitvar_mod.vary(cid, tr, wd[1]))
+        own = char.get("person") or {}                 # キャラの定義で直した個人の値 (F35. 個人のくじより先)
+        if hit is None or hit[0] is not tr or hit[1] is not wd or hit[3] != own:
+            v = traitvar_mod.vary(cid, tr, wd[1])
+            if own:
+                v = dict(v)
+                for k, x in own.items():
+                    if k in traitvar_mod.PERSONAL and isinstance(x, (int, float)) and not isinstance(x, bool):
+                        v[k] = float(x)
+            hit = cache[cid] = (tr, wd, v, dict(own))
         return hit[2]
 
     def trait_effects(self, char, eff):

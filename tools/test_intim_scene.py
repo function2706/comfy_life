@@ -281,7 +281,10 @@ def main():
         fresh(app, cid, char, st, open=9.5, cap=3)
         c = begin(app, char, st)
         assert c["her"]["bra"] and c["her"]["panties"]
-        assert "bra" not in S.her_removable(c) and "panties" not in S.her_removable(c)
+        # ショーツは, 下の服が覆っているときだけ先に脱げない (スカートの下はめくれば脱げる: her_removable. 服はくじで替わる)
+        low = "dress" if "dress" in c["her"] else "bottom"
+        skirt = not (set(S.covers(c, "her", low)) & set(S.covers(c, "her", "panties")))
+        assert "bra" not in S.her_removable(c) and (skirt or "panties" not in S.her_removable(c))
         top = "dress" if "dress" in c["her"] else "top"
         c["her"][top] = False
         assert "bra" in S.her_removable(c)

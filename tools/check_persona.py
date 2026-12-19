@@ -91,6 +91,9 @@ def spread(personas):
     print("\n性格の値の揺れ (値: 性格どうしの幅 / 揺れの幅 片側の最大 / 比):")
     for k in sorted(wd):
         top, _, sub = k.partition(".")
+        if k in TV.PERSONAL:              # 個人の値が主 (F35): 小さな揺れではなく個人のくじ. 散らばりは tools/check_persona_spread.py
+            print("  %-20s %7.3f / 個人の値が主（性格の寄せ ×%.2f・くじの幅 %.2f）" % (k, wd[k], TV.PERSONAL[k][0], TV.PERSONAL[k][1]))
+            continue
         vs = [((p.get("traits") or {}).get(top) or {}).get(sub) if sub else (p.get("traits") or {}).get(top) for p in personas]
         vs = [v for v in vs if isinstance(v, (int, float)) and not isinstance(v, bool)]
         a = max((TV.amp(k, v, wd[k]) for v in vs), default=0.0)
