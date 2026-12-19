@@ -100,6 +100,20 @@
   "ignore": {"text": "（{name}は布団を整えて、先に部屋へ戻っていった）", "effects": {"mood": -1}}
  },
  {
+  "id": "bath_together_her", "label": "一緒にお風呂に誘ってきた", "icon": "🛁", "when": "phase=evening|night|midnight, asleep=false, busy=false, outside=false, hygiene<80, presence=here|idle", "weight": 1, "cooldown_h": 20, "touch_of": "bath_together", "willing": true,
+  "text": "……あの。お風呂、一緒に入りませんか？", "pos": "holding towel, blush, looking away, indoors", "neg": "nude, nipples, nsfw",
+  "accept": {"label": "一緒に入る", "action": "bath_together", "text": "……じゃあ、先に入って待ってますね。", "effects": {}},
+  "later": {"label": "今日はやめておく", "text": "……そう、ですよね。じゃあ、お先に。", "effects": {"mood": -2, "shyness": 4}},
+  "ignore": {"text": "（返事がないので、{name}はタオルを抱えたまま小さく肩をすくめた）", "effects": {"mood": -1}}
+ },
+ {
+  "id": "sleep_together_her", "label": "一緒に寝ようと誘ってきた", "icon": "🛏", "when": "phase=night|midnight, asleep=false, sleepiness>=55, outside=false, presence=here|idle", "weight": 1, "cooldown_h": 20, "touch_of": "sleep_together", "willing": true,
+  "text": "……ねえ。今日、一緒に寝てもいいですか？", "pos": "holding pillow, pajamas, blush, looking at viewer, bedroom", "neg": "",
+  "accept": {"label": "一緒に寝る", "action": "sleep_together", "text": "……よかった。おやすみなさい。", "effects": {}},
+  "later": {"label": "今日はやめておく", "text": "……うん、わかりました。おやすみなさい。", "effects": {"mood": -2, "shyness": 4}},
+  "ignore": {"text": "（返事がないので、{name}は枕を抱えたまま部屋へ戻っていった）", "effects": {"mood": -1}}
+ },
+ {
   "id": "coffee", "favor": "snack", "label": "差し入れをくれた", "icon": "☕", "when": "presence=busy, affection>=40", "weight": 3, "cooldown_h": 3,
   "text": "無理しないでくださいね。……コーヒー、置いておきますね。", "pos": "holding coffee cup, gentle smile, quiet", "neg": "",
   "accept": {"label": "お礼を言う", "text": "ふふ。がんばってくださいね。", "effects": {"mood": 4, "affection": 2, "trust": 1},

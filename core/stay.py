@@ -7,8 +7,13 @@
   「もう遅いし……泊まっていきますか？」/「今日、泊まっていってもいい？」→ 答えるまで with.stay_offer.
 - 泊まる: 一緒にいるのを翌朝 (STAY_MORNING 時. 夜中の 0〜5 時に決めたらその日の朝) まで延ばす.
   あなたが寝ても別れたことにならない. 相手も寝る時間には寝ている (泊まっている家で).
-  寝るのは別々. 添い寝 (sleep_together) は泊まっていて, 好感度 SLEEP_AFF・信頼 SLEEP_TRUST 以上のときだけ.
+  寝るのは別々. 添い寝 (sleep_together) は泊まっているときに頼める. 受けるかはふれあいと同じ判定 (wardrobe.accept. 大胆さ 3).
+  受けてくれたら, あなたも同じ時刻から寝た扱い (go_sleep と同じ在席. 泊まっているので別れない. 同居の家でも同じ). 相手から
+  「一緒に寝てもいい？」と聞いてくることもある (働きかけ sleep_together_her. 相手が受ける気持ちのときだけ).
   朝になれば, 相手の家ならあなたが帰る / あなたの家なら相手が帰る (いつもの別れ方).
+- 一緒にお風呂 (A101): 泊まっている夜 (相手の家・あなたの家. 18 時〜翌 3 時) と同居の家で, 誘える (行動 bath_together. together_why).
+  受けるかはふれあいと同じ判定 (大胆さ 3.5. 付き合う前はとても低い). 受けたら, あなたは入浴中・相手は「一緒にお風呂に入っている」.
+  相手から誘うこともある (働きかけ bath_together_her). 入ったあとの予定の入浴はしない (clean.bathed).
 - お風呂 (12/06): 相手の家に泊まっている夜 (18 時〜翌 3 時) は, お風呂を借りられる.
   頼む (bath_ask): たいていは貸してくれる (慣れ・信頼で上がり, 照れ屋だと少し下がる. 0.55〜0.97). 渋られたら「あとで」(1 時間たてばまた頼める).
   相手から勧める (live): 泊まると決まって少しして, 起きていて手が空いていれば一度だけ考える (世話焼きほど言い出しやすい) → 答えるまで with.bath_offer.
@@ -32,8 +37,6 @@ from . import love as love_mod
 from . import places as places_mod
 
 STAY_MORNING = 9.5
-SLEEP_AFF = 80
-SLEEP_TRUST = 70
 LINES = {
     "stay.yes": "……うん、いいですよ。もう遅いですしね",
     "stay.no": "えっと……今日は、ちょっと。ごめんなさい",
@@ -369,9 +372,31 @@ class Stay:
         return dict(base, activity="stay", label="あなたの家に泊まりに来ている" if w["mode"] == "guest" else "家で一緒に過ごしている",
                     location=where, away=False, busy=False, asleep=False, outing=False, pos=pr["pos"], neg=pr["neg"], pkey="scene.host")
 
+    def together_why(self, cid, now=None):
+        """一緒にお風呂に入れない理由 (入れるなら None. A101). 泊まっている夜 (相手の家・あなたの家) か, 同居の家で二人のときだけ.
+        受けてくれるかは, ふれあいと同じ wardrobe.accept (行動の touch.bold. 付き合う前はとても低く, 付き合っていても断られる)."""
+        app = self.app
+        now = now or time.time()
+        w = self.rec(cid)
+        staying = bool(w and w.get("stay"))
+        if not staying and not (app.bonds.living() == cid and app.bonds.mode(cid, now) == "home"):
+            return "泊まっている夜か、一緒に暮らす家でだけです" if not w else "泊まっていないので、一緒にお風呂には入りません"
+        if not self._bath_time(now):
+            return "お風呂は夜になってから"
+        if staying and w["mode"] == "visit" and w.get("bathed"):
+            return "もうお風呂は借りました"
+        char = app.chars[cid]
+        sc = app.scene_flags(char, app.state(cid), datetime.fromtimestamp(now))
+        if sc.get("activity") == "bath":
+            return "いま%sが入っています" % char.get("name", "")
+        return app.body.bath_why(home=True)
+
     def allows(self, a, cid):
-        """添い寝は, 泊まっていて親密なときだけ (相手の家・招いたとき. 同居はこれまでどおり).
+        """添い寝は, 泊まっているときだけ (相手の家・招いたとき. 同居はこれまでどおり). 受けてくれるかは, ふれあいと同じ判定 (A101.
+        以前は好感度・信頼の線で決め打ちしていた). 一緒にお風呂は together_why.
         寝かしつけは, あなたの家に招いて泊まっているときだけ (泊まらない来客は帰る人. 相手の家ではお客なのでしない: core/visit.py)."""
+        if a["id"] == "bath_together":
+            return self.together_why(cid) or "ok"
         if a["id"] == "tuck_in":
             return "泊まっていかないので、寝かしつけはしません" if self.guest_day(cid) else None
         if a["id"] == "wake":           # 泊めてもらった朝は, 相手の家でも起こしてよい (お客のままなら起こさない: core/visit.py)
@@ -381,11 +406,29 @@ class Stay:
             return None
         if not self.staying(cid):
             return "泊まっていないので、添い寝はしません"
-        p = self.app.state(cid)["params"]
-        ease = self.app.love.add(cid, love_mod.SLEEP_EASE)     # 付き合っていれば線が下がる (A82)
-        if p.get("affection", 0) < SLEEP_AFF - ease or p.get("trust", 0) < SLEEP_TRUST - ease:
-            return "泊まっていても、寝るのは別々です"
         return "ok"
+
+    def together_done(self, char, st, aid, now):
+        """一緒にお風呂に入る / 一緒に寝るを受けてくれた (engine.act の反応のあと. A101): あなたも入る / 寝る.
+        お風呂: あなたは入浴中 (solo の bath. 声はかけない: 一緒に入るので), 相手は行動の一時シーン. 泊まっていれば, もう借りない・
+        相手はその夜一人では入りに行かない. 寝る: あなたも寝た扱い (go_sleep と同じ在席. 泊まっているので別れない)."""
+        app = self.app
+        w = self.rec(char["id"])
+        if aid == "bath_together":
+            st["bath_t"] = now                        # 相手が入った (このあとの予定の入浴はしない: clean.bathed)
+            if w and w.get("stay"):
+                w["bathed"] = w["her_bath"] = now
+                w.pop("bath_offer", None)
+                app.bonds.save()
+            if app.presence.rec().get("mode") == "none":
+                try:
+                    app.solo.bath_with(host=bool(w and w["mode"] == "visit"))
+                except ValueError:
+                    pass                              # 入れなかった (疲れきっている など. 出す条件で見てある): 相手だけ入る
+            return
+        if aid == "sleep_together" and app.presence.rec().get("mode") in ("none", "busy"):
+            app.presence.declare("sleep", now)
+            app.solo.note("sleep", "%sと一緒に寝た" % char.get("name", ""), now)
 
     def view(self, cid, now=None):
         w = self.rec(cid)

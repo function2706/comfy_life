@@ -723,7 +723,7 @@
   "sleep_together.asleep_true": [
    "（寝ぼけたまま、ぴったりすり寄ってきた）"
   ],
-  "sleep_together.affection_lt_50__asleep_false": [
+  "sleep_together.refuse": [
    "はい、そこまで！ 隣に座るのはいいけど、一緒に寝るのはまだダメ。"
   ],
   "wake.default": [

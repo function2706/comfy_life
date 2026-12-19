@@ -3672,6 +3672,128 @@
   "home_only": true
  },
  {
+  "id": "bath_together",
+  "name": "一緒にお風呂に入る",
+  "icon": "🛁",
+  "category": "ふれあい",
+  "when": "away=false, asleep=false, busy=false, phase=evening|night|midnight",
+  "cooldown": 240,
+  "touch": {
+   "bold": 3,
+   "pre": 25
+  },
+  "home_only": true,
+  "effects": {
+   "heart": 12,
+   "shyness": 18,
+   "affection": 2,
+   "loneliness": -12,
+   "stress": -6
+  },
+  "pos": "bathroom, steam, holding towel, blush, looking away",
+  "neg": "nude, nipples, nsfw, 1boy, male",
+  "override": {
+   "activity": "bath",
+   "label": "一緒にお風呂に入っている",
+   "location": "浴室",
+   "busy": true,
+   "minutes": 40,
+   "outfit": "",
+   "pos": "bathtub, steam, towel wrapped around body, wet hair, bare shoulders, blush, upper body, partially submerged",
+   "neg": "nude, nipples, nsfw, 1boy, male, multiple people",
+   "effects": {
+    "hygiene": 140,
+    "stress": -20,
+    "energy": 6
+   }
+  },
+  "reactions": [
+   {
+    "text": "……う、うん。……あんまり、見ないでくださいね。",
+    "when": "",
+    "pos": "",
+    "neg": ""
+   },
+   {
+    "key": "eager",
+    "text": "いいですよ。……背中、流してあげますね。",
+    "when": "touch_feel=eager",
+    "priority": 1,
+    "pos": "smile, blush",
+    "neg": "",
+    "effects": {
+     "heart": 4,
+     "mood": 3
+    }
+   },
+   {
+    "key": "invited",
+    "text": "……ほんとに？ じゃあ、先に入って待ってますね。",
+    "when": "touch_feel=invited",
+    "priority": 1,
+    "pos": "blush, happy, smile",
+    "neg": ""
+   },
+   {
+    "key": "washed",
+    "text": "さっき入ったばっかりですよ？ ……また今度、ですね。",
+    "when": "hygiene>=85",
+    "priority": 2,
+    "override": true,
+    "effects": {
+     "shyness": 4
+    },
+    "pos": "tilted head, blush",
+    "neg": "holding towel"
+   },
+   {
+    "key": "reluctant",
+    "text": "……今日は、やめておきます。……ごめんなさい。",
+    "when": "touch_feel=reluctant",
+    "priority": 3,
+    "override": true,
+    "effects": {
+     "mood": -1,
+     "shyness": 6
+    },
+    "pos": "awkward smile, looking away",
+    "neg": "holding towel"
+   },
+   {
+    "key": "refuse",
+    "text": "えっ……い、一緒には、ちょっと……。",
+    "when": "touch_feel=refuse",
+    "priority": 3,
+    "override": true,
+    "effects": {
+     "shyness": 10,
+     "mood": -2,
+     "trust": -1
+    },
+    "pos": "flustered, hand blocking, looking away",
+    "neg": "holding towel"
+   },
+   {
+    "key": "angry",
+    "text": "何回言わせるんですか。……入りません。",
+    "when": "touch_feel=angry",
+    "priority": 4,
+    "override": true,
+    "effects": {
+     "mood": -6,
+     "affection": -2,
+     "trust": -2
+    },
+    "pos": "annoyed, frown, arms crossed",
+    "neg": "smile, blush, holding towel"
+   }
+  ],
+  "skill": "touch",
+  "with_player": true,
+  "reason_good": "{call}と一緒にお風呂に入った",
+  "reason_bad": "{call}にいきなりお風呂に誘われた"
+ },
+ {
   "id": "nurse",
   "name": "看病する",
   "icon": "🩺",
@@ -3813,21 +3935,73 @@
    },
    {
     "text": "そ、それはさすがに、まだ早いです……！",
-    "when": "affection<50, asleep=false",
-    "priority": 2,
+    "when": "touch_feel=refuse",
+    "priority": 3,
     "override": true,
     "effects": {
      "shyness": 25,
      "trust": -2
     },
     "pos": "flustered, waving hands, sitting on bed",
+    "neg": "lying on side",
+    "key": "refuse"
+   },
+   {
+    "key": "eager",
+    "text": "……うん。……今日は、くっついて寝てもいいですか？",
+    "when": "touch_feel=eager",
+    "priority": 1,
+    "pos": "lying on side, bed, blush, smile, looking at viewer",
+    "neg": "",
+    "effects": {
+     "heart": 4,
+     "mood": 2
+    }
+   },
+   {
+    "key": "invited",
+    "text": "……よかった。おやすみなさい。",
+    "when": "touch_feel=invited",
+    "priority": 1,
+    "pos": "lying on side, bed, blush, smile, closed eyes",
+    "neg": ""
+   },
+   {
+    "key": "reluctant",
+    "text": "……ごめんなさい、今日は一人で寝たいです。",
+    "when": "touch_feel=reluctant",
+    "priority": 3,
+    "override": true,
+    "effects": {
+     "mood": -1,
+     "shyness": 6
+    },
+    "pos": "awkward smile, sitting on bed, looking away",
     "neg": "lying on side"
+   },
+   {
+    "key": "angry",
+    "text": "……だから、嫌だって言ってるじゃないですか。",
+    "when": "touch_feel=angry",
+    "priority": 4,
+    "override": true,
+    "effects": {
+     "mood": -6,
+     "affection": -2,
+     "trust": -2
+    },
+    "pos": "annoyed, frown, arms crossed",
+    "neg": "lying on side, smile, blush"
    }
   ],
   "reason_good": "{call}と一緒に寝た",
   "home_only": true,
   "skill": "touch",
-  "with_player": true
+  "with_player": true,
+  "touch": {
+   "bold": 2.5,
+   "pre": 20
+  }
  },
  {
   "id": "wake",

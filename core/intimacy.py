@@ -1278,7 +1278,7 @@ class Intimacy:
 
     def touched(self, char, st, a, feel, now):
         """キス・ハグなどのふれあいを受けてくれた: 慣れがそのふれあいの少し先まで寄る (cap で止まる)."""
-        if not self.shown(char) or feel not in ("eager", "shy"):
+        if not self.shown(char) or feel not in ("eager", "shy", "invited"):      # invited: 相手から誘ってきて応じた (A101)
             return
         F = self.cfg().get("fam") or {}
         v, r = self.vals(char), self.rec(char, st)

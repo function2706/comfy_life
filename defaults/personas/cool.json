@@ -493,7 +493,7 @@
   "sleep_together.asleep_true": [
    "（寝ぼけたまま、無言ですり寄ってきた）"
   ],
-  "sleep_together.affection_lt_50__asleep_false": [
+  "sleep_together.refuse": [
    "それは、まだ早い。却下。"
   ],
   "wake.default": [

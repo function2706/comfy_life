@@ -1,6 +1,6 @@
 # テストの一覧
 
-`tools/test_*.py` の 303 本。各ファイルの冒頭の説明の最初の段落を載せている（160 字を超える所は「…」で切った。詳しくはファイルの冒頭）。
+`tools/test_*.py` の 304 本。各ファイルの冒頭の説明の最初の段落を載せている（160 字を超える所は「…」で切った。詳しくはファイルの冒頭）。
 この表は `python tools/make_test_index.py` で作り直す（手で直さない。テストを足したら作り直してコミットに入れる）。
 流し方は [WORKFLOW.md](WORKFLOW.md) 4 章（選んで流す）・9 章（全テスト）。
 
@@ -22,7 +22,7 @@
 
 秒数は全テスト（並列 3）で測った時間（`tools/test_times.json`。`run_all.py` が終わるたびに書き足す）。単独で流すと、たいていこれより速い。
 軽 = 60 秒未満・中 = 60〜300 秒・重 = 300 秒以上・? = まだ測っていない。服選び（`wardrobe`）が重い日は、食事・服のテストが数倍に延びる（WORKFLOW 4 章 2.6）。
-いまの内訳: 軽 219 本・中 40 本・重 6 本・? 38 本。
+いまの内訳: 軽 219 本・中 40 本・重 6 本・? 39 本。
 
 分けて流すものの内訳: test_state_keep#1 636 秒・test_state_keep#2 361 秒・test_state_keep#3 607 秒・test_state_keep#4 570 秒・test_state_keep#5 633 秒・test_state_keep#6 276 秒。
 
@@ -313,23 +313,24 @@
 | [test_task_pause](../tools/test_task_pause.py) | B | 軽 | 5 秒 | 内職の一時停止: 一時停止のあいだは家でのこと (家事・研鑽など) ができ, 出かける・仕事に行くのは内職を終えてから. ほかのことの途中・家にいないときは再開できない. 開くだけなら一時停止のまま. |
 | [test_taste](../tools/test_taste.py) | B | 中 | 111 秒 | ご飯を作ってあげる (S55 = A54 段 1 + A66) と, レシピの目安の時間 (A73) の確認 (一時データ, 画像生成なし). - 好み: キャラ id・性格から毎回同じ. キャラごとに違う. 好物 2・苦手 0〜2 (重ならない). 味付けは濃さ・辛さの 2 軸 - 献立の欄: 二人ぶんの食材が無いと… |
 | [test_thanks_vary](../tools/test_thanks_vary.py) | A | ? |  | お礼と謝罪のバリエーション (A119). - 働きかけでしてくれたこと (お茶 tea → 飲み物を淹れてくれた・気づかい msg_cold → 気づかってくれた) を受けると, お礼の心当たりになる. 「あとで」なら心当たりにならない - 家に上げてくれた (bonds.start の visit)・泊めてくれた… |
-| [test_told_thanks](../tools/test_told_thanks.py) | B | 軽 | 5 秒 | お礼「話してくれた」の心当たり (残件 F8). 以前は, 心当たりを残すのが誕生日を教えてもらったときだけで, 近況や出来事を話してもらった直後にお礼を言っても 「何のお礼？ 覚えがない」と返っていた. - 「最近どう？」に出来事を話してくれた → 心当たりが残る. 特に変わりないとき (話していない) は残らない… |
-| [test_topics](../tools/test_topics.py) | A | 軽 | 3 秒 | 話題のたくわえ (core/topics.py): 話題の元・相手が乗るか (好み・隠れた好み・飽き・前も聞いた・知ってる・思い出話)・ 会って / メッセージで振る・以前のセーブから拾う・古い話題は消える. |
-| [test_touch](../tools/test_touch.py) | B | 中 | 122 秒 | ふれあい方を増やす (S57. defaults/actions.json の touch を持つ行動・core/engine.py の touch_feel / touch_ng・ core/wardrobe.py の accept の bonus・defaults/approaches.json の arm_lin… |
-| [test_traitvar](../tools/test_traitvar.py) | A | 軽 | 4 秒 | 性格の値の個体差 (A60. core/traitvar.py・engine.App.traits). |
-| [test_transfer](../tools/test_transfer.py) | B | 軽 | 12 秒 | セーブの書き出し・読み込み (core/transfer.py) の確認 (一時データ, 画像生成なし). |
-| [test_transit](../tools/test_transit.py) | A | 軽 | 48 秒 | 路線と時刻表・経路探索 (A8. core/transit.py と geo.routes). |
-| [test_travel_stop](../tools/test_travel_stop.py) | B | ? |  | 移動を着く前にやめたときの, 乗り物の置き場所と運賃 (core/presence.py _stop_travel・core/geo.py ride_home. 12/18 の不具合) (一時データ). |
-| [test_tv](../tools/test_tv.py) | A | 軽 | 4 秒 | テレビ (S61 段 2. core/tv.py): 時間帯の番組表・連続ドラマ・一人で観る・一緒に観る・相手が観た番組の話. |
-| [test_typing](../tools/test_typing.py) | B | 軽 | 2 秒 | 内職のタイピング (データ入力): ローマ字の打ち方の揺れ (core/romaji.py)・辞書・出題・当て直し・稼ぎ・設定で足す語・文 (一時データ). |
-| [test_units](../tools/test_units.py) | A | 軽 | 6 秒 | 回分の品の確認 (12/04): 1 回で丸ごと使っていた洗剤・お茶っ葉・コーヒー豆・風邪薬・クッキーを回分にした. |
-| [test_visit](../tools/test_visit.py) | B | 軽 | 4 秒 | 相手の家にいるとき (core/visit.py): お客の立場でできること・頼まれごとの手伝い (一時データ, 画像生成なし). - 台所・お風呂・寝かしつけなど家主のすることはできない. 話す・ふれあう・一緒に遊ぶ・帰るはできる - 頼まれごとの約束で着いても, すぐには始まらない. 「始める」で取りかかる - 手… |
-| [test_visit_fam](../tools/test_visit_fam.py) | A | 中 | 134 秒 | 家に上がる慣れ (core/visit.py の home_fam): 上がるたびに増え (増えるほど増えにくい), 間が空くと薄れ, 断られると減る. 慣れているほど約束なしに訪ねても迎えてもらいやすい. 一度も上がったことがなければ, かなり迎えてもらいにくい. 慣れていても断られることは残る. 以前のセーブは一度… |
-| [test_visit_now](../tools/test_visit_now.py) | B | 中 | 81 秒 | スマホで「今から家に行っていい？」(残件 A25. 一時データ, 画像生成なし). - 聞けるのは家に行ける仲の, 離れている相手だけ (連絡先・同居・そばにいる・返事待ち・近くに約束があると, 理由つきで押せない) - 返事はいつものメッセージの時間差. 受けるかは, 読んだときの相手の都合・時間帯・機嫌・仲で決まる… |
-| [test_visitmark](../tools/test_visitmark.py) | A | 軽 | 6 秒 | 来客の跡 (A68. core/visitmark.py): あなたの家に別の人が来た跡に, あとから来た人・同居相手が気づく (一時データ, 画像生成なし). |
-| [test_wardrobe](../tools/test_wardrobe.py) | B | 軽 | 25 秒 | 服の一覧と持っている服 (core/wardrobe.py): 移行・着せ替えの一覧・大胆な服の受け入れ・服のプレゼント・本人の服選び・ 本人が服を買う・サンプル画像. |
-| [test_waves](../tools/test_waves.py) | A | 軽 | 13 秒 | 相手の関心の揺らぎ (core/waves.py): 時期 (生活の波) と新鮮さ, 今ある仕組みへの効き. |
-| [test_weather_lines](../tools/test_weather_lines.py) | B | 軽 | 7 秒 | 天気を口にするセリフと, その時の天気の突き合わせ (一時データ). |
-| [test_world_shops](../tools/test_world_shops.py) | A | 軽 | 11 秒 | 町のくじの店 (ワールドごとに店の数と場所が変わる) の確認 (一時データ, 画像生成なし). - くじ: ワールドごとに一度だけ引いて geo.json の shops に残す. 開き直し・再起動・切り替えで引き直さない. 以前のワールドは次に開いたときに一度だけ - 表: いまのワールドの店だけが行き先の表・一覧… |
-| [test_worlds](../tools/test_worlds.py) | B | 軽 | 5 秒 | ワールド別セーブとキャラ同士の関係の確認 (一時データ, 画像生成なし). |
-| [test_yn_late_sorry](../tools/test_yn_late_sorry.py) | A | 軽 | 15 秒 | はい・いいえで答える返し (「肯定する」「否定する」. core/react.py) と, 遅れて来た相手の謝り (許す / まだ許さない. core/quarrel.py). - 「観た？」「何かあった？ 返事がいつもと違うから……」(文の途中の問いも) には「肯定する」「否定する」が並ぶ (相手の言い分が無くても)… |
+| [test_together](../tools/test_together.py) | B | ? |  | 一緒にお風呂・一緒に寝る (A101): 泊まっている夜 (相手の家・あなたの家) と同居の家で, 誘う / 誘われる. core/stay.py の together_why・together_done・allows (添い寝), clean.bathed, presence の willing, intimscen… |
+| [test_told_thanks](../tools/test_told_thanks.py) | A | 軽 | 5 秒 | お礼「話してくれた」の心当たり (残件 F8). 以前は, 心当たりを残すのが誕生日を教えてもらったときだけで, 近況や出来事を話してもらった直後にお礼を言っても 「何のお礼？ 覚えがない」と返っていた. - 「最近どう？」に出来事を話してくれた → 心当たりが残る. 特に変わりないとき (話していない) は残らない… |
+| [test_topics](../tools/test_topics.py) | B | 軽 | 3 秒 | 話題のたくわえ (core/topics.py): 話題の元・相手が乗るか (好み・隠れた好み・飽き・前も聞いた・知ってる・思い出話)・ 会って / メッセージで振る・以前のセーブから拾う・古い話題は消える. |
+| [test_touch](../tools/test_touch.py) | A | 中 | 122 秒 | ふれあい方を増やす (S57. defaults/actions.json の touch を持つ行動・core/engine.py の touch_feel / touch_ng・ core/wardrobe.py の accept の bonus・defaults/approaches.json の arm_lin… |
+| [test_traitvar](../tools/test_traitvar.py) | B | 軽 | 4 秒 | 性格の値の個体差 (A60. core/traitvar.py・engine.App.traits). |
+| [test_transfer](../tools/test_transfer.py) | A | 軽 | 12 秒 | セーブの書き出し・読み込み (core/transfer.py) の確認 (一時データ, 画像生成なし). |
+| [test_transit](../tools/test_transit.py) | B | 軽 | 48 秒 | 路線と時刻表・経路探索 (A8. core/transit.py と geo.routes). |
+| [test_travel_stop](../tools/test_travel_stop.py) | A | ? |  | 移動を着く前にやめたときの, 乗り物の置き場所と運賃 (core/presence.py _stop_travel・core/geo.py ride_home. 12/18 の不具合) (一時データ). |
+| [test_tv](../tools/test_tv.py) | B | 軽 | 4 秒 | テレビ (S61 段 2. core/tv.py): 時間帯の番組表・連続ドラマ・一人で観る・一緒に観る・相手が観た番組の話. |
+| [test_typing](../tools/test_typing.py) | A | 軽 | 2 秒 | 内職のタイピング (データ入力): ローマ字の打ち方の揺れ (core/romaji.py)・辞書・出題・当て直し・稼ぎ・設定で足す語・文 (一時データ). |
+| [test_units](../tools/test_units.py) | B | 軽 | 6 秒 | 回分の品の確認 (12/04): 1 回で丸ごと使っていた洗剤・お茶っ葉・コーヒー豆・風邪薬・クッキーを回分にした. |
+| [test_visit](../tools/test_visit.py) | A | 軽 | 4 秒 | 相手の家にいるとき (core/visit.py): お客の立場でできること・頼まれごとの手伝い (一時データ, 画像生成なし). - 台所・お風呂・寝かしつけなど家主のすることはできない. 話す・ふれあう・一緒に遊ぶ・帰るはできる - 頼まれごとの約束で着いても, すぐには始まらない. 「始める」で取りかかる - 手… |
+| [test_visit_fam](../tools/test_visit_fam.py) | B | 中 | 134 秒 | 家に上がる慣れ (core/visit.py の home_fam): 上がるたびに増え (増えるほど増えにくい), 間が空くと薄れ, 断られると減る. 慣れているほど約束なしに訪ねても迎えてもらいやすい. 一度も上がったことがなければ, かなり迎えてもらいにくい. 慣れていても断られることは残る. 以前のセーブは一度… |
+| [test_visit_now](../tools/test_visit_now.py) | A | 中 | 81 秒 | スマホで「今から家に行っていい？」(残件 A25. 一時データ, 画像生成なし). - 聞けるのは家に行ける仲の, 離れている相手だけ (連絡先・同居・そばにいる・返事待ち・近くに約束があると, 理由つきで押せない) - 返事はいつものメッセージの時間差. 受けるかは, 読んだときの相手の都合・時間帯・機嫌・仲で決まる… |
+| [test_visitmark](../tools/test_visitmark.py) | B | 軽 | 6 秒 | 来客の跡 (A68. core/visitmark.py): あなたの家に別の人が来た跡に, あとから来た人・同居相手が気づく (一時データ, 画像生成なし). |
+| [test_wardrobe](../tools/test_wardrobe.py) | A | 軽 | 25 秒 | 服の一覧と持っている服 (core/wardrobe.py): 移行・着せ替えの一覧・大胆な服の受け入れ・服のプレゼント・本人の服選び・ 本人が服を買う・サンプル画像. |
+| [test_waves](../tools/test_waves.py) | B | 軽 | 13 秒 | 相手の関心の揺らぎ (core/waves.py): 時期 (生活の波) と新鮮さ, 今ある仕組みへの効き. |
+| [test_weather_lines](../tools/test_weather_lines.py) | A | 軽 | 7 秒 | 天気を口にするセリフと, その時の天気の突き合わせ (一時データ). |
+| [test_world_shops](../tools/test_world_shops.py) | B | 軽 | 11 秒 | 町のくじの店 (ワールドごとに店の数と場所が変わる) の確認 (一時データ, 画像生成なし). - くじ: ワールドごとに一度だけ引いて geo.json の shops に残す. 開き直し・再起動・切り替えで引き直さない. 以前のワールドは次に開いたときに一度だけ - 表: いまのワールドの店だけが行き先の表・一覧… |
+| [test_worlds](../tools/test_worlds.py) | A | 軽 | 5 秒 | ワールド別セーブとキャラ同士の関係の確認 (一時データ, 画像生成なし). |
+| [test_yn_late_sorry](../tools/test_yn_late_sorry.py) | B | 軽 | 15 秒 | はい・いいえで答える返し (「肯定する」「否定する」. core/react.py) と, 遅れて来た相手の謝り (許す / まだ許さない. core/quarrel.py). - 「観た？」「何かあった？ 返事がいつもと違うから……」(文の途中の問いも) には「肯定する」「否定する」が並ぶ (相手の言い分が無くても)… |

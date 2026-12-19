@@ -732,7 +732,7 @@
   "sleep_together.asleep_true": [
    "（寝ぼけたまま、腕をつかんで引き寄せてきた。逃がす気はないらしい）"
   ],
-  "sleep_together.affection_lt_50__asleep_false": [
+  "sleep_together.refuse": [
    "……図々しいわね。それはまだ早いわ。もっと{fp}を楽しませてからにしなさい。"
   ],
   "wake.default": [

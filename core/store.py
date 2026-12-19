@@ -496,7 +496,8 @@ def load_characters():
 
 
 # 条件が変わって, セリフのキーが変わったもの (旧 → 新). 編集分に旧いキーしかなければ, 新しいキーとして読む
-LINE_RENAMES = {"side_job.task_ok_ge_45__free_true": "side_job.fast", "side_job.task_ng_ge_8__free_true": "side_job.sloppy"}
+LINE_RENAMES = {"side_job.task_ok_ge_45__free_true": "side_job.fast", "side_job.task_ng_ge_8__free_true": "side_job.sloppy",
+                "sleep_together.affection_lt_50__asleep_false": "sleep_together.refuse"}      # A101: 添い寝の断りは, 好感度の線からふれあいの判定へ
 
 # 既定のセリフを書き直したもの (キー → {以前の既定の文: 新しい文}). 編集分に以前の既定の文がそのまま残っていれば, 新しい文として読む
 # (編集した性格は丸ごと data/personas に写るので, 既定を直しても届かない. 自分で書いた文は触らない. 読むたびに当てる = ファイルは書き換えない)

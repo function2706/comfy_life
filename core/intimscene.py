@@ -438,8 +438,12 @@ class IntimScene:
         ov = st.get("override") or {}
         if ov.get("activity") == "intim":
             ov["until"] = now + float(self.sc("max_min", 180)) * 60     # 場所の絵のタグは行動の定義 (intim_invite / intim_press の override) のまま
-        app.presence.rec()[KEY] = c
+        pr = app.presence.rec()
+        if pr.get("mode") == "busy" and (pr.get("solo") or {}).get("kind") == "bath" and self.body.place_ok("bathroom", c["posture"]):
+            c["at"] = "bathroom"                      # 一緒にお風呂に入っている (A101) / あなたが入っている: 浴室で始まる
+        pr[KEY] = c
         self._log(c, "note", self._fmt(char, "（{name}と、ホテルの部屋で二人きりになった）" if c["hotel"]
+                                       else "（{name}と、浴室で二人きりになった）" if c["at"] == "bathroom"
                                        else "（{name}と、寝室で二人きりになった）"), now)
         if by == "her":                               # 相手から誘ってきた: 相手が先に動く
             self._new_beat(c, "go", now, wait=random.uniform(3, 6))

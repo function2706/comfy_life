@@ -498,6 +498,9 @@ class Presence:
                 return False
             if self.app.touch_ng(act, char) or not cond.check(act.get("when", ""), ctx):
                 return False
+            if a.get("willing"):          # 応じるとその行動をする (一緒にお風呂・一緒に寝る. A101): いまできて, 相手が受ける気持ちのときだけ
+                if self.app.guest_ng(act, char["id"]) or self.app.touch_feel(char, st, act, ctx, now, record=False) not in ("eager", "shy"):
+                    return False
         if a.get("pick_game") and not self._pick_game(char, st, ctx, now, peek=True):
             return False
         return True

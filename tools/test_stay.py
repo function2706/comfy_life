@@ -91,15 +91,15 @@ def main():
         assert s3["asleep"] and s3["location"] == "%sの家" % char["name"], s3
         print("泊まっている: 朝 %s まで・寝ても別れない・夜中の相手は %s" % (datetime.fromtimestamp(w["until"]).strftime("%H:%M"), s3["label"]))
 
-        # ---- 4. 添い寝: 泊まっていて親密なときだけ
+        # ---- 4. 添い寝: 泊まっているときだけ頼める (受けるかはふれあいの判定. A101 で好感度・信頼の線はやめた. tools/test_together.py)
         sl = app.action("sleep_together")
         assert app.guest_ng(sl, cid) is None
         st["params"].update(affection=70)
-        assert "別々" in app.guest_ng(sl, cid)
+        assert app.guest_ng(sl, cid) is None, "線で決め打ちしない"
         st["params"].update(close)
         fresh()
         assert "泊まっていない" in app.guest_ng(sl, cid)
-        print("添い寝: 泊まっていて親密なら / 親密でなければ別々 / 泊まっていなければしない: OK")
+        print("添い寝: 泊まっていれば頼める / 泊まっていなければしない: OK")
 
         # ---- 5. 相手から言い出す (22 時過ぎに一度だけ) → 答える
         got = None

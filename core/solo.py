@@ -634,6 +634,11 @@ class Solo:
         """相手の家に泊まっていて, お風呂を借りた (core/stay.py が頼み・答えを済ませてから). 声はもうかけてある."""
         return self._start("bath", None, None, None, None, None, tell=False, host=True)
 
+    def bath_with(self, host=False):
+        """相手と一緒にお風呂に入る (core/stay.py together_done. A101): 一緒に入るので, 声をかけず・黙って始めたことにもしない (tell=None).
+        host: 相手の家 (泊まっている夜). あなたの家・同居の家なら False."""
+        return self._start("bath", None, None, None, None, None, tell=None, host=host)
+
     def _start(self, kind, skill, place, cid, how, frm, tell=True, host=False):
         app = self.app
         k = KINDS.get(kind)

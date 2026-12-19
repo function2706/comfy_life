@@ -1142,6 +1142,14 @@ class App:
                 s = self._norm_scene(DEFAULT_SLEEP_SCENE, char, "default_sleep")
             else:
                 s = self._norm_scene(char.get("default_activity") or {}, char, "default")
+        return self._plain_dress(char, s)
+
+    def default_scene(self, char):
+        """予定の無い時間のふだんの過ごし方 (default_activity). もうお風呂に入った夜の入浴の時間など (clean.bathed)."""
+        return self._plain_dress(char, self._norm_scene(char.get("default_activity") or {}, char, "default"))
+
+    def _plain_dress(self, char, s):
+        """予定の場面の服装の印 (服の指定が無ければ本人が選ぶ)."""
         oo = char.get("outfit_outing") or ""
         s["plain_out"] = bool(oo) and s["outfit"] == oo and not s["outing"]     # 仕事など: 予定の服装がお出かけ着の文のまま (F37)
         s["plain_outfit"] = not s["outfit"] or s["plain_out"]       # 予定に服の指定が無い (普段着): 本人が選ぶ
@@ -1165,6 +1173,7 @@ class App:
                         away=True, busy=True, activity="moving")
         ov = st.get("override")
         if not (ov and ov.get("until", 0) > dt.timestamp()) and hasattr(self, "athome"):
+            base = self.clean.bathed(char, st, base, dt.timestamp())       # もうお風呂に入った (一緒に・勧めて・汗で): 予定の入浴はしない
             base = self.stay.scene(char, base, dt.timestamp()) \
                 or self.athome.host_scene(char, base, dt.timestamp())       # 泊まっている / 相手の家に来ているあいだは, 相手も家にいる
             base = self.appoint.wait_scene(char, base, dt.timestamp())     # 「今から家においで」と言ったあとは, 着くまで家にいる (A25)
@@ -2103,7 +2112,7 @@ class App:
             return "18 歳未満のキャラにはできません"
         return None
 
-    def touch_feel(self, char, st, a, ctx, now):
+    def touch_feel(self, char, st, a, ctx, now, record=True):
         """ふれあい (行動の touch: 大胆さ bold・照れくささ silly) を受けてくれるか (反応の条件 touch_feel. S57).
         受け入れの式は大胆な服・ポーズと同じ (wardrobe.accept). しつこさはふれあいどうしで数える (touch_asks).
         寝ていれば sleep (気づかない. 断りもしない). 体感で寄りたがる / 嫌がる (S59) は, 点の足し引きで."""
@@ -2112,9 +2121,11 @@ class App:
         t = a.get("touch") or {}
         sn = season_mod.sense(self, char) if ctx.get("feel") in ("cold", "hot") else None
         bonus = (TOUCH_FEEL_SCORE * (sn["cold"] if ctx["feel"] == "cold" else -sn["heat"])) if sn else 0.0
+        if t.get("pre") and not self.love.lover(char["id"]):
+            bonus -= float(t["pre"])          # 付き合う前に引く点 (一緒にお風呂・一緒に寝る. A101): とても低いが 0 にはしない
         return self.wardrobe.accept(char, st, {"bold": t.get("bold", 1), "silly": t.get("silly", 0)}, now,
                                     outside=bool(ctx.get("outside")), others=len(self.bonds.company(now)) > 1,
-                                    asks_key="touch_asks", bonus=bonus)
+                                    asks_key="touch_asks", bonus=bonus, record=record)
 
     def act(self, aid, cid=None, dress=None, opts=None):
         """行動を実行する. aid="_dress" のときは dress に着替え先の id ("" でおまかせ) を渡す.
@@ -2296,7 +2307,8 @@ class App:
                 ng = self.touch_ng(a, char)
                 if ng:
                     raise ValueError(ng)
-                ctx["touch_feel"] = self.touch_feel(char, st, a, ctx, now)
+                # 相手から「一緒に入りません？」「一緒に寝てもいい？」と誘ってきて応じた (A101): 受けるかの判定はしない
+                ctx["touch_feel"] = "invited" if opts.get("approach") and not ctx.get("asleep") else self.touch_feel(char, st, a, ctx, now)
             if a.get("intim"):                        # NSFW (A90 段 1): 誘う・それでも頼む
                 if apart:
                     raise ValueError("そばにいるときだけです")
@@ -2717,6 +2729,10 @@ class App:
                     if ll:
                         self.solo.finish(ll)
                 self.presence.drop(st)
+            if aid in ("bath_together", "sleep_together") and not r.get("override"):
+                self.stay.together_done(char, st, aid, now)        # 受けてくれた: あなたも一緒に入る / 寝る (A101)
+            elif aid == "bath" and not r.get("override"):
+                st["bath_t"] = now                                 # 勧めて入った: このあとの予定の入浴はしない (clean.bathed)
             if cd:
                 st["cooldowns"][aid] = hist + [now]
             st["last_interaction"] = now

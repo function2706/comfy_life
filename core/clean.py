@@ -6,6 +6,8 @@
 - すぐ流したい (want_bath. 毎時): 起きていて手が空いていて家 (自分の家・同居・あなたの家に来ている) にいる相手の清潔が
   30 + 35 × 耐性 未満なら, 40 分のお風呂. あなたがそばにいれば一言 (来ているときは「シャワー借りてもいい？」). 3 時間に一度まで.
 - 不潔のストレス (stress_add): 清潔 40 未満のとき, ストレスの向かう先に (40 − 清潔) × 0.4 × 耐性.
+- もう入った (bathed. A101): 一緒にお風呂・勧めて入った・汗で先に入った (st["bath_t"]) から BATHED_GAP のうちは,
+  生活の型の入浴の場面をふだんの過ごし方 (default_activity) に置き換える (二度入りに行かない).
 - お風呂を飛ばす (skip_bath): 生活の型の入浴の場面で, 元気 (energy) 15 未満なら, その日のくじで 0.25 + 0.5 × (1 − 耐性).
   寝込むほどの風邪の日は care.sick_scene が休ませる (軽い不調ならお風呂には入る).
 - あなたの清潔さ (body.clean) に気づく (notice. 毎時): そばにいて起きている相手が, 清潔 35 未満のあなたに気づくと嫌がる.
@@ -24,6 +26,7 @@ WARM_AT = 26.0
 SWEAT_HEAT = 0.8
 BATH_MIN = 40               # すぐ流したいときのお風呂 (分)
 BATH_GAP = 3 * 3600
+BATHED_GAP = 5 * 3600       # 入ってからこのうちは, 予定の入浴をしない
 STRESS_FROM = 40.0          # 清潔がこれより下で, 気になる人のストレスがたまる
 SKIP_ENERGY = 15.0          # 元気がこれより下だと, お風呂を飛ばすことがある
 YOU_NOTICE = 35.0           # あなたの清潔がこれより下だと, 気づかれる
@@ -76,7 +79,12 @@ class Clean:
             return 0.0
         return (STRESS_FROM - hyg) * 0.4 * fussy(self.app, char)
 
-    # ------------------------------------------------------------------ お風呂を飛ばす
+    # ------------------------------------------------------------------ もう入った・お風呂を飛ばす
+    def bathed(self, char, st, base, t):
+        if base.get("activity") != "bath" or not 0 <= t - float(st.get("bath_t", 0) or 0) < BATHED_GAP:
+            return base
+        return self.app.default_scene(char)
+
     def skip_bath(self, char, st, base, t):
         if base.get("activity") != "bath":
             return base
@@ -121,7 +129,7 @@ class Clean:
         # 外で会っている・お出かけは上書きで除いてある. 予定の外出 (away) は家にいない
         if sc.get("asleep") or sc.get("busy") or (sc.get("away") and not guest) or sc.get("activity") in ("sick", "bath", "bath_skip"):
             return None
-        st["clean_bath"] = now
+        st["clean_bath"] = st["bath_t"] = now
         # 上がったら, 来ている間の場面は engine.tick が作り直す (来客の上書きが無くなったとき)
         st["override"] = {"activity": "bath", "label": "シャワーを借りている" if guest else "入浴中", "location": "浴室",
                           "busy": True, "until": now + BATH_MIN * 60, "outfit": "", "pos": "", "neg": "", "pkey": "scene.bath",
