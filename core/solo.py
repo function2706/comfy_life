@@ -275,11 +275,20 @@ class Solo:
         told, silent, res, said = None, None, None, None
         keep = False
         used2 = []
+        fr_used = []                              # 相手の家: 相手の冷蔵庫から使った品 (S99. やめたときはそこへ戻す)
+
+        def take():
+            if cid and did and app.bonds.mode(cid) == "visit":       # 相手の家: カバンを先に, 足りない分を相手の冷蔵庫から
+                got, fr = app.cookby.take_hers(app.chars[cid], app.state(cid), did, now)
+                fr_used.extend(fr)
+                return got
+            return app.body.take(did)
+
         if cid and did:                           # 献立を選んで作ってあげる (S55): 二人ぶんの食材と時間. 出来上がったら一緒に食べる
             need = app.body.cook_minutes(did, two=True)
             eat = 0.0
             label = "%s（二人ぶん）" % next(x for x in body_mod.DISHES if x[0] == did)[1]
-            used2 = app.body.take(did)
+            used2 = take()
             lots2 = app.body.last_lots
         elif cid:                                 # 作ってあげる: 相手のひと言が答え (待つ・手伝いを申し出る)
             need = COOK_PLAIN * (1.0 - body_mod.COOK_SKILLED * min(1.0, app.life.skill("cook") / 100.0)) * body_mod.COOK_TWO \
@@ -307,8 +316,11 @@ class Solo:
             app.presence.declare("busy", now)
         p = app.presence.rec()
         p["solo"] = {"kind": "cook", "skill": None, "t": now, "dish": did, "need": round(need, 1), "eat": round(eat, 1),
-                     "for": cid, "label": label, "used": app.body.take(did) if did else []}
+                     "for": cid, "label": label, "used": take() if did else []}
         p["solo"]["lots"] = list(app.body.last_lots) if did else []      # 取り出した食材の日持ち (S83)
+        if fr_used:
+            p["solo"]["fridge"] = list(fr_used)
+            app.save_state(cid)
         if did and not cid and keep:
             p["solo"]["keep"] = True              # 作るだけ (A87)
         if used2:
@@ -455,8 +467,17 @@ class Solo:
         if sl.get("ate"):
             text = "食べ終えた"
         elif sl.get("for") and sl.get("used2") and el < COOK_KEEP:     # 献立つきで作ってあげる: 手をつける前なら食材はしまえる
+            fr = list(sl.get("fridge") or [])          # 相手の冷蔵庫から使った品は, 冷蔵庫へ (S99)
+            back = []
             for i in (sl.get("used") or []) + sl["used2"]:
-                app.items.add(i, 1, lots=_lot_of(sl, i))
+                if i in fr:
+                    fr.remove(i)
+                    back.append(i)
+                else:
+                    app.items.add(i, 1, lots=_lot_of(sl, i))
+            if back and sl["for"] in app.chars:
+                app.cookby.fridge_put(app.chars[sl["for"]], app.state(sl["for"]), back)
+                app.save_state(sl["for"])
             text = "%sを作るのをやめた。まだ手をつける前だったので、食材はしまった" % label
         elif sl.get("for"):
             text = "%sを作るのを途中でやめた" % label

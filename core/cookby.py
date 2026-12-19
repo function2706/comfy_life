@@ -3,7 +3,13 @@
 - 相手の料理の腕 (skill): 初期値はキャラ id・性格 (世話焼き carer・きれい好き neat)・年齢から毎回同じに決まり (セーブに持たない.
   taste.prefs と同じ考え方), 個体差が大きい (料理が苦手な世話焼きもいる). 作った回数 (st["cook_n"]) で少しずつ伸びる (頭打ち).
   以前のセーブ: 回数 0 から (過去に作ったことは無いので数えない).
-- 作れる所: 同居して家にいる・あなたの家に来ている (食材はあなたの持ち物から二人ぶん) / 相手の家 (相手持ち. あなたの食材は減らない).
+- 作れる所: 同居して家にいる・あなたの家に来ている (食材はあなたの持ち物から二人ぶん) / 相手の家 (相手の冷蔵庫から二人ぶん.
+  あなたの食材は減らない).
+- 相手の家の冷蔵庫 (S99 = A89. st["fridge"] = {"day", "shop", "items": {食材 id: 回分}}): 初めて使うときに作り, 読むたびに
+  日を進める. 毎日, 相手が自分の食事に少しずつ使い (自炊の度合いしだい), 買い出しの日 (間隔は自炊の度合いと個体差) に
+  「いつも置いている品」を 1 つぶん (FOODS の回分) まで買い足す. 品の顔ぶれ・数・間隔はキャラごとに毎回同じ (セーブに持たない).
+  傷みは持たない (相手が管理している). 中身は画面に出さない (作れる献立が増えるだけ). あなたが相手の家で作るときも,
+  カバンを先に使い, 足りない分をここから使う (taste.menu・engine._cook_for・solo.cook_start).
 - 頼む (お世話「ご飯を作ってもらう」): 受けるかは献身度・世話焼き・機嫌・体力・好意・間柄・腕前しだい. 断られることもある.
   相手から「何か作ろうか？」(働きかけ offer_cook): あなたがお腹をすかせているとき. 応じれば作る (言い出したのは相手).
 - 献立は相手が選ぶ (好み taste.prefs と腕に合うもの. 最近作ったものは避ける). 料理中は相手の場面が「料理中」(busy).
@@ -33,12 +39,15 @@ DINNER = (18.0, 19.5)       # 相手の担当: 夕飯を作り始める時刻 (�
 CHECK = (20.5, 21.5)        # あなたの担当: 夕飯がまだかを気にする時刻 (時)
 ROUTINE_H = (17, 21)        # 閉じていた間の行動パターンの食事: この時間なら, 相手の担当の夕飯になる
 ASK_AGAIN = 3 * 3600        # 断られたあと, 続けて頼むと受けにくい
+FRIDGE_DAYS = 30            # 冷蔵庫の日を進めるのは, これより前までさかのぼらない (長く空けても, 買い足しの日が来れば戻る)
 SHARE_WHO = {"me": "あなた", "her": "相手", "either": "各自"}
 
 LINES = {
     "cookby.yes": "いいですよ。何にしようかな……少し待っててくださいね。",
     "cookby.no": "ごめんなさい、いまはちょっと作る元気がなくて……。",
     "cookby.nofood": "作ろうと思ったんですけど、材料があまりないみたいです。",
+    "cookby.fridge_ok": "冷蔵庫の物、使ってくれていいですよ。余らせちゃうより、そのほうがいいので。",
+    "cookby.fridge_mind": "あ、それ……明日使おうと思ってたんですけど。まあ、いいです。",
     "cookby.duty": "そろそろご飯にしますね。今日は{dish}にします。",
     "cookby.duty_skip": "ごめんなさい、今日はご飯を作る気力がなくて……。何か買ってきてもらってもいいですか？",
     "cookby.done_good": "できましたよ。{dish}です。今日はうまくできたと思います。",
@@ -49,7 +58,9 @@ LINES = {
 }
 SCENE_LABEL = {"cookby.yes": "ご飯を作ってもらう / 頼まれて引き受ける",
                "cookby.no": "ご飯を作ってもらう / 頼まれて断る",
-               "cookby.nofood": "ご飯を作ってもらう / 作ろうとしたが、あなたの家に材料がない",
+               "cookby.nofood": "ご飯を作ってもらう / 作ろうとしたが、材料がない（あなたの家の食材・相手の家の冷蔵庫）",
+               "cookby.fridge_ok": "相手の家の台所で作ってあげる / あなたが相手の冷蔵庫の物も使うのを、気にしない",
+               "cookby.fridge_mind": "相手の家の台所で作ってあげる / あなたが相手の冷蔵庫の物も使うのを、少し気にする",
                "cookby.duty": "ご飯を作ってもらう / 分担の夕飯を作り始める（{dish} = 献立）",
                "cookby.duty_skip": "ご飯を作ってもらう / 分担の夕飯を、今日は作らない",
                "cookby.done_good": "ご飯を作ってもらう / できた。うまくできた（{dish} = 献立）",
@@ -67,6 +78,25 @@ def base_skill(char, tr):
     x = 18 + 28 * float(tr.get("carer", 0.4)) + 1.2 * float(tr.get("neat", 0)) + max(-4.0, min(18.0, (age - 20) * 0.7)) \
         + r.gauss(0.0, 14.0)
     return max(3.0, min(85.0, x))
+
+
+def home_level(char, tr):
+    """自炊の度合い (0.05〜1. 毎回同じ): 料理の腕・世話焼き + 個体差. 冷蔵庫に置く品の数・使う量・買い出しの間隔に."""
+    r = taste_mod._rng(char, "fridge_home")
+    x = 0.1 + 0.55 * base_skill(char, tr) / 100.0 + 0.25 * float(tr.get("carer", 0.4)) + r.gauss(0.0, 0.2)
+    return max(0.05, min(1.0, x))
+
+
+def fridge_plan(char, tr):
+    """冷蔵庫のふだん (毎回同じ): {"usual": {食材 id: 回分}, "every": 買い出しの間隔 (日), "use": 1 日に自分で使う回分}."""
+    from .items import FOODS
+    h = home_level(char, tr)
+    r = taste_mod._rng(char, "fridge")
+    w = {i: r.uniform(0.2, 1.0) * (2.5 if i == "rice" else 1.0) for i in FOODS}
+    n = max(1, min(len(w), int(round(2 + 12 * h + r.gauss(0.0, 1.5)))))
+    kinds = sorted(w, key=lambda i: -w[i])[:n]
+    every = max(2, min(9, int(round(7 - 4 * h + r.gauss(0.0, 1.0)))))
+    return {"usual": {i: int(FOODS[i][2]) for i in kinds}, "every": every, "use": max(0.3, 3.0 * h * r.uniform(0.7, 1.3))}
 
 
 def _day(t):
@@ -107,11 +137,12 @@ class CookBy:
         return s
 
     def can_offer(self, char, st, now):
-        """相手から「何か作ろうか？」と言える (働きかけの条件 cook_ok): 作れる所にいて, 料理中でなく, あなたの家なら材料がある."""
+        """相手から「何か作ろうか？」と言える (働きかけの条件 cook_ok): 作れる所にいて, 料理中でなく, 材料がある
+        (あなたの家ならあなたの食材, 相手の家なら相手の冷蔵庫)."""
         src = self.place(char["id"], now)
         if not src or self.cooking(st, now):
             return False
-        return src == "hers" or self.pick(char, st, "mine", any_ok=True) is not None
+        return self.pick(char, st, src, any_ok=True, now=now) is not None
 
     def offer_weight(self, char, st):
         """申し出の重み: 世話焼き・献身的なほど. 分担で相手が夕飯の担当なら, よく気にかける."""
@@ -119,25 +150,133 @@ class CookBy:
         return max(0.1, 0.3 + 1.2 * float(self.app.traits(char).get("carer", 0.4)) + 0.6 * max(0.0, fv)
                    + (0.8 if self.share(st) == "her" else 0.0))
 
+    # ------------------------------------------------------------------ 相手の家の冷蔵庫 (S99)
+    def fridge(self, char, st, now=None):
+        """相手の冷蔵庫の中身 {食材 id: 回分}. st["fridge"] を, いまの日まで進めてから返す (中身そのもの. 減らすときもこれを)."""
+        now = now or time.time()
+        plan = fridge_plan(char, self.app.traits(char))
+        today = datetime.fromtimestamp(now).date().toordinal()
+        f = st.get("fridge")
+        if not isinstance(f, dict) or not isinstance(f.get("items"), dict):
+            back = random.randrange(plan["every"])          # 初めて使うとき: 前の買い出しから何日目か
+            f = {"day": today - back, "shop": today - back, "items": dict(plan["usual"])}
+            st["fridge"] = f
+        day = int(f["day"])
+        if today - day > FRIDGE_DAYS:                       # 長く空けた: 最後のひと回りだけ進める
+            day = today - plan["every"]
+            f["shop"] = min(int(f["shop"]), day)
+        for d in range(day + 1, today + 1):
+            self._fridge_use(f["items"], plan["use"])
+            if d - int(f["shop"]) >= plan["every"]:
+                for i, n in plan["usual"].items():
+                    f["items"][i] = max(int(f["items"].get(i, 0)), n)
+                f["shop"] = d
+        f["day"] = max(int(f["day"]), today)
+        return f["items"]
+
+    @staticmethod
+    def _fridge_use(items, use):
+        """相手が自分の食事に使う (1 日ぶん. 回分は散らす)."""
+        k = int(use) + (1 if random.random() < use - int(use) else 0)
+        for _ in range(k):
+            ids = [i for i, n in items.items() if n > 0]
+            if not ids:
+                break
+            i = random.choice(ids)
+            items[i] -= 1
+            if items[i] <= 0:
+                items.pop(i)
+
+    def take_hers(self, char, st, did, now=None, bag=True):
+        """相手の家で献立を 1 回分作る食材を取り出す: カバン (bag=True のとき) を先に使い, 足りない枠を相手の冷蔵庫から.
+        (使った品の並び, そのうち冷蔵庫から使った品の並び) を返す. カバンの食材の日持ちは app.body.last_lots に."""
+        app = self.app
+        items = self.fridge(char, st, now)
+        mine = dict(app.items.visible()) if bag else {}
+        got, fr = [], []
+        for slot in _dish(did)[2]:
+            opts = body_mod.Body._opts(slot)
+            for pool, is_fr in ((mine, False), (items, True)):
+                ok = [i for i in opts if pool.get(i, 0) > 0]
+                if ok:
+                    i = max(ok, key=lambda x: (pool[x], -opts.index(x)))
+                    pool[i] -= 1
+                    if is_fr:
+                        if pool[i] <= 0:
+                            pool.pop(i)
+                        fr.append(i)
+                    got.append(i)
+                    break
+        app.items.taken = []
+        rest = list(fr)
+        for i in got:
+            if i in rest:
+                rest.remove(i)
+            else:
+                app.items.add(i, -1)
+        app.body.last_lots = list(app.items.taken)
+        app.items.taken = []
+        return got, fr
+
+    def fridge_take(self, char, st, did, now=None):
+        """相手が自分の冷蔵庫から 1 回分 (相手が作る). 使った品の並びを返す."""
+        return self.take_hers(char, st, did, now, bag=False)[0]
+
+    def fridge_put(self, char, st, ids):
+        """冷蔵庫へ戻す (あなたが相手の家で, 手をつける前に料理をやめた)."""
+        items = self.fridge(char, st)
+        for i in ids:
+            items[i] = int(items.get(i, 0)) + 1
+
+    def her_have(self, char, st, now=None):
+        """相手の家で作るときに使える食材: カバン + 相手の冷蔵庫 (数を足したもの)."""
+        out = dict(self.app.items.visible())
+        for i, n in self.fridge(char, st, now).items():
+            out[i] = out.get(i, 0) + n
+        return out
+
+    def uses_fridge(self, did, n=2):
+        """その献立を n 人ぶん作ると, 相手の冷蔵庫の物を使うか (カバンだけでは足りない)."""
+        return not self.app.body.can_make(did, self.app.items.visible(), n, kitchen=False)["ok"]
+
+    def fridge_said(self, char, st, now):
+        """あなたが相手の冷蔵庫の物も使って作り始めた: 相手の受け止め (気にしない / 少し気にする). ひと言の記録か None.
+        世話焼き・慣れ・好意・機嫌で寄るが, 個体差とその日で散らす (公理: 必ず喜ぶ / 必ず嫌がる, にしない). 効き目は realize を通す."""
+        app = self.app
+        pm = st["params"]
+        tr = app.traits(char)
+        fam, _ = app.athome.fam(char["id"], st, now)
+        x = 0.25 * float(tr.get("carer", 0.4)) + 0.2 * fam + (float(pm.get("affection", 50)) - 50) / 150.0 \
+            + (float(pm.get("mood", 60)) - 50) / 100.0 - 0.35 * float(tr.get("pride", 0.0)) \
+            + taste_mod._rng(char, "fridge_mind").gauss(0.0, 0.3) + random.gauss(0.0, 0.35)
+        if x >= 0.2:
+            if random.random() >= min(0.8, 0.3 + 0.4 * float(tr.get("carer", 0.4))):
+                return None                          # 気にしないので, わざわざ言わない
+            key, eff = "fridge_ok", {"affection": 0.5}
+        else:
+            key, eff = "fridge_mind", {"mood": -2, "affection": -0.3}
+        eff, _note = app.bonds.realize(char, st, eff, None, now)
+        d = app.apply_effects(st, app.trait_effects(char, eff), now)
+        app.trace.add("cookby", "冷蔵庫の物を使った: %s" % key, char["id"], now, x=round(x, 2))
+        return self._say(char, st, now, key, deltas=d)
+
     # ------------------------------------------------------------------ 献立
-    def pick(self, char, st, src, any_ok=False):
-        """相手が作る献立: 好み (系統・好物・苦手) と腕に合うもの. 最近作ったものは避ける. あなたの家なら二人ぶんの材料があるもの.
-        相手の家は, 冷蔵庫の中身が日によって違う (献立ごとに作れる見込み). 無ければ None."""
+    def pick(self, char, st, src, any_ok=False, now=None):
+        """相手が作る献立: 好み (系統・好物・苦手) と腕に合うもの. 最近作ったものは避ける. 二人ぶんの材料があるもの
+        (あなたの家ならあなたの食材, 相手の家なら相手の冷蔵庫. S99). 無ければ None."""
         app = self.app
         p = taste_mod.prefs(char)
         sk = self.skill(char, st)
-        have = app.items.fresh_visible() if src == "mine" else None     # 傷んでいそうに見える食材は使わない (S83)
+        have = app.items.fresh_visible() if src == "mine" else self.fridge(char, st, now)    # 傷んでいそうに見える食材は使わない (S83)
         recent = [x.get("did") for x in (st.get("cook_by_log") or [])[-3:]]
         cands = []
         for did, _, _, diff, genre, _ in body_mod.DISHES:
             if did == "rice" or diff > sk + 12:
                 continue
-            if src == "mine" and not app.body.can_make(did, have, 2)["ok"]:
+            if not app.body.can_make(did, have, 2, kitchen=src == "mine")["ok"]:
                 continue
             if any_ok:
                 return did
-            if src == "hers" and diff > body_mod.BASIC and random.random() > 0.55:
-                continue
             w = 2.0 ** (1.5 * p["genre"][genre]) * (2.5 if did in p["fav"] else 0.3 if did in p["ng"] else 1.0) \
                 * (0.25 if did in recent else 1.0) * (0.4 if diff <= body_mod.BASIC else 1.0)
             cands.append((did, w))
@@ -218,13 +357,16 @@ class CookBy:
         return e
 
     def _start(self, char, st, did, src, now, key, pre="", duty=False):
-        """作り始める: あなたの家なら, あなたの食材を二人ぶん使う. 来ている時間・相手の家にいられる時間は, 食べ終えるまでのばす."""
+        """作り始める: あなたの家なら, あなたの食材を二人ぶん使う. 相手の家なら, 相手の冷蔵庫から二人ぶん (S99).
+        来ている時間・相手の家にいられる時間は, 食べ終えるまでのばす."""
         app = self.app
         used, lots = [], []
-        if src == "mine":
-            for _ in range(2):
+        for _ in range(2):
+            if src == "mine":
                 used += app.body.take(did, fresh_only=True)
                 lots += app.body.last_lots
+            else:
+                self.fridge_take(char, st, did, now)
         mins = self.minutes(char, st, did)
         until = now + mins * 60
         st["cook_by"] = {"t": now, "until": until, "did": did, "src": src, "used": used, "duty": duty, "lots": lots}
@@ -428,7 +570,12 @@ class CookBy:
     # ------------------------------------------------------------------ 頼みごとのお礼の手料理 (core/earn.py)
     def thanks_meal(self, char, st, t):
         """お礼に手料理をふるまってくれた (相手の家): 相手の腕で作ったものを, あなたも食べる. 書くことを返す."""
-        did = self.pick(char, st, "hers") or "miso"
+        did = self.pick(char, st, "hers", now=t)
+        if did:
+            for _ in range(2):
+                self.fridge_take(char, st, did, t)
+        else:
+            did = "miso"                            # 冷蔵庫が寂しくても, 乾物と調味料でなんとか (減らす物は無い)
         q, fail, level, fx = self._cooked(char, st, did, t)
         r = self.app.body.eat_made(t, "%sの作った%s" % (char.get("name", ""), _dish(did)[1]), did, q, fail, share=char["id"])
         self.app.body.meal_note(char["id"], level)

@@ -1188,7 +1188,7 @@ async function cookPicker(a) {
     const row = (d) => h('div', { class: 'row item-row' },
       h('div', { style: 'flex:1' }, h('span', {}, d.name, h('span', { class: 'muted small' }, `　${d.genre_label}`),
         d.fav ? h('span', { class: 'small' }, '　♡好物') : '', d.ng ? h('span', { class: 'small down' }, '　苦手そう') : ''),
-        h('div', { class: 'muted small' }, d.ok ? `${d.hint || 'ふつう'}・目安 ${d.base}分` : `✗ ${d.why}`)),
+        h('div', { class: 'muted small' }, d.ok ? `${d.hint || 'ふつう'}・目安 ${d.base}分${d.fridge ? `・${name}の冷蔵庫の物も使う` : ''}` : `✗ ${d.why}`)),
       h('button', { class: 'btn small', disabled: S.busy || !d.ok, title: d.ok ? `二人ぶん作って一緒に食べます（レシピの目安 ${d.base}分。腕前で前後します）` : d.why, onclick: () => go(d) },
         d.ok ? `作る（${d.min}分ほど）` : '作れない'));
     dlg.replaceChildren(h('div', { style: 'padding:16px' },
@@ -1208,7 +1208,7 @@ async function cookPicker(a) {
         h('div', { class: 'kind-tabs meal-filter' }, chip(F.can, 'いま作れるものだけ', () => { F.can = !F.can; }),
           chip(!F.genre, 'すべて', () => { F.genre = ''; }), ...gl.map(([g, l]) => chip(F.genre === g, l, () => { F.genre = F.genre === g ? '' : g; }))),
         shown.length ? shown.map(row) : h('p', { class: 'muted small' }, F.can ? 'いまの食材で二人ぶん作れる献立はありません。' : '該当する献立はありません。'),
-        h('p', { class: 'hint' }, `献立ごとの食材を二人ぶん（2 回分ずつ）使い、出来上がったら${name}と一緒に食べます。喜ぶかどうかは、好み・味付け・出来ばえと、${name}のその時の様子しだいです。${name}の家では、台所を貸してもらえたら、カバンに入れて持ってきた食材で作ります。`))));
+        h('p', { class: 'hint' }, `献立ごとの食材を二人ぶん（2 回分ずつ）使い、出来上がったら${name}と一緒に食べます。喜ぶかどうかは、好み・味付け・出来ばえと、${name}のその時の様子しだいです。${name}の家では、台所を貸してもらえたら、カバンに入れて持ってきた食材と${name}の冷蔵庫の物で作ります（カバンの物を先に使います。冷蔵庫の物を使うのを${name}がどう思うかは、その時しだいです）。`))));
   };
   draw();
   document.body.append(dlg);

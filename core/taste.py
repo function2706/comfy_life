@@ -161,16 +161,20 @@ class Taste:
         return out
 
     def menu(self, cid):
-        """作ってあげる献立の欄: 献立ごとに二人ぶん作れるか・目安の分・知っている好物 / 苦手, と知った分の言葉."""
+        """作ってあげる献立の欄: 献立ごとに二人ぶん作れるか・目安の分・知っている好物 / 苦手, と知った分の言葉.
+        相手の家では, カバンの食材 + 相手の冷蔵庫で (S99. 冷蔵庫の物も使う献立は fridge. 中身そのものは出さない)."""
         app = self.app
         char, st = app.chars[cid], app.state(cid)
         k = self.known(st)
-        have = app.items.visible()
         mine = app.bonds.mode(cid) != "visit"          # 相手の家なら相手の台所 (あなたの家電は確かめない)
+        have = app.items.visible() if mine else app.cookby.her_have(char, st)
+        if not mine:
+            app.save_state(cid)                       # 冷蔵庫を初めて開いた: 中身を残す (開き直しても変わらない)
         out = []
         for d in app.body.dishes():
             two = app.body.can_make(d["id"], have, 2, kitchen=mine)
             out.append(dict(d, ok=two["ok"], missing=two["missing"], why=two["why"],
+                            fridge=bool(not mine and two["ok"] and app.cookby.uses_fridge(d["id"])),
                             min=int(round(app.body.cook_minutes(d["id"], two=True, rand=False))),
                             fav=d["id"] in k["fav"], ng=d["id"] in k["ng"]))
         return {"dishes": out, "hints": self.hints(char, st), "koi": [list(x) for x in KOI], "kara": [list(x) for x in KARA],

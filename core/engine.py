@@ -4190,13 +4190,16 @@ class App:
                 raise ValueError("いまは始められません")
             did = opts.get("dish")
             if theirs and not did:
-                raise ValueError("%sの家では、持ってきた食材で献立を選んで作ります" % char.get("name", ""))
+                raise ValueError("%sの家では、献立を選んで作ります" % char.get("name", ""))
+            fridge = False
             if did:
                 if not any(d[0] == did for d in body_mod.DISHES):
                     raise ValueError("その献立は作れません")
-                can = self.body.can_make(did, n=2, kitchen=not theirs)     # 相手の家は相手の台所 (家電は確かめない)
+                have = self.cookby.her_have(char, st, now) if theirs else None    # 相手の家: カバン + 相手の冷蔵庫 (S99)
+                can = self.body.can_make(did, have, n=2, kitchen=not theirs)     # 相手の家は相手の台所 (家電は確かめない)
                 if not can["ok"]:
                     raise ValueError("二人ぶん作るには%s" % can["why"])
+                fridge = theirs and self.cookby.uses_fridge(did)
             pr = self.presence.rec()
             if not self.from_phone():
                 pr["beat"] = pr["input"] = now
@@ -4206,6 +4209,9 @@ class App:
                     return {"entry": e, "job": None, "llm_error": None, "refused": True}
             clamp = lambda v: max(-1, min(1, int(v or 0)))
             r = self.solo.cook_start(did=did, cid=cid, now=now, koi=clamp(opts.get("koi")), kara=clamp(opts.get("kara")))
+            if fridge:                               # 相手の冷蔵庫の物も使った: 相手の受け止め
+                self.cookby.fridge_said(char, st, now)
+                self.save_state(cid)
             return {"entry": r.get("entry"), "job": None, "llm_error": None, "solo": {"text": r["text"]}}
 
     def note_entry(self, char, st, now, aid, name, icon, text, deltas=None):

@@ -2,7 +2,7 @@
 - 腕前: キャラ・性格から毎回同じ. キャラごとに散らばる (世話焼きほど高めだが, 低い世話焼きもいる). 作るたびに少し伸びる (頭打ち)
 - 頼む: 作れる所 (同居の家・来ている・相手の家) だけ. 外・離れていると頼めない (画面で押せる = 頼める の突き合わせ).
   断られることがある. 献身的なほど受けやすい. どの性格も一方向に固定されない (総当たり: 性格 × 受ける / 断る)
-- 食材: あなたの家ならあなたの食材を二人ぶん. 無ければ「材料がない」(減らない). 相手の家なら相手持ち (減らない)
+- 食材: あなたの家ならあなたの食材を二人ぶん. 無ければ「材料がない」(減らない). 相手の家なら相手の冷蔵庫から (あなたの食材は減らない)
 - 料理中: 相手の場面は「料理中」(手が離せない). 重ねて頼めない
 - できた: あなたの食事の記録・お腹. 相手もお腹. 帳簿に「相手が尽くした」・お礼の心当たり. 出来ばえは腕で揺れて確定しない
 - 途中でいなくなった: 相手は一人で食べ, 機嫌が下がる. あなたは食べない. 閉じる / 開き直す (tick を重ねる) で二重に食べない
@@ -24,7 +24,7 @@ from datetime import datetime
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from core import body as body_mod, cookby as CB, engine, store  # noqa: E402
-from core.items import KITCHEN  # noqa: E402
+from core.items import FOODS, KITCHEN  # noqa: E402
 from testclock import fix_noon  # noqa: E402
 
 fix_noon(engine)
@@ -213,21 +213,23 @@ def main():
         assert len(b["meals"]) == meals0 and st["params"]["mood"] < 70, (st["params"]["mood"],)
         print("途中でいなくなった: OK | 機嫌 70 → %.0f" % st["params"]["mood"])
 
-        # ---- 6. 相手の家: 相手持ち (あなたの食材は減らない)
+        # ---- 6. 相手の家: 相手の冷蔵庫から (あなたの食材は減らない. 冷蔵庫そのものは test_herfridge)
         keep = app.bonds.mode
         try:
             app.bonds.mode = lambda c, t=None: "visit"
             stock()
             n0 = total()
+            K.fridge(char, st)
+            st["fridge"]["items"] = {i: 10 for i in FOODS}
             while True:
                 ready()
                 if not app.act("ask_cook", cid).get("refused"):
                     break
-            assert st["cook_by"]["src"] == "hers" and total() == n0
+            assert st["cook_by"]["src"] == "hers" and total() == n0 and sum(st["fridge"]["items"].values()) < 10 * len(FOODS)
         finally:
             app.bonds.mode = keep
         st.pop("cook_by", None)
-        print("相手の家: OK | あなたの食材は減らない")
+        print("相手の家: OK | 相手の冷蔵庫から・あなたの食材は減らない")
 
         # ---- 7. 相手から「何か作ろうか？」: 応じれば必ず作る
         stock()
