@@ -940,6 +940,7 @@ class Items:
                                drop=i in PERISH and home and bool(ps["lots"].get("items", {}).get(i)))
                           for i, n in sorted(vis.items()) if i in CATALOG and n > 0 and (i not in ADULT or adult)],
                 "at_home": home,
+                "bag_load": round(self.bag_load(), 2), "bag_cap": BAG_CAP,     # カバンの埋まり具合 (画面では数字にせず言葉と帯で. S130)
                 "away_home": [dict(CATALOG[i], count=n) for i, n in sorted(ps["items"].items())
                               if not home and i in CATALOG and n > 0 and not self.free(i) and (i not in ADULT or adult)],     # 外にいるあいだ, 家に置いてある物
                 "reading": {"title": r.get("title"), "where": r.get("where", "bag"),

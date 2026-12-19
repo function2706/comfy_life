@@ -5,8 +5,8 @@
 一時データでサーバを立て, ヘッドレスのブラウザ (Edge か Chrome) で画面を開いて確かめる.
 - 画面の上の「🗺 地図」で開いた地図が, 描き直しで閉じない (A40)
 - 地図の時刻を決めて調べる: プルダウン・時刻の欄にフォーカスを置いたまま描き直しても, フォーカスが残る
-- 予定の画面 (挿入する・置き換える・未指定時コマンド・自動の応答のタブの欄すべて. 左右の欄のスクロール位置も)・一人でタブのほかの欄・お金・ログ・関係性・
-  持ち物のタブ・トークの約束の欄 (出ている欄はすべて)
+- 予定の画面 (挿入する・置き換える・未指定時コマンド・自動の応答のタブの欄すべて. 左右の欄のスクロール位置も)・一人でタブのほかの欄・お金・ログのタブ・
+  関係性と持ち物のポップ (S130. 左右の列のスクロール位置・人を選び直したあと・種類のチップのあと)・トークの約束の欄 (出ている欄はすべて)
 - 設定の「表示」の知らせの音の欄 (A33)
 - 設定の「ランダムな人のくじ」: 1 行 1 つの欄のフォーカス・打ちかけの空行が描き直しで消えない・スクロール位置 (12/12)
 - 設定の「データ」のセーブ読み込みのチェック (書き出し元の設定も使う) が描き直しで外れない (S46)
@@ -189,7 +189,7 @@ f.onload = () => setTimeout(async () => {
         S.view.meal_now = { label: '定食', remain: 10 };
         w.showTab('solo'); w.renderAway(); w.renderSoloTab();
         const okStage = !ov.hidden && within(ov.getBoundingClientRect(), stage.getBoundingClientRect());
-        const okTabs = ['solo', 'money', 'items', 'people', 'log', 'info'].every((tb) => hit(tabBtn(tb)));
+        const okTabs = ['solo', 'money', 'log', 'info'].every((tb) => hit(tabBtn(tb)));
         tabBtn('money').click();
         const okClick = !d.getElementById('tab-money').hidden;
         tabBtn('solo').click();
@@ -237,8 +237,10 @@ f.onload = () => setTimeout(async () => {
     S.planDlg.close();
     // 3. 一人で: 本を読む・映画のジャンルなど, 一人でタブのほかの欄
     await keepAll(() => { closeModal(); w.showTab('solo'); S.readOpen = 'movie'; w.renderSoloTab(); }, '#tab-solo', 'solo');
-    // 4. お金・ログ・関係性・持ち物のタブ
-    for (const tb of ['money', 'log', 'people', 'items']) await keepAll(() => { closeModal(); w.showTab(tb); }, '#tab-' + tb, tb);
+    // 4. お金・ログのタブ・関係性と持ち物のポップ (S130. 上の帯の 👥 / 🎒 で開く)
+    for (const tb of ['money', 'log']) await keepAll(() => { closeModal(); w.showTab(tb); }, '#tab-' + tb, tb);
+    await keepAll(() => { closeModal(); w.openPeople(); }, '#people-dlg', 'people');
+    await keepAll(() => { closeModal(); S.invKind = 'all'; w.openItems(); }, '#items-dlg', 'items');
     // 4a. 家の様子: 音楽のジャンル・香り・焚き方のプルダウン (S61)
     await keepAll(() => { closeModal(); w.openHome(); }, 'dialog.home-dlg', 'home');
     // 4a2. ステージの ✏️ 表示中のセリフを直す: 当たったセリフの欄 (12/13). 性格の無いキャラなら付けてから
@@ -274,7 +276,16 @@ f.onload = () => setTimeout(async () => {
         out.push(name + i + (el2 && want > 0 && Math.abs(el2.scrollTop - want) <= 1 ? ':OK' : ':NG(' + (el2 ? el2.scrollTop : 'gone') + '/' + want + ')'));
       }
     };
-    for (const tb of ['solo', 'money', 'log', 'people', 'items']) await keepScrollAll(() => { closeModal(); w.showTab(tb); }, '#tab-' + tb, 'scroll-' + tb);
+    for (const tb of ['solo', 'money', 'log']) await keepScrollAll(() => { closeModal(); w.showTab(tb); }, '#tab-' + tb, 'scroll-' + tb);
+    // 関係性のポップ: 左の人の一覧・右のその人のこと (人を選び直したあとも). 持ち物のポップ: 家とカバンの列 (種類のチップを押したあとも)
+    const ppl = (S.view.people || []).map((p) => p.id);
+    await keepScrollAll(() => { closeModal(S.peopleDlg); S.peopleSel = ppl[0]; w.openPeople(); }, '#people-dlg', 'scroll-people');
+    if (ppl.length > 1) await keepScrollAll(() => { closeModal(S.peopleDlg); w.openPeople(ppl[ppl.length - 1]); }, '#people-dlg', 'scroll-people-sel');
+    if (S.peopleDlg) S.peopleDlg.close();
+    await keepScrollAll(() => { closeModal(S.itemsDlg); S.invKind = 'all'; w.openItems(); }, '#items-dlg', 'scroll-items');
+    await keepScrollAll(() => { closeModal(S.itemsDlg); S.invKind = 'food'; w.openItems(); }, '#items-dlg', 'scroll-items-food');
+    if (S.itemsDlg) S.itemsDlg.close();
+    S.invKind = 'all';
     // 予定の画面の左 (その日の流れ)・右 (組む欄)
     await keepScrollAll(() => { closeModal(S.planDlg); w.showTab('solo'); S.planMode = 'add'; w.openPlan(); }, 'dialog.plan-dlg', 'scroll-plan');
     if (S.planDlg) S.planDlg.close();
@@ -780,7 +791,7 @@ def main():
     print("focus keep:", res)
     items = res.split()
     bad = [x for x in items if not (x.endswith(":OK") or x.endswith(":NONE"))]
-    assert items and not bad and {"map-select:OK", "map-time:OK", "map-top:OK", "resume:OK", "gal-who:OK", "offline-report:OK", "offline-edge:OK", "offline-mobile:OK", "offline-esc:OK"} <= set(items) and all(any(x.startswith("plan-" + m) and x.endswith(":OK") for x in items) for m in ("add", "fallback", "auto"))         and any(x.startswith("chat") and x.endswith(":OK") for x in items)         and sum(1 for x in items if x.startswith("scroll-") and x.endswith(":OK")) >= 5 and {"scroll-plan0:OK", "scroll-plan1:OK"} <= set(items)         and {"quiz-apology:OK", "quiz-thanks:OK"} <= set(items) and "sound0:OK" in items         and {"owned:OK", "shop-tabs:OK", "sell-colors:OK", "outfit-shoes:OK", "outfit-deco:OK", "outfit-group:OK", "outfit-warm:OK", "coord-swatch:OK", "scroll-save:OK", "scroll-pd-chat:OK", "scroll-pd-stage:OK", "scroll-shoplist:OK", "shoes-in:OK", "guest-coord:OK", "narrow-shop:OK", "narrow-dress:OK"} <= set(items)         and sum(1 for x in items if x.startswith("forfeit") and x.endswith(":OK")) >= 5         and sum(1 for x in items if x.startswith("table") and x.endswith(":OK")) >= 2         and "scroll-lab:OK" in items and sum(1 for x in items if x.startswith("lab") and x.endswith(":OK")) >= 10 and {"away-out:OK", "away-work:OK", "away-sleep:OK", "away-left:OK", "away-scroll-focus:OK", "away-phone:OK", "away-back:OK"} <= set(items), res
+    assert items and not bad and {"map-select:OK", "map-time:OK", "map-top:OK", "resume:OK", "gal-who:OK", "offline-report:OK", "offline-edge:OK", "offline-mobile:OK", "offline-esc:OK"} <= set(items) and all(any(x.startswith("plan-" + m) and x.endswith(":OK") for x in items) for m in ("add", "fallback", "auto"))         and any(x.startswith("chat") and x.endswith(":OK") for x in items)         and sum(1 for x in items if x.startswith("scroll-") and x.endswith(":OK")) >= 5 and {"scroll-plan0:OK", "scroll-plan1:OK"} <= set(items) and all(any(x.startswith(k) and x.endswith(":OK") for x in items) for k in ("scroll-people", "scroll-items", "scroll-items-food"))         and {"quiz-apology:OK", "quiz-thanks:OK"} <= set(items) and "sound0:OK" in items         and {"owned:OK", "shop-tabs:OK", "sell-colors:OK", "outfit-shoes:OK", "outfit-deco:OK", "outfit-group:OK", "outfit-warm:OK", "coord-swatch:OK", "scroll-save:OK", "scroll-pd-chat:OK", "scroll-pd-stage:OK", "scroll-shoplist:OK", "shoes-in:OK", "guest-coord:OK", "narrow-shop:OK", "narrow-dress:OK"} <= set(items)         and sum(1 for x in items if x.startswith("forfeit") and x.endswith(":OK")) >= 5         and sum(1 for x in items if x.startswith("table") and x.endswith(":OK")) >= 2         and "scroll-lab:OK" in items and sum(1 for x in items if x.startswith("lab") and x.endswith(":OK")) >= 10 and {"away-out:OK", "away-work:OK", "away-sleep:OK", "away-left:OK", "away-scroll-focus:OK", "away-phone:OK", "away-back:OK"} <= set(items), res
     print("ALL OK")
 
 

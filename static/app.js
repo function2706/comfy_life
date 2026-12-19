@@ -599,7 +599,7 @@ function showTab(tab) {
   if (tab === 'with' && !T()) tab = 'solo';
   S.tab = tab;
   $$('#tabs button[data-tab]').forEach((x) => x.classList.toggle('on', x.dataset.tab === tab));
-  for (const t of ['solo', 'with', 'money', 'items', 'people', 'log', 'info']) $('#tab-' + t).hidden = t !== tab;
+  for (const t of ['solo', 'with', 'money', 'log', 'info']) $('#tab-' + t).hidden = t !== tab;
   if (tab === 'info') loadInfo();             // 開くたびに取り直す (成績は打ったあとに増える)
 }
 function showSub(sub) {
@@ -614,8 +614,6 @@ function renderTabs() {
   wb.textContent = comp.length === 1 ? `${comp[0].name}と` : '誰かと';
   if (S.tab === 'with' && !comp.length) showTab('solo');
   else showTab(S.tab);
-  const aps = S.view.approaches || [];
-  $('#tabs button[data-tab="people"]').classList.toggle('dot', aps.some((a) => a.apart));
 }
 
 /* ---------------------------------------------------------------- commands */
@@ -2468,7 +2466,7 @@ function phonePanel() {
 
 /* ---- 持ち物: 持っている品物・買うものリスト・品物の一覧 (どの店で売っているか) */
 const PLACE_LABEL = (id) => ((S.view.outdoor || {}).places || {})[id] ? `${S.view.outdoor.places[id].icon}${S.view.outdoor.places[id].label}` : id;
-// 買うものリスト: 品物の一行 (リストに入れる数 −/＋ と 常備 −/＋). 持ち物タブとリストのウィンドウで同じ形
+// 買うものリスト: 品物の一行 (リストに入れる数 −/＋ と 常備 −/＋). リストのウィンドウで
 const SL_GROUPS = [['food', '🥕 食材', ['food']], ['meal', '🍱 お弁当・飲み物', ['meal']], ['tea', '☕ お茶・おやつ', ['tea', 'sweets']], ['daily', '🧴 日用品・薬', ['detergent', 'medicine']],
   ['book', '📚 本・教材', null], ['clothes', '👗 服', ['outfit']], ['gift', '🎁 小物・プレゼント', null], ['appliance', '🔌 家電', ['appliance']]];
 const slGroup = (it) => (SL_GROUPS.find(([, , ks]) => ks && ks.includes(it.kind)) || (String(it.kind).startsWith('book') ? SL_GROUPS[4] : SL_GROUPS[6]))[0];
@@ -2549,48 +2547,82 @@ function slSummary(iv, cat) {
   const best = Object.entries(stores).sort((a, b) => b[1] - a[1]);
   return { list, total, best, byId };
 }
-function renderItems() {
-  const box = $('#tab-items');
+// 持ち物のポップ (A106・S130): 上に種類のチップ, 左に家・右にカバン (外では右が いま持っている物, 左が 家に置いてある物).
+// 開いているときだけ描く (renderStateNow から毎回呼ばれる). 欄のスクロール位置は描き直しの scrollMarks で残る (ダイアログに id)
+function openItems() {
+  if (!S.itemsDlg) { S.itemsDlg = h('dialog', { class: 'modal plan-dlg inv-dlg', id: 'items-dlg' }); document.body.append(S.itemsDlg); }
+  renderItems(true);
+  if (!S.itemsDlg.open) S.itemsDlg.showModal();
+}
+// カバンの埋まり具合: 数字は出さない (items.BAG_CAP の注). 言葉と帯で
+function bagWord(iv) {
+  const r = iv.bag_cap ? (iv.bag_load || 0) / iv.bag_cap : 0;
+  return { r: Math.min(1, r), word: r <= 0.001 ? '空っぽ' : r < 0.4 ? 'まだ入る' : r < 0.8 ? '半分くらい' : 'ほぼいっぱい' };
+}
+function renderItems(force) {
+  const dlg = S.itemsDlg;
+  if (!dlg || (!dlg.open && !force)) return;
   const iv = S.view.items || { items: [], shop_list: [] };
-  const cat = (S.boot.catalog || {}).items || [];
   const t = T();
   const canGive = !!(t && (t.available.gift || {}).ok);   // いま目の前にいて, 受け取れる状態か
-  const sm = slSummary(iv, cat);
   const home = iv.at_home !== false;
+  const ow = iv.owned || {};
   const u = (it) => (it.servings > 1 ? '回分' : '');
-  // 家とカバン (A59): 家では全部使えて, カバンに詰める・出すができる. 外ではカバンと, 外で買った物だけ
-  const bagBtns = (it) => (!home || it.free ? '' : h('span', { class: 'row', style: 'gap:4px;align-items:center' },
-    h('span', { class: 'small muted', style: 'white-space:nowrap' }, `🎒${it.bag || 0}`),
-    h('button', { class: 'btn small ghost', disabled: S.busy || !it.bag, title: 'カバンから出す', onclick: () => bagSet(it.id, -1) }, '−'),
-    h('button', { class: 'btn small ghost', disabled: S.busy || !it.home || !it.fits, title: it.fits ? 'カバンに入れる' : 'カバンに入りません',
-      onclick: () => bagSet(it.id, 1) }, '＋')));
-  const where = (it) => (home ? '' : it.bought ? (it.bag ? `（カバン${it.bag}・買った物${it.bought}）` : '（買った物）') : '');
+  const all = [...iv.items, ...(home ? [] : iv.away_home || [])];
+  const gsel = S.invKind = SL_GROUPS.some(([g]) => g === S.invKind) && all.some((it) => slGroup(it) === S.invKind) ? S.invKind : 'all';
+  const pick = (list) => (gsel === 'all' ? list : list.filter((it) => slGroup(it) === gsel));
+  const giveBtn = (it) => (it.giftable && canGive ? h('button', { class: 'btn small', disabled: S.busy, title: `${t.name}に渡す`,
+    onclick: () => giveItem(it.id, t.character) }, '🎁 渡す') : '');
+  // 1 行: 品 | 数 | 傷み具合などの言葉 | 操作 (列を揃える)
+  const row = (it, n, word, ops, dim) => h('div', { class: 'inv-row' + (dim ? ' dim' : '') },
+    h('span', { class: 'inv-name' }, `${it.icon} ${it.name}`), h('span', { class: 'inv-n' }, `×${n}${u(it)}`),
+    h('span', { class: 'inv-word muted small' }, word || ''), h('span', { class: 'inv-ops' }, ...ops));
+  let left, right, lh, rh;
+  if (home) {
+    lh = '🏠 家';
+    rh = '🎒 カバン';
+    left = pick(iv.items.filter((it) => (it.free ? it.count : it.home) > 0));
+    right = pick(iv.items.filter((it) => !it.free && it.bag > 0));
+  } else {
+    lh = '🏠 家に置いてある物（いまは使えない）';
+    rh = '🎒 いま持っている物（使える・渡せる）';
+    left = pick([...iv.items.filter((it) => it.free), ...(iv.away_home || [])]);
+    right = pick(iv.items.filter((it) => !it.free));
+  }
+  const leftRow = (it) => (home
+    ? row(it, it.free ? it.count : it.home, (ow[it.id] || {}).home_word || it.word, [
+      it.free ? '' : h('button', { class: 'btn small ghost', disabled: S.busy || !it.home || !it.fits, title: it.fits ? 'カバンに入れる' : 'カバンに入りません',
+        onclick: () => bagSet(it.id, 1) }, 'カバンへ'),
+      it.drop ? h('button', { class: 'btn small ghost', disabled: S.busy, title: 'いちばん古く見えるまとまりを捨てます', onclick: () => discardFood(it) }, '捨てる') : '',
+      giveBtn(it)])
+    : it.free ? row(it, it.count, it.word, [giveBtn(it)])          // 乗り物・服・家電はどこでも (外でも使える)
+      : row(it, it.count, (ow[it.id] || {}).home_word, [], true));
+  const rightRow = (it) => (home
+    ? row(it, it.bag, (ow[it.id] || {}).bag_word, [h('button', { class: 'btn small ghost', disabled: S.busy, title: 'カバンから出す', onclick: () => bagSet(it.id, -1) }, '出す'), giveBtn(it)])
+    : row(it, it.count, [(ow[it.id] || {}).bag_word, it.bought ? `外で買った物 ${it.bought}${u(it)}` : ''].filter(Boolean).join('・'), [giveBtn(it)]));
   const rd = iv.reading;
-  box.replaceChildren(
-    h('div', { class: 'pgroup' }, h('h4', {}, home ? '🎒 持ち物（家）' : '🎒 いま持っている物（カバン・外で買った物）'),
-      iv.items.length ? itemGroups(iv.items, (it) => h('div', { class: 'row item-row' },
-        h('span', { style: 'flex:1' }, `${it.icon} ${it.name} ×${it.count}${u(it)}${where(it)}`,
-          it.word ? h('span', { class: 'muted small' }, `　${it.word}`) : ''),
-        bagBtns(it),
-        it.drop ? h('button', { class: 'btn small ghost', disabled: S.busy, title: 'いちばん古く見えるまとまりを捨てます',
-          onclick: () => discardFood(it) }, '捨てる') : '',
-        it.giftable && canGive ? h('button', { class: 'btn small', disabled: S.busy, title: `${t.name}に渡す`,
-          onclick: () => giveItem(it.id, t.character) }, `🎁 ${t.name}に渡す`) : ''), 'items', renderItems)
-        : h('p', { class: 'muted small' }, home ? 'なにも持っていない。買うものリストに入れておくと、買い物のときに買ってくる。'
-          : 'カバンは空です。持っていきたい物は、家にいるときにカバンに入れておけます。'),
-      rd ? h('div', { class: 'row item-row' }, h('span', { style: 'flex:1' }, `📖 読みかけ「${rd.title}」${rd.where === 'bag' ? '（カバン）' : '（家）'}`),
-        home ? h('button', { class: 'btn small ghost', disabled: S.busy || (rd.where !== 'bag' && !rd.fits),
-          onclick: () => readingBag(rd.where !== 'bag') }, rd.where === 'bag' ? 'カバンから出す' : 'カバンに入れる') : '') : '',
-      !home && (iv.away_home || []).length ? h('div', { class: 'muted small', style: 'margin-top:6px' },
-        '家に置いてある物: ' + iv.away_home.map((x) => `${x.icon}${x.name}×${x.count}`).join('・')) : '',
-      h('p', { class: 'hint' }, '料理は食材、お茶はお茶っ葉・コーヒー豆（二人で飲めば 2 杯分）、おやつはお菓子を使います（無ければありあわせで効き目が落ちる）。回分のある品は、贈るときは開けていないものを 1 つ丸ごと渡し、カバンにも 1 つずつ出し入れします。家事は洗剤があるとはかどり（洗剤は家事をした時間ぶん減ります。1 本で 15 時間ほど）、研鑽はその分野の本があると伸びやすくなります（本は減りません）。外（相手の家・仕事・移動中も）で使える・渡せるのは、カバンに入れた物と外で買った物だけです。カバンの中身は家にいるときに入れ替えられ、入れっぱなしにしておけます。外で買った物は、家に帰ると家に片付きます。')),
-    h('div', { class: 'pgroup' }, h('div', { class: 'row' }, h('h4', { style: 'margin:0' }, '📝 買うものリスト'), h('div', { class: 'spacer' }),
-      h('button', { class: 'btn small primary', onclick: () => openShopList() }, '📝 リストを開く（店ごと・種類ごと）')),
-      sm.list.length ? [
-        h('div', { class: 'small', style: 'margin:6px 0' }, `${sm.list.length}品・およそ ${yen(sm.total)}`,
-          sm.best.length ? h('span', { class: 'muted' }, `　${sm.best.slice(0, 3).map(([pl, n]) => `${PLACE_LABEL(pl)} ${n}品`).join('・')}`) : ''),
-        ...sm.list.map((x) => slRow(sm.byId[x.id], iv))]
-        : h('p', { class: 'muted small' }, 'リストは空です。「リストを開く」から、店ごと・種類ごとに選べます。')));
+  const rdRow = (inBag) => (rd && (rd.where === 'bag') === inBag && (gsel === 'all' || gsel === 'book') ? h('div', { class: 'inv-row' },
+    h('span', { class: 'inv-name' }, `📖 読みかけ「${rd.title}」`), h('span', { class: 'inv-n' }, ''), h('span', { class: 'inv-word' }, ''),
+    h('span', { class: 'inv-ops' }, home ? h('button', { class: 'btn small ghost', disabled: S.busy || (!inBag && !rd.fits),
+      onclick: () => readingBag(!inBag) }, inBag ? '出す' : 'カバンへ') : '')) : '');
+  const bw = bagWord(iv);
+  const chip = (g, label, n) => h('button', { class: 'btn small' + (gsel === g ? ' primary' : ' ghost'), onclick: () => { S.invKind = g; renderItems(); } }, `${label} ${n}`);
+  const gs = SL_GROUPS.map(([g, label]) => [g, label, all.filter((it) => slGroup(it) === g).length]).filter(([, , n]) => n);
+  const redraw = () => softRender(() => renderItems());
+  dlg.replaceChildren(
+    h('div', { class: 'modal-head' }, h('b', {}, '🎒 持ち物'), helpBtn('tab_items'),
+      h('span', { class: 'muted small' }, home ? '家にいるので、カバンの中身を入れ替えられます。' : '外では、カバンの中と外で買った物だけ使えて渡せます。'),
+      h('button', { class: 'btn small ghost', style: 'margin-left:auto', onclick: () => openShopList() }, '📝 買うもの'),
+      h('button', { class: 'btn small ghost', onclick: () => dlg.close() }, '✕ 閉じる')),
+    h('div', { class: 'kind-tabs inv-kinds' }, chip('all', 'すべて', all.length), ...gs.map(([g, label, n]) => chip(g, label, n))),
+    h('div', { class: 'plan-body inv-body' },
+      h('div', { class: 'plan-left inv-col' }, h('h4', { class: 'inv-h' }, lh),
+        left.length ? itemGroups(left, leftRow, 'inv-home', redraw) : h('p', { class: 'muted small' }, home ? 'なにも持っていない。買うものリストに入れておくと、買い物のときに買ってくる。' : '家に置いてある物はない。'),
+        rdRow(false)),
+      h('div', { class: 'plan-right inv-col' }, h('h4', { class: 'inv-h' }, rh,
+        h('span', { class: 'bag-meter', title: 'カバンの埋まり具合' }, h('span', { class: 'bag-bar' }, h('i', { style: `width:${Math.round(bw.r * 100)}%` })), h('span', { class: 'small muted' }, bw.word))),
+        right.length ? itemGroups(right, rightRow, 'inv-bag', redraw) : rd && rd.where === 'bag' ? '' : h('p', { class: 'muted small' }, home ? 'カバンは空です。左の「カバンへ」で、出かけるときに持っていく物を入れておけます。' : 'カバンは空です。持っていきたい物は、家にいるときにカバンに入れておけます。'),
+        rdRow(true))));
 }
 // 買うものリストのウィンドウ: リスト (いま入っているもの) / 店ごと (その店で買えるもの) / 種類ごと
 function openShopList(view) {
@@ -2654,7 +2686,7 @@ async function giveItem(item, cid) {
 }
 function giftPicker(aid) {
   const gifts = ((S.view.items || {}).items || []).filter((x) => x.giftable && (aid === 'expensive_gift' ? x.price >= 10000 : x.price < 10000));
-  if (!gifts.length) { toast('持ち物に渡せるものがない（持ち物タブの「買うものリスト」に入れておくと、買い物のときに買ってくる）', 'err'); return; }
+  if (!gifts.length) { toast('持ち物に渡せるものがない（上の 📝 買うもの のリストに入れておくと、買い物のときに買ってくる）', 'err'); return; }
   const dlg = h('dialog', { class: 'modal', style: 'width:min(480px,94vw);height:auto;overflow:auto' });
   const close = () => { dlg.close(); dlg.remove(); };
   dlg.append(h('div', { style: 'padding:16px' }, h('h3', {}, `${T().name}に渡すもの`),
@@ -5405,60 +5437,90 @@ const SCHED_VIA = { talk: '本人から', secondhand: '人づてに', workplace:
 // 相手の知り合い (core/circle.py): どうやって知ったか・話しぶりから分かった向き
 const CIRCLE_VIA = { phone: '電話で', message: 'メッセージで', talk: '話で', decline: '誘いを断られたときに', spot: '出先で紹介された', grumble: '愚痴で' };
 const CIRCLE_FEEL = { warm: '仲がよさそう', uneasy: '苦手そう' };
-function renderPeople() {
-  const ps = S.view.people || [];
-  const box = $('#tab-people');
+// 関係性のポップ (A108・S130): 左に人の一覧 (そばにいる → 最近会った順. 間柄で絞る), 右に選んだ人のことをカードで.
+// 選んだ人は S.peopleSel に覚える (描き直しで戻らない). 中身の値 (view.people) は変えない. 見えないはずのものは出さない (showApart)
+function openPeople(cid) {
+  if (!S.peopleDlg) { S.peopleDlg = h('dialog', { class: 'modal plan-dlg ppl-dlg', id: 'people-dlg' }); document.body.append(S.peopleDlg); }
+  if (cid) S.peopleSel = cid;
+  renderPeople(true);
+  if (!S.peopleDlg.open) S.peopleDlg.showModal();
+}
+function renderPeople(force) {
+  const aps = S.view.approaches || [];
+  $('#btn-people').classList.toggle('dot', aps.some((a) => a.apart));      // 離れている人からの働きかけ
+  const dlg = S.peopleDlg;
+  if (!dlg || (!dlg.open && !force)) return;
+  const all = (S.view.people || []).slice().sort((a, b) => (!!b.mode - !!a.mode) || ((b.last_met || 0) - (a.last_met || 0)));
+  const stages = [...new Map(all.map((p) => [p.stage, p.stage_label])).entries()];
+  const st = S.peopleStage = stages.some(([k]) => k === S.peopleStage) ? S.peopleStage : 'all';
+  const ps = st === 'all' ? all : all.filter((p) => p.stage === st);
+  const p = ps.find((x) => x.id === S.peopleSel) || ps[0];
+  if (p) S.peopleSel = p.id;
   const mode = statMode();
-  box.replaceChildren(
-    h('p', { class: 'hint' }, '知っている人との関係です。見た目の印象は、そばにいる人だけ分かります（離れている人は「？」）。好きなもの・聞いた話・予定・知り合いは、渡してみた・部屋で見た・本人や人づてに聞いた・見かけたものだけです（予定は変わることもあります）。'),
-    ...ps.map((p) => {
-      const near = !!p.mode;
-      const see = near || S.ui.showApart;
-      const face = h('div', { class: 'who-face small' });
-      if (p.face) face.style.backgroundImage = `url("${imgUrl(p.face)}")`; else face.textContent = p.name.slice(0, 1);
-      const look = see && mode !== 'hidden'
-        ? ['mood', 'energy', 'health', 'loneliness'].map((id) => S.boot.params.find((x) => x.id === id)).filter(Boolean)
-          .map((x) => (mode === 'look' || !near ? `${x.name}: ${lookWord(x, p.params[x.id] ?? 0) || '？'}` : `${x.name} ${Math.round(p.params[x.id] ?? 0)}`)).join('・')
-        : '？（いまは見えない）';
-      const likes = p.known.filter((k) => k.kind === 'like' || k.kind === 'dislike');
-      const heard = p.known.filter((k) => k.kind === 'heard');
-      const stock = p.known.filter((k) => k.kind === 'stock');
-      const job = p.job;                                           // 聞いた仕事 (S84)
-      const row = (label, val) => [h('span', { class: 'muted' }, label), h('span', {}, val)];
-      return h('div', { class: 'person' + (near ? ' near' : '') },
-        h('div', { class: 'person-head' }, face,
-          h('div', { style: 'flex:1;min-width:0' },
-            h('div', {}, h('b', {}, p.name), h('span', { class: 'tag bond' + (near ? '' : ' apart'), style: 'margin-left:6px' }, `${BOND_IC[p.stage] || ''}${p.stage_label}`),
-              near ? h('span', { class: 'tag', style: 'margin-left:4px' }, '👥 そばにいる') : '',
-              p.pending_msg ? h('span', { class: 'tag', style: 'margin-left:4px' }, '📱 返信待ち') : ''),
-            h('div', { class: 'muted small' }, p.label)),
-          p.stage !== 'known' && !near ? h('button', { class: 'btn small', title: 'スマホで連絡する', onclick: () => openChat(p.id) }, '📱') : '',
-          h('button', { class: 'btn small ghost', title: 'この人との記録をログで見る', onclick: () => { S.logWho = p.id; showTab('log'); renderLog(); } }, '📜')),
-        h('div', { class: 'person-grid small' },
-          row('最後に会った', near ? 'いま一緒' : ago(p.last_met)),
-          row('最後に連絡した', ago(p.last_contact)),
-          row('見た目の印象', look),
-          row('誕生日', p.bday || '？（まだ知らない）'),
-          job ? row('仕事', `${job.text}（${ago(job.t)}に聞いた）`) : '',
-          p.home ? row('家', p.home) : '',                          // 引っ越し・家の場所を知らない (S47)
-          p.my_bday_told ? row('あなたの誕生日', `伝えてある（${p.my_bday_told}）`) : '',
-          p.free_told ? row('伝えた空き時間', `${p.free_told.text}（${ago(p.free_told.t)}）`) : '',
-          row('好きなもの', likes.length ? likes.map((k) => `${KNOWN_LABEL[k.kind]}: ${k.text}`).join('・') : '？（まだ知らない）'),
-          heard.length ? row('聞いた話', heard.slice(0, 4).map((k) => h('div', {}, `${ago(k.t)}　${k.text}`))) : '',
-          stock.length ? row('株の噂', stock.slice(0, 3).map((k) => h('div', {}, `${ago(k.t)}　${k.text}（${k.about ? `${k.about}のことを人づてに` : k.via === 'message' ? 'メッセージで' : '本人から'}）`))) : '',
-          (p.circle || []).length ? row('知っている知り合い', p.circle.slice(0, 7).map((k) => h('div', {},
-            `${k.label}${k.feel ? `（${CIRCLE_FEEL[k.feel] || ''}）` : ''}　${CIRCLE_VIA[k.via] || '聞いた'}・${ago(k.t)}`))) : '',
-          // ほかのキャラとの仲 (A76): 話・聞いた・三人でいたときに知ったことだけ, 言葉で (数値は出さない. 古いものは「前は」)
-          (p.peers || []).length ? row('ほかの人との仲', p.peers.slice(0, 6).map((k) => h('div', { class: k.old ? 'muted' : '' },
-            `${k.old ? '前は、' : ''}${k.name}とは${k.text}　${k.via ? k.via + '知った' : ''}・${ago(k.t)}`))) : '',
-          (p.sched || []).length ? row('予定について', p.sched.slice(0, 6).map((k) => h('div', { class: k.stale || k.old ? 'muted' : '' },
-            `${k.text}（${SCHED_VIA[k.via] || '聞いた'}・${ago(k.t)}）`, k.stale ? h('span', { class: 'tag', style: 'margin-left:4px' }, 'もう違うかも') : k.old ? h('span', { class: 'tag', style: 'margin-left:4px' }, '前に聞いた話') : ''))) : '',
-          p.forfeit && ffLines(p.forfeit, p.name, 'her').length ? row('罰ゲーム', ffLines(p.forfeit, p.name, 'her').map((t) => h('div', {}, t))) : '',   // あなたの受ける分は「一人で」のあなたの欄
-          p.owed || p.lent ? row('貸し借り', h('span', {}, ...[p.owed ? h('span', { class: 'down' }, `あなたが ${yen(p.owed)} 借りている`) : null,
-            p.owed && p.lent ? '・' : null, p.lent ? h('span', {}, `${p.name}に ${yen(p.lent)} 貸している`) : null].filter(Boolean))) : '',
-          p.living_policy ? row('生活費', { split: '折半', me: 'あなたが払う', her: `${p.name}が払う` }[p.living_policy] || '') : ''));
-    }),
-    ps.length ? '' : h('p', { class: 'muted' }, 'まだ知っている人がいません。出かけると、偶然だれかに会うことがあります。'));
+  const faceOf = (x, cls) => { const f = h('div', { class: 'who-face ' + cls }); if (x.face) f.style.backgroundImage = `url("${imgUrl(x.face)}")`; else f.textContent = x.name.slice(0, 1); return f; };
+  const chip = (k, label, n) => h('button', { class: 'btn small' + (st === k ? ' primary' : ' ghost'), onclick: () => { S.peopleStage = k; renderPeople(); } }, `${label} ${n}`);
+  const list = h('div', { class: 'plan-left ppl-list' },
+    stages.length > 1 ? h('div', { class: 'kind-tabs' }, chip('all', 'みんな', all.length),
+      ...stages.map(([k, label]) => chip(k, `${BOND_IC[k] || ''}${label}`, all.filter((x) => x.stage === k).length))) : '',
+    ...ps.map((x) => h('button', { type: 'button', class: 'ppl-item' + (p && x.id === p.id ? ' on' : ''), onclick: () => { S.peopleSel = x.id; renderPeople(); } },
+      faceOf(x, 'small'),
+      h('span', { class: 'ppl-item-main' }, h('b', {}, x.name), h('span', { class: 'muted small' }, `${BOND_IC[x.stage] || ''}${x.stage_label}`),
+        x.mode || x.pending_msg ? h('span', { class: 'small' }, [x.mode ? '👥 そばにいる' : '', x.pending_msg ? '📱 返信待ち' : ''].filter(Boolean).join('・')) : ''))),
+    all.length ? '' : h('p', { class: 'muted' }, 'まだ知っている人がいません。出かけると、偶然だれかに会うことがあります。'));
+  const card = (title, ...kids) => { const k = kids.flat().filter(Boolean); return k.length ? h('div', { class: 'ppl-card' }, h('h4', {}, title), ...k) : ''; };
+  const grid = (...rows) => { const r = rows.filter(Boolean); return r.length ? h('div', { class: 'person-grid' }, ...r.flat()) : ''; };
+  const row = (label, val) => [h('span', { class: 'muted' }, label), h('span', {}, val)];
+  // 時系列: 日付を左に揃える. 古い・もう違うかもは薄く
+  const tl = (items) => (items.length ? h('div', { class: 'ppl-tl' }, ...items.map(([t, text, dim, tag]) => [h('span', { class: 'muted small' }, ago(t)),
+    h('span', { class: dim ? 'muted' : '' }, text, tag ? h('span', { class: 'tag', style: 'margin-left:4px' }, tag) : '')]).flat()) : '');
+  const feel = (k) => (k.feel ? `（${CIRCLE_FEEL[k.feel] || ''}）` : '');
+  const stockVia = (k) => (k.about ? `${k.about}のことを人づてに` : k.via === 'message' ? 'メッセージで' : '本人から');
+  let main;
+  if (!p) main = h('div', { class: 'plan-right ppl-main' }, h('p', { class: 'muted' }, all.length ? 'この間柄の人はいません。' : ''));
+  else {
+    const near = !!p.mode;
+    const see = near || S.ui.showApart;
+    const look = see && mode !== 'hidden'
+      ? ['mood', 'energy', 'health', 'loneliness'].map((id) => S.boot.params.find((x) => x.id === id)).filter(Boolean)
+        .map((x) => (mode === 'look' || !near ? `${x.name}: ${lookWord(x, p.params[x.id] ?? 0) || '？'}` : `${x.name} ${Math.round(p.params[x.id] ?? 0)}`)).join('・')
+      : '？（いまは見えない）';
+    const likes = p.known.filter((k) => k.kind === 'like'), dislikes = p.known.filter((k) => k.kind === 'dislike');
+    const heard = p.known.filter((k) => k.kind === 'heard'), stock = p.known.filter((k) => k.kind === 'stock');
+    const job = p.job;
+    const ff = p.forfeit ? ffLines(p.forfeit, p.name, 'her') : [];    // あなたの受ける分は「一人で」のあなたの欄
+    main = h('div', { class: 'plan-right ppl-main' },
+      h('div', { class: 'ppl-card ppl-head' }, faceOf(p, 'big'),
+        h('div', { style: 'flex:1;min-width:0' },
+          h('div', {}, h('b', { class: 'ppl-name' }, p.name), h('span', { class: 'tag bond' + (near ? '' : ' apart'), style: 'margin-left:6px' }, `${BOND_IC[p.stage] || ''}${p.stage_label}`),
+            near ? h('span', { class: 'tag', style: 'margin-left:4px' }, '👥 そばにいる') : '', p.pending_msg ? h('span', { class: 'tag', style: 'margin-left:4px' }, '📱 返信待ち') : ''),
+          h('div', { class: 'muted small' }, p.label)),
+        p.stage !== 'known' && !near ? h('button', { class: 'btn small', title: 'スマホで連絡する', onclick: () => openChat(p.id) }, '📱 連絡') : '',
+        h('button', { class: 'btn small ghost', title: 'この人との記録をログで見る', onclick: () => { dlg.close(); S.logWho = p.id; showTab('log'); renderLog(); } }, '📜 ログ')),
+      card('いま', grid(row('最後に会った', near ? 'いま一緒' : ago(p.last_met)), row('最後に連絡した', ago(p.last_contact)), row('見た目の印象', look))),
+      card('プロフィール', grid(row('誕生日', p.bday || '？（まだ知らない）'),
+        job ? row('仕事', `${job.text}（${ago(job.t)}に聞いた）`) : '',
+        p.home ? row('家', p.home) : '',                          // 引っ越し・家の場所を知らない (S47)
+        p.my_bday_told ? row('あなたの誕生日', `伝えてある（${p.my_bday_told}）`) : '',
+        p.free_told ? row('伝えた空き時間', `${p.free_told.text}（${ago(p.free_told.t)}）`) : '',
+        p.living_policy ? row('生活費', { split: '折半', me: 'あなたが払う', her: `${p.name}が払う` }[p.living_policy] || '') : '')),
+      card('好き・苦手', likes.length || dislikes.length ? h('div', { class: 'ppl-chips' },
+        ...likes.map((k) => h('span', { class: 'chip like' }, '♡ ' + k.text)), ...dislikes.map((k) => h('span', { class: 'chip dislike' }, '✕ ' + k.text)))
+        : h('p', { class: 'muted small' }, '？（まだ知らない。渡してみた・部屋で見た・本人や人づてに聞いたものだけ分かります）')),
+      card('予定について', tl((p.sched || []).slice(0, 6).map((k) => [k.t, k.text + '（' + (SCHED_VIA[k.via] || '聞いた') + '）', k.stale || k.old, k.stale ? 'もう違うかも' : k.old ? '前に聞いた話' : '']))),
+      card('聞いた話', tl(heard.slice(0, 6).map((k) => [k.t, k.text]))),
+      card('知っている知り合い', tl((p.circle || []).slice(0, 7).map((k) => [k.t, k.label + feel(k) + '　' + (CIRCLE_VIA[k.via] || '聞いた')]))),
+      // ほかのキャラとの仲 (A76): 話・聞いた・三人でいたときに知ったことだけ, 言葉で (数値は出さない. 古いものは「前は」)
+      card('ほかの人との仲', tl((p.peers || []).slice(0, 6).map((k) => [k.t, (k.old ? '前は、' : '') + k.name + 'とは' + k.text + (k.via ? '　' + k.via + '知った' : ''), k.old]))),
+      card('株の噂', tl(stock.slice(0, 3).map((k) => [k.t, k.text + '（' + stockVia(k) + '）']))),
+      card('貸し借り・罰ゲーム', p.owed || p.lent ? h('div', {}, ...[p.owed ? h('span', { class: 'down' }, `あなたが ${yen(p.owed)} 借りている`) : null,
+        p.owed && p.lent ? '・' : null, p.lent ? h('span', {}, `${p.name}に ${yen(p.lent)} 貸している`) : null].filter(Boolean)) : '',
+        ff.map((x) => h('div', {}, '罰ゲーム: ' + x))));
+  }
+  dlg.replaceChildren(
+    h('div', { class: 'modal-head' }, h('b', {}, '👥 関係性'), helpBtn('tab_people'),
+      h('span', { class: 'muted small' }, '見た目の印象は、そばにいる人だけ分かります。好きなもの・聞いた話・予定は、知り得たものだけです（予定は変わることもあります）。'),
+      h('button', { class: 'btn small ghost', style: 'margin-left:auto', onclick: () => dlg.close() }, '✕ 閉じる')),
+    h('div', { class: 'plan-body ppl-body' }, list, main));
 }
 
 /* ---------------------------------------------------------------- log tab */
@@ -6989,7 +7051,7 @@ SEC.schedule = () => {
   if (!SE.schedOk) {      // 遊んでいる画面では相手の予定は分からないもの. 作る人の画面なので, 開く前に一言
     return [h('div', { class: 'sbar' }, h('h3', {}, `${c.name}の生活スケジュール`)), charHead('schedule'), h('div', { class: 'card' },
       h('p', {}, '⚠ ここは作る人のための画面です。遊ぶときに見ると、相手の予定が分かってしまいます。'),
-      h('p', { class: 'muted small' }, '遊んでいるあいだの相手の予定は、話のついで・人づて・職場で見かける・メッセージなどで、少しずつ「関係性」に分かっていきます。'),
+      h('p', { class: 'muted small' }, '遊んでいるあいだの相手の予定は、話のついで・人づて・職場で見かける・メッセージなどで、少しずつ関係性の画面（上の 👥）に分かっていきます。'),
       h('button', { class: 'btn', onclick: () => { SE.schedOk = true; showSection('schedule'); } }, '分かったうえで開く'))];
   }
   c.schedule = c.schedule || [];
@@ -8195,6 +8257,9 @@ function bind() {
   $('#btn-gallery').addEventListener('click', openGallery);
   $('#btn-chat').addEventListener('click', () => openChat());
   $('#btn-map').addEventListener('click', () => openMap());
+  $('#btn-items').addEventListener('click', () => openItems());
+  $('#btn-shoplist').addEventListener('click', () => openShopList());
+  $('#btn-people').addEventListener('click', () => openPeople());
   $('#home-chip').addEventListener('click', () => openHome());
   $('#btn-manual').addEventListener('click', () => openManual());
   const seen = () => { S.lastInput = Date.now(); };
