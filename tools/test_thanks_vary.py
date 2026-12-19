@@ -4,7 +4,7 @@
 - 家に上げてくれた (bonds.start の visit)・泊めてくれた (stay._begin の visit) も心当たり. 招いた (guest) は違う
 - お礼の記憶の問い (core/memquiz.py) に「飲み物を淹れてくれた」が並び, 選ぶと効く. その場のお礼の反応は「手間」のまとまり (thank.thanks_effort)
 - メッセージ・電話のお礼の返事は, 会ってのセリフを 📱 で (chat.grp_line). もう聞いた (thanks_again) は今までどおり
-- 許した謝罪は, 何への謝罪かで返事が分かれる (約束なしに家に行った → 迷惑 apologize.apology_trouble / 言い争い → 言い方・態度)
+- 許した謝罪は, 何への謝罪かで返事が分かれる (約束なしに家に行った → 急に訪ねた apologize.apology_visit / 散らかっていた → 迷惑 / 言い争い → 言い方・態度)
 - 約束なしに訪ねて迎えてもらえても, 気にする見込みがある: 夜・手が離せないと上がる / 上がり慣れると下がる / 先に謝ると下がる /
   続けて先に謝るほど, その効きが薄れる (bonds.tire と同じ形). 気にしたら謝る理由 (drop_in) に残る
 くじは見込みの式で確かめる (乱数を回さない). 一時データ.
@@ -105,7 +105,7 @@ def main():
         print("メッセージのお礼 (お金):", line)
 
         # ---- 5. 許した謝罪: 何への謝罪かで返事が分かれる
-        for act, grp in (("_drop_in", "trouble"), ("_fight", "hurt"), ("_appoint", "promise"), ("_borrow", "money"), ("_offline", "contact")):
+        for act, grp in (("_drop_in", "visit"), ("_home", "trouble"), ("_fight", "hurt"), ("_appoint", "promise"), ("_borrow", "money"), ("_offline", "contact")):
             st["reasons"], st["apologies"], st["apology_last"] = [], [], None
             app.life.add_reason(st, "player", "bad", "テストの理由", time.time() - 600, told=True, delta=-3, action=act)
             v = {"out": "quick", "r": st["reasons"][-1]}
@@ -121,7 +121,7 @@ def main():
             e = app.act("apologize", cid)["entry"]
         finally:
             random.gauss = g
-        assert e["text"] in texts(app, char, "apologize", "apology_trouble"), e["text"]
+        assert e["text"] in texts(app, char, "apologize", "apology_visit"), e["text"]
         print("その場で謝る (急に訪ねた):", e["text"])
         # メッセージで謝る
         st["reasons"], st["apologies"], st["apology_last"], st["apology_tries"] = [], [], None, []

@@ -941,10 +941,22 @@
     }
    },
    {
+    "key": "apology_visit",
+    "when": "apology=quick, apology_grp=visit",
+    "priority": 4,
+    "text": "……急だったので、びっくりしました。次は、先にひと言くださいね。",
+    "pos": "pout, small smile",
+    "effects": {
+     "mood": 12,
+     "affection": 1,
+     "trust": 1
+    }
+   },
+   {
     "key": "apology_trouble",
     "when": "apology=quick, apology_grp=trouble",
     "priority": 4,
-    "text": "……まあ、困りはしましたけど。次からは気をつけてくださいね。",
+    "text": "……実は、少し困ってたんです。気づいてくれたなら、いいです。",
     "pos": "pout, small smile",
     "effects": {
      "mood": 12,

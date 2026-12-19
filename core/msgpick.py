@@ -93,14 +93,14 @@ FAVOR_GRP = {"consult": "care", "told": "care", "care": "care", "worry": "care",
              "treat": "money", "lent": "money", "present": "money",
              "selfie": "time", "call": "time", "invite": "time", "appoint": "time", "met": "time"}
 THANKS_GRP_LABEL = {"care": "気づかい", "effort": "手間", "money": "お金", "time": "時間・付き合い"}
-# 謝る理由 (項目) → 迷惑 (trouble) / 約束・日 (promise) / 連絡 (contact) / 言い方・態度 (hurt) / お金 (money)
-FAULT_GRP = {"drop_in": "trouble", "home": "trouble", "chores": "trouble", "late_night": "trouble", "selfie_pester": "trouble",
+# 謝る理由 (項目) → 急に訪ねた (visit) / ほかの迷惑 (trouble) / 約束・日 (promise) / 連絡 (contact) / 言い方・態度 (hurt) / お金 (money)
+FAULT_GRP = {"drop_in": "visit", "home": "trouble", "chores": "trouble", "late_night": "trouble", "selfie_pester": "trouble",
              "appoint": "promise", "drift": "promise", "anniv_forgot": "promise", "street": "promise",
              "no_reply": "contact", "too_often": "contact", "stamp_spam": "contact", "greet_miss": "contact",
              "call_silent": "contact", "call_cut": "contact", "call_missed": "contact",
              "reply_manner": "hurt", "fight": "hurt", "jealous": "hurt", "chores_scold": "hurt", "face_silent": "hurt", "face_cut": "hurt",
              "borrow": "money", "pay": "money", "help": "money"}
-APOLOGY_GRP_LABEL = {"trouble": "迷惑", "promise": "約束・日", "contact": "連絡", "hurt": "言い方・態度", "money": "お金"}
+APOLOGY_GRP_LABEL = {"visit": "急に訪ねた", "trouble": "迷惑", "promise": "約束・日", "contact": "連絡", "hurt": "言い方・態度", "money": "お金"}
 
 
 def fault_grp(item):
