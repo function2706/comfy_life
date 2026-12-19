@@ -301,7 +301,7 @@ class Stay:
             return None
         w["bath_checked"] = True
         carer = max(0.0, float(app.traits(char).get("carer", 0)))
-        if random.random() >= min(0.9, 0.55 + carer / 20.0):
+        if random.random() >= min(0.9, 0.45 + 0.45 * carer):        # 世話焼きほど勧める (carer は 0〜1. 前は /20 で差がほぼ出なかった)
             app.bonds.save()                              # 言い出さなかった (頼めば貸してくれる)
             return None
         w["bath_offer"] = w["bath_ok"] = True

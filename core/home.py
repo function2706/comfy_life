@@ -292,7 +292,7 @@ class Home:
         if s < 25:
             if random.random() < 0.45 + neat / 40.0:          # 片付いていても, 気づかない・何とも思わないことはある
                 key, eff = "home.guest_clean", {"mood": random.uniform(2, 5), "affection": random.uniform(0.5, 2), "trust": random.uniform(0, 1)}
-        elif s >= 50 or (s >= 35 and neat >= 4 and random.random() < 0.4):
+        elif s >= 50 or (s >= 35 and random.random() < 0.4 * max(0.0, min(1.0, (neat - 1) / 5.0))):    # 少しの散らかりは, きれい好きほど目に入る (連続値)
             att = self._attitude(char)
             if att == "mind":
                 k = 1 + max(0.0, neat) / 10.0

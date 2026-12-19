@@ -50,6 +50,12 @@ def behaviors(app):
         ("大胆な服を頼まれた点 wardrobe.accept (大胆さ 2)", lambda c, s: {"refuse": 0, "angry": 0, "reluctant": 1, "shy": 2, "ok": 3, "eager": 4}[
             app.wardrobe.accept(c, s, {"bold": 2}, time.time(), record=False)], None),
         ("見せての乗り気 posing.eagerness", lambda c, s: app.posing.eagerness(c, s), None),
+        ("きれい好き neat の値 (段 2 済)", lambda c, s: app.traits(c).get("neat", 0.0), None),
+        ("世話焼き carer の値 (段 2 済)", lambda c, s: app.traits(c).get("carer", 0.3), None),
+        ("散らかりを気にする clean.fussy", lambda c, s: __import__("core.clean", fromlist=["fussy"]).fussy(app, c), None),
+        ("料理を作ると言い出す cookby.offer_weight", lambda c, s: app.cookby.offer_weight(c, s), None),
+        ("料理の腕の初め cookby.base_skill", lambda c, s: __import__("core.cookby", fromlist=["base_skill"]).base_skill(c, app.traits(c)), None),
+        ("献身度の初め attach (devotion の carer の分)", lambda c, s: 45 + 30 * (float(app.traits(c).get("carer", 0.3)) - 0.3), None),
         ("連絡の許容 bonds.tolerance (approach)", lambda c, s: B.tolerance(c, c["id"], s, now), None),
         ("誘いを断るとき別の日を返す appoint.counter_chance", lambda c, s: app.appoint.counter_chance(c, s["params"], False), True),
         ("罰の乗り気 forfeit.readiness", lambda c, s: app.forfeit.readiness(c, s, now), True),

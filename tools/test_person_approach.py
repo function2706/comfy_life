@@ -2,6 +2,7 @@
 - approach (話しかけ・連絡・誘いの多さ. 段 2 の 1 つ目) = (1 + 0.35 × (性格の値 − 1)) × 個人のくじ (対数正規)
 - caution (心を開く判定. + が大胆. 段 2 の 2 つ目) = −2 + 0.35 × (性格の値 + 2) + 個人のくじ (正規)
 - modesty (恥じらい)・play (おどけ) (大胆な服・ふれあい. 段 2 の 3 つ目) も同じ足し算の形. 自分から着る服の上限 (wardrobe.comfort) は段で切らない
+- neat (きれい好き)・carer (世話焼き. 0〜1 の値も中心を持つ足し算の形) (家事・世話焼き. 段 2 の 4 つ目)
 - 性格は平均を少し寄せるだけで, 同じ性格の中の散らばりが性格のあいだより大きい / 性格の並びの向きは平均では保つ
 - 全体の平均は変わらない (性格の値の平均のまわり) / 同じキャラは毎回同じ / 同じ性格でも正反対の人が出る
 - キャラの定義の person.<値> があればそちら / テストの時計 (traitvar.ON = False) では性格の値のまま
@@ -32,7 +33,8 @@ def main():
         base = app.char(app.settings["active_character"])
         pids = sorted(app.personas)
         for key, dflt, tol, fix in (("approach", 1.0, 0.05, 0.42), ("caution", 0.0, 0.4, -9.5),
-                                    ("modesty", 0.0, 0.5, 6.5), ("play", 0.0, 0.1, 0.5)):
+                                    ("modesty", 0.0, 0.5, 6.5), ("play", 0.0, 0.1, 0.5),
+                                    ("neat", 0.0, 0.5, -8.5), ("carer", 0.3, 0.03, 0.8)):
             raw = {p: float((app.personas[p].get("traits") or {}).get(key, dflt)) for p in pids}
             by = {p: [app.traits(dict(base, id="pa_%s_%03d" % (p, i), persona_id=p))[key] for i in range(150)] for p in pids}
             allv = [x for v in by.values() for x in v]
