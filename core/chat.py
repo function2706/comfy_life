@@ -203,6 +203,14 @@ LINES = {
     "chat.visit_now_unwell": "📱『ごめんなさい、今日はちょっと体調がよくなくて……』",
     "chat.visit_now_stale": "📱『ごめんなさい、いま気づきました……。今日はもう、ちょっと』",
     "chat.visit_now_missed": "📱『……来るって言ってたのに、どうしたんですか？ 待ってたんですけど』",
+    "chat.come_now_yes": "📱『いいですよ。支度してから行くので、{min}分くらいで着くと思います』",
+    "chat.come_now_no": "📱『ごめんなさい、今日はちょっと……また今度誘ってください』",
+    "chat.come_now_out": "📱『ごめんなさい、いま出かけてて、すぐには行けないんです』",
+    "chat.come_now_busy": "📱『ごめんなさい、いまちょっと手が離せなくて……』",
+    "chat.come_now_late": "📱『もう遅いので、今日はやめておきます』",
+    "chat.come_now_unwell": "📱『ごめんなさい、今日はちょっと体調がよくなくて……』",
+    "chat.come_now_stale": "📱『ごめんなさい、いま気づきました……。今日はもう、ちょっと』",
+    "chat.come_now_missed": "📱『……行ったんですけど、いなかったですよね？ 来てって言ってたのに』",
     "chat.favor_ask_move": "📱『{call}、お願いがあって……{when}に引っ越しなんですけど、手伝ってもらえませんか？ その日しか無理で……』",
     "chat.favor_ask_offer": "📱『{call}、{what}をお願いできませんか？ {when}はどうでしょう』",
     "chat.favor_ask_when": "📱『{call}、{what}をお願いしたいんですけど……いつなら空いてますか？』",
@@ -353,6 +361,11 @@ SCENE_LABEL = {"greet_morning": "おはよう", "greet_night": "おやすみ", "
                "visit_now_late": "今から家に行っていい？ (もう遅い・寝ていた)", "visit_now_unwell": "今から家に行っていい？ (体調がよくない)",
                "visit_now_stale": "今から家に行っていい？ (読むのが遅れた. もう今からではない)",
                "visit_now_missed": "今から家に行っていい？ に いいと言ったのに, あなたが来なかった",
+               "come_now_yes": "今からうちに来ない？ (行く. {min} は着くまでのおよその分)", "come_now_no": "今からうちに来ない？ (断る. 気が乗らない)",
+               "come_now_out": "今からうちに来ない？ (いま出先ですぐには行けない)", "come_now_busy": "今からうちに来ない？ (手が離せない)",
+               "come_now_late": "今からうちに来ない？ (もう遅い・寝ていた)", "come_now_unwell": "今からうちに来ない？ (体調がよくない)",
+               "come_now_stale": "今からうちに来ない？ (読むのが遅れた. もう今からではない)",
+               "come_now_missed": "今からうちに来ない？ で行ったのに, あなたが家にいなかった",
                "favor_ask_move": "頼まれごと: 引っ越しの手伝い ({when} その日しか無理)", "favor_ask_offer": "頼まれごと: 日時の案つき ({what} {when})",
                "favor_ask_when": "頼まれごと: いつなら空いているか聞く ({what})", "favor_ask_plants": "頼まれごと: 留守中の植木の水やり ({from}〜{to})",
                "favor_yes": "頼まれごとの日時を返した / 受けてくれた ({when})", "favor_busy": "頼まれごとの日時を返した / その時間は無理",
@@ -837,6 +850,7 @@ class Chat:
                 "appoints": [x for x in app.appoint.view() if x["cid"] == cid],
                 "appoint_choices": app.appoint.choices(cid) if app.bonds.stage(cid) in ("contact", "visit") else [],
                 "visit_now": {"why": app.appoint.now_why(cid)} if app.bonds.stage(cid) == "visit" else None,     # 今から家に行っていい？ (A25)
+                "come_now": {"why": app.appoint.come_why(cid)} if app.bonds.stage(cid) == "visit" else None,     # 今からうちに来ない？
                 "call_ask": app.ring.ask_view(st, time.time()),          # 電話していい？ (A23 段 2. core/ring.py)
                 "kinds": [{"id": k, "label": v[0], "icon": v[1]} for k, v in KINDS.items()],
                 "groups": ([rg] if rg else []) + [{"id": g, "icon": ic, "label": lb, "kinds": [k for k in ks if (k != "late" or late_ok) and (k != "where_appoint" or where_ok)

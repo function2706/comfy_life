@@ -57,18 +57,18 @@ YN_TELL = {"re_yes": "{call}の答えが、適当に聞こえた", "re_no": "{ca
 _WH = re.compile("(?:何|なに|どこ|誰|だれ|どう|どれ)(?!か|も|ぞ)|なんで|なんの|どっち|どちら|どんな|どの|いつ(?!か|も)|いくら|いくつ")      # 「何か」「誰か」「どうか」「いつも」は問いの語ではない
 # 返信の場面の鍵 → 向き (無ければ plain. 問いかけで終わる文面は question)
 _TONES = {
-    "happy": ("invite_yes", "appoint_yes", "visit_now_yes", "appoint_change_glad", "flirt", "tease", "photo", "selfie_yes", "stamp_heart", "smalltalk",
+    "happy": ("invite_yes", "appoint_yes", "visit_now_yes", "come_now_yes", "appoint_change_glad", "flirt", "tease", "photo", "selfie_yes", "stamp_heart", "smalltalk",
               "after_call", "favor_plants_thanks", "thanks", "stamp_thanks", "call_morning"),
     "upset": ("tease_hurt", "appoint_late_sour", "appoint_change_sour", "appoint_change_sour_late", "appoint_change_sour_again", "appoint_cancel_sour",
               "appoint_cancel_sour_late", "appoint_cancel_sour_again", "appoint_cancel_hurt", "appoint_cancel_favor_sour",
-              "appoint_change_others", "appoint_missed", "visit_now_missed", "favor_missed", "money_distrust", "want_space", "own_time", "too_often",
+              "appoint_change_others", "appoint_missed", "visit_now_missed", "come_now_missed", "favor_missed", "money_distrust", "want_space", "own_time", "too_often",
               "too_often_mild", "too_often_again", "late_night", "selfie_pester", "stamp_spam", "nudge_bad", "fight_cold", "apology_refuse",
               "apology_irritated", "stamp_sorry_bad", "stamp_only", "what_doing_much", "consult_jealous", "apology_not_yet", "bd_fed_up",
               "vmr_press_deny", "vmr_press_hurt", "vmr_told_press"),
     "down": ("appoint_change_sad", "appoint_cancel_sad", "appoint_late_sad", "favor_plants_dead", "money_worry", "favor_lapsed", "vmr_press_confess"),
     "news": ("ask_how",),
     "advice": ("consult", "consult_good", "consult_off"),
-    "notice": ("appoint_no_busy", "appoint_no_friends", "appoint_no_hot", "appoint_no_cold", "appoint_plan", "visit_now_no", "visit_now_out", "visit_now_busy", "visit_now_late", "visit_now_unwell", "visit_now_stale",
+    "notice": ("appoint_no_busy", "appoint_no_friends", "appoint_no_hot", "appoint_no_cold", "appoint_plan", "visit_now_no", "visit_now_out", "visit_now_busy", "visit_now_late", "visit_now_unwell", "visit_now_stale", "come_now_no", "come_now_out", "come_now_busy", "come_now_late", "come_now_unwell", "come_now_stale",
                "appoint_busy", "appoint_no", "appoint_counter", "appoint_cancel", "appoint_rearranged", "appoint_move_mine",
                "appoint_change_fine", "appoint_change_keep_want", "appoint_change_keep_busy", "appoint_change_counter", "appoint_change_gone",
                "appoint_cancel_fine", "appoint_cancel_favor", "appoint_late_fine", "appoint_late_also", "appoint_late_adjust", "appoint_late_gone", "appoint_her_late",

@@ -75,6 +75,10 @@ NOW_STALE = 90 * 60      # 聞いてからこれより遅れて読んだら, も
 NOW_ASK_SPAN = 6 * 3600  # この間に断られた回数を数える (続けて聞くと, しつこい)
 NOW_LATE_ME = 20 * 60    # 着く見込みからこれより遅れると, 少し機嫌を損ねる (見込みなので, ふつうの約束より緩く)
 NOW_MISSED = {"mood": -5, "trust": -2, "affection": -1}     # いいと言われたのに来なかった (約束のすっぽかし −8/−4/−2 より軽い)
+# スマホで「今からうちに来ない？」(A25 の逆向き): 返事が来たら, 相手が支度してあなたの家へ向かう (着いたとき家にいれば来客).
+# 約束の形 (come_now) に乗せる. 当日の遅れはふつうの約束と同じ決め方 (_plan) で, すっぽかし・日を動かす・直前の取りやめは無し
+COME_PREP = (10, 30)     # 相手が支度して出るまでの分 (この間で揺らぐ)
+COME_MISSED = {"mood": -6, "trust": -3, "affection": -1}    # 来てと言われて行ったのに, 家にいなかった (足を運んだぶん A25 より少し重い)
 # 遅れると伝える (メッセージ・電話の「遅れる」): 伝えた分だけ相手は待つ. 伝えた見込みのうちに着けば, 黙って遅れるより軽い
 LATE_MINS = (10, 20, 30, 45, 60)
 LATE_WAIT = 20 * 60      # 伝えた見込みから, さらにこれだけは待つ (それでも来なければすっぽかし. 黙っているときの GRACE より短くはしない)
@@ -355,6 +359,8 @@ class Appoint:
         for x in self.open_with(cid):
             if x.get("ask_now") and x["status"] in ("asked", "set", "waiting"):
                 return "返事を待っています" if x["status"] == "asked" else "もう行くことになっています"
+            if x.get("come_now") and x["status"] in ("asked", "set", "waiting"):
+                return "返事を待っています" if x["status"] == "asked" else "もう来ることになっています"
             if abs(x["t"] - now) < 3 * 3600:
                 return "近くに約束（か返事待ち）があります"
         return None
@@ -424,6 +430,110 @@ class Appoint:
         self.save()
         return key, eff, dict(extra, when=datetime.fromtimestamp(x["t"]).strftime("%H:%M"))
 
+    # ------------------------------------------------------------------ 今からうちに来ない？ (A25 の逆向き)
+    def come_go(self, cid, now):
+        """相手の家からあなたの家までの移動の分 (揺らぎなし)."""
+        try:
+            return int(self.app.geo.leg("home:" + cid, places_mod.HOME_ME, None, now, rand=False)["min"])
+        except ValueError:
+            return 30
+
+    def come_why(self, cid, now=None):
+        """スマホで「今からうちに来ない？」と聞けないなら, その理由 (聞けるなら None)."""
+        app = self.app
+        now = now or time.time()
+        stage = app.bonds.stage(cid)
+        if stage == "live":
+            return "一緒に暮らしています"
+        if stage != "visit":
+            return "家に行ける仲になってから"
+        if app.bonds.together(cid):
+            return "いまそばにいます"
+        for x in self.open_with(cid):
+            if x.get("come_now") and x["status"] in ("asked", "set", "waiting"):
+                return "返事を待っています" if x["status"] == "asked" else "もう来ることになっています"
+            if x.get("ask_now") and x["status"] in ("asked", "set", "waiting"):
+                return "返事を待っています" if x["status"] == "asked" else "もう行くことになっています"
+            if abs(x["t"] - now) < 3 * 3600:
+                return "近くに約束（か返事待ち）があります"
+        return None
+
+    def come_now(self, cid, now=None):
+        """スマホで「今からうちに来ない？」と聞く. 返事はいつものメッセージの時間差. 受けてもらえたら, 相手が支度してあなたの家へ
+        向かい, 着いたときにあなたが家にいれば来客になる (いなければ「来てと言われて行ったのに留守」). t は着く見込み."""
+        app = self.app
+        now = now or time.time()
+        char = app.char(cid)
+        cid = char["id"]
+        why = self.come_why(cid, now)
+        if why:
+            raise ValueError(why)
+        x = {"id": uuid.uuid4().hex[:8], "cid": cid, "t": now + (self.come_go(cid, now) + sum(COME_PREP) // 2) * 60,
+             "place": places_mod.HOME_ME, "do": HOME_DO["guest"], "by": "me", "status": "asked", "made": now, "now": True, "come_now": True}
+        self.all().append(x)
+        self.save()
+        self._send(x, now, "（今から家に来ないかと%sに聞いた）" % char.get("name", ""))
+        app.trace.add("appoint", "今から家に来ないか聞いた", cid, now, appoint=x["id"])
+        return dict(x, label=STATUS_LABEL[x["status"]])
+
+    def _come_reply(self, char, st, x, now, extra):
+        """「今からうちに来ない？」への返事. 読んだときの相手の都合 (出先・寝ていた・手が離せない・体調)・時間帯・機嫌・仲・寂しさ・
+        心の開きやすさ・出歩く気質・移動の長さ・続けて断った回数で決める (回数を重ねれば通る道は作らない).
+        受けたら, 支度と移動の分を足した時刻に着く見込み. 当日の遅れはふつうの約束と同じ決め方 (遅れを連絡してくることも)."""
+        app = self.app
+        cid = char["id"]
+        p = st["params"]
+        dt = datetime.fromtimestamp(now)
+        scene = app.scene_at(char, st, dt)
+        ph = app.phase_at(dt).get("id")
+        asks = [t for t in st.get("now_refused") or [] if now - t < NOW_ASK_SPAN]
+        go = self.come_go(cid, now)
+        tr = app.traits(char)
+        key, eff = None, {}
+        if now - x["made"] > NOW_STALE:
+            key = "come_now_stale"
+        elif scene["away"] or scene.get("outing"):
+            key = "come_now_out"
+        elif scene["asleep"] or ph in ("midnight", "dawn"):
+            key = "come_now_late"
+        elif p.get("health", 90) < 50 or app.care.ill(st, now):
+            key = "come_now_unwell"
+        elif scene["busy"] and random.random() < 0.7:
+            key = "come_now_busy"
+        else:
+            pa = 0.4 + (p.get("affection", 50) - 50) / 100.0 + (p.get("trust", 50) - 50) / 150.0 \
+                + (p.get("mood", 50) - 50) / 120.0 + (p.get("loneliness", 30) - 40) / 200.0 \
+                + float(tr.get("caution", 0)) / 40.0 + 0.1 * (float(tr.get("approach", 1)) - 1) \
+                - min(0.25, go / 240.0) - (0.3 if ph == "night" else 0.0) - (0.2 if scene["busy"] else 0.0) - 0.15 * len(asks)
+            app.trace.add("appoint", "今からうちに: 受ける見込み", cid, now, p=round(pa, 2), go=go, refused=len(asks))
+            if random.random() < max(0.05, min(0.9, pa)):
+                key = "come_now_yes"
+            else:
+                key = "come_now_no"
+                if asks:
+                    eff = {"mood": -1}
+        if key == "come_now_yes":
+            x["status"] = "set"
+            x["t"] = now
+            plan = self._plan(char, st, x)              # 遅れ (支度・電車や道の遅れ) と移動の分は, ふつうの約束と同じ決め方
+            plan.update(noshow=False, move=False, cancel_checked=True)
+            plan.pop("chg_at", None)
+            plan.pop("early", None)
+            x["plan"] = plan
+            x["t"] = now + (random.randint(*COME_PREP) + int(plan.get("go") or go)) * 60
+            x["arrived"] = now if self.here(x["place"], now) else None
+            if x["arrived"] is None:
+                x.pop("arrived")
+            self._favor_set(st, x, now)
+            eff = {"heart": 1, "mood": 1}
+            extra = dict(extra, min=max(5, int(round((x["t"] - now) / 300.0)) * 5))
+        else:
+            x["status"] = "declined"
+            if key != "come_now_stale":
+                st["now_refused"] = asks + [now]
+        self.save()
+        return key, eff, dict(extra, when=datetime.fromtimestamp(x["t"]).strftime("%H:%M"))
+
     def wait_scene(self, char, base, t):
         """「今から家においで」と言ったあと, 着くまでは家にいる (予定では出かける時刻でも)."""
         cid = char.get("id")
@@ -445,6 +555,8 @@ class Appoint:
         extra = {"when": fmt_when(x["t"], now), "place": app.places.label(x["place"])}
         if x.get("ask_now") and x["status"] != "asked":         # 今から家に (A25): もう流れていた
             return "visit_now_stale", {}, extra
+        if x.get("come_now") and x["status"] != "asked":        # 今からうちに: もう流れていた
+            return "come_now_stale", {}, extra
         if x["status"] != "asked":
             return "appoint_no", {}, extra
         p = st["params"]
@@ -452,7 +564,9 @@ class Appoint:
             return app.askhelp.reply(char, st, x, now, extra)
         if x.get("ask_now"):                  # 今から家に行っていい？ (A25)
             return self._now_reply(char, st, x, now, extra)
-        if x.get("favor"):                    # 頼まれごとの日時: 頼んだ側なので, 予定が空いていればまず受ける
+        if x.get("come_now"):                 # 今からうちに来ない？
+            return self._come_reply(char, st, x, now, extra)
+        if x.get("favor"):                  # 頼まれごとの日時: 頼んだ側なので, 予定が空いていればまず受ける
             extra["what"] = x.get("label", "")
             busy = app.scheduled_scene(char, datetime.fromtimestamp(x["t"]))
             if busy["away"] or busy["busy"] or busy["asleep"]:
@@ -650,7 +764,7 @@ class Appoint:
         連絡の形: メッセージ (電話のことも) / 連絡なしで来ない (すっぽかし: 自分優先・気分のときほど).
         気分のときは, 正直に言うか別の理由にするか (仲・機嫌しだい. 嘘を見抜く仕組みは作らない)."""
         app = self.app
-        if x.get("care") or x.get("plants") or x.get("ask_now"):
+        if x.get("care") or x.get("plants") or x.get("ask_now") or x.get("come_now"):
             return None
         plan = x.setdefault("plan", {})
         if plan.get("noshow"):
@@ -1501,6 +1615,8 @@ class Appoint:
     def grace(self, x):
         """この時刻を過ぎても約束の場所にいなければ, すっぽかし. 遅れると伝えていれば, その分 (+ LATE_WAIT) まで待ってくれる."""
         n = x.get("late_note") or {}
+        if x.get("come_now"):                     # 今からうちに: 相手が着いた時刻から (遅れて着けば, その分あとまで)
+            return self.her_eta(x)[0] + GRACE
         return x["t"] + max(GRACE, int(n.get("min", 0)) * 60 + LATE_WAIT if n else GRACE)
 
     def late_target(self, cid, now=None):
@@ -1782,12 +1898,15 @@ class Appoint:
             return True
         if at and "arrived" not in x:
             x["arrived"] = now                    # 着いた時刻 (早く着いていれば, 約束の時刻より前)
-            if now < x["t"]:                      # 早く着いた: 時刻になれば会える (それまで画面は変わらないので, 待つことを知らせる)
+            if x.get("come_now") and now < self.her_eta(x)[0]:     # 今からうちに: 出先から家に戻った. 相手はまだ向かっている
+                out.append("家に戻った。%sは%sごろ着く見込み" % (char.get("name", ""), datetime.fromtimestamp(x["t"]).strftime("%H:%M")))
+                return True
+            if now < x["t"]:                   # 早く着いた: 時刻になれば会える (それまで画面は変わらないので, 待つことを知らせる)
                 out.append("%sに着いた。約束の%sまで、ここで待つ（時間になれば%sと会える）" % (
                     app.places.label(x["place"]), datetime.fromtimestamp(x["t"]).strftime("%H:%M"), char.get("name", "")))
                 return True
-        elif not at and now < x["t"]:
-            x.pop("arrived", None)                # 時刻の前に離れた: 着いていないことに
+        elif not at and (now < x["t"] or x.get("come_now")):
+            x.pop("arrived", None)                # 時刻の前に離れた: 着いていないことに (今からうちに: 相手が着く前なら, いつ離れても)
         if at and now < x["t"] and not plan.get("noshow") and int(plan.get("early", 0)) and now >= self.her_eta(x)[0]:
             r = self._meet(x, now, False)        # 二人とも早く着いた: 時刻を待たずに会える (A41)
             out.append(self.meet_text(r) or "%sと会えた" % char.get("name", ""))
@@ -1811,11 +1930,15 @@ class Appoint:
             return False
         come = x["t"] + plan.get("late", 0) * 60
         if at and now >= come:
-            r = self._meet(x, now, arrived - x["t"] > LATE_ME)
+            # 今からうちに: あなたが遅れたのは, 相手が着いたあと (玄関で待たせた) に戻ったときだけ
+            r = self._meet(x, now, (arrived - come > LATE_ME) if x.get("come_now") else arrived - x["t"] > LATE_ME)
             out.append(self.meet_text(r) or "%sと会えた" % char.get("name", ""))
             return True
         if at and x["status"] == "set":
             x["status"] = "waiting"               # 着いた. 相手はまだ
+            if x.get("come_now"):                 # 今からうちに: 家で待っている. 見込みを過ぎた
+                out.append("%sはまだ来ない（着く見込みの%sを過ぎた）" % (char.get("name", ""), datetime.fromtimestamp(x["t"]).strftime("%H:%M")))
+                return True
             out.append("%sに着いた。%sはまだ来ていない" % (app.places.label(x["place"]), char.get("name", "")))
             return True
         if not at and x["status"] == "waiting":
@@ -1825,16 +1948,19 @@ class Appoint:
             st = app.state(x["cid"])
             fav = bool(x.get("favor"))            # 頼まれごと: 当てにしていたので, 普段の約束より重い
             nw = bool(x.get("ask_now"))           # 今から家に (A25): いいと言ったのに来なかった. 約束のすっぽかしより軽い
+            cn = bool(x.get("come_now"))          # 今からうちに: 来てと言われて行ったのに, 家にいなかった
             with app.lock:
                 d = app.apply_effects(st, app.trait_effects(char, {"mood": -12, "trust": -8, "affection": -3} if fav
-                                                            else NOW_MISSED if nw else {"mood": -8, "trust": -4, "affection": -2}))
+                                                            else NOW_MISSED if nw else COME_MISSED if cn
+                                                            else {"mood": -8, "trust": -4, "affection": -2}))
                 app.life.add_reason(st, "player", "bad", ("当てにしていたのに、%sが%sに来なかった" % (app.pronouns(char)[2], x.get("label", ""))
                                                           if fav else "来ると言っていたのに、%sが来なかった" % app.pronouns(char)[2] if nw
+                                                          else "来てと言われて行ったのに、%sが家にいなかった" % app.pronouns(char)[2] if cn
                                                           else "%sが遅れると言っていたのに、来なかった" % app.pronouns(char)[2] if x.get("late_note")
                                                           else "%sが約束をすっぽかした" % app.pronouns(char)[2]), now,
                                     told=True, delta=d.get("mood", 0), action="_appoint")
-                app.regard.sign(char, st, "missed_favor" if fav else "missed", now, k=0.6 if nw else 1.0)
-                mk = "favor_missed" if fav else "visit_now_missed" if nw else "appoint_missed"
+                app.regard.sign(char, st, "missed_favor" if fav else "missed", now, k=0.6 if nw else 0.8 if cn else 1.0)
+                mk = "favor_missed" if fav else "visit_now_missed" if nw else "come_now_missed" if cn else "appoint_missed"
                 app.chat.add(x["cid"], "her", app.chat.line(char, mk, {"what": x.get("label", "")}), kind=mk, t=self.grace(x))
                 app.save_state(x["cid"])
                 self._favor_drop(x)
@@ -1989,9 +2115,9 @@ class Appoint:
             if told:
                 out.append(told)
                 changed = True
-            # 今から家に (A25) の返事待ちは, 着く見込みの時刻ではなく, 聞いてからの長さで流れる (返事は遅れて届くことがある)
-            if x["status"] in ("asked", "offered") and (now - x["made"] > 24 * 3600 or (now > x["t"] and not x.get("ask_now"))
-                                                        or (x.get("ask_now") and now - x["made"] > NOW_STALE + 3600)):
+            # 今から家に (A25)・今からうちに の返事待ちは, 着く見込みの時刻ではなく, 聞いてからの長さで流れる (返事は遅れて届くことがある)
+            if x["status"] in ("asked", "offered") and (now - x["made"] > 24 * 3600 or (now > x["t"] and not (x.get("ask_now") or x.get("come_now")))
+                                                        or ((x.get("ask_now") or x.get("come_now")) and now - x["made"] > NOW_STALE + 3600)):
                 if contact_only:
                     continue
                 if x["status"] == "offered" and x.get("favor"):     # 頼まれごとの返事を放っておいた: ほかの人に頼んで済んでしまう

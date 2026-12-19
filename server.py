@@ -459,6 +459,8 @@ def route(method, path, q, body):
             return a.appoint.cancel(b["id"])
         if path == "/api/appoint/now":       # 今から家に行っていい？ (A25. 返事は時間差)
             return a.appoint.ask_now(b["id"])
+        if path == "/api/appoint/come_now":  # 今からうちに来ない？ (返事は時間差)
+            return a.appoint.come_now(b["id"])
         if path == "/api/appoint/go":
             return a.appoint.go(b["id"])
         if path == "/api/street/join":

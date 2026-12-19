@@ -3285,10 +3285,10 @@ async function sendChat(cid, kind, extra) {
   try { await api('/api/chat/send', Object.assign({ id: cid, kind }, extra || {})); S.chatJump = true; S.chatPick = null; } catch (e) { toast(e.message, 'err'); }
   finally { S.busy = false; await drawChat(); refresh(); }
 }
-async function askVisitNow(cid) {
+async function askVisitNow(cid, path) {
   if (S.busy) return;
   S.busy = true;
-  try { await api('/api/appoint/now', { id: cid }); S.chatJump = true; } catch (e) { toast(e.message, 'err'); }
+  try { await api(path || '/api/appoint/now', { id: cid }); S.chatJump = true; } catch (e) { toast(e.message, 'err'); }
   finally { S.busy = false; await drawChat(); refresh(); }
 }
 // 送る欄 (A2): 分類のタブ → その分類の種類. 謝る・お礼・相談・スタンプは「何を」を選ぶ欄を開いてから送る (A1).
@@ -4078,7 +4078,10 @@ function chatSendBox0(th) {
   // 今から家に行っていい？ (A25): 家に行ける仲の離れている相手に. 返事は時間差. いいと言われたら「出かける」で向かう
   const nowBtn = g.id === 'invite' && th.visit_now ? [h('button', { class: 'chat-kind', disabled: S.busy || !!th.visit_now.why, title: th.visit_now.why || '返事は時間差で来ます。いいと言われたら、トークの「出かける」で向かいます',
     onclick: () => askVisitNow(th.id) }, '🚪 今から家に行っていい？' + (th.visit_now.why ? `（${th.visit_now.why}）` : ''))] : [];
-  const extra = g.id === 'invite' && (th.appoint_choices || []).length ? [btn('📅 約束する', () => { S.apForm = S.apForm ? null : {}; drawChat(); }, !!S.apForm), ...nowBtn]
+  // 今からうちに来ない？ (A25 の逆向き): 返事は時間差. いいと言われたら, 相手が来るまで家にいれば会える
+  const comeBtn = g.id === 'invite' && th.come_now ? [h('button', { class: 'chat-kind', disabled: S.busy || !!th.come_now.why, title: th.come_now.why || '返事は時間差で来ます。いいと言われたら、相手が着くまでに家にいれば会えます',
+    onclick: () => askVisitNow(th.id, '/api/appoint/come_now') }, '🏠 今からうちに来ない？' + (th.come_now.why ? `（${th.come_now.why}）` : ''))] : [];
+  const extra = g.id === 'invite' && (th.appoint_choices || []).length ? [btn('📅 約束する', () => { S.apForm = S.apForm ? null : {}; drawChat(); }, !!S.apForm), ...nowBtn, ...comeBtn]
     : g.id === 'call' ? (th.actions || []).map((a) => a.id === 'call'
       ? btn(`${a.icon} ${a.name} ▸`, () => { S.chatPick = S.chatPick === 'call' ? null : 'call'; S.callTalk = null; drawChat(); }, S.chatPick === 'call', !a.ok)
       : btn(`${a.icon} ${a.name}`, () => phoneAct(th.id, a.id), false, !a.ok)) : [];

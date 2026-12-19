@@ -3654,6 +3654,9 @@ class App:
             if key == "visit_now_yes":
                 self.chat.add(cid, "sys", "🚪 %sへ行くことになった（%sごろ着く見込み。「出かける」から向かう）" % (extra["place"], extra["when"]),
                               kind="promise", t=now + 0.001)
+            if key == "come_now_yes":
+                self.chat.add(cid, "sys", "🏠 %sが家に来ることになった（%sごろ着く見込み。家にいれば会える）" % (char.get("name", ""), extra["when"]),
+                              kind="promise", t=now + 0.001)
             scene = self.scene_at(char, st, dt)
             act = {"id": "_chat", "name": "返信", "icon": "📱", "pkey": "chat_selfie"} if selfie else                 {"id": "_chat", "name": "返信", "icon": "📱", "pos": "", "neg": ""}
             pos, neg, parts = self.build_prompt(char, st, dt, act)
