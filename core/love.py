@@ -155,12 +155,12 @@ class Love:
         return float(self.rec(st).setdefault("r", 0.0))
 
     def speed(self, char):
-        """恋心の動きやすさ (性格): traits の romance_speed. 無ければ approach (話しかけてくる人ほど) と caution (慎重さ) から.
+        """恋心の動きやすさ (性格): traits の romance_speed. 無ければ approach (話しかけてくる人ほど) と caution (大胆さ. + ほど速い) から.
         A60 の個体差は traits に入っているので, ここでは足さない."""
         tr = self.app.traits(char)
         if "romance_speed" in tr:
             return max(0.4, min(1.8, float(tr["romance_speed"])))
-        return max(0.5, min(1.5, 0.75 + 0.25 * float(tr.get("approach", 1.0)) - float(tr.get("caution", 0)) / 80.0))
+        return max(0.5, min(1.5, 0.75 + 0.25 * float(tr.get("approach", 1.0)) + float(tr.get("caution", 0)) / 80.0))
 
     def parts(self, char, st, t):
         """落ち着く先の内訳: (上げる側の項, 好感度の掛け 0〜1, 下げる側)."""

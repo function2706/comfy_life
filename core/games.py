@@ -906,8 +906,8 @@ class Games:
             _skill, err = self._skill(g, st)
             caution = float(self.app.traits(char).get("caution", 0))
             rr = float(g.get("riichi_rate", 0.75)) + (0.15 if st["params"].get("mood", 50) >= 70 else 0)
-            return {"err": err, "attack": min(1.0, max(0.0, 0.5 - caution / 20.0)), "riichi": min(0.95, rr),
-                    "call": min(0.9, max(0.2, 0.55 - caution / 25.0))}
+            return {"err": err, "attack": min(1.0, max(0.0, 0.5 + caution / 20.0)), "riichi": min(0.95, rr),
+                    "call": min(0.9, max(0.2, 0.55 + caution / 25.0))}
         return ai
 
     def _mj2_migrate(self, g, game):
@@ -1123,8 +1123,8 @@ class Games:
                 _skill, err = self._skill(g, st)
                 caution = float(self.app.traits(char).get("caution", 0))
                 rr = float(g.get("riichi_rate", 0.75)) + (0.15 if st["params"].get("mood", 50) >= 70 else 0)
-                return {"err": err, "attack": min(1.0, max(0.0, 0.5 - caution / 20.0)), "riichi": min(0.95, rr),
-                        "call": min(0.9, max(0.2, 0.55 - caution / 25.0))}
+                return {"err": err, "attack": min(1.0, max(0.0, 0.5 + caution / 20.0)), "riichi": min(0.95, rr),
+                        "call": min(0.9, max(0.2, 0.55 + caution / 25.0))}
             return {"err": float(s.get("err", 0.08)), "attack": float(s.get("attack", 0.5)), "riichi": float(s.get("riichi", 0.7)),
                     "call": float(s.get("call", 0.5))}
         return ai
@@ -1305,7 +1305,7 @@ class Games:
             if s["who"] == "char":          # 相手キャラ: 強さ・誤りは 2 人のときと同じ. 慎重な性格ほど強い札を取っておく
                 skill, err = self._skill(g, st)
                 caution = float(self.app.traits(char).get("caution", 0))
-                return {"skill": skill, "err": err, "attack": min(1.0, max(0.0, 0.5 - caution / 20.0))}
+                return {"skill": skill, "err": err, "attack": min(1.0, max(0.0, 0.5 + caution / 20.0))}
             return {"skill": float(s.get("skill", 0.6)), "err": float(s.get("err", 0.08)), "attack": float(s.get("attack", 0.5))}
         return ai
 

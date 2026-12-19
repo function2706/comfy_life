@@ -28,6 +28,24 @@ def _num(v):
     return isinstance(v, (int, float)) and not isinstance(v, bool)
 
 
+# ---- 個人の値 (F35. 手本は A90 の intimacy.vals): 振る舞いの出やすさは, キャラ id のくじを主にし, 性格の traits は平均を少し寄せるだけ.
+# くじは キャラ id・性格・用途 (salt) の md5 から (起動し直しても同じ. セーブには持たない. 性格を替えれば引き直す).
+# キャラの定義で直した値 (char[over] の数値) があればそちらを使う.
+def person_rng(char, salt):
+    """キャラ char の, 用途 salt の個人のくじ (random.Random)."""
+    import hashlib
+    return random.Random(int(hashlib.md5(("%s|%s|%s" % (char.get("id") or "", char.get("persona_id") or "", salt))
+                                         .encode("utf-8")).hexdigest()[:8], 16))
+
+
+def person_override(char, v, over):
+    """個人の値 v (dict) を, キャラの定義の char[over] の数値で上書きする (v にある名前だけ). v を返す."""
+    for k, x in (char.get(over) or {}).items():
+        if k in v and _num(x):
+            v[k] = float(x)
+    return v
+
+
 def unit(cid, key):
     """キャラ cid の値 key の揺れ (−1〜1. 0 のまわりに寄る). 毎回同じ."""
     return max(-1.0, min(1.0, random.Random("tr:%s:%s" % (cid, key)).gauss(0, 0.5)))

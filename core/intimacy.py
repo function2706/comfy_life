@@ -30,7 +30,6 @@
   感じやすい所 (zones)・あなたが知った好み (st["intim"]["seen"]. learn_tag / ask_pref). 判定は score / feel の req.
   ふだんの会話の「どういうのが好き？」は行動 intim_pref (intim: talk. 一日に一度ほど. 答えるかは気分・性格・状態・関係).
 """
-import hashlib
 import math
 import os
 import random
@@ -39,6 +38,7 @@ from datetime import datetime, timedelta
 
 from . import nsfwlab as nsfwlab_mod
 from . import store
+from . import traitvar
 from .wardrobe import bold_need
 
 DAY = 86400
@@ -281,8 +281,7 @@ class Intimacy:
 
     # ------------------------------------------------------------------ 個人の値
     def vals(self, char):
-        cid = char.get("id") or ""
-        rng = random.Random(int(hashlib.md5(("%s|%s|intim" % (cid, char.get("persona_id") or "")).encode("utf-8")).hexdigest()[:8], 16))
+        rng = traitvar.person_rng(char, "intim")          # 個人の値の共通の作り (core/traitvar.py. F35 もこれを使う)
         tr = self.app.traits(char) or {}
         m = float(tr.get("modesty", 0) or 0)
         cau = float(tr.get("caution", 0) or 0)
@@ -305,10 +304,7 @@ class Intimacy:
              "bother": _clip(rng.gauss(0.6, 0.25), 0.05, 1.0)}
         if rng.random() < 0.18:              # 自分からは全く誘わない人 (誘われ待ち)
             v["invite"] = rng.uniform(0.0, 0.06)
-        for k, x in (char.get("intim") or {}).items():     # キャラの定義で直したもの
-            if k in v and isinstance(x, (int, float)) and not isinstance(x, bool):
-                v[k] = float(x)
-        return v
+        return traitvar.person_override(char, v, "intim")      # キャラの定義で直したもの
 
     # ------------------------------------------------------------------ 段 3: 好みの役・倒錯のタグ・感じやすい所
     def P(self, key, default=0.0):
@@ -320,8 +316,7 @@ class Intimacy:
 
     @staticmethod
     def _rng(char, salt):
-        return random.Random(int(hashlib.md5(("%s|%s|%s" % (char.get("id") or "", char.get("persona_id") or "", salt))
-                                             .encode("utf-8")).hexdigest()[:8], 16))
+        return traitvar.person_rng(char, salt)
 
     def tagset(self, char):
         """その人の倒錯のタグの好き / NG (毎回同じ. セーブに持たない). {tag: "like" | "ng" | "none"}.

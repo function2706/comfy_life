@@ -145,7 +145,7 @@ class Moving:
         """自分の都合で引っ越す, 1 日あたりの見込み."""
         tid = (char.get("life") or {}).get("type")
         k = 1.5 if tid in ("student", "shift", "service") else 1.0
-        k *= max(0.6, min(1.5, 1.0 - float(self.app.traits(char).get("caution", 0)) / 25.0))
+        k *= max(0.6, min(1.5, 1.0 + float(self.app.traits(char).get("caution", 0)) / 25.0))      # 大胆 (caution +) ほど
         return DAY_P * k
 
     def _why(self, char, st):
@@ -162,8 +162,8 @@ class Moving:
         h = self.rec(cid, st)
         lo, hi = LEAD[to]
         days = random.randint(lo, hi)
-        if to == "me":                                         # 慎重なほど先に
-            days = max(lo, min(hi, days + int(float(app.traits(char).get("caution", 0)) / 3)))
+        if to == "me":                                         # 慎重 (caution −) なほど先に
+            days = max(lo, min(hi, days - int(float(app.traits(char).get("caution", 0)) / 3)))
         p = {"t": _midnight(now + days * DAY), "to": to, "why": why or (self._why(char, st) if to == "new" else ""),
              "made": now, "told": False, "delays": 0}
         h["plan"] = p

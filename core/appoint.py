@@ -496,7 +496,7 @@ class Appoint:
             return ("appoint_plan" if plan else "appoint_busy"), {}, extra
         promised = st.get("date_promise", 0) > now or bool(x.get("counter"))        # 自分から誘った話の続き
         pa = 0.35 + (p.get("affection", 50) - 50) / 80.0 + (p.get("mood", 50) - 50) / 150.0 \
-            - float(app.traits(char).get("caution", 0)) / 50.0 + (0.1 if app.bonds.stage(char["id"]) == "visit" else 0.0) \
+            + float(app.traits(char).get("caution", 0)) / 50.0 + (0.1 if app.bonds.stage(char["id"]) == "visit" else 0.0) \
             + (0.3 if promised else 0.0) - (0.3 if ctx.get("too_often") else 0.0) \
             + 0.2 * app.attach.factor(char, st, "devotion") + app.waves.accept_shift(char, st)       # 生活の波 (忙しい・人付き合い … core/waves.py)
         if places_mod.is_home(x["place"]) and app.bonds.stage(char["id"]) != "visit":
@@ -536,12 +536,12 @@ class Appoint:
 
     def counter_chance(self, char, p, busy):
         """断るときに, 別の日時 (・行き先) を返してくれるか. 予定が合わないだけなら返しやすく, 気が乗らないだけなら返しにくい.
-        仲・機嫌・性格 (話しかけてくる多さ・慎重さ) しだい. 必ずではない."""
+        仲・機嫌・性格 (話しかけてくる多さ・大胆さ caution +) しだい. 必ずではない."""
         tr = self.app.traits(char)
         f = (0.3 if busy else 0.12) + (p.get("affection", 50) - 50) / (100.0 if busy else 150.0) \
             + 0.1 * self.app.attach.factor(char, self.app.state(char["id"]), "devotion") \
             + (p.get("mood", 50) - 50) / (200.0 if busy else 250.0) + 0.15 * (float(tr.get("approach", 1)) - 1) \
-            - float(tr.get("caution", 0)) / 60.0
+            + float(tr.get("caution", 0)) / 60.0
         return max(0.02, min(0.7, f))
 
     def _counter_back(self, char, st, x, t, now, extra):

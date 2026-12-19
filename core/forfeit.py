@@ -298,12 +298,12 @@ class Forfeit:
         return min(1.6, w)
 
     def readiness(self, char, st, now=None):
-        """乗り気の度合い (0〜1.2): 好感度・信頼・機嫌・間柄・慎重さ・その日に何度持ちかけられたか."""
+        """乗り気の度合い (0〜1.2): 好感度・信頼・機嫌・間柄・大胆さ (caution +)・その日に何度持ちかけられたか."""
         app = self.app
         now = now or time.time()
         p = st["params"]
         r = 0.5 + (p.get("affection", 50) - 50) / 100.0 + (p.get("trust", 50) - 50) / 200.0 + (p.get("mood", 50) - 50) / 200.0 \
-            + {"visit": 0.1, "live": 0.2}.get(app.bonds.stage(char["id"]), 0.0) - float(app.traits(char).get("caution", 0)) / 50.0
+            + {"visit": 0.1, "live": 0.2}.get(app.bonds.stage(char["id"]), 0.0) + float(app.traits(char).get("caution", 0)) / 50.0
         asks = sum(1 for t in self.rec(st)["asks"] if now - t < DAY)
         return _clamp(r - 0.15 * asks, 0.0, 1.2)
 

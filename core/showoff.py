@@ -6,7 +6,7 @@
 - 場面 (割合への倍率. scene): 新しい服をまだ見せていない (手に入れて NEW_DAYS 日まで) × NEW_MULT / 目を引きたい (寂しいのに構われていない・
   しばらく会っていない) × ATTN_MULT / 褒められた直後 × PRAISED_MULT. 疲れ・体調不良・機嫌が悪いと下がる.
 - 出口: そばで見せる (core/posing.py の live. ポーズ・見せて・着替えて見せる) と, 離れていて送る写メ (photo_live).
-  写メは形に残るので, 大胆さの上限をそばより 1 段下げ, 慎重 (traits の caution) が高いほど控える.
+  写メは形に残るので, 大胆さの上限をそばより 1 段下げ, 大胆さ (traits の caution. + が大胆) が低いほど控える.
 - 遡及: 見せたい気持ちは START から. いま持っている服は「もう見せた」扱い (showy.since より前に手に入れた服は新しい服にしない).
 """
 import math
@@ -189,7 +189,7 @@ class Showoff:
             why = "date"
         caution = float(app.traits(char).get("caution", 0) or 0)
         rate = PHOTO_RATE * (app.posing.eagerness(char, st) + self.base(char, st)) * self.level(char, st, now) * mult \
-            * max(0.3, 1 - caution / 15.0) * (0.4 if sc.get("busy") or sc.get("away") else 1.0)
+            * max(0.3, 1 + caution / 15.0) * (0.4 if sc.get("busy") or sc.get("away") else 1.0)
         if rng.random() >= 1 - math.exp(-rate * dt_h):
             return None
         return self.send_photo(char, st, now, why, date, rng)

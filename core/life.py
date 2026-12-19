@@ -525,7 +525,8 @@ class Life:
         self.app.solo.note("money", text, t)
 
     def lend_chance(self, char, st, amount, t):
-        """お金を貸してくれる確率 (0〜0.9). 間柄・好感度・信頼・性格 (慎重さ)・最近も貸したか・相手の懐具合しだい."""
+        """お金を貸してくれる確率 (0〜0.9). 間柄・好感度・信頼・性格 (お金への欲深さ greed. 心の開きやすさ caution とは別の軸)・
+        最近も貸したか・相手の懐具合しだい."""
         hm = self.her_money(st)["a"]
         if hm < amount + 3000:
             return 0.0
@@ -534,7 +535,7 @@ class Life:
         owed = int((self.player_state().get("loans") or {}).get(char["id"], 0))     # まだ返してもらっていない
         f = 0.2 + (p.get("affection", 40) - 50) / 100.0 + (p.get("trust", 40) - 50) / 120.0 \
             + {"contact": 0.0, "visit": 0.15, "live": 0.25}.get(self.app.bonds.stage(char["id"]), -1) - 0.15 * recent \
-            - float(self.app.traits(char).get("caution", 0)) / 50.0 - (0.2 if hm < amount * 2 else 0.0) - (0.2 if owed else 0.0)
+            - (float(self.app.traits(char).get("greed", 0.25)) - 0.25) * 0.8 - (0.2 if hm < amount * 2 else 0.0) - (0.2 if owed else 0.0)
         return max(0.03, min(0.9, f))
 
     def borrow(self, amount, t, what):
@@ -611,7 +612,8 @@ class Life:
 
     def money_concern(self, char, st, t):
         """日付が変わったとき: 事情を知っている相手は, 返済が遅いと気にする (猶予 loan_grace_days を過ぎてから, ときどき).
-        心配するか不信感を持つかは, 慎重さ (caution)・好感度・信頼・遅れの長さしだい. 不信感は口に出さないことも.
+        心配するか不信感を持つかは, 律儀さ (repay. きっちりした人ほど不信に取る. caution とは別の軸)・好感度・信頼・遅れの長さしだい.
+        不信感は口に出さないことも.
         口に出したら, 一緒にいればその場で, 離れていればメッセージで. 鍵は chat.money_worry / chat.money_distrust."""
         cid = char["id"]
         e = self.econ()
@@ -623,7 +625,7 @@ class Life:
             return None
         app = self.app
         p = st["params"]
-        pd = 0.3 + float(app.traits(char).get("caution", 0)) / 30.0 - (p.get("affection", 50) - 50) / 100.0 \
+        pd = 0.3 + (float(app.traits(char).get("repay", 1.0)) - 1.0) * 0.5 - (p.get("affection", 50) - 50) / 100.0 \
             - (p.get("trust", 50) - 50) / 120.0 + over / 60.0
         distrust = random.random() < max(0.1, min(0.9, pd))
         eff = {"trust": -2, "affection": -1, "mood": -2} if distrust else {"mood": -1, "stress": 2}

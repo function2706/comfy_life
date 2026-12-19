@@ -120,7 +120,7 @@ def app_side():
             p["solo"] = {"kind": "out", "skill": None, "t": now}
             p["place"] = place
             if travel:
-                p["travel"] = {"dir": "go", "arr": now + 600}
+                p["travel"] = {"dir": "go", "t0": now, "arr": now + 600, "from": "home", "to": place, "how": "walk"}     # 本物の移動の記録と同じ欄 (geo.midway が読む)
             else:
                 p.pop("travel", None)
                 p["arrived"] = now - 30

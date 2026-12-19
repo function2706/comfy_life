@@ -315,7 +315,7 @@ def main():
             r = her_act(x["id"], c["beat"]["id"])
             c = S_.rec()
             a = S_.acts()[x["id"]]
-            if r.get("ended") or not c or c.get("act") != x["id"] or not S_.needs_ok(c, a)                     or not any(e["text"] == S_._fmt(app.chars[oid], "（%s）" % a["her_do"]) for e in c["log"]):
+            if r.get("ended") or not c or c.get("act") != x["id"] or not S_.needs_ok(c, a)                     or not any(e["text"] == S_._fmt(app.chars[oid], "（%s）" % S_.words(c, a, a["her_do"])) for e in c["log"]):
                 bad.append("%s: %s" % (x["id"], r.get("ended") or (c or {}).get("act")))
             dirs.add(a["who"])
             n_act += 1
@@ -347,6 +347,9 @@ def main():
         bad = []
         for x in S_.her_options(app.chars[oid], app.state(oid), fresh())["undress"]:
             c = fresh()
+            now_ids = [y["id"] for y in S_.her_options(app.chars[oid], app.state(oid), c)["undress"]]
+            if x["id"] not in now_ids:        # 始め直すと服が替わることがある (ワンピース / 上下): その場面に無い候補は飛ばす
+                continue
             S_.her_move("undress", x["id"], c["beat"]["id"])
             who, _, part = x["id"].partition(":")
             if S_.rec()[who].get(part):

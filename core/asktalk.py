@@ -174,7 +174,7 @@ class AskTalk:
         if room < min(x["amount"], 1000):
             return None
         p = st["params"]
-        f = 0.25 + float(app.traits(char).get("caution", 0)) / 40.0 + (p.get("trust", 50) - 50) / 200.0
+        f = 0.25 + (float(app.traits(char).get("repay", 1.0)) - 1.0) * 0.4 + (p.get("trust", 50) - 50) / 200.0     # 律儀さ (caution とは別の軸)
         if random.random() >= max(0.05, min(0.8, f)):
             return None
         amt = x["amount"] if room >= x["amount"] else int(room // 1000 * 1000)
