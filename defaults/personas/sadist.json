@@ -364,6 +364,24 @@
   "apologize.cause_player": [
    "……ふうん。いいわ、許してあげる。次はないけどね。"
   ],
+  "apologize.apology_visit": [
+   "……いきなり押しかけるなんて、いい度胸ね。次は先に断りなさい"
+  ],
+  "apologize.apology_trouble": [
+   "……迷惑だったわよ。わかってるなら、許してあげる"
+  ],
+  "apologize.apology_promise": [
+   "……{fp}を待たせるなんて。この埋め合わせは高くつくわよ"
+  ],
+  "apologize.apology_contact": [
+   "……{fp}を放っておくなんて、ずいぶん偉くなったのね。まあ、いいわ"
+  ],
+  "apologize.apology_hurt": [
+   "……あの言い方、しっかり覚えてるから。でも、許してあげる"
+  ],
+  "apologize.apology_money": [
+   "……お金でだらしないのは嫌いよ。わかったなら、それでいいわ"
+  ],
   "apologize.cause_player__mood_lt_25": [
    "謝ればいいってものじゃないの。……でも、ちゃんと聞いたわ。あとはどう償うかね。"
   ],
@@ -2941,6 +2959,18 @@
   ],
   "thank.thanks": [
    "当然でしょう。でも、言えたのはえらいわね"
+  ],
+  "thank.thanks_care": [
+   "ふふ、気づけたのね。少しは見る目があるじゃない"
+  ],
+  "thank.thanks_effort": [
+   "キミのためにわざわざ手をかけてあげたのよ。覚えておきなさい"
+  ],
+  "thank.thanks_money": [
+   "安いものよ。その分、キミの時間をもらうけど"
+  ],
+  "thank.thanks_time": [
+   "{fp}の時間を使わせたんだから、それなりに楽しませてもらったわ"
   ],
   "thank.thanks_again": [
    "それはもう聞いたわ。何回言わせたいの？"

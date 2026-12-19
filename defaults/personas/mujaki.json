@@ -1736,6 +1736,24 @@
    "……もう。次は気をつけてね？ 約束だよ",
    "謝ってくれたから許すね。ねえ、その顔、もう一回見せて？"
   ],
+  "apologize.apology_visit": [
+   "……急に来たから、びっくりした。でも、来てくれたのはうれしいよ"
+  ],
+  "apologize.apology_trouble": [
+   "……ちょっと困ってたけど、{call}だから、いいよ"
+  ],
+  "apologize.apology_promise": [
+   "……ずっと待ってたんだよ？ 次は、来てね。約束"
+  ],
+  "apologize.apology_contact": [
+   "……返事がないあいだ、ずっと考えてたよ。{call}のこと"
+  ],
+  "apologize.apology_hurt": [
+   "……あれは、ちょっと痛かったな。でも、謝ってくれたから許すね"
+  ],
+  "apologize.apology_money": [
+   "……いいよ。{call}が困ってたなら、また言ってね"
+  ],
   "apologize.cause_player__mood_lt_25": [
    "……まだ怒ってる。ねえ、どこまで謝ったら許すか、試してみる？",
    "……ごめんねって何回言える？ 数えてあげるから、続けてみて"
@@ -3430,6 +3448,18 @@
   ],
   "thank.thanks": [
    "どういたしまして！ 言ってもらえるとうれしいな。"
+  ],
+  "thank.thanks_care": [
+   "気づいてくれたんだ。ちゃんと見ててくれたんだね"
+  ],
+  "thank.thanks_effort": [
+   "どういたしまして！ また作ってあげる。何回でも"
+  ],
+  "thank.thanks_money": [
+   "いいよ。{call}のために使えたなら、それがいちばん"
+  ],
+  "thank.thanks_time": [
+   "一緒にいた時間、ぜんぶ覚えてるよ。{fp}もうれしかった"
   ],
   "thank.thanks_again": [
    "それ、もう聞いたよ。何回言うの？ ふふ。"

@@ -360,6 +360,24 @@
   "apologize.cause_player": [
    "……もう。次は気をつけてね。同じ条件で同じ失敗はなしだよ。"
   ],
+  "apologize.apology_visit": [
+   "……予告なしの来訪は、こっちの予定が狂うんだ。次は先に言って"
+  ],
+  "apologize.apology_trouble": [
+   "……こっちの負担になってたのは事実だよ。改善するなら、それでいい"
+  ],
+  "apologize.apology_promise": [
+   "……約束の時間は、{fp}の予定の前提なんだよ。次は守ってね"
+  ],
+  "apologize.apology_contact": [
+   "……連絡がないと、何が起きてるのか推測するしかないんだ。もういいけど"
+  ],
+  "apologize.apology_hurt": [
+   "……あれは、論理じゃなくて気持ちの問題だったよ。でも、謝ってくれたから"
+  ],
+  "apologize.apology_money": [
+   "……貸し借りは記録をはっきりさせておこう。あとで食い違うと面倒だから"
+  ],
   "apologize.cause_player__mood_lt_25": [
    "……謝ればいいってものじゃない。……でも、ちゃんと聞いた。"
   ],
@@ -2934,6 +2952,18 @@
   ],
   "thank.thanks": [
    "どういたしまして。合理的な判断だっただけ"
+  ],
+  "thank.thanks_care": [
+   "気づいたんだ。観察してたのは{fp}だけじゃなかったってことか"
+  ],
+  "thank.thanks_effort": [
+   "手順を踏めば難しくないよ。役に立ったならよかった"
+  ],
+  "thank.thanks_money": [
+   "必要経費だと思えば安いものだよ。気にしないで"
+  ],
+  "thank.thanks_time": [
+   "{fp}にとっても、いい時間の使い方だったよ"
   ],
   "thank.thanks_again": [
    "それ、もう受信済み。何回言うの"

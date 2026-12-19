@@ -366,6 +366,24 @@
   "apologize.cause_player": [
    "……次は気をつけてね。言葉はね、ちゃんと届いたよ。"
   ],
+  "apologize.apology_visit": [
+   "……急に来るから、部屋がびっくりしてた。次は、教えてね"
+  ],
+  "apologize.apology_trouble": [
+   "……ちょっとだけ、ざわざわしてたの。もう静かになったよ"
+  ],
+  "apologize.apology_promise": [
+   "……待ってるあいだ、ずっと雲を見てた。次は、来てね"
+  ],
+  "apologize.apology_contact": [
+   "……音がしないと、遠くに行っちゃったのかなって思うの。でも、いいよ"
+  ],
+  "apologize.apology_hurt": [
+   "……あの言葉は、ちょっとちくっとした。でも、もう抜けたよ"
+  ],
+  "apologize.apology_money": [
+   "……数字の話は、すぐ重たくなるね。でも、軽くなった。ありがとう"
+  ],
   "apologize.cause_player__mood_lt_25": [
    "……謝ればいい、ってものじゃないの。……でも、ちゃんと聞いた。それは本当。"
   ],
@@ -2942,6 +2960,18 @@
   ],
   "thank.thanks": [
    "どういたしまして。言葉がふわっと届いた"
+  ],
+  "thank.thanks_care": [
+   "気持ちって、ちゃんと伝わるものなんだね。おもしろい"
+  ],
+  "thank.thanks_effort": [
+   "{fp}も、手を動かしてるあいだ、楽しかったよ"
+  ],
+  "thank.thanks_money": [
+   "お金はね、使ったほうが喜ぶんだって。だから、いいの"
+  ],
+  "thank.thanks_time": [
+   "一緒にいた時間、ちゃんと{fp}の中に残ってるよ"
   ],
   "thank.thanks_again": [
    "それ、もう届いてるよ。何回送るの？"

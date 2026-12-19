@@ -357,6 +357,24 @@
   "apologize.cause_player": [
    "……もー。次は気をつけてよね。"
   ],
+  "apologize.apology_visit": [
+   "……もー、びっくりした！ 次はひと言ちょうだいね"
+  ],
+  "apologize.apology_trouble": [
+   "……実はちょっと困ってたんだー。言ってくれてよかった"
+  ],
+  "apologize.apology_promise": [
+   "……{fp}、けっこう待ってたんだよ？ 今度は来てよね"
+  ],
+  "apologize.apology_contact": [
+   "……返事ないと、つまんないじゃん。もういいけどさ"
+  ],
+  "apologize.apology_hurt": [
+   "……あれは、ちょっとグサッときた。でも、もう平気"
+  ],
+  "apologize.apology_money": [
+   "……{fp}も言い出しにくかったんだー。すっきりした、もういいよ"
+  ],
   "apologize.cause_player__mood_lt_25": [
    "……謝ればいいってもんじゃないよ。……でも、ちゃんと聞いた。"
   ],
@@ -2930,6 +2948,18 @@
   ],
   "thank.thanks": [
    "えへへ、どういたしまして！"
+  ],
+  "thank.thanks_care": [
+   "えへへ、気にかけてたの、バレてた？"
+  ],
+  "thank.thanks_effort": [
+   "{fp}がやりたかっただけだよー。また言ってね"
+  ],
+  "thank.thanks_money": [
+   "いいのいいの！ その分、また遊ぼ？"
+  ],
+  "thank.thanks_time": [
+   "{fp}も会いたかったもん。お礼とかいらないって"
   ],
   "thank.thanks_again": [
    "それもう聞いたよー。何回言うの？"

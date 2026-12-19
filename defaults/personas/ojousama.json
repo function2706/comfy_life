@@ -1454,6 +1454,24 @@
    "……もう。次は気をつけてね。",
    "……ちゃんと謝れたんだもの、許してあげる。"
   ],
+  "apologize.apology_visit": [
+   "……突然いらっしゃるから、驚いてしまったわ。次はお知らせしてね"
+  ],
+  "apologize.apology_trouble": [
+   "……少し困っていたの。わかってくださったなら、いいわ"
+  ],
+  "apologize.apology_promise": [
+   "……楽しみにしていたのよ。今度こそ、ね"
+  ],
+  "apologize.apology_contact": [
+   "……お返事がなくて、心配していたのよ。もういいわ"
+  ],
+  "apologize.apology_hurt": [
+   "……少し悲しかったわ。でも、謝ってくださったから、もういいの"
+  ],
+  "apologize.apology_money": [
+   "……{fp}、こういうことに疎くて、どう言えばいいか迷っていたの。言ってくださってよかったわ"
+  ],
   "apologize.cause_player__mood_lt_25": [
    "……謝ればいいってものじゃないわ。……でも、ちゃんと聞いたから。"
   ],
@@ -2978,6 +2996,18 @@
   ],
   "thank.thanks": [
    "どういたしまして。役に立ててうれしいわ"
+  ],
+  "thank.thanks_care": [
+   "気づいてくださったのね。うれしいわ"
+  ],
+  "thank.thanks_effort": [
+   "{fp}でもお役に立てたのね。よかったわ"
+  ],
+  "thank.thanks_money": [
+   "いいのよ。{fp}がそうしたかったのだもの"
+  ],
+  "thank.thanks_time": [
+   "{fp}も楽しかったわ。こちらこそ、ありがとう"
   ],
   "thank.thanks_again": [
    "それはもう聞いたわ。何回言うの？"

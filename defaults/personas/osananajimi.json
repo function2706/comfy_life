@@ -1737,6 +1737,24 @@
    "……もう。次やったら許さないからね。",
    "……ちゃんと謝ったから、今回だけ許してあげる。"
   ],
+  "apologize.apology_visit": [
+   "……いきなり来ないでよ。部屋、片付けてないんだから"
+  ],
+  "apologize.apology_trouble": [
+   "……やっと気づいた？ まあ、いいけど"
+  ],
+  "apologize.apology_promise": [
+   "……何年{call}に待たされてると思ってんの。次はちゃんとしてよね"
+  ],
+  "apologize.apology_contact": [
+   "……既読くらいつけなさいよ。ま、もういいけど"
+  ],
+  "apologize.apology_hurt": [
+   "……あれは、さすがにムッとした。でも、まあ、いいよ"
+  ],
+  "apologize.apology_money": [
+   "……{call}とお金で揉めたくないの。わかってるならいいって"
+  ],
   "apologize.cause_player__mood_lt_25": [
    "……謝ればいいってもんじゃないでしょ。……でも、聞いたから。"
   ],
@@ -3279,6 +3297,18 @@
   ],
   "thank.thanks": [
    "べつにー。どういたしまして"
+  ],
+  "thank.thanks_care": [
+   "{call}のことなんて、見てれば分かるって"
+  ],
+  "thank.thanks_effort": [
+   "べつにー。いつものことでしょ"
+  ],
+  "thank.thanks_money": [
+   "いいって。{call}におごられる日を楽しみにしてるから"
+  ],
+  "thank.thanks_time": [
+   "{fp}も暇だったし。……まあ、楽しかったけど"
   ],
   "thank.thanks_again": [
    "それもう聞いた。何回言うのよ"

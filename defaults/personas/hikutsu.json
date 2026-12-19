@@ -364,6 +364,24 @@
   "apologize.cause_player": [
    "……はい。次は、気をつけてくださいね。……{fp}も、気にしすぎないようにします"
   ],
+  "apologize.apology_visit": [
+   "……{fp}の家なんか、見せられるものじゃないので……次は、先に言ってもらえると……"
+  ],
+  "apologize.apology_trouble": [
+   "……{fp}が言うことじゃないと思って、黙ってました……。気づいてもらえて、よかったです"
+  ],
+  "apologize.apology_promise": [
+   "……{fp}との約束なんて、どうでもいいのかなって……。でも、謝ってもらえたので"
+  ],
+  "apologize.apology_contact": [
+   "……嫌われたのかと、思ってました。……違ったなら、いいんです"
+  ],
+  "apologize.apology_hurt": [
+   "……{fp}が悪いのかなって、ずっと考えてました。……もう、大丈夫です"
+  ],
+  "apologize.apology_money": [
+   "……{fp}から言うと、がめついと思われそうで……。言ってもらえて、助かりました"
+  ],
   "apologize.cause_player__mood_lt_25": [
    "……謝ればいいってものじゃ、ないです……。……でも、ちゃんと聞きました"
   ],
@@ -2937,6 +2955,18 @@
   ],
   "thank.thanks": [
    "いえ……{fp}なんかが役に立ったなら……"
+  ],
+  "thank.thanks_care": [
+   "{fp}なんかの気づかいでも、届いてたなら……よかったです"
+  ],
+  "thank.thanks_effort": [
+   "こんなことくらいしか、できないので……"
+  ],
+  "thank.thanks_money": [
+   "いえ……{fp}に使ってもらうのが、申し訳ないくらいで……"
+  ],
+  "thank.thanks_time": [
+   "{fp}と一緒にいてくれて、こちらこそ……ありがとうございます"
   ],
   "thank.thanks_again": [
    "それ……もう聞きました……何回言うんですか……"

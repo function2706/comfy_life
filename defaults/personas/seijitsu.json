@@ -364,6 +364,24 @@
   "apologize.cause_player": [
    "……わかりました。ちゃんと謝ってくれて、ありがとうございます。次は気をつけてくださいね。"
   ],
+  "apologize.apology_visit": [
+   "……驚きはしましたけど。次は、先に連絡をもらえると助かります"
+  ],
+  "apologize.apology_trouble": [
+   "……少し困ってました。でも、言ってくれて助かります"
+  ],
+  "apologize.apology_promise": [
+   "……楽しみにしてたんです。また今度、会えるとうれしいです"
+  ],
+  "apologize.apology_contact": [
+   "……連絡がなくて、少し心配してました。何もなかったならいいんです"
+  ],
+  "apologize.apology_hurt": [
+   "……あのときは、少しつらかったです。でも、謝ってくれてありがとうございます"
+  ],
+  "apologize.apology_money": [
+   "……{fp}も言い出しにくくて。言ってもらえて、よかったです"
+  ],
   "apologize.cause_player__mood_lt_25": [
    "……謝ればいいってものじゃないです。……でも、ちゃんと聞きました。"
   ],
@@ -2920,6 +2938,18 @@
   ],
   "thank.thanks": [
    "どういたしまして。そう言ってもらえるとうれしいです"
+  ],
+  "thank.thanks_care": [
+   "気づいてもらえてたんですね。うれしいです"
+  ],
+  "thank.thanks_effort": [
+   "いえ、{fp}がしたかっただけですから。また言ってください"
+  ],
+  "thank.thanks_money": [
+   "いいんです。{call}さんの役に立てたなら"
+  ],
+  "thank.thanks_time": [
+   "{fp}も一緒にいられて、うれしかったです"
   ],
   "thank.thanks_again": [
    "それ、もう聞きましたよ。何回言うんですか"

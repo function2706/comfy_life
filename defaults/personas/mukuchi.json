@@ -1460,6 +1460,24 @@
    "……ん。次は、気をつけて。（少し表情がやわらいだ）",
    "……ちゃんと謝ったから、いい。許す。（そっと隣に寄ってきた）"
   ],
+  "apologize.apology_visit": [
+   "……びっくりした。……次は、言って"
+  ],
+  "apologize.apology_trouble": [
+   "……困ってた。……でも、いい"
+  ],
+  "apologize.apology_promise": [
+   "……待ってた。……次は、来て"
+  ],
+  "apologize.apology_contact": [
+   "……連絡、ほしかった。……もう、いい"
+  ],
+  "apologize.apology_hurt": [
+   "……少し、痛かった。……でも、いい"
+  ],
+  "apologize.apology_money": [
+   "……返してくれれば、いい"
+  ],
   "apologize.cause_player__mood_lt_25": [
    "……謝れば、いいわけじゃない。……でも、聞いた。（目は合わせないまま、小さくうなずいた）"
   ],
@@ -2984,6 +3002,18 @@
   ],
   "thank.thanks": [
    "……うん"
+  ],
+  "thank.thanks_care": [
+   "……気づいてた。……そう"
+  ],
+  "thank.thanks_effort": [
+   "……べつに。……また作る"
+  ],
+  "thank.thanks_money": [
+   "……いい。……気にしないで"
+  ],
+  "thank.thanks_time": [
+   "……{fp}も。……楽しかった"
   ],
   "thank.thanks_again": [
    "……聞いた。何回も、いい"

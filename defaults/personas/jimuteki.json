@@ -1460,6 +1460,24 @@
    "……謝罪は受け取ったわ。次は気をつけて。",
    "ちゃんと謝ってくれたから、この件は終了にするわ。"
   ],
+  "apologize.apology_visit": [
+   "……急な来訪は予定が狂うの。次からは事前に連絡して"
+  ],
+  "apologize.apology_trouble": [
+   "……支障は出ていたわ。改善するなら、それでいい"
+  ],
+  "apologize.apology_promise": [
+   "……約束は守るものよ。次で取り返して"
+  ],
+  "apologize.apology_contact": [
+   "……連絡が途切れると、状況が分からないの。以後、気をつけて"
+  ],
+  "apologize.apology_hurt": [
+   "……あの言い方は不適切だったわ。謝罪は受け取った、この件は終わり"
+  ],
+  "apologize.apology_money": [
+   "……金銭は曖昧にしないこと。理解したなら、それでいいわ"
+  ],
   "apologize.cause_player__mood_lt_25": [
    "……謝れば済むってものじゃないわ。……でも、聞いた。"
   ],
@@ -2984,6 +3002,18 @@
   ],
   "thank.thanks": [
    "礼には及ばないわ。でも、受け取っておく"
+  ],
+  "thank.thanks_care": [
+   "気づいていたのね。それなら、こちらも言った甲斐があったわ"
+  ],
+  "thank.thanks_effort": [
+   "手順どおりにやっただけよ。役に立ったなら何より"
+  ],
+  "thank.thanks_money": [
+   "必要だと判断したから出しただけ。気にしなくていいわ"
+  ],
+  "thank.thanks_time": [
+   "{fp}の時間の使い方として、悪くなかったわ"
   ],
   "thank.thanks_again": [
    "それは受領済みよ。何回言うの"

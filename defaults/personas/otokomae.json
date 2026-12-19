@@ -1461,6 +1461,24 @@
    "……まったく。次は気をつけてくれ。",
    "ちゃんと謝ったからな。……許そう。"
   ],
+  "apologize.apology_visit": [
+   "……前触れなく来られると、さすがに困る。次は先に言ってくれ"
+  ],
+  "apologize.apology_trouble": [
+   "……困ってはいた。気づいたなら、それでいい"
+  ],
+  "apologize.apology_promise": [
+   "……約束は約束だ。次は守ってくれ"
+  ],
+  "apologize.apology_contact": [
+   "……連絡が途絶えると、気にはなる。わかったなら、いい"
+  ],
+  "apologize.apology_hurt": [
+   "……あの言い方は、正直こたえた。だが、謝ったなら水に流そう"
+  ],
+  "apologize.apology_money": [
+   "……金のことは、けじめをつけよう。わかったなら、それでいい"
+  ],
   "apologize.cause_player__mood_lt_25": [
    "……謝ればいいというものじゃない。……だが、ちゃんと聞いた。"
   ],
@@ -2985,6 +3003,18 @@
   ],
   "thank.thanks": [
    "礼には及ばない"
+  ],
+  "thank.thanks_care": [
+   "気づいていたか。なら、それでいい"
+  ],
+  "thank.thanks_effort": [
+   "手間というほどのものじゃない"
+  ],
+  "thank.thanks_money": [
+   "気にするな。必要だと思ったから出しただけだ"
+  ],
+  "thank.thanks_time": [
+   "{fp}も有意義な時間だった"
   ],
   "thank.thanks_again": [
    "それはもう聞いた。何度言うつもりだ"
