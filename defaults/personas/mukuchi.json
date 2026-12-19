@@ -5867,6 +5867,30 @@
   ],
   "fam.want_new": [
    "……ここ、また。……たまには、ちがう所"
+  ],
+  "chat.come_now_yes": [
+   "📱『……いいよ。{min}分くらいで着く』"
+  ],
+  "chat.come_now_no": [
+   "📱『……今日は、行かない。家にいたい』"
+  ],
+  "chat.come_now_out": [
+   "📱『……いま、出てる。すぐは無理』"
+  ],
+  "chat.come_now_busy": [
+   "📱『……いま、手が離せない』"
+  ],
+  "chat.come_now_late": [
+   "📱『……もう遅い。今日はやめとく』"
+  ],
+  "chat.come_now_unwell": [
+   "📱『……今日は、具合わるい』"
+  ],
+  "chat.come_now_stale": [
+   "📱『……いま気づいた。今日は、もう無理』"
+  ],
+  "chat.come_now_missed": [
+   "📱『……行った。いなかった』"
   ]
  }
 }
