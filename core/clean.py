@@ -158,7 +158,7 @@ class Clean:
         app = self.app
         cid = char["id"]
         close = app.bonds.living() == cid or app.bonds.stage(cid) in ("live", "visit")
-        blunt = close or float(app.traits(char).get("approach", 0.5)) >= 0.6
+        blunt = close or random.random() < max(0.0, min(1.0, (float(app.traits(char).get("approach", 0.5)) - 0.35) / 0.35))   # 話しかけてくる人ほど率直 (連続値)
         key = "smell" if blunt else "smell_soft"
         eff = app.apply_effects(st, app.trait_effects(char, {"mood": -2, "affection": -0.5}))
         self._entry(char, st, now, key, self.line(char, "clean." + key), eff)

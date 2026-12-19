@@ -20,7 +20,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
-from core import engine, store  # noqa: E402
+from core import engine, store, traitvar  # noqa: E402
 
 
 class Mid:
@@ -70,7 +70,10 @@ def behaviors(app):
         ("急な訪問を気にする drop_mind_odds (A119)", lambda c, s: app.drop_mind_odds(c, s, {"phase": "noon"}, {"busy": False}, now)[0], None),
         ("大人の誘いを自分から intimacy.vals.invite (手本)", lambda c, s: app.intimacy.vals(c)["invite"], None),
         ("大人の誘いへの開き intimacy.vals.open (手本)", lambda c, s: app.intimacy.vals(c)["open"], None),
-    ]
+        ("嫉妬の強さ bonds.jealousy の性格の分 (jealousy)", lambda c, s: app.traits(c).get("jealousy", 1.0), None),
+        ("時間を守る punctual", lambda c, s: app.traits(c).get("punctual", 0.75), None),
+    ] + [("%s の値 (段 2 済)" % k, (lambda k: lambda c, s: app.traits(c).get(k, traitvar.PERSONAL_DEFAULT.get(k, 0.0)))(k), None)
+         for k in traitvar.PERSONAL if k not in ("approach", "caution", "modesty", "play", "neat", "carer")]
 
 
 def main():

@@ -720,7 +720,8 @@ class Chat:
         carer, neat = float(tr.get("carer", 0.3)), (float(tr.get("neat", 0)) + 10) / 20.0
         fit = {"health": carer, "house": max(carer, neat), "money": min(1.0, float(tr.get("savings", 1.0)) / 1.6),
                "people": 0.5, "future": 0.45 + (p.get("trust", 50) - 50) / 200.0}.get(tp, 0.45)
-        if tp == "people" and float(tr.get("jealousy", 1.0)) >= 1.2 and p.get("affection", 0) >= 50 and random.random() < 0.5:
+        if tp == "people" and p.get("affection", 0) >= 50 \
+                and random.random() < 0.5 * max(0.0, min(1.0, (float(tr.get("jealousy", 1.0)) - 0.9) / 0.6)):     # 嫉妬しやすいほど (連続値)
             return "consult_jealous", {"mood": -2, "heart": 1}, extra
         sc = fit + (p.get("trust", 50) - 50) / 200.0 + random.gauss(0, 0.15)
         self.app.trace.add("msg", "相談の中身: %s" % tp, char["id"], now, fit=round(fit, 2), score=round(sc, 2))

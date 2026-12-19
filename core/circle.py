@@ -281,9 +281,9 @@ class Circle:
         kinds += ["friend"] * rnd.choice((1, 2, 2, 3))
         if rnd.random() < 0.5:
             kinds.append("family")
-        if approach >= 1.2 and rnd.random() < 0.6:
+        if rnd.random() < 0.6 * max(0.0, min(1.0, (approach - 1) / 0.4)):          # 話しかける人ほど友達が多め (連続値)
             kinds.append("friend")
-        elif approach < 0.8 and kinds.count("friend") > 1 and rnd.random() < 0.6:
+        elif kinds.count("friend") > 1 and rnd.random() < 0.6 * max(0.0, min(1.0, (1 - approach) / 0.4)):
             kinds.remove("friend")              # 人付き合いの少ない性格は, 友達が少なめ
         while len(kinds) < 3:                   # 誰でも, 会う人は数人いる
             kinds.append(rnd.choice(("friend", "friend", "family")) if "family" not in kinds else "friend")

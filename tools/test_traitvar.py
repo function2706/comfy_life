@@ -47,7 +47,7 @@ def main():
         for pid in personas:
             for cid in CIDS:
                 v = flat(app.traits({"id": cid, "persona_id": pid}))
-                assert set(v) == set(base[pid]), (pid, cid)
+                assert set(v) == set(base[pid]) | set(TV.PERSONAL_DEFAULT), (pid, cid)     # 書いていない個人の値も足す (F35)
                 for k, x in v.items():
                     if k in TV.PERSONAL:          # 個人の値が主 (F35. 小さな揺れではない): tools/test_person_approach.py
                         continue
@@ -112,10 +112,11 @@ def main():
         old = char["persona_id"]
         char["persona_id"] = other
         t2 = app.traits(char)
-        assert set(flat(t2)) == set(base[other]) and t2 is not t1, "性格が替われば作り直す"
+        assert set(flat(t2)) == set(base[other]) | set(TV.PERSONAL_DEFAULT) and t2 is not t1, "性格が替われば作り直す"
         char["persona_id"] = old
-        app.personas[old] = dict(app.personas[old], traits=dict(app.personas[old]["traits"], jealousy=1.5))     # 小さな揺れの値で (approach は個人の値が主)
-        assert abs(app.traits(char)["jealousy"] - 1.5) <= 1.5 * TV.MULT + 1e-6 and app.traits(char) is not t1, "プリセットが替われば作り直す"
+        ot = app.personas[old]["traits"]          # 小さな揺れの値で (traits の 1 つの値の多くは個人の値が主. 入れ子の rate は揺れのまま)
+        app.personas[old] = dict(app.personas[old], traits=dict(ot, rate=dict(ot.get("rate") or {}, boredom=1.5)))
+        assert abs(app.traits(char)["rate"]["boredom"] - 1.5) <= 1.5 * TV.MULT + 1e-6 and app.traits(char) is not t1, "プリセットが替われば作り直す"
         sn = season.sense(app, char)
         tr = app.traits(char)
         assert all(sn[k] == round(float(tr.get(k, 1.0)), 3) for k in sn), "季節の揺れは二重にしない"

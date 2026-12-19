@@ -189,10 +189,8 @@ class Waves:
             w["busy"] *= 1.3
         if m in BUSY_MONTHS.get(life, ()):
             w["busy"] *= 1.8
-        if float(tr.get("chrono", 0)) > 0.3:
-            w["hooked"] *= 1.3
-        if approach < 1:
-            w["hooked"] *= 1.2
+        w["hooked"] *= 1 + 0.3 * max(0.0, min(1.0, (float(tr.get("chrono", 0)) - 0.1) / 0.4))     # 夜型ほど (連続値)
+        w["hooked"] *= 1 + 0.2 * max(0.0, min(1.0, (1 - approach) / 0.4))                        # 人付き合いが控えめなほど
         w["social"] *= max(0.5, min(1.6, approach))
         if m in SOCIAL_MONTHS:
             w["social"] *= 1.4

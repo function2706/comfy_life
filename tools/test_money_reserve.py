@@ -80,8 +80,13 @@ def main():
 
         # ---- 4. 相手の最初の所持金: 性格で差 (お嬢様 > 甘えん坊), 揺らぐ. 以前の 2 万円の相手には差額を一度だけ
         char = dict(next(iter(app.chars.values())))
-        rich = sorted(L.her_start_money(dict(char, persona_id="ojousama"), random.Random(s)) for s in range(200))[100]
-        poor = sorted(L.her_start_money(dict(char, persona_id="amaenbo"), random.Random(s)) for s in range(200))[100]
+        from core import traitvar as TV                       # 性格の値の効く向きを見る (個人の値は切る. 個人差は tools/test_person_approach.py)
+        TV.ON = False
+        try:
+            rich = sorted(L.her_start_money(dict(char, persona_id="ojousama"), random.Random(s)) for s in range(200))[100]
+            poor = sorted(L.her_start_money(dict(char, persona_id="amaenbo"), random.Random(s)) for s in range(200))[100]
+        finally:
+            TV.ON = True
         print("最初の所持金のまんなか: お嬢様 %s円 / 甘えん坊 %s円" % (format(rich, ","), format(poor, ",")))
         assert rich > 4 * poor and 30000 <= poor <= 100000
         cid = next(iter(app.chars))
