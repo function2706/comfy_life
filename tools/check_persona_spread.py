@@ -43,6 +43,7 @@ def behaviors(app):
     B, L = app.bonds, app.love
     return [
         ("話しかけ・連絡・誘いの多さ approach の値 (段 2 済)", lambda c, s: app.traits(c).get("approach", 1.0), None),
+        ("心を開く caution の値 (段 2 済)", lambda c, s: app.traits(c).get("caution", 0.0), True),
         ("連絡の許容 bonds.tolerance (approach)", lambda c, s: B.tolerance(c, c["id"], s, now), None),
         ("誘いを断るとき別の日を返す appoint.counter_chance", lambda c, s: app.appoint.counter_chance(c, s["params"], False), True),
         ("罰の乗り気 forfeit.readiness", lambda c, s: app.forfeit.readiness(c, s, now), True),

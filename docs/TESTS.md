@@ -217,7 +217,7 @@
 | [test_peers](../tools/test_peers.py) | B | 軽 | 41 秒 | キャラどうしの仲を知る手立て (A76. core/peers.py) (一時データ, 画像生成なし). |
 | [test_pending_vs_approach](../tools/test_pending_vs_approach.py) | A | 軽 | 5 秒 | あなたのメッセージに返していない相手は, 別の話 (離れている相手からのメッセージ) を送ってこない. 送ってきそうになったら, そのときスマホを手に取ったので, あなたのメッセージをいま読んで返す (返さないと決めていても, 話したい気持ちが勝つ). 以前: 謝罪の返事を待たせたまま「何してるの？」が届き, そのあと… |
 | [test_people_edit](../tools/test_people_edit.py) | B | 軽 | 9 秒 | ランダムに作る人の性格 (A48) と, 出会ったまだ登録していない人の編集 (A49) の確認 (一時データ, 画像生成なし). |
-| [test_person_approach](../tools/test_person_approach.py) | A | ? |  | 話しかけ・連絡・誘いの多さ (traits の approach) を個人の値が主にした (F35 = S120 段 2 の 1 つ目). 一時データ. - approach = (1 + 0.35 × (性格の値 − 1)) × 個人のくじ (対数正規). 性格は平均を少し寄せるだけで, 同じ性格の中の散らばりが性格… |
+| [test_person_approach](../tools/test_person_approach.py) | A | ? |  | 個人の値が主の振る舞い (traitvar.PERSONAL. F35 = S120 段 2) を, 値ごとに確かめる. 一時データ. - approach (話しかけ・連絡・誘いの多さ. 段 2 の 1 つ目) = (1 + 0.35 × (性格の値 − 1)) × 個人のくじ (対数正規) - caution (心… |
 | [test_persona_text](../tools/test_persona_text.py) | B | 軽 | 8 秒 | 性格の説明文の遡及 (engine.OLD_PERSONA_TEXT): キャラにコピーされた説明文が以前の既定のままなら, 起動時に今の既定へ. 書き換えていれば触らない. 令嬢のセリフに型どおりのお嬢様言葉が残っていない (一時データ). |
 | [test_personas](../tools/test_personas.py) | A | 軽 | 14 秒 | 性格プリセットの確認 (一時データディレクトリで実行, 画像生成なし). |
 | [test_phone](../tools/test_phone.py) | B | 軽 | 20 秒 | スマホでの連絡の確認: 外出中・仕事中・一人の時間でも, 相手が寝ていても送れる/かけられる. 電話は出ないことも・折り返しも. 連絡しすぎ・夜中の電話・仕事中の連絡の影響 (一時データ, 画像生成なし). |

@@ -24,8 +24,10 @@ LIMIT = {"play": (-1.0, 1.0)}
 SUB_DEFAULT = {"drift": 0.0}                         # 中身を持たない性格の値 (ほかの rate・gain・hurt・drift_speed は 1)
 # 個人の値が主の振る舞い (F35 段 2): 性格は平均を少し寄せるだけ (1 からの開きを K 倍に縮める), 個人のくじ (対数正規の幅 S) で大きく散らす.
 # 同じ性格でも正反対の人が出る. 全体の平均は変えない (くじの平均を 1 にそろえる). キャラの定義の person.<値> があればそちら (engine.traits).
-# 値: (K, S, 下限, 上限)
-PERSONAL = {"approach": (0.35, 0.33, 0.3, 2.4)}       # 話しかけ・連絡・誘いの多さ (12/19 S120 段 2 の 1 つ目)
+# 倍率の値: (K, S, 下限, 上限). 1 からの開きを K 倍・くじは対数正規 (幅 S).
+# 符号のある値 (SIGNED): (K, S, 下限, 上限, 中心). 中心からの開きを K 倍・くじは足し算の正規 (標準偏差 S).
+PERSONAL = {"approach": (0.35, 0.33, 0.3, 2.4),       # 話しかけ・連絡・誘いの多さ (12/19 S120 段 2 の 1 つ目)
+            "caution": (0.35, 4.5, -14.0, 10.0, -2.0)}  # 心を開く判定 (+ が大胆. 段階・交換・家に上がる・泊まる・告白・誘いの返事 ほか) (12/19 段 2 の 2 つ目)
 
 
 def _num(v):
@@ -104,10 +106,14 @@ def _one(cid, key, v, width):
 
 
 def personal(cid, key, v):
-    """個人の値が主の振る舞い (PERSONAL) の, キャラ cid の値: (1 + K × (性格の値 − 1)) × 個人のくじ. 毎回同じ."""
+    """個人の値が主の振る舞い (PERSONAL) の, キャラ cid の値. 毎回同じ.
+    倍率の値: (1 + K × (性格の値 − 1)) × 個人のくじ. 符号のある値: 中心 + K × (性格の値 − 中心) + 個人のくじ."""
     import math
-    k, s, lo, hi = PERSONAL[key]
+    k, s, lo, hi = PERSONAL[key][:4]
     z = random.Random("pv:%s:%s" % (cid, key)).gauss(0, 1)
+    if key in SIGNED:
+        c = PERSONAL[key][4]
+        return round(max(lo, min(hi, c + k * (float(v) - c) + s * z)), 3)
     return round(max(lo, min(hi, (1 + k * (float(v) - 1)) * math.exp(s * z - s * s / 2))), 3)
 
 
