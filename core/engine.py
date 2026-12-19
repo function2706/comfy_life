@@ -2307,10 +2307,13 @@ class App:
                 self._apol = self.manners.apology(char, st, now, face=True, pick=pick)
                 ctx["apology"] = self._apol["out"]
                 ctx["apology_miss"] = bool(self._apol.get("miss"))
+                if self._apol["out"] == "quick":         # 許した: 何への謝罪かで返事を分ける (反応の条件 apology_grp. A119)
+                    ctx["apology_grp"] = self.manners.apology_grp(self._apol) or ""
             elif ma0 == "thank":         # その場でお礼 (A5): 何のお礼かを選ぶ. 判定はメッセージと同じ (反応の条件 thanks)
                 if not pick:
                     raise ValueError("何のお礼かを選んでください")
                 ctx["thanks"], _ = self.manners.thanks_pick(st, now, memquiz_mod.resolve(self, cid, "thanks", pick), char)
+                ctx["thanks_grp"] = self.manners.thanks_grp() or ""      # 何へのお礼か (反応の条件 thanks_grp. A119)
             elif ma0 == "consult_me":    # その場で相談する (A5): 中身を選ぶ. 判定はメッセージと同じ (反応の条件 consult)
                 if pick not in msgpick_mod.CONSULT_WORD:
                     raise ValueError("何を相談するかを選んでください")
@@ -2869,7 +2872,8 @@ class App:
             n0 = len(d["items"])
             said_me = "%sをした" % extra["topic_text"] if talk == "topic" else chk["said"].strip("（）")
             self.chat.add(cid, "me", "（電話で: %s）" % said_me, kind=talk, t=now + 0.01)
-            pend = {"kind": talk, "t": now, "kind_t": now, "meta": dict(extra, reason=chk.get("reason"), call=True) if chk.get("reason") else dict(extra, call=True), "reply": True}
+            pend = {"kind": talk, "t": now, "kind_t": now, "meta": dict(extra, reason=chk.get("reason"), call=True) if chk.get("reason") else dict(extra, call=True), "reply": True,
+                    "_no_close": True}     # 最初の受け答えで会話を切り上げない (切り上げると, ノリが消えて通話が新しいノリで始まっていた. 終わり方は phonetalk)
             self._chat_reply(char, st, pend, now + 0.02)
             d = self.chat.load(cid)
             said = [it for it in d["items"][n0:] if it.get("who") == "her"]
@@ -4091,9 +4095,11 @@ class App:
             self.save_log(char["id"])
             return {"entry": e}
 
-    def drop_in(self, cid, now=None):
+    def drop_in(self, cid, now=None, sorry=False):
         """外出の行き先として, 約束なしに相手 (家に行ける仲) の家を訪ねる. 在宅か (本人の予定)・出てくるか・迎えてくれるか
-        (仲・機嫌・性格・時間帯・手が離せないか) しだい. 迎えてくれたら相手の家で過ごす (visit). 留守・断られたら, そのまま外にいる."""
+        (仲・機嫌・性格・時間帯・手が離せないか) しだい. 迎えてくれたら相手の家で過ごす (visit). 留守・断られたら, そのまま外にいる.
+        迎えてくれても, 急に来られたことを気にすることがある (謝る理由に残る. A119). sorry: 出てきた相手に「急にごめんね」と先に謝る
+        (気にされにくい. 言うほど薄れる: _drop_sorry)."""
         now = now or time.time()
         with self.lock:
             char = self.char(cid)
@@ -4127,16 +4133,19 @@ class App:
                 text, door = "（%sの家のインターホンを鳴らしたが、出てこなかった）" % name, "no_answer"
             else:
                 ph = ctx.get("phase")
-                pw = 0.35 + (p.get("affection", 50) - 50) / 100.0 + (p.get("trust", 50) - 50) / 150.0 \
+                sk = self._drop_sorry(char, st, now) if sorry else 0.0
+                pw = 0.35 + 0.08 * sk + (p.get("affection", 50) - 50) / 100.0 + (p.get("trust", 50) - 50) / 150.0 \
                     + (p.get("mood", 50) - 50) / 150.0 + float(self.traits(char).get("caution", 0)) / 40.0 \
                     - (0.3 if ph in ("night", "midnight", "dawn") else 0.0) - (0.2 if scene["busy"] else 0.0) \
                     + self.athome.drop_bonus(cid, st, now)          # 家に上がる慣れ (一度も上がったことがなければ −)
                 if random.random() < max(0.05, min(0.9, pw)):
                     key, eff = "drop.yes", {"loneliness": -8, "mood": 2, "affection": 1}
                 else:
-                    key, eff, door = "drop.no", {"mood": -2, "trust": -1}, "refused"
+                    key, eff, door = "drop.no", {"mood": -2 * (1 - sk), "trust": -1}, "refused"
                     self.athome.refused(cid, ph in ("night", "midnight", "dawn"), now)
                 text = self.persona_text(char, key) or places_mod.LINES[key]
+                if sorry:
+                    text = "（出てきた%sに、急に来てごめん、と先に謝った）\n" % name + text
             if key:
                 eff, _ = self.bonds.realize(char, st, eff, "_drop_in", now)
                 self.bonds.touch(st, now)
@@ -4145,6 +4154,8 @@ class App:
             if key == "drop.no":
                 self.life.add_reason(st, "player", "bad", "%sが約束もなしに家に来た" % self.pronouns(char)[2], now, told=True,
                                      delta=deltas.get("mood", 0), action="_drop_in")
+            elif key == "drop.yes" and not hv:
+                deltas.update(self._drop_mind(char, st, ctx, scene, now, sk))
             e = self.note_entry(char, st, now, "_drop_in", "家を訪ねた", "🚪", text, deltas)
             self.save_state(cid)
             if key == "drop.yes":               # 迎えてくれた: 相手の家で過ごす (暮らしぶりが見える)
@@ -4164,6 +4175,34 @@ class App:
             self.presence.save()
             self.solo.note("out", text.strip("（）"), now)
             return {"started": "out", "label": "外出中", "act": {"entry": e, "job": None, "llm_error": None}, "text": text}
+
+    def _drop_sorry(self, char, st, now):
+        """「急にごめんね」の効き (0〜0.6): 言うほど薄れる (同じことの繰り返しの飽き bonds.tire と同じ形. 間を空ければ戻る)."""
+        return 0.6 * 0.5 ** self.bonds.tire(char, st, "_drop_sorry", now, add=True)
+
+    def drop_mind_odds(self, char, st, ctx, scene, now, sk=0.0):
+        """急に訪ねたのを気にする見込み (0〜0.9) と, 夜か・上がる慣れ."""
+        from . import traitvar
+        p = st["params"]
+        night = ctx.get("phase") in ("night", "midnight", "dawn")
+        fam = self.athome.fam(char["id"], st, now)[0]
+        m = 0.25 + (0.35 if night else 0.0) + (0.2 if scene.get("busy") else 0.0) \
+            + float(self.traits(char).get("manners", 0) or 0) / 30.0 - 0.35 * fam - (p.get("affection", 50) - 50) / 150.0 \
+            + 0.15 * traitvar.unit(char["id"], "drop_mind")
+        return max(0.0, min(0.9, m)) * (1 - sk), night, fam
+
+    def _drop_mind(self, char, st, ctx, scene, now, sk=0.0):
+        """約束なしに訪ねて迎えてもらえた: 急に来られたことを気にしたか (A119). 遅い時間・手が離せない・マナー重視ほど,
+        上がり慣れていない・仲が浅いほど気にする. 人によって散らす (traitvar の個人のくじ). 先に謝っていれば (sk) 気にされにくい.
+        気にしたら機嫌が少し下がり, 謝る理由 (約束なしに家に行った) に軽く残る. 返すのは動いた値."""
+        m, night, fam = self.drop_mind_odds(char, st, ctx, scene, now, sk)
+        self.trace.add("visit", "急に訪ねたのを気にしたか", char["id"], now, odds=round(m, 3), night=night, fam=round(fam, 2), sorry=round(sk, 2))
+        if random.random() >= m:
+            return {}
+        d = self.apply_effects(st, self.trait_effects(char, {"mood": -(1.0 + 3.0 * m)}))
+        self.life.add_reason(st, "player", "bad", "%sが%s約束もなしに家に来た" % (self.pronouns(char)[2], "夜遅くに、" if night else ""),
+                             now, told=False, delta=d.get("mood", 0), action="_drop_in")
+        return d
 
     def _cook_for(self, cid, opts=None):
         """そばにいる相手に「ご飯を作る」: 行動の条件を確かめて, 料理を始める (相手は待つ・手伝いを申し出る. S74).

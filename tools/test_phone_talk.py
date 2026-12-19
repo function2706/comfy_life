@@ -81,15 +81,20 @@ def main():
         # ---- 3. 話していたい長さ (span) はノリしだい: ノリが高いほど長い (A23 段 1: 長さは最初に決めず, 切れ目ごとに決め直す. span はその目安)
         fresh()
         lo, hi = [], []
-        for i in range(12):
-            fresh()
-            st["nori"] = {"v": 15.0, "t": time.time(), "turns": 0}
-            app.phone_call(cid, "smalltalk")
-            lo.append(app.phonetalk.rec()["span"])
-            fresh()
-            st["nori"] = {"v": 90.0, "t": time.time(), "turns": 0}
-            app.phone_call(cid, "smalltalk")
-            hi.append(app.phonetalk.rec()["span"])
+        uni = random.uniform           # 長さの揺らぎ (0.6〜1.5 倍) は中央に固定して, ノリの違いだけを比べる
+        random.uniform = lambda a, b: (a + b) / 2.0       # (12 回の平均では揺らぎの幅が差に埋もれ, 乱数の並びしだいで落ちていた. 12/19)
+        try:
+            for i in range(12):
+                fresh()
+                app.state(cid)["nori"] = {"v": 15.0, "t": time.time(), "turns": 0}     # いまの状態に置く (持っている st は読み直しで古くなる)
+                app.phone_call(cid, "smalltalk")
+                lo.append(app.phonetalk.rec()["span"])
+                fresh()
+                app.state(cid)["nori"] = {"v": 90.0, "t": time.time(), "turns": 0}     # いまの状態に置く (持っている st は読み直しで古くなる)
+                app.phone_call(cid, "smalltalk")
+                hi.append(app.phonetalk.rec()["span"])
+        finally:
+            random.uniform = uni
         assert sum(hi) > sum(lo) * 1.3, (lo, hi)
         print("話していたい長さ: ノリ低 %s / 高 %s" % (sorted(lo), sorted(hi)))
 

@@ -266,6 +266,9 @@ class Bonds:
             vm.open(cid, now)                       # あなたの家に来た: 来客の記録 (跡. 同居相手がいれば鉢合わせ. A68)
         if mode == "visit" and hasattr(self.app, "athome") and not back:
             self.app.athome.entered(cid, now)       # 家に上げてもらった: 慣れ (core/visit.py. 出かけた先から戻ったのは数えない)
+            if hasattr(self.app, "manners") and cid in self.app.chars:
+                self.app.manners.favor(self.app.state(cid), "host", now)     # 家に上げてくれた (お礼の心当たり. A119)
+                self.app.save_state(cid)
         if mode == "visit" and hasattr(self.app, "moving") and cid in self.app.chars:
             self.app.moving.tell(cid, now, "上がった")      # 一緒に家に来た: 場所が分かる (S47)
 

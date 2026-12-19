@@ -137,6 +137,8 @@ class Stay:
         st = app.state(char["id"])
         if (st.get("override") or {}).get("activity") == "guest":
             st["override"] = None                         # 招いた場面から, 泊まっている場面へ (host_scene)
+        if w.get("mode") == "visit":
+            app.manners.favor(st, "stay", now)            # 泊めてくれた (お礼の心当たり. A119)
         eff, _ = app.bonds.realize(char, st, {"affection": 1, "mood": 2, "loneliness": -6}, "_stay", now)
         return app.apply_effects(st, app.trait_effects(char, eff))
 

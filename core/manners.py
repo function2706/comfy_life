@@ -197,6 +197,7 @@ class Manners:
         してくれたこと (favor) → 最近でまだお礼していなければ効く / もうお礼した・前のこと → thanks_again /
         許してくれた (forgave) → 謝罪の結果しだい / 細部違い・なかったこと (shift) → thanks_what (「何のお礼？」) /
         他の人がしてくれたこと (other) → thanks_wrong (「それ、私じゃないよね」)."""
+        self.last_grp = None
         if isinstance(pick, str):
             pick = {"type": "forgave"} if pick == "forgave" else {"type": "favor", "what": pick}
         typ = pick.get("type")
@@ -222,8 +223,22 @@ class Manners:
         for f in fs:
             f["thanked"] += 1
         if fresh:
+            self.last_grp = msgpick.FAVOR_GRP.get(what)
             return "thanks", {"mood": 3, "trust": 1, "affection": 0.5}
         return "thanks_again", {"mood": 0.5}
+
+    last_grp = None     # いま届いたお礼が, 何へのことか (返事を分けるまとまり. A119). thanks / thanks_pick が決める
+
+    def thanks_grp(self):
+        """直前のお礼の判定で届いたお礼のまとまり (msgpick.FAVOR_GRP) を受け取って消す. 届かなかった・許してくれたことなら None."""
+        g, self.last_grp = self.last_grp, None
+        return g
+
+    @staticmethod
+    def apology_grp(v):
+        """許してもらえた謝罪が, 何へのことか (msgpick.fault_grp のまとまり). 理由が分からなければ None."""
+        r = (v or {}).get("r")
+        return msgpick.fault_grp(msgpick.reason_item(r)) if r else None
 
     def wrong_eff(self, char, eff, k=1.0):
         """人違い (他の人とのことを謝った・お礼を言った): 嫉妬しやすい性格ほど重い."""
@@ -237,6 +252,7 @@ class Manners:
 
     def thanks(self, st, now, char=None):
         """お礼を言った: (場面, 効き目). 謝ったあと (1 日のうち) なら, 謝罪の結果しだい (forgave)."""
+        self.last_grp = None
         fs = [f for f in st.get("favors") or [] if now - f["t"] < FAVOR_SPAN]
         al = st.get("apology_last") or {}
         fresh = [f for f in fs if not f["thanked"]]
@@ -253,6 +269,7 @@ class Manners:
         for f in fs:
             f["thanked"] += 1
         if fresh:
+            self.last_grp = msgpick.FAVOR_GRP.get(fresh[-1]["what"])     # いちばん新しい心当たりへのお礼として
             return "thanks", {"mood": 3, "trust": 1, "affection": 0.5}
         return "thanks_again", {"mood": 0.5}
 
@@ -369,10 +386,12 @@ class Manners:
                 eff = self.wrong_eff(char, eff)
             if out == "confused" and v.get("miss"):      # 気にしていることは別にある: ずれていて, 少し下がる
                 eff = {"mood": -2}
-            return ("apology" if out == "quick" else "apology_" + out), eff, {}
+            g = self.apology_grp(v) if out == "quick" else None       # 許した: 何への謝罪かで返事を分ける (A119)
+            return ("apology" if out == "quick" else "apology_" + out), eff, ({"grp": g} if g else {})
         if kind == "thanks":
             key, eff = self.thanks_pick(st, now, meta["reason"], char) if meta.get("reason") else self.thanks(st, now, char)
-            return key, eff, {}
+            g = self.thanks_grp()
+            return key, eff, ({"grp": g} if g and key == "thanks" else {})
         if kind in GREET_OK:
             g = meta.get("greet")
             if g == "odd":

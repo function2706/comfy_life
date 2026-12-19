@@ -4496,7 +4496,8 @@ function doorCard(p) {
   if (d.kind === 'front') return h('div', { class: 'shop-card done' },     // 着いただけ: 鳴らすまでは相手は知らない
     h('div', { class: 'shop-head' }, h('b', {}, `🚪 ${d.name}の家の前`), h('span', { class: 'muted small' }, fmtTime(d.t))),
     h('div', { class: 'row', style: 'gap:6px;justify-content:center;margin-top:6px;flex-wrap:wrap' },
-      h('button', { class: 'btn small primary', disabled: S.busy, onclick: ringDoor }, '🔔 インターホンを鳴らす'),
+      h('button', { class: 'btn small primary', disabled: S.busy, onclick: () => ringDoor() }, '🔔 インターホンを鳴らす'),
+      h('button', { class: 'btn small', disabled: S.busy, onclick: () => ringDoor(true), title: '出てきたら、約束なしに来たことを先に謝る（気にされにくい。毎回だと効きが薄れる）' }, '🙇 鳴らして、急な訪問を先に謝る'),
       h('button', { class: 'btn small', disabled: S.busy, onclick: comeBack }, '帰る'),
       h('button', { class: 'btn small', disabled: S.busy, onclick: openMap }, 'ほかへ行く'),
       h('button', { class: 'btn small', disabled: S.busy, onclick: () => openChat(d.cid) }, `📱 ${d.name}にメッセージ`)));
@@ -5005,10 +5006,10 @@ function renderMap() {
         S.placeMore ? '近くの店だけにする' : `遠くの店も見る（ほか ${hid} 店。地図には出ています）`) : '')));
 }
 
-async function ringDoor() {          // 相手の家の前でインターホンを鳴らす (core/solo.py door_ring. 迎えてくれれば相手の家で過ごす)
+async function ringDoor(sorry) {     // 相手の家の前でインターホンを鳴らす (core/solo.py door_ring. 迎えてくれれば相手の家で過ごす). sorry: 先に謝る (A119)
   if (S.busy) return;
   S.busy = true;
-  try { const r = await api('/api/door/ring', {}); handleActResult(r.act || r); }
+  try { const r = await api('/api/door/ring', sorry ? { sorry: true } : {}); handleActResult(r.act || r); }
   catch (e) { toast(e.message, 'err'); }
   finally { S.busy = false; await refresh(); }
 }

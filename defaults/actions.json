@@ -941,6 +941,66 @@
     }
    },
    {
+    "key": "apology_trouble",
+    "when": "apology=quick, apology_grp=trouble",
+    "priority": 4,
+    "text": "……まあ、困りはしましたけど。次からは気をつけてくださいね。",
+    "pos": "pout, small smile",
+    "effects": {
+     "mood": 12,
+     "affection": 1,
+     "trust": 1
+    }
+   },
+   {
+    "key": "apology_promise",
+    "when": "apology=quick, apology_grp=promise",
+    "priority": 4,
+    "text": "……楽しみにしてたんですからね。次は、ちゃんと埋め合わせしてください。",
+    "pos": "pout, small smile",
+    "effects": {
+     "mood": 12,
+     "affection": 1,
+     "trust": 1
+    }
+   },
+   {
+    "key": "apology_contact",
+    "when": "apology=quick, apology_grp=contact",
+    "priority": 4,
+    "text": "……連絡のこと、気にはなってたんです。でも、言ってくれたからもういいです。",
+    "pos": "pout, small smile",
+    "effects": {
+     "mood": 12,
+     "affection": 1,
+     "trust": 1
+    }
+   },
+   {
+    "key": "apology_hurt",
+    "when": "apology=quick, apology_grp=hurt",
+    "priority": 4,
+    "text": "……あれは、ちょっと傷つきました。でも、謝ってくれたので、もう大丈夫です。",
+    "pos": "pout, small smile",
+    "effects": {
+     "mood": 12,
+     "affection": 1,
+     "trust": 1
+    }
+   },
+   {
+    "key": "apology_money",
+    "when": "apology=quick, apology_grp=money",
+    "priority": 4,
+    "text": "……お金のことは、きちんとしておきたいので。わかってくれたなら、いいです。",
+    "pos": "pout, small smile",
+    "effects": {
+     "mood": 12,
+     "affection": 1,
+     "trust": 1
+    }
+   },
+   {
     "key": "cause_player__mood_lt_25",
     "text": "……謝ればいいってものじゃないです。……でも、ちゃんと聞きました。",
     "when": "apology=half",
@@ -1144,6 +1204,54 @@
     "effects": {
      "mood": -3,
      "trust": -1
+    }
+   },
+   {
+    "key": "thanks_care",
+    "when": "thanks=thanks, thanks_grp=care",
+    "priority": 2,
+    "text": "気にかけてたこと、ちゃんと伝わってたんですね。よかったです。",
+    "pos": "smile, looking at viewer",
+    "effects": {
+     "mood": 4,
+     "trust": 1,
+     "affection": 1
+    }
+   },
+   {
+    "key": "thanks_effort",
+    "when": "thanks=thanks, thanks_grp=effort",
+    "priority": 2,
+    "text": "いえいえ、手間ってほどのことじゃないですから。またいつでも。",
+    "pos": "smile, looking at viewer",
+    "effects": {
+     "mood": 4,
+     "trust": 1,
+     "affection": 1
+    }
+   },
+   {
+    "key": "thanks_money",
+    "when": "thanks=thanks, thanks_grp=money",
+    "priority": 2,
+    "text": "いいんですよ、それくらい。気にしないでください。",
+    "pos": "smile, looking at viewer",
+    "effects": {
+     "mood": 4,
+     "trust": 1,
+     "affection": 1
+    }
+   },
+   {
+    "key": "thanks_time",
+    "when": "thanks=thanks, thanks_grp=time",
+    "priority": 2,
+    "text": "{fp}も楽しかったですし。こちらこそ、ありがとうございます。",
+    "pos": "smile, looking at viewer",
+    "effects": {
+     "mood": 4,
+     "trust": 1,
+     "affection": 1
     }
    }
   ]

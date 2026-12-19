@@ -642,6 +642,8 @@ class Presence:
             return self.app.intimacy.you_declined(char, st, a, now)
         out = a.get(ans) or {}
         st["approach"] = None
+        if ans == "accept":
+            self._favor(st, a, now)
         self.touch(now)
         st["last_interaction"] = now
         if ans == "later":
@@ -684,6 +686,12 @@ class Presence:
         self.app.save_state(char["id"])
         return e, None
 
+    def _favor(self, st, a, now):
+        """してくれたこと (お茶を淹れてくれた・気づかってくれた など. 定義の favor) を受けた: お礼の心当たり (A119).
+        受け取り方 (返し方の良し悪し) は問わない (してくれたことは変わらない). 「あとで」は受けていない."""
+        if a.get("favor"):
+            self.app.manners.favor(st, a["favor"], now)
+
     def _reply(self, char, st, a, choice, now, auto=False):
         """メッセージに選んだ返事をする. 相手の返しは, ふつうのメッセージと同じく時間差で届く (engine.reply_delay:
         まだスマホを見ていればすぐ, 置いていれば数分〜. 寝ている・手が離せないなら, そのあと). 以前は返信した瞬間に返ってきていた.
@@ -697,6 +705,7 @@ class Presence:
         if kind in react.YN and not react.ap_yn(self.app, char["id"], ap):         # 肯定・否定は, はい・いいえの問いかけにだけ (働きかけに言い分は無い)
             raise ValueError("いまのメッセージには、その返し方はできません")
         st["approach"] = None
+        self._favor(st, a, now)
         self.touch(now)
         st["last_interaction"] = now
         st["ap_quiet_until"] = now + float(self.cfg().get("approach_quiet_minutes", 20)) * 60
@@ -732,6 +741,7 @@ class Presence:
         tone = a.get("talk") or "plain"
         kind = choice if choice in [c["id"] for c in react.face_choices(tone)] else "re_more"
         st["approach"] = None
+        self._favor(st, a, now)
         self.touch(now)
         st["last_interaction"] = now
         st["ap_quiet_until"] = now + float(self.cfg().get("approach_quiet_minutes", 20)) * 60

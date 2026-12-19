@@ -11,6 +11,7 @@
 - 電話 (出た・出なかった)・折り返し・相手からのメッセージ (働きかけ・オフライン中に届いたもの) も同じトークに並べる.
 """
 import random
+import re
 import time
 from datetime import datetime
 
@@ -759,13 +760,31 @@ class Chat:
             return app.anniv.line(char, key, extra, phone=True)
         if key == "too_often_mild":              # 好感度が下がらないだけで, 言うことは同じ
             key = "too_often"
-        t = app.persona_text(char, "chat." + key) or LINES["chat." + key]
+        t = None
+        if key in ("thanks", "apology") and (extra or {}).get("grp"):     # 何へのお礼・謝罪か (A119): 会ってのセリフを 📱 で
+            t = self.grp_line(char, key, extra["grp"])
+        t = t or app.persona_text(char, "chat." + key) or LINES["chat." + key]
         if key.startswith("smalltalk") and extra.get("said"):       # 話したい: 弾んで, 好き・苦手が口に出た
             t = t[:-1] + " " + extra["said"] + "』" if t.endswith("』") else t + " " + extra["said"]
         fp, _, call = app.pronouns(char)
         for k, v in dict(extra, fp=fp, call=call, name=char.get("name", "")).items():
             t = t.replace("{%s}" % k, str(v))
         return t
+
+    def grp_line(self, char, key, grp):
+        """お礼が届いた・謝罪を許した返事の, 何へのことかのまとまり別 (A119). 会って言われたときのセリフ
+        (コマンドの反応 thank.thanks_<grp> / apologize.apology_<grp>) を 📱 で. 無ければ None (今までの返事)."""
+        aid, rk = ("thank", "thanks_" + grp) if key == "thanks" else ("apologize", "apology_" + grp)
+        t = self.app.persona_text(char, aid + "." + rk)
+        if not t:                                          # 共通のセリフ: コマンドの反応の既定の文
+            try:
+                t = next((r.get("text") for r in self.app.action(aid).get("reactions") or [] if r.get("key") == rk), None)
+            except KeyError:
+                t = None
+        if not t:
+            return None
+        t = re.sub(r"（[^）]*）", "", t).strip()            # 仕草の書き添えは落とす
+        return "📱『%s』" % t if t else None
 
     # ------------------------------------------------------------------ 一覧・トーク
     def list_view(self):

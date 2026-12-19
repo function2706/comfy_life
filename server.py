@@ -307,7 +307,7 @@ def route(method, path, q, body):
             with a.lock:
                 return a.solo.shop_more()
         if path == "/api/door/ring":              # 相手の家の前でインターホンを鳴らす (約束なしの訪問の判定はここから)
-            return a.solo.door_ring()
+            return a.solo.door_ring(sorry=bool(body.get("sorry")))
         if path == "/api/door/ack":               # 相手の家の玄関先での知らせを閉じる (F17)
             return a.solo.door_ack()
         if path == "/api/outing/move":            # 一緒に次の場所へ

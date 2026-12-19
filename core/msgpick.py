@@ -78,7 +78,42 @@ FAVORS = [
     ("cook", "ご飯を作ってくれた"),
     ("celebrate", "お祝いしてくれた"),
     ("present", "プレゼントをくれた"),
+    ("drink", "飲み物を淹れてくれた"),
+    ("snack", "差し入れをくれた"),
+    ("worry", "気づかってくれた"),
+    ("bed", "寝床を用意してくれた"),
+    ("host", "家に上げてくれた"),
+    ("stay", "泊めてくれた"),
 ]
+# お礼・謝罪の返事を分ける, 何へのことかの大まかなまとまり (A119). 受け入れたとき (お礼が届いた・許した) の返事だけを分ける.
+# してくれたこと → 気づかい (care) / 手間 (effort) / お金 (money) / 時間・付き合い (time). 許してくれた (forgave) は今の返事のまま
+FAVOR_GRP = {"consult": "care", "told": "care", "care": "care", "worry": "care", "change": "care",
+             "cook": "effort", "help": "effort", "tidy": "effort", "celebrate": "effort", "drink": "effort", "snack": "effort",
+             "bed": "effort", "host": "effort", "stay": "effort",
+             "treat": "money", "lent": "money", "present": "money",
+             "selfie": "time", "call": "time", "invite": "time", "appoint": "time", "met": "time"}
+THANKS_GRP_LABEL = {"care": "気づかい", "effort": "手間", "money": "お金", "time": "時間・付き合い"}
+# 謝る理由 (項目) → 迷惑 (trouble) / 約束・日 (promise) / 連絡 (contact) / 言い方・態度 (hurt) / お金 (money)
+FAULT_GRP = {"drop_in": "trouble", "home": "trouble", "chores": "trouble", "late_night": "trouble", "selfie_pester": "trouble",
+             "appoint": "promise", "drift": "promise", "anniv_forgot": "promise", "street": "promise",
+             "no_reply": "contact", "too_often": "contact", "stamp_spam": "contact", "greet_miss": "contact",
+             "call_silent": "contact", "call_cut": "contact", "call_missed": "contact",
+             "reply_manner": "hurt", "fight": "hurt", "jealous": "hurt", "chores_scold": "hurt", "face_silent": "hurt", "face_cut": "hurt",
+             "borrow": "money", "pay": "money", "help": "money"}
+APOLOGY_GRP_LABEL = {"trouble": "迷惑", "promise": "約束・日", "contact": "連絡", "hurt": "言い方・態度", "money": "お金"}
+
+
+def fault_grp(item):
+    """謝る理由の項目 → まとまり. メッセージの種類 (msg:) は, からかい・口説きなら言い方, ほかは連絡. コマンド (cmd:) は言い方・態度."""
+    if not item:
+        return None
+    if item in FAULT_GRP:
+        return FAULT_GRP[item]
+    if item.startswith("msg:"):
+        return "hurt" if item[4:] in ("tease", "flirt") else "contact"
+    if item.startswith("cmd:"):
+        return "hurt"
+    return None
 
 # 相談の中身: (id, 文言, 話の言い方 {topic})
 CONSULT = [

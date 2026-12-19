@@ -131,8 +131,9 @@ def main():
 
         def go_home():
             if B.mode(cid) == "visit":
-                B.end()
-            app.come_back()
+                B.end()                     # 相手の家から別れると, そのまま家へ向かう (離れていなければ come_back は要らない)
+            if app.presence.rec().get("mode") in ("out", "work"):
+                app.come_back()
             if app.presence.rec().get("travel"):
                 app.geo.tick(app.presence.rec()["travel"]["arr"] + 1)
 

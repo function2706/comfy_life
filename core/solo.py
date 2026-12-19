@@ -610,8 +610,9 @@ class Solo:
         self.note("out", text.strip("（）"), now)
         return {"started": "out", "label": "%sの家の前" % name, "act": None, "done": text, "text": text}
 
-    def door_ring(self, now=None):
-        """家の前でインターホンを鳴らす: ここで初めて, 在宅か・出てくるか・迎えてくれるかの判定 (App.drop_in). 着くごとに一度."""
+    def door_ring(self, now=None, sorry=False):
+        """家の前でインターホンを鳴らす: ここで初めて, 在宅か・出てくるか・迎えてくれるかの判定 (App.drop_in). 着くごとに一度.
+        sorry: 出てきたら「急にごめんね」と先に謝る (A119)."""
         app = self.app
         now = now or time.time()
         pr = app.presence.rec()
@@ -623,7 +624,7 @@ class Solo:
         pr["mode"] = "none"                    # 玄関先から訪ねる (arrive_then の visit と同じ. 出てこなければ drop_in がまた外出にする)
         pr.pop("solo", None)
         try:
-            return app.drop_in(d["cid"], now)
+            return app.drop_in(d["cid"], now, sorry=bool(sorry))
         except Exception:                      # 途中で落ちたら玄関先に戻す (戻さないと「家にいる」になり, 自宅へ移ったように見えた)
             pr.update(was)
             app.presence.save()
