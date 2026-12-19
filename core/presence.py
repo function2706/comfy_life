@@ -391,6 +391,9 @@ class Presence:
         st.setdefault("ap_last", {})[a["id"]] = now
         wait = float(a.get("wait_minutes", self.cfg().get("approach_wait_minutes", 15))) * 60
         st["approach"] = {"id": a["id"], "t": now, "until": now + wait, "presence": ctx.get("presence")}
+        if apart and a.get("favor"):     # 離れて届く気づかい (寒さ・暑さ など): 送ってきた時点で, してくれたこと (お礼の心当たり).
+            self.app.manners.favor(st, a["favor"], now)       # 返事を待たずにお礼を言える (12/19)
+            st["approach"]["fav"] = True
         text0 = a.get("text", "")
         if a.get("pick_game"):           # 「この前の〇〇、もう一回やらない？」: 覚えたゲーム (応じれば, そのゲームを始める)
             gid = self._pick_game(char, st, ctx, now)
@@ -643,7 +646,7 @@ class Presence:
         out = a.get(ans) or {}
         st["approach"] = None
         if ans == "accept":
-            self._favor(st, a, now)
+            self._favor(st, a, now, ap)
         self.touch(now)
         st["last_interaction"] = now
         if ans == "later":
@@ -686,11 +689,35 @@ class Presence:
         self.app.save_state(char["id"])
         return e, None
 
-    def _favor(self, st, a, now):
+    def _favor(self, st, a, now, ap=None):
         """してくれたこと (お茶を淹れてくれた・気づかってくれた など. 定義の favor) を受けた: お礼の心当たり (A119).
         受け取り方 (返し方の良し悪し) は問わない (してくれたことは変わらない). 「あとで」は受けていない."""
-        if a.get("favor"):
-            self.app.manners.favor(st, a["favor"], now)
+        if not a.get("favor"):
+            return
+        if a.get("apart"):              # 離れて届く気づかいは, 届いたときに入れてある. 以前のセーブで届いた分は, 届いた時のこととして
+            if not (ap or {}).get("fav"):
+                self.app.manners.favor(st, a["favor"], float((ap or {}).get("t", now)))
+            return
+        self.app.manners.favor(st, a["favor"], now)
+
+    def thanked_by_msg(self, char, st, reason, now):
+        """離れて届いた気づかい (favor のある apart の働きかけ) の返事を待っているあいだに, 「ありがとう」を送った:
+        それがそのメッセージへの返事 (返事のないまま残さない. 12/19). 別のことへのお礼 (理由に別のことを選んだ) なら何もしない.
+        返したか (True / False). 相手の返しは, お礼のメッセージへの返事として届く (ここでは出さない)."""
+        ap = st.get("approach") or {}
+        a = self.find(ap.get("id")) or {}
+        if not (a.get("apart") and a.get("favor")):
+            return False
+        if reason and (reason.get("type") != "favor" or reason.get("what") != a["favor"]):
+            return False
+        st["approach"] = None
+        self._favor(st, a, now, ap)
+        self.touch(now)
+        st["last_interaction"] = now
+        st["ap_quiet_until"] = now + float(self.cfg().get("approach_quiet_minutes", 20)) * 60
+        self.app.regard.replied(char, st, float(ap.get("t", now)), now)
+        self.app.trace.add("approach", "気づかいのメッセージに, お礼で返した", char["id"], now, ap=a["id"])
+        return True
 
     def _reply(self, char, st, a, choice, now, auto=False):
         """メッセージに選んだ返事をする. 相手の返しは, ふつうのメッセージと同じく時間差で届く (engine.reply_delay:
@@ -705,7 +732,7 @@ class Presence:
         if kind in react.YN and not react.ap_yn(self.app, char["id"], ap):         # 肯定・否定は, はい・いいえの問いかけにだけ (働きかけに言い分は無い)
             raise ValueError("いまのメッセージには、その返し方はできません")
         st["approach"] = None
-        self._favor(st, a, now)
+        self._favor(st, a, now, ap)
         self.touch(now)
         st["last_interaction"] = now
         st["ap_quiet_until"] = now + float(self.cfg().get("approach_quiet_minutes", 20)) * 60

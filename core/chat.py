@@ -555,6 +555,11 @@ class Chat:
             if tg and kind in react.YN and not (tg.get("stance") or tg.get("yn")):    # 肯定・否定は, 言い分か, はい・いいえの問いかけのあるメッセージにだけ
                 raise ValueError("いまのメッセージには、その返し方はできません")
         extra = msgpick.check_extra(self.app, kind, extra, cid)
+        if kind == "thanks":                      # 気づかいのメッセージへの返事を待たせたまま「ありがとう」: それが返事 (12/19)
+            with self.app.lock:
+                st = self.app.state(cid)
+                if self.app.presence.thanked_by_msg(self.app.chars[cid], st, extra.get("reason"), time.time()):
+                    self.app.save_state(cid)
         return self.app.act("message", cid, opts={"msg_kind": kind, "msg_extra": {k: v for k, v in extra.items() if k != "said" or v != KINDS[kind][2]} or None})
 
     TALKING_MIN = 30          # 相手からのメッセージがこれ以内なら, やりとりの最中 (夜中でも「こんな時間に」とは言わない)
