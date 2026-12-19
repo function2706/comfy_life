@@ -6800,6 +6800,25 @@ SEC.player = () => {
 };
 
 /* ---- キャラクター */
+// 年齢のくじ: 生活の型 (core/lifetype.py の life.type) が学生なら 18〜24 (19〜21 が多い), ほかは社会人として 22〜34 (20 代半ばが多い).
+// 型がまだ無い (保存前の新規) なら, 型のくじの重み (学生 14 / 100) で学生か社会人かを先に引く
+const AGE_DICE = { student: [[18, 3], [19, 5], [20, 5], [21, 5], [22, 3], [23, 1], [24, 1]],
+  worker: [[22, 3], [23, 4], [24, 5], [25, 5], [26, 5], [27, 5], [28, 4], [29, 4], [30, 3], [31, 2], [32, 2], [33, 1], [34, 1]] };
+function ageDice(c) {
+  const tid = (c.life || {}).type;
+  const kind = tid ? (tid === 'student' ? 'student' : 'worker') : (Math.random() < 0.14 ? 'student' : 'worker');
+  const t = AGE_DICE[kind];
+  let r = Math.random() * t.reduce((s, x) => s + x[1], 0);
+  for (const [a, w] of t) { if ((r -= w) < 0) return a; }
+  return t[t.length - 1][0];
+}
+function ageWithDice(c) {
+  const el = inp(c, 'age', { type: 'number' });
+  const tid = (c.life || {}).type;
+  return h('div', { class: 'row', style: 'flex-wrap:nowrap' }, el,
+    h('button', { class: 'btn small ghost', type: 'button', title: tid ? `${tid === 'student' ? '学生' : '社会人'}らしい年齢をくじで入れる（保存で確定）` : '学生か社会人らしい年齢をくじで入れる（保存で確定）',
+      onclick: () => { c.age = ageDice(c); el.value = String(c.age); } }, '🎲'));
+}
 SEC.char = () => {
   const c = SE.char, st = SE.settings;
   // 同じワールドのほかのキャラとの関係 (c から見た向き). 再描画しても編集中の値を保つ
@@ -6836,7 +6855,7 @@ SEC.char = () => {
     h('p', { class: 'lead' }, 'キャラクターの定義（名前・外見・性格・服・スケジュールなど）は全ワールド共通で、ここでの変更は全ワールドに反映されます。状態・ログ・あなたとの間柄・キャラ同士の関係はワールドごとです。どこかのワールドに現れている（知り合っている）キャラは削除できません。外見の SD プロンプトは保存のたびに履歴へ残り、いつでも復元できます。あなた自身の情報は「あなた」で設定します。'),
     h('div', { class: 'grid4' },
       fld('名前', inp(c, 'name')),
-      fld('年齢（任意）', inp(c, 'age', { type: 'number' }), '18 歳未満を入れると「ポーズを取って」「見せて」と相手からの持ちかけは出ません（空欄は大人として扱う）'),
+      fld('年齢（任意）', ageWithDice(c), '🎲 は生活の型（学生 / 社会人）に合う年齢をくじで入れます。18 歳未満を入れると「ポーズを取って」「見せて」と相手からの持ちかけは出ません（空欄は大人として扱う）'),
       fld('誕生日（任意）', inp(c, 'birthday', { ph: '例: 03-14（月-日）' }), '空欄ならキャラごとに決まった日。あなたが知るのは、聞いたとき・相手が話したときだけです'),
       fld('一人称（固定）', inp(c, 'first_person', { ph: `空欄＝プリセット（${(curPersona(c) || {}).first_person || '私'}）` }),
         '空欄なら性格プリセットに従う'),
