@@ -27,6 +27,7 @@ import uuid
 from datetime import datetime, timedelta
 
 from . import msgreply
+from . import traitvar
 from . import nori as nori_mod
 from . import circle as circle_mod
 from . import stance as stance_mod
@@ -663,7 +664,7 @@ class PhoneTalk:
     def judge(self, char, st, c, kind, now):
         p = st["params"]
         b = c["beat"]
-        taste = msgreply.TASTE.get(char.get("persona_id") or "", {})
+        taste = msgreply.taste_of(char)
         lv = nori_mod.level(st, now)
         fit = stance_mod.fit(self.app, char, st, b.get("stance"), STANCE_KIND[kind], now, lv=lv) if kind in STANCE_KIND \
             else self.low_fit(char, st, b.get("low"), kind) if kind in LOW_KINDS \
@@ -795,9 +796,8 @@ class PhoneTalk:
 
     def cheer_pref(self, char):
         tr = self.app.traits(char)
-        if "cheer" in tr:
-            return max(-1.0, min(1.0, float(tr["cheer"])))
-        return CHEER.get(char.get("persona_id") or "", 0.0)
+        v = float(tr["cheer"]) if "cheer" in tr else CHEER.get(char.get("persona_id") or "", 0.0)
+        return max(-1.0, min(1.0, traitvar.table(char, "cheer", v)))     # 表は性格の寄せ. 個人のくじが主 (F35)
 
     def low_fit(self, char, st, low, kind):
         """沈んだ話への励まし・共感の合い方 (react.FIT と同じ目盛り). 性格・話の重さ・機嫌で揺れる (どちらも必ずは効かない)."""

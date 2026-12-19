@@ -102,7 +102,11 @@ def main():
         # ---- 4. 暑がり・寒がり (性格 × キャラごとの揺れ). 編集した性格に無い値は既定から
         mk = lambda pid, cid=None: {"id": cid or "t_" + pid, "persona_id": pid, "name": "x"}      # noqa: E731
         weak, strong = mk("byoujaku"), mk("genki")
-        sw, ss = season.sense(app, weak), season.sense(app, strong)
+        on0, traitvar.ON = traitvar.ON, False     # 性格の向き (個人の値は切る. 1 人どうしでは並びが逆の人もいる: F35)
+        try:
+            sw, ss = season.sense(app, weak), season.sense(app, strong)
+        finally:
+            traitvar.ON = on0
         assert sw["cold"] > ss["cold"] and sw["heat"] > ss["heat"] and sw["outdoorsy"] < ss["outdoorsy"], (sw, ss)
         traitvar.ON = True               # キャラごとの揺れは性格の値と同じもの (A60. testclock は切っている)
         assert season.sense(app, mk("genki", "a")) != season.sense(app, mk("genki", "b")), "キャラごとの揺れ"

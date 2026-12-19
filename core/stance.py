@@ -16,6 +16,8 @@
 """
 import time
 
+from . import traitvar
+
 YES, NO = "re_yes", "re_no"
 KINDS = (YES, NO)
 RUN_SPAN = 3 * 86400         # これより間が空いたら, 続けて肯定した数を数え直す
@@ -40,9 +42,8 @@ def of_taste(tag, v):
 
 def candor(app, char):
     tr = app.traits(char)
-    if "candor" in tr:
-        return max(-1.0, min(1.0, float(tr["candor"])))
-    return CANDOR.get(char.get("persona_id") or "", 0.0)
+    v = float(tr["candor"]) if "candor" in tr else CANDOR.get(char.get("persona_id") or "", 0.0)
+    return max(-1.0, min(1.0, traitvar.table(char, "candor", v)))       # 表は性格の寄せ. 個人のくじが主 (F35)
 
 
 def soft(app, char):

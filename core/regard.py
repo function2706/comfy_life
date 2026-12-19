@@ -33,6 +33,7 @@ import time
 from datetime import datetime, timedelta
 
 from . import market
+from . import traitvar
 
 DAY_CAP = {"+": 6.0, "-": 10.0}       # 一日に動く幅の上限 (悪いほうが大きい)
 SURE_MAX = 0.9
@@ -169,7 +170,9 @@ class Regard:
         """(読み違えの向き, 確かさの上がりやすさ). 性格の traits に書いてあればそちら."""
         tr = self.app.traits(char)
         b, s = READING.get(char.get("persona_id") or "", (0.0, 1.0))
-        return max(-1.0, min(1.0, float(tr.get("regard_bias", b)))), max(0.3, min(1.3, float(tr.get("regard_sure", s))))
+        b = traitvar.table(char, "regard_bias", float(tr.get("regard_bias", b)))       # 表は性格の寄せ. 個人のくじが主 (F35)
+        s = traitvar.table(char, "regard_sure", float(tr.get("regard_sure", s)))
+        return max(-1.0, min(1.0, b)), max(0.3, min(1.3, s))
 
     def sure_cap(self, char):
         return min(0.95, SURE_MAX * self.reading(char)[1])
@@ -333,7 +336,7 @@ class Regard:
     def match_coef(self, char, st):
         """返信の速さを寄せる係数 (0〜1). 性格の traits に reply_match があればそちら. 依存度が高いほど 0 に近づく."""
         tr = self.app.traits(char)
-        c = float(tr.get("reply_match", MATCH.get(char.get("persona_id") or "", MATCH_BASE)))
+        c = traitvar.table(char, "reply_match", float(tr.get("reply_match", MATCH.get(char.get("persona_id") or "", MATCH_BASE))))
         dep = self.app.attach.factor(char, st, "dependence")
         return _clamp(c * (1.0 - _clamp(dep / MATCH_DEP, 0.0, 1.0)), 0.0, 1.0)
 
@@ -608,7 +611,7 @@ class Regard:
 
     def test_coef(self, char, st):
         """わざと返事を遅らせる (試す) なりやすさの性格の係数. 依存度が高いと待っていられない. traits の regard_test があればそちら."""
-        c = float(self.app.traits(char).get("regard_test", TEST.get(char.get("persona_id") or "", TEST_BASE)))
+        c = traitvar.table(char, "regard_test", float(self.app.traits(char).get("regard_test", TEST.get(char.get("persona_id") or "", TEST_BASE))))
         dep = self.app.attach.factor(char, st, "dependence")
         return max(0.0, c * (1 - 0.6 * max(0.0, dep)))
 

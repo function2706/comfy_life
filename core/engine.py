@@ -1777,7 +1777,11 @@ class App:
                 v = dict(v)
                 for k, x in own.items():
                     if k in traitvar_mod.PERSONAL and isinstance(x, (int, float)) and not isinstance(x, bool):
-                        v[k] = float(x)
+                        top, _, sub = k.partition(".")
+                        if sub and top in traitvar_mod.NESTED:            # 入れ子の値 (rate.loneliness など)
+                            v[top] = dict(v.get(top) or {}, **{sub: float(x)})
+                        elif not sub:
+                            v[k] = float(x)
             hit = cache[cid] = (tr, wd, v, dict(own))
         return hit[2]
 

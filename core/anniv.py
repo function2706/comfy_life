@@ -21,6 +21,7 @@ import time
 from datetime import date, datetime, timedelta
 
 from . import market as market_mod
+from . import traitvar
 
 STAGE_WHAT = {"contact": "出会って", "visit": "家に行けるようになって", "live": "一緒に住み始めて", "lover": "付き合って"}
 # 誕生日・記念日を気にする度合い (性格. 無ければ 1)
@@ -28,7 +29,7 @@ CARE = {"amaenbo": 1.3, "ojousama": 1.3, "hitonatsukko": 1.2, "teinei": 1.1, "ts
         "byoujaku": 1.0, "uchiki": 1.0, "ottori": 1.0, "sadist": 1.0, "itazura": 1.0, "hikutsu": 0.9, "aneki": 0.9,
         "osananajimi": 0.9, "mukuchi": 0.8, "tenshin": 0.8, "boyish": 0.7, "otokomae": 0.7, "jimuteki": 0.6, "rikejo": 0.6,
         "cool": 0.5, "fushigi": 0.5, "shikkari": 1.0, "yareyare": 0.8, "rakuten": 0.8, "seijitsu": 1.1, "mujaki": 1.2}
-MONTHLY = ("amaenbo", "hitonatsukko", "ojousama")          # 月ごとの記念日も気にする性格 (ほかは依存度が高ければ)
+# 月ごとの記念日も気にするか: 気にする度合い (care_k) と依存度の連続値で (以前は 3 性格だけの表 MONTHLY. F35)
 STAGE_W = {"contact": 0.3, "visit": 0.6, "live": 1.0}
 LATE_DAYS = 3
 KINDS = ("ask_bday", "tell_bday", "congrats")
@@ -141,15 +142,20 @@ class Anniv:
             months = (d.year - s.year) * 12 + d.month - s.month
             if same_md((s.month, s.day), d) and months >= 12:
                 out.append({"kind": "anniv", "what": "%s%d年" % (STAGE_WHAT[stage], months // 12), "months": months, "stage": stage})
-            elif d.day == s.day and 1 <= months < 12 and (char.get("persona_id") in MONTHLY or fd >= 0.4):
+            elif d.day == s.day and 1 <= months < 12 and (self.care_k(char) - 1.0) / 0.25 + max(0.0, fd) / 0.4 >= 1.0:   # 気にする人ほど・依存しているほど (連続値)
                 out.append({"kind": "anniv", "what": "%s%dか月" % (STAGE_WHAT[stage], months), "months": months, "stage": stage})
         return out
+
+    @staticmethod
+    def care_k(char):
+        """誕生日・記念日を気にする度合い (性格の表 CARE が寄せ. 個人のくじが主. F35)."""
+        return traitvar.table(char, "anniv_care", CARE.get(char.get("persona_id") or "", 1.0))
 
     def care(self, char, st, ev):
         """その日をどれだけ気にするか (期待. 0〜1.2)."""
         stage = self.app.bonds.stage(char["id"])
         aff = st["params"].get("affection", 50)
-        e = CARE.get(char.get("persona_id") or "", 1.0) * STAGE_W.get(stage, 0.0) * max(0.0, min(1.2, (aff - 30) / 50.0)) \
+        e = self.care_k(char) * STAGE_W.get(stage, 0.0) * max(0.0, min(1.2, (aff - 30) / 50.0)) \
             * (1 + 0.3 * self.app.attach.factor(char, st, "dependence"))
         if ev["kind"] == "anniv":
             e *= 0.7 if ev.get("months", 12) >= 12 else 0.35

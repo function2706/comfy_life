@@ -371,7 +371,7 @@ def judge(app, char, st, tone, kind, late_h=0.0, rng=random, noise=12, ease=1.0,
     asks: 向きは別だが文面が問いかけ (kinds_for). 「答える」の合い方は ASK_FIT で.
     stance: 相手の言い分 (肯定・否定の合い方は, 向きの FIT ではなく stance.fit で)."""
     p = st["params"]
-    taste = msgreply.TASTE.get(char.get("persona_id") or "", {})
+    taste = msgreply.taste_of(char)
     cat = CAT.get(kind, "cheerful")
     skill = app.life.skill_mult("talk")
     fit = FIT.get(tone, FIT["plain"]).get(kind, 0)

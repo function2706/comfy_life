@@ -51,6 +51,34 @@ PERSONAL = {"approach": (0.35, 0.33, 0.3, 2.4),       # 話しかけ・連絡・
             "outdoorsy": (0.35, 0.175, 0.4, 1.8, 0.99),   # 外好き
             "manners": (0.35, 4.2, -13.0, 14.0, 1.0),     # 礼儀・行儀
             "pride": (0.35, 0.16, 0.0, 1.0, 0.08)}        # 気位
+PERSONAL.update({
+    # 入れ子の値 (rate・gain・hurt・drift・drift_speed の中身. 「親.子」で). 4 性格以上に書いてあるものだけ.
+    # 1〜3 性格だけの値 (病弱の drift.health −15 など) は, その性格そのものの設定なので小さな揺れのまま
+    "drift.mood": (0.35, 1.8, -9.0, 8.0, 0.9),           # 機嫌の落ち着き先
+    "drift_speed.mood": (0.35, 0.115, 0.5, 2.0, 1.03),   # 機嫌が落ち着く速さ
+    "gain.affection": (0.35, 0.075, 0.5, 1.5, 0.98),     # うれしいことでの好感度の上がり
+    "gain.mood": (0.35, 0.07, 0.5, 1.5, 1.0),
+    "gain.shyness": (0.35, 0.165, 0.3, 2.0, 1.03),       # 照れやすさ
+    "gain.trust": (0.35, 0.105, 0.5, 1.7, 1.05),
+    "hurt.mood": (0.35, 0.16, 0.4, 1.8, 0.94),           # つらいことでの機嫌の下がり
+    "hurt.stress": (0.35, 0.115, 0.4, 1.7, 0.96),
+    "rate.boredom": (0.35, 0.16, 0.4, 2.0, 1.09),        # 退屈しやすさ
+    "rate.loneliness": (0.35, 0.14, 0.4, 2.0, 1.01),     # 寂しくなりやすさ
+    # 性格 ID の表の値 (traits を通らない. table() で). 表の値 (traits に同じ名前があればそちら) を性格の値として寄せ, 個人のくじを足す
+    "regard_bias": (0.35, 0.25, -1.0, 1.0, 0.07),        # 見立ての読み違えの向き (regard.READING)
+    "regard_sure": (0.35, 0.135, 0.3, 1.3, 0.98),        # 見立ての確かさの上がりやすさ (regard.READING)
+    "reply_match": (0.35, 0.1, 0.0, 1.0, 0.26),          # 返信の速さをあなたに寄せる (regard.MATCH)
+    "regard_test": (0.35, 0.2, 0.0, 1.2, 0.35),          # わざと返事を遅らせて試す (regard.TEST)
+    "anniv_care": (0.35, 0.19, 0.3, 1.6, 0.93),          # 誕生日・記念日を気にする (anniv.CARE)
+    "candor": (0.35, 0.38, -1.0, 1.0, 0.1),              # 正直に言われるのを好む (stance.CANDOR)
+    "cheer": (0.35, 0.29, -1.0, 1.0, -0.04),             # 沈んだ話で励まされたい (phonetalk.CHEER)
+    "taste.cheerful": (0.35, 3.0, -16.0, 16.0, 1.9),     # 返事の型の好み (msgreply.TASTE)
+    "taste.worry": (0.35, 3.0, -16.0, 16.0, 1.3),
+    "taste.tease": (0.35, 4.2, -16.0, 16.0, -0.1),
+    "taste.curt": (0.35, 5.4, -20.0, 16.0, -1.9),
+    "taste.expand": (0.35, 2.3, -10.0, 16.0, 1.7),
+})
+NESTED = ("rate", "gain", "hurt", "drift", "drift_speed")     # traits の入れ子の親 (この中の「親.子」は vary で)
 # 性格に書いていないことのある値の既定 (書いていない性格でも個人の値を出す)
 PERSONAL_DEFAULT = {"reply_spread": 0.9, "pride": 0.0}
 
@@ -153,10 +181,28 @@ def vary(cid, tr, wd):
             out[k] = personal(cid, k, v)
             continue
         if isinstance(v, dict):
-            out[k] = {k2: _one(cid, k + "." + k2, v2, wd.get(k + "." + k2, 0.0)) for k2, v2 in v.items()}
+            out[k] = {k2: (personal(cid, k + "." + k2, v2) if k + "." + k2 in PERSONAL and _num(v2)
+                           else _one(cid, k + "." + k2, v2, wd.get(k + "." + k2, 0.0))) for k2, v2 in v.items()}
         else:
             out[k] = _one(cid, k, v, wd.get(k, 0.0))
     for k, d in PERSONAL_DEFAULT.items():
         if k not in out:
             out[k] = personal(cid, k, d)
+    for k in PERSONAL:                     # 入れ子の値: 書いていない性格も, 既定 (drift は 0, ほかは 1) から個人の値
+        top, _, sub = k.partition(".")
+        if sub and top in NESTED and sub not in (out.get(top) or {}):
+            out[top] = dict(out.get(top) if isinstance(out.get(top), dict) else {})
+            out[top][sub] = personal(cid, k, SUB_DEFAULT.get(top, 1.0))
     return out
+
+
+def table(char, key, v):
+    """性格 ID の表で決めている値 v (表の値. traits に同じ名前があればそちらを渡す) を, キャラの個人の値に (F35).
+    キャラの定義の person.<key> があればそちら. テストの時計 (ON = False) では表の値のまま."""
+    own = (char.get("person") or {}).get(key)
+    if _num(own):
+        return float(own)
+    cid = char.get("id")
+    if not ON or not cid or key not in PERSONAL:
+        return v
+    return personal(cid, key, v)

@@ -10,6 +10,8 @@
 """
 import random
 
+from . import traitvar
+
 # 「話そう」(msg_chat) の理由 (1.6.0): 相手のいまの状態から決めて, 誘いの文に出す (どの返事が合うかの手がかり).
 # 以前は理由が書かれておらず, どれが効くかは画面に出ない性格の好みと揺らぎで決まって, 当てもののようになっていた.
 WHY_AIDS = ("msg_chat",)
@@ -141,6 +143,15 @@ TASTE = {
     "rakuten": {"cheerful": 10, "tease": 4, "worry": -4}, "seijitsu": {"worry": 6, "expand": 4, "tease": -4, "curt": -6},
     "mujaki": {"cheerful": 6, "tease": 4, "curt": -8},
 }
+TASTE_KINDS = ("cheerful", "worry", "tease", "curt", "expand")
+
+
+def taste_of(char):
+    """返事の型の好み {型: 点}: 性格の表 TASTE は寄せだけ, 個人のくじが主 (F35. traitvar.table)."""
+    t = TASTE.get(char.get("persona_id") or "", {})
+    return {k: traitvar.table(char, "taste." + k, float(t.get(k, 0))) for k in TASTE_KINDS}
+
+
 OUTCOMES = ("good", "neutral", "bad")
 MORE_RATE = {"good": 0.55, "neutral": 0.3, "bad": 0.45}       # もう一言返ってくる割合
 # 共通のセリフ (性格プリセットに無ければ). 鍵は msgr.<種類>.<結果> と msgr.more.<結果>
@@ -206,7 +217,7 @@ def judge(char, st, aid, kind, skill_mult=1.0, rng=random, noise=15, why=None):
     """返事がどう受け取られるか: good / neutral / bad (揺らぎあり).
     why (「話そう」の理由) があるときは, 合い方を主に理由で決める (誘いの文に出ているので読める). 性格の好みは半分に弱め, 揺らぎも小さく."""
     p = st["params"]
-    taste = TASTE.get(char.get("persona_id") or "", {})
+    taste = taste_of(char)
     fit = FIT.get(aid, {}).get(kind, 0)
     if why in WHY_FIT and aid in WHY_AIDS:
         fit = WHY_FIT[why].get(kind, 0)

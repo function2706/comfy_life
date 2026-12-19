@@ -34,7 +34,8 @@ def main():
         app.create_world("個人の値")
         base = app.char(app.settings["active_character"])
         pids = sorted(app.personas)
-        for key in traitvar.PERSONAL:
+        for key in [k for k in traitvar.PERSONAL if "." not in k and (k in traitvar.PERSONAL_DEFAULT or any(
+                k in (p.get("traits") or {}) for p in app.personas.values()))]:          # traits の 1 つの値 (入れ子・表の値は下で)
             dflt = traitvar.PERSONAL_DEFAULT.get(key, 0.0)
             raw = {p: float((app.personas[p].get("traits") or {}).get(key, dflt)) for p in pids}
             tol = 0.3 * stats.pstdev(raw.values()) + 0.01
@@ -81,6 +82,32 @@ def main():
         assert W.show_cap(cc, {"params": {"mood": 55, "heart": 60}}) == W.comfort(cc, {"params": {"mood": 55}}) + 1
         assert W.show_cap(cc, {"params": {"mood": 55, "heart": 40}}) == round(W.comfort(cc, {"params": {"mood": 55}}) + 0.5, 3)
         print("自分から着る服の上限:", cs)
+        # 入れ子の値 (rate.loneliness など) と, 性格 ID の表の値 (見立て・記念日・率直さ・励まし・返事の型の好み): 同じく個人の値が主
+        from core import anniv, msgreply, stance
+
+        def spread(name, f):
+            by = {p: [f(dict(base, id="pn_%s_%03d" % (p, i), persona_id=p)) for i in range(120)] for p in pids}
+            between = stats.pstdev([stats.mean(v) for v in by.values()])
+            within = stats.mean(stats.pstdev(v) for v in by.values())
+            assert within > 1.5 * between, (name, within, between)
+            return within / between if between else float("inf")
+        nested = [k for k in traitvar.PERSONAL if k.split(".")[0] in traitvar.NESTED]
+        assert len(nested) == 10
+        got = {k: spread(k, lambda c, k=k: app.traits(c)[k.split(".")[0]][k.split(".")[1]]) for k in nested}
+        cc = dict(base, id="pn_x", persona_id=pids[0], person={"rate.loneliness": 1.77})
+        assert app.traits(cc)["rate"]["loneliness"] == 1.77
+        tabs = {"regard_bias": lambda c: app.regard.reading(c)[0], "regard_sure": lambda c: app.regard.reading(c)[1],
+                "anniv_care": anniv.Anniv.care_k, "candor": lambda c: stance.candor(app, c),
+                "cheer": app.phonetalk.cheer_pref, "taste.curt": lambda c: msgreply.taste_of(c)["curt"],
+                "taste.tease": lambda c: msgreply.taste_of(c)["tease"]}
+        got.update({k: spread(k, f) for k, f in tabs.items()})
+        assert stance.candor(app, dict(cc, person={"candor": -0.9})) == -0.9
+        traitvar.ON = False
+        try:
+            assert msgreply.taste_of(dict(base, persona_id="itazura"))["tease"] == 10 and anniv.Anniv.care_k(dict(base, persona_id="cool")) == 0.5
+        finally:
+            traitvar.ON = True
+        print("入れ子・表の値 (中 ÷ あいだ):", ", ".join("%s %.1f" % (k, v) for k, v in got.items()))
         # street は app.traits を通す
         src = open(os.path.join(ROOT, "core", "street.py"), encoding="utf-8").read()
         assert 'get("traits", {}).get("approach"' not in src and 'get("traits") or {}).get("caution"' not in src
