@@ -5848,6 +5848,63 @@
   ],
   "chat.come_now_missed": [
    "📱『……呼んでおいて留守なんて、いい度胸ね。わざわざ行ったのだけれど』"
+  ],
+  "bath_together.default": [
+   "……いいわよ。{fp}の背中くらいは流してもらうわね"
+  ],
+  "bath_together.eager": [
+   "いいわよ。隅々まで洗ってあげる"
+  ],
+  "bath_together.invited": [
+   "来るのね。先に入って待ってるわ"
+  ],
+  "bath_together.washed": [
+   "さっき入ったばかりよ。また今度にしなさい"
+  ],
+  "bath_together.reluctant": [
+   "今日はやめておくわ"
+  ],
+  "bath_together.refuse": [
+   "一緒に入りたいなんて、まだ早いわ"
+  ],
+  "bath_together.angry": [
+   "しつこいわね。入らないって言ってるでしょう"
+  ],
+  "sleep_together.eager": [
+   "いいわよ。今日はそばで寝かせてあげる"
+  ],
+  "sleep_together.invited": [
+   "おやすみ"
+  ],
+  "sleep_together.reluctant": [
+   "今日は一人で寝るわ"
+  ],
+  "sleep_together.angry": [
+   "しつこいわね。断ったはずよ"
+  ],
+  "ap.bath_together_her.call": [
+   "お風呂、一緒に入りなさい。背中を流させてあげるから"
+  ],
+  "ap.bath_together_her.accept": [
+   "じゃあ先に入ってるわ"
+  ],
+  "ap.bath_together_her.later": [
+   "そう。じゃあ先にいただくわ"
+  ],
+  "ap.bath_together_her.ignore": [
+   "（返事がないので、{name}は鼻を鳴らして、一人で浴室へ向かった）"
+  ],
+  "ap.sleep_together_her.call": [
+   "今日は、そばで寝なさい"
+  ],
+  "ap.sleep_together_her.accept": [
+   "おやすみ"
+  ],
+  "ap.sleep_together_her.later": [
+   "そう。おやすみ"
+  ],
+  "ap.sleep_together_her.ignore": [
+   "（返事がないので、{name}は枕を抱えて自分の布団に戻っていった）"
   ]
  }
 }

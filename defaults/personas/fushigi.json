@@ -5849,6 +5849,63 @@
   ],
   "chat.come_now_missed": [
    "📱『……行ったら、ドアが閉まったままだった。しばらく立ってたんだけど』"
+  ],
+  "bath_together.default": [
+   "……うん。湯気で、あんまり見えないといいな"
+  ],
+  "bath_together.eager": [
+   "いいよ。お湯の中で、手と手がどれくらいふやけるか比べよう"
+  ],
+  "bath_together.invited": [
+   "うん。先に入って、お湯をちょうどよくしておくね"
+  ],
+  "bath_together.washed": [
+   "さっき入ったばかりなの。また今度、一緒に入ろう"
+  ],
+  "bath_together.reluctant": [
+   "今日はやめておくね。そういう気分の日じゃないみたい"
+  ],
+  "bath_together.refuse": [
+   "一緒にお風呂は、まだ先のことだと思うの"
+  ],
+  "bath_together.angry": [
+   "何度聞かれても、入らないよ"
+  ],
+  "sleep_together.eager": [
+   "うん。今日は、となりでくっついて眠ろう"
+  ],
+  "sleep_together.invited": [
+   "よかった。おやすみなさい"
+  ],
+  "sleep_together.reluctant": [
+   "今日はね、一人で眠りたい夜なの"
+  ],
+  "sleep_together.angry": [
+   "しつこいの、いや。だめって言ったよ"
+  ],
+  "ap.bath_together_her.call": [
+   "……ねえ、お風呂、一緒に入らない？ 湯気がきれいな夜なの"
+  ],
+  "ap.bath_together_her.accept": [
+   "うん。先に入って待ってるね"
+  ],
+  "ap.bath_together_her.later": [
+   "そっか。じゃあ、先に入るね"
+  ],
+  "ap.bath_together_her.ignore": [
+   "（返事がないので、{name}はタオルを抱えて、湯気の立つ浴室へ消えていった）"
+  ],
+  "ap.sleep_together_her.call": [
+   "……ねえ、今日はとなりで眠ってもいい？"
+  ],
+  "ap.sleep_together_her.accept": [
+   "うれしい。おやすみなさい"
+  ],
+  "ap.sleep_together_her.later": [
+   "うん、わかった。おやすみなさい"
+  ],
+  "ap.sleep_together_her.ignore": [
+   "（返事がないので、{name}は枕を抱えて自分の布団に戻っていった）"
   ]
  }
 }

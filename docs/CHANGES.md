@@ -23,6 +23,7 @@
   - NSFW の場面: あなたの入浴中に始めると、場所は浴室から（`intimscene.begin`）。絵は NSFW のオン・オフによらず、湯気・タオル・肩まで（裸・男のタグは neg）。
   - 添い寝の断りの反応のキー `sleep_together.affection_lt_50__asleep_false` は `sleep_together.refuse` に（28 性格の既定を書き換え、編集した性格は `store.LINE_RENAMES` で読み替える）。
   - 遡及: しない（新しい行動と働きかけ。泊まっている途中のセーブは次の心拍から使える。添い寝の線をやめたのは、次に頼んだときから）。
+  - 性格別のセリフ: 28 性格 × 19 場面 = 532 行（`tools/add_lines_together.py`）。`check_persona` の足りないキー 0・`check_tone` の引っかかり 0・`check_stock_phrases` は元と同じ件数・`test_personas` 通過。
   - テスト: `test_together` を足した（押せる = できるの総当たり 120 通り・受けた / 断られた・受ける見込み・相手から・入ったあとの予定の入浴・開き直し・浴室で始まる場面）。`test_stay` の添い寝の線の確かめを直した。流した: `test_together`・`test_stay`・`test_stay_bath`・`test_visit`・`test_clean`・`test_approach_accept`・`test_touch`・`test_chat`・`test_msgreply`・`test_presence`・`test_manners`。
 - キャラの年齢欄の右に 🎲 を足し、学生・社会人らしい年齢をくじで入れられるようにした（機能追加。12/19 ユーザー「年齢をランダムにセットするボタン」）。
   - 生活の型（`life.type`）が学生なら 18〜24 歳（19〜21 が多い）、ほかの型は社会人として 22〜34 歳（20 代半ばが多い）。型がまだ無い保存前の新規は、型のくじと同じ重み（学生 14%）で先に学生か社会人かを引く。保存で確定（`static/app.js` の `ageDice`・`ageWithDice`）。

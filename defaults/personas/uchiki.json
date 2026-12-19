@@ -5894,6 +5894,63 @@
   ],
   "chat.come_now_missed": [
    "📱『……行ったんですけど、いなかったので……少し、待ってたんですけど……』"
+  ],
+  "bath_together.default": [
+   "……は、はい……。あの、あんまり、見ないでください……"
+  ],
+  "bath_together.eager": [
+   "い、いいですよ……。背中、流しますね……"
+  ],
+  "bath_together.invited": [
+   "ほ、本当ですか……？ じゃあ、先に入って待ってます……"
+  ],
+  "bath_together.washed": [
+   "あ、あの……さっき入ったばかりで……また今度に……"
+  ],
+  "bath_together.reluctant": [
+   "……今日は、やめておきます。ごめんなさい……"
+  ],
+  "bath_together.refuse": [
+   "い、一緒に……それは、まだ……むりです……"
+  ],
+  "bath_together.angry": [
+   "……何度言われても、入りません"
+  ],
+  "sleep_together.eager": [
+   "は、はい……今日は、そばで寝ても、いいですか……？"
+  ],
+  "sleep_together.invited": [
+   "よかった……おやすみなさい……"
+  ],
+  "sleep_together.reluctant": [
+   "ごめんなさい……今日は、一人で寝たいです……"
+  ],
+  "sleep_together.angry": [
+   "……しつこいです。嫌だって、言いました"
+  ],
+  "ap.bath_together_her.call": [
+   "あ、あの……お風呂、一緒に……入りませんか……？"
+  ],
+  "ap.bath_together_her.accept": [
+   "あ、ありがとうございます……先に入ってますね……"
+  ],
+  "ap.bath_together_her.later": [
+   "……そ、そうですよね。お先に、入ります……"
+  ],
+  "ap.bath_together_her.ignore": [
+   "（返事がないので、{name}はタオルで顔を隠したまま、浴室へ向かった）"
+  ],
+  "ap.sleep_together_her.call": [
+   "あ、あの……今日、一緒に寝ても……いいですか……？"
+  ],
+  "ap.sleep_together_her.accept": [
+   "よかった……おやすみなさい……"
+  ],
+  "ap.sleep_together_her.later": [
+   "……はい。おやすみなさい……"
+  ],
+  "ap.sleep_together_her.ignore": [
+   "（返事がないので、{name}は枕を抱えて自分の布団に戻っていった）"
   ]
  }
 }
